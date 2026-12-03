@@ -8,3 +8,4 @@
 
 Статус: **чернетка, spike**. Документи описують запропонований напрямок, а не реалізоване.
 | [docs/decisions/0001-site-editor.md](docs/decisions/0001-site-editor.md) | ADR: lowcode чи окремий редактор на Puck |
+| [docs/decisions/0002-content-store.md](docs/decisions/0002-content-store.md) | ADR: Strapi 5 чи Hasura для контенту |

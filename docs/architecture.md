@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | Meta4: shell + remotes (Nx, Module Federation), Host API, `config.json`/`remote.json`, теги Nx для меж модулів | `fest/meta4`, `fest/meta4-new` | Адмінська частина (CMS, OMS) стає remotes у shell. Принципи P1–P9 діють без змін. |
 | Meta4 backend: Hasura, security-service (JWT), tenant-manager | зовнішні сервіси | Тенанти, користувачі, ролі й дозволи беремо звідти. |
-| `multi-storefront` (Next.js 14 + Strapi GraphQL, ISR `revalidate: 60`, Jenkins) | `fest/multi-storefront` | Прототип публічної частини; джерело досвіду, не основа. Один сайт, токен Strapi у `NEXT_PUBLIC_*` (порушує P8). |
+| CMS на Strapi 5 + `multi-storefront` (Next.js 14, GraphQL, ISR `revalidate: 60`, Jenkins). Модель: Project → Page → динамічна зона `blocks` | `fest/multi-storefront` | Сховище контенту й основа runtime; див. [ADR 0002](decisions/0002-content-store.md). Зараз один сайт, токен Strapi у `NEXT_PUBLIC_*` (порушує P8). |
 
 ## 3. Ключове рішення: дві площини
 
@@ -33,7 +33,8 @@ flowchart LR
     shell --> cms & oms
   end
   subgraph data["Дані й сервіси"]
-    hasura[(Hasura)]
+    hasura[(Hasura: тенанти, каталог, OMS)]
+    strapi[(Strapi 5: контент, медіа)]
     sec[security-service]
     tm[tenant-manager]
     svc[storefront-service<br/>публікація, домени, checkout]
@@ -45,9 +46,9 @@ flowchart LR
   end
   buyer([Покупець]) --> edge --> sf
   member([Член тенанта]) --> shell
-  cms & oms --> hasura
+  oms --> hasura
   cms --> svc
-  svc --> hasura & media
+  svc --> hasura & strapi & media
   sf --> svc
   sf --> media
   shell --> sec & tm
@@ -104,7 +105,7 @@ erDiagram
 ```
 
 - **Чернетка та публікація**: `PAGE_REVISION` має стан `draft | published`; `PUBLISH_VERSION` фіксує набір ревізій + тема + навігація як одне ціле. Відкат = вказати попередню версію.
-- **Сховище**: Hasura/Postgres, як решта Meta4 (**Припущення**, Q1: Strapi з прототипу не переносимо).
+- **Сховище**: контент сторінок, медіа, i18n у Strapi 5 за BFF; тенанти, каталог, замовлення, платежі в Hasura/Postgres ([ADR 0002](decisions/0002-content-store.md)).
 - **Медіа**: object storage + CDN, завантаження через підписані URL; ключі шляху містять `tenant_id`.
 
 ## 8. Ролі й дозволи
@@ -143,7 +144,7 @@ erDiagram
 
 | # | Питання | Моя пропозиція |
 | --- | --- | --- |
-| Q1 | Де зберігати контент CMS: Hasura (як Meta4) чи залишити Strapi з прототипу? | Hasura: одна модель прав і тенантів, без другої системи. |
+| Q1 | Де зберігати контент CMS: Strapi 5 (є) чи Hasura? | Strapi за BFF для контенту, Hasura для OMS і тенантів ([ADR 0002](decisions/0002-content-store.md)); ізоляцію тенантів у Strapi перевірити spike-ом. |
 | Q2 | Один тенант = один магазин чи кілька? | Модель даних із `store`, UI v1 з одним. |
 | Q3 | Чи Next.js для runtime, чи SSR на іншому стеку? | Next.js: є досвід і прототип. |
 | Q4 | Редактор: lowcode, окремий на Puck чи свій? | Окремий на Puck ([ADR 0001](decisions/0001-site-editor.md)); підтвердити spike-ом. |
