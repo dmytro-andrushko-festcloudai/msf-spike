@@ -7,3 +7,4 @@
 | [docs/architecture.md](docs/architecture.md) | Контекст, архітектура, відповідальності, фази, відкриті питання |
 
 Статус: **чернетка, spike**. Документи описують запропонований напрямок, а не реалізоване.
+| [docs/decisions/0001-site-editor.md](docs/decisions/0001-site-editor.md) | ADR: lowcode чи окремий редактор на Puck |
