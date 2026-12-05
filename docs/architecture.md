@@ -18,7 +18,9 @@
 | --- | --- | --- |
 | Meta4: shell + remotes (Nx, Module Federation), Host API, `config.json`/`remote.json`, теги Nx для меж модулів | `fest/meta4`, `fest/meta4-new` | Адмінська частина (CMS, OMS) стає remotes у shell. Принципи P1–P9 діють без змін. |
 | Meta4 backend: Hasura, security-service (JWT), tenant-manager | зовнішні сервіси | Тенанти, користувачі, ролі й дозволи беремо звідти. |
-| CMS на Strapi 5 + `multi-storefront` (Next.js 14, GraphQL, ISR `revalidate: 60`, Jenkins). Модель: Project → Page → динамічна зона `blocks` | `fest/multi-storefront` | Сховище контенту й основа runtime; див. [ADR 0002](decisions/0002-content-store.md). Зараз один сайт, токен Strapi у `NEXT_PUBLIC_*` (порушує P8). |
+| Strapi 5 (`festcloud/strapi`): Space → Project → сторінки, глобальні блоки, тема, каталог, форми; ізоляція API-токенів за Space | `fest/mfe-related/strapi` | Сховище контенту; [strapi-reference.md](strapi-reference.md), [ADR 0002](decisions/0002-content-store.md) |
+| `multi-storefront` (Next.js 14, GraphQL, ISR `revalidate: 60`, Jenkins) | `fest/multi-storefront` | Прототип runtime. Один сайт, токен Strapi у `NEXT_PUBLIC_*` (порушує P8) |
+| OMS Meta4 (Hasura: `pricing`, номенклатура, колекції, workgroup), звʼязок зі Strapi через `fcpId` | зовнішній сервіс | Ціни й залишки; межі не досліджено |
 
 ## 3. Ключове рішення: дві площини
 
@@ -60,8 +62,8 @@ flowchart LR
 
 ## 4. Мультитенантність
 
-- **Тенант** = тенант Meta4 (tenant-manager). Окремої сутності «власник магазину» не вводимо.
-- **Магазин (store)**: сутність під тенантом; один тенант може мати кілька магазинів (**Припущення**, див. Q2).
+- **Тенант** = `Space` у Strapi; його звʼязок з тенантом Meta4 (tenant-manager, `workgroup`) не з'ясовано (Q9).
+- **Магазин (store)** = `Project` у Strapi; один Space має кілька Project, тож «кілька магазинів на тенанта» вже закладено.
 - **Резолвінг**: `Host` → `store_id` → `tenant_id` через таблицю доменів. Домени: піддомен платформи (`{slug}.<platform-domain>`) і власний домен з перевіркою DNS та автоматичним TLS.
 - **Ізоляція даних**: кожен запис має `tenant_id`; у Hasura права на рівні рядків за claim з JWT. Storefront runtime працює з окремою роллю, яка бачить тільки опубліковані дані і тільки свого тенанта; `tenant_id` бере із зарезолвленого домену, а не з запиту.
 - **Секрети** (ключі платіжних провайдерів, токени): тільки на backend (P8). Жодних `NEXT_PUBLIC_*` токенів.
@@ -145,10 +147,12 @@ erDiagram
 | # | Питання | Моя пропозиція |
 | --- | --- | --- |
 | Q1 | Де зберігати контент CMS: Strapi 5 (є) чи Hasura? | Strapi за BFF для контенту, Hasura для OMS і тенантів ([ADR 0002](decisions/0002-content-store.md)); ізоляцію тенантів у Strapi перевірити spike-ом. |
-| Q2 | Один тенант = один магазин чи кілька? | Модель даних із `store`, UI v1 з одним. |
+| Q2 | Один тенант = один магазин чи кілька? | Закрито моделлю Strapi: Space має кілька Project; UI v1 з одним. |
 | Q3 | Чи Next.js для runtime, чи SSR на іншому стеку? | Next.js: є досвід і прототип. |
 | Q4 | Редактор: lowcode, окремий на Puck чи свій? | Окремий на Puck ([ADR 0001](decisions/0001-site-editor.md)); підтвердити spike-ом. |
 | Q5 | Платіжні провайдери й ринки (UA/EU)? | Один провайдер у фазі 3; потрібен вибір від вас. |
 | Q6 | Де розгортається runtime (GCP, як Jenkins у прототипі) і яка CDN? | GCP + Cloud CDN, уточнити з інфраструктурою. |
 | Q7 | Чи мають покупці акаунти (логін) чи лише гостьовий checkout у v1? | Гостьовий checkout у v1. |
+| Q9 | Як Space Strapi звʼязаний з тенантом/workgroup Meta4 (`space.userIDs`, `apiTokenIds`) і хто створює Space при реєстрації тенанта? | З'ясувати в коді плагіна `spaces` і tenant-manager. |
+| Q10 | Що вже покриває OMS Meta4 (замовлення, залишки, платежі, доставка), а що треба будувати в `storefront-oms`? | Дослідити Hasura-схему OMS перед фазою 2. |
 | Q8 | Remotes у репозиторії `meta4` чи окремо? | У `meta4`: `RemoteName` закритий, образ збирає всі `dist/apps`, нові remotes однаково вимагають змін у Meta4 ([довідка §11](meta4-reference.md#11-що-це-означає-для-multi-storefront)). Окремо лише якщо спершу відкрити `RemoteName`. |
