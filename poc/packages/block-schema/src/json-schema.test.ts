@@ -20,5 +20,7 @@ it('exports the Href rule as a pattern on link fields', () => {
     expect(re.test('javascript:alert(1)')).toBe(false);
     expect(re.test('/x')).toBe(true);
     expect(re.test('https://a.b')).toBe(true);
+    expect(re.test('//evil.com')).toBe(false);
+    expect(re.test('/\\evil.com')).toBe(false);
   }
 });

@@ -224,4 +224,19 @@ describe('provisioning jobs', () => {
       expect(await storeCount(data)).toBe(before);
     });
   });
+  it('a get() during the store removal does not lose the rolled_back status', async () => {
+    const data = createMockData();
+    const jobs = createJobs(data, { statePath: join(mkdtempSync(join(tmpdir(), 'jobs-')), 'state') });
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'clone_pages' });
+    const remove = data.stores.remove.bind(data.stores);
+    let reading: Promise<unknown> = Promise.resolve();
+    data.stores.remove = async (tenantId, storeId) => {
+      reading = jobs.get('tenant-a', failed.id);
+      await reading;
+      return remove(tenantId, storeId);
+    };
+    await jobs.rollback('tenant-a', failed.id);
+    await reading;
+    expect((await jobs.get('tenant-a', failed.id)).status).toBe('rolled_back');
+  });
 });

@@ -9,6 +9,11 @@ export interface Claims {
 }
 
 export class AuthError extends Error {
+  static readonly kind = 'AuthError';
+  readonly kind = 'AuthError';
+  static [Symbol.hasInstance](this: { kind?: string }, value: unknown): boolean {
+    return value instanceof Error && (value as { kind?: unknown }).kind === this.kind;
+  }
   constructor(message = 'Unauthorized') {
     super(message);
     this.name = 'AuthError';
@@ -61,6 +66,7 @@ export async function verifyToken(token: string | null): Promise<Claims> {
   if (!isNonEmptyString(p.sub) || !isNonEmptyString(p.tenantId) || (p.role !== 'tenant' && p.role !== 'platform')) {
     throw new AuthError('Invalid token claims');
   }
+  if ((p.role === 'platform') !== (p.tenantId === 'platform')) throw new AuthError('Invalid token claims');
   return { sub: p.sub, tenantId: p.tenantId, role: p.role };
 }
 

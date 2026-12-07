@@ -10,3 +10,11 @@ it("every definition's defaults and examples satisfy its own schema", () => {
     for (const ex of def.examples) expect(def.schema.safeParse(ex).success).toBe(true);
   }
 });
+
+it('Href rejects protocol-relative and backslash hosts but accepts paths and https', () => {
+  const header = (href: string) => blockDefinitions.Header.schema.safeParse({ logoText: 'L', links: [{ label: 'a', href }] }).success;
+  expect(header('//evil.com')).toBe(false);
+  expect(header('/\\evil.com')).toBe(false);
+  expect(header('/x')).toBe(true);
+  expect(header('https://x')).toBe(true);
+});

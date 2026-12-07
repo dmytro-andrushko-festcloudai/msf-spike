@@ -213,10 +213,13 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
         if (job.status === 'rolled_back') return structuredClone(job);
         if (job.status === 'running') throw new ConflictError(`Job ${jobId} is running`);
         if (job.storeId) {
+          inFlight.add(jobId);
           try {
             await data.stores.remove(tenantId, job.storeId);
           } catch (e) {
             if (!(e instanceof NotFoundError)) throw e;
+          } finally {
+            inFlight.delete(jobId);
           }
         }
         job.status = 'rolled_back';

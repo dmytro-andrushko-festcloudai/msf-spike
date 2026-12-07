@@ -17,6 +17,16 @@ const secretBytes = () => new TextEncoder().encode('poc-dev-secret-not-for-produ
 afterEach(() => vi.unstubAllEnvs());
 
 describe('session tokens', () => {
+  it.each([
+    { sub: 'u', tenantId: 'platform', role: 'tenant' as const },
+    { sub: 'u', tenantId: 'tenant-a', role: 'platform' as const },
+  ])('rejects mismatched role/tenant coupling %j', async (c) => {
+    await expect(verifyToken(await signToken(c))).rejects.toBeInstanceOf(AuthError);
+  });
+  it('accepts a platform role on the platform tenant', async () => {
+    const c = { sub: 'u', tenantId: 'platform', role: 'platform' as const };
+    expect(await verifyToken(await signToken(c))).toEqual(c);
+  });
   it('verifyToken accepts a freshly signed token', async () => {
     expect(await verifyToken(await signToken(claims))).toEqual(claims);
   });
