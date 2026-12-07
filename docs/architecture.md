@@ -19,7 +19,7 @@
 | Meta4: shell + remotes (Nx, Module Federation), Host API, `config.json`/`remote.json`, теги Nx для меж модулів | `fest/meta4`, `fest/meta4-new` | Адмінська частина (CMS, OMS) стає remotes у shell. Принципи P1–P9 діють без змін. |
 | Meta4 backend: Hasura, security-service (JWT), tenant-manager | зовнішні сервіси | Тенанти, користувачі, ролі й дозволи беремо звідти. |
 | Strapi 5 (`festcloud/strapi`): Space → Project → сторінки, глобальні блоки, тема, каталог, форми; ізоляція API-токенів за Space | `fest/mfe-related/strapi` | Сховище контенту; [strapi-reference.md](strapi-reference.md), [ADR 0002](decisions/0002-content-store.md) |
-| `multi-storefront` (Next.js 14, GraphQL, ISR `revalidate: 60`, Jenkins) | `fest/multi-storefront` | Прототип runtime. Один сайт, токен Strapi у `NEXT_PUBLIC_*` (порушує P8) |
+| Storefront-фронт `msf_pv` (`storefront-template`, Next.js 14, ~30 CMS-блоків, каталог, кошик, checkout через OMS/Camel, один Project на деплой) | `fest/mfe-related/msf_pv` | Основа runtime; [storefront-frontend-reference.md](storefront-frontend-reference.md). Старий прототип `fest/multi-storefront` (2024) застарів |
 | OMS Meta4 (Hasura: `pricing`, номенклатура, колекції, workgroup), звʼязок зі Strapi через `fcpId` | зовнішній сервіс | Ціни й залишки; межі не досліджено |
 
 ## 3. Ключове рішення: дві площини
@@ -84,7 +84,7 @@ flowchart LR
 
 ## 6. Площина доставки: storefront runtime
 
-- **Стек**: Next.js (App Router) як у прототипі; один деплой обслуговує всі домени. **Припущення**, див. Q3.
+- **Стек**: Next.js (App Router), еволюція `msf_pv`: з «один Project на збірку» (`PROJECT_ID` у build-arg) у «один деплой на всі домени» (Project за `Host`). Розбіжності: [storefront-frontend-reference.md §8](storefront-frontend-reference.md). **Припущення**, див. Q3.
 - **Маршрутизація**: middleware бере `Host`, резолвить магазин, перезаписує на `/_stores/[storeId]/...`.
 - **Рендеринг**: ISR/кеш із тегами `store:{id}`, `page:{id}`, `product:{id}`; публікація й зміна ціни/залишку інвалідовують відповідні теги. Кошик, акаунт, checkout рендеряться динамічно.
 - **Блоки**: реєстр `type → React-компонент` + JSON-схема властивостей. Сторінка це дерево блоків із даними; runtime ніколи не виконує код тенанта.
@@ -155,4 +155,5 @@ erDiagram
 | Q7 | Чи мають покупці акаунти (логін) чи лише гостьовий checkout у v1? | Гостьовий checkout у v1. |
 | Q9 | Як Space Strapi звʼязаний з тенантом/workgroup Meta4 (`space.userIDs`, `apiTokenIds`) і хто створює Space при реєстрації тенанта? | З'ясувати в коді плагіна `spaces` і tenant-manager. |
 | Q10 | Що вже покриває OMS Meta4 (замовлення, залишки, платежі, доставка), а що треба будувати в `storefront-oms`? | Дослідити Hasura-схему OMS перед фазою 2. |
+| Q11 | Як виносити клієнтську логіку Pianavyshnia (редіректи, лендінг мережі, лояльність, вікові обмеження) з `msf_pv`: плагінами/блоками за конфігом проєкту чи окремою гілкою? | Конфіг проєкту у Strapi + опційні блоки; нове ядро без клієнтського коду. |
 | Q8 | Remotes у репозиторії `meta4` чи окремо? | У `meta4`: `RemoteName` закритий, образ збирає всі `dist/apps`, нові remotes однаково вимагають змін у Meta4 ([довідка §11](meta4-reference.md#11-що-це-означає-для-multi-storefront)). Окремо лише якщо спершу відкрити `RemoteName`. |
