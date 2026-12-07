@@ -12,6 +12,7 @@ export interface State {
 export const pageKey = (storeId: string, slug: string, locale: string) => `${storeId}\u0000${slug}\u0000${locale}`;
 
 const LOCALE = 'uk';
+export const SEED_ACTOR = 'seed';
 const PAGE_SLUGS = ['home', 'catalog', 'about', 'contact'] as const;
 
 interface Flavor {
@@ -122,6 +123,9 @@ export function seedState(): State {
       theme: { primary: f.primary },
       locales: [LOCALE],
       collectionId: 'col-demo',
+      updatedAt: createdAt,
+      updatedBy: SEED_ACTOR,
+      draftChangedAt: createdAt,
     };
     for (const slug of PAGE_SLUGS) {
       state.pages[pageKey(f.id, slug, LOCALE)] = [
@@ -156,7 +160,9 @@ export function seedState(): State {
         {
           id,
           storeId: f.id,
+          number: 1,
           createdAt,
+          createdBy: SEED_ACTOR,
           theme: { ...state.stores[f.id]!.theme },
           pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageFor(f, slug) })),
         },

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
-import type { DataStore } from './types';
+import { SYSTEM_ACTOR, type DataStore } from './types';
 
 export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
@@ -10,7 +10,13 @@ export interface Job {
   tenantId: string;
   storeId?: string;
   status: 'pending' | 'running' | 'failed' | 'done' | 'rolled_back';
-  steps: { name: StepName; status: StepStatus; startedAt?: string; error?: string }[];
+  createdAt: string;
+  createdBy: string;
+  /** Set when the job last stopped running: done, failed or rolled back. */
+  finishedAt?: string;
+  /** The version the publish step created. */
+  versionId?: string;
+  steps: { name: StepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[];
 }
 
 export interface JobInput {
@@ -18,6 +24,7 @@ export interface JobInput {
   subdomain: string;
   templateId: string;
   failAt?: StepName;
+  createdBy?: string;
 }
 
 export interface JobsApi {
@@ -35,7 +42,7 @@ const MAX_NAME = 80;
 
 interface JobRecord {
   job: Job;
-  input: Omit<JobInput, 'failAt'>;
+  input: Omit<JobInput, 'failAt' | 'createdBy'>;
   failAt?: StepName;
   failAtConsumed: boolean;
 }
@@ -56,6 +63,10 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   const reload = () => {
     if (!file || !existsSync(/*turbopackIgnore: true*/ file)) return;
     const fresh: Records = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, 'utf8'));
+    for (const rec of Object.values(fresh)) {
+      rec.job.createdBy ??= SYSTEM_ACTOR;
+      rec.job.createdAt ??= rec.job.steps[0]?.startedAt ?? new Date(0).toISOString();
+    }
     for (const id of inFlight) {
       const live = own(records, id);
       if (live) fresh[id] = live;
@@ -98,13 +109,14 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
           if (!(e instanceof NotFoundError)) throw e;
         }
       }
-      const store = await data.stores.create(job.tenantId, { ...input, skipClone: true });
+      const store = await data.stores.create(job.tenantId, { ...input, skipClone: true }, job.createdBy);
       job.storeId = store.id;
     },
-    clone_pages: ({ job, input }) => data.stores.cloneTemplate(job.tenantId, job.storeId!, input.templateId),
-    assign_subdomain: ({ job, input }) => data.stores.assignSubdomain(job.tenantId, job.storeId!, input.subdomain),
+    clone_pages: ({ job, input }) => data.stores.cloneTemplate(job.tenantId, job.storeId!, input.templateId, job.createdBy),
+    assign_subdomain: ({ job, input }) =>
+      data.stores.assignSubdomain(job.tenantId, job.storeId!, input.subdomain, job.createdBy),
     publish: async ({ job }) => {
-      await data.publish.create(job.tenantId, job.storeId!);
+      job.versionId = (await data.publish.create(job.tenantId, job.storeId!, job.createdBy)).id;
     },
   };
 
@@ -120,11 +132,13 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   const run = async (rec: JobRecord): Promise<Job> => {
     const { job } = rec;
     job.status = 'running';
+    delete job.finishedAt;
     save();
     for (const step of job.steps) {
       if (step.status === 'done') continue;
       step.status = 'running';
       step.startedAt = new Date().toISOString();
+      delete step.finishedAt;
       delete step.error;
       save();
       try {
@@ -134,16 +148,20 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
         }
         await stepFns[step.name](rec);
         step.status = 'done';
+        step.finishedAt = new Date().toISOString();
         save();
       } catch (e) {
         step.status = 'failed';
+        step.finishedAt = new Date().toISOString();
         step.error = e instanceof Error ? e.message : 'Step failed';
         job.status = 'failed';
+        job.finishedAt = step.finishedAt;
         save();
         return structuredClone(job);
       }
     }
     job.status = 'done';
+    job.finishedAt = new Date().toISOString();
     save();
     return structuredClone(job);
   };
@@ -151,7 +169,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, failAt } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, failAt, createdBy } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
@@ -166,7 +184,14 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
       reload();
       const id = crypto.randomUUID();
       const rec: JobRecord = {
-        job: { id, tenantId, status: 'pending', steps: STEP_NAMES.map((n) => ({ name: n, status: 'pending' })) },
+        job: {
+          id,
+          tenantId,
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+          createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
+          steps: STEP_NAMES.map((n) => ({ name: n, status: 'pending' })),
+        },
         input: { name, subdomain, templateId },
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,
@@ -223,6 +248,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
           }
         }
         job.status = 'rolled_back';
+        job.finishedAt = new Date().toISOString();
         save();
         return structuredClone(job);
       });
