@@ -2,3 +2,5 @@ node_modules
 .next
 .data
 test-results
+next-env.d.ts
+*.tsbuildinfo

@@ -1,0 +1,24 @@
+import { getData } from '../../../../lib/data';
+import { DEFAULT_LOCALE, originOf, resolveSite } from '../../../../lib/site';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request, { params }: { params: Promise<{ host: string }> }) {
+  const { host } = await params;
+  const site = await resolveSite(host);
+  if (!site) return new Response('Not found', { status: 404 });
+  const store = await getData().stores.get(site.tenantId, site.storeId);
+  const pages = await getData().pages.list(site.tenantId, site.storeId);
+  const published: string[] = [];
+  for (const p of pages) {
+    if (p.locale !== DEFAULT_LOCALE) continue;
+    if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
+  }
+  const urls = published
+    .map((slug) => `<url><loc>${originOf(req, decodeURIComponent(host))}${slug === 'home' ? '/' : `/${slug}`}</loc></url>`)
+    .join('');
+  return new Response(
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
+    { headers: { 'content-type': 'application/xml' } },
+  );
+}

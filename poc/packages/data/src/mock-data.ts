@@ -12,7 +12,7 @@ const clone = <T>(v: T): T => structuredClone(v);
 
 export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const { statePath } = opts;
-  let state: State = statePath && existsSync(statePath) ? JSON.parse(readFileSync(statePath, 'utf8')) : seedState();
+  let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? JSON.parse(readFileSync(/*turbopackIgnore: true*/ statePath, 'utf8')) : seedState();
 
   const save = () => {
     if (!statePath) return;
@@ -20,10 +20,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     writeFileSync(tmp, JSON.stringify(state));
     renameSync(tmp, statePath);
   };
-  if (statePath && !existsSync(statePath)) save();
+  if (statePath && !existsSync(/*turbopackIgnore: true*/ statePath)) save();
 
   const reload = () => {
-    if (statePath && existsSync(statePath)) state = JSON.parse(readFileSync(statePath, 'utf8'));
+    if (statePath && existsSync(/*turbopackIgnore: true*/ statePath)) state = JSON.parse(readFileSync(/*turbopackIgnore: true*/ statePath, 'utf8'));
   };
 
   // Methods are synchronous inside, so reload-run-save cannot interleave within one process.

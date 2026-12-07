@@ -1,0 +1,21 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineConfig } from '@playwright/test';
+
+const stateDir = process.env.POC_E2E_DIR ?? mkdtempSync(join(tmpdir(), 'poc-e2e-'));
+process.env.POC_E2E_DIR = stateDir;
+process.env.DATA_STATE_PATH = join(stateDir, 'state.json');
+
+export default defineConfig({
+  testDir: './e2e',
+  workers: 1,
+  use: { baseURL: 'http://localhost:3100' },
+  webServer: {
+    command: 'next build && next start -p 3100',
+    port: 3100,
+    reuseExistingServer: false,
+    timeout: 240_000,
+    env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: 'test-secret' },
+  },
+});
