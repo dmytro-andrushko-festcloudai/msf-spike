@@ -98,4 +98,24 @@ describe('validatePage', () => {
       expect(input).toEqual(copy);
     });
   });
+
+  describe('prototype-named keys', () => {
+    const page = (propsJson: string, type = 'Banner') =>
+      JSON.parse(`{"content":[{"type":"${type}","props":${propsJson}}],"root":{"props":{}}}`);
+
+    it('rejects an own "__proto__" key in block props', () => {
+      const result = validatePage(page('{"id":"a","title":"T","__proto__":{"subtitle":"sneaky"}}'));
+      expect(result.ok).toBe(false);
+    });
+
+    it.each(['constructor', 'toString', 'hasOwnProperty'])('rejects unknown key %s without crashing', (key) => {
+      const result = validatePage(page(`{"id":"a","title":"T","${key}":""}`));
+      expect(result.ok).toBe(false);
+    });
+
+    it('does not crash on prototype-named block types', () => {
+      expect(validatePage(page('{"id":"a"}', 'constructor')).ok).toBe(false);
+      expect(validatePage(page('{"id":"a"}', '__proto__')).ok).toBe(false);
+    });
+  });
 });

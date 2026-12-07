@@ -39,13 +39,13 @@ function dropEmptyOptional(value: unknown, schema: z.ZodType): unknown {
   }
   if (node instanceof z.ZodObject && typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const shape = node.shape as Record<string, z.ZodType>;
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) {
-      const child = shape[k];
-      if (child && v === '' && child instanceof z.ZodOptional) continue;
-      out[k] = child ? dropEmptyOptional(v, child) : v;
-    }
-    return out;
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([k, v]): [string, unknown][] => {
+        const child = Object.hasOwn(shape, k) ? shape[k] : undefined;
+        if (child && v === '' && child instanceof z.ZodOptional) return [];
+        return [[k, child ? dropEmptyOptional(v, child) : v]];
+      }),
+    );
   }
   return value;
 }
@@ -56,8 +56,8 @@ function normalizePage(input: object): unknown {
   const content = page.content.map((block: unknown) => {
     const b = block as { type?: unknown; props?: unknown };
     if (typeof b !== 'object' || b === null || typeof b.type !== 'string') return block;
-    const def = (blockDefinitions as Record<string, { schema: z.ZodType } | undefined>)[b.type];
-    if (!def) return block;
+    if (!Object.hasOwn(blockDefinitions, b.type)) return block;
+    const def = (blockDefinitions as Record<string, { schema: z.ZodType }>)[b.type]!;
     return { ...b, props: dropEmptyOptional(b.props, def.schema) };
   });
   return { ...page, content };
