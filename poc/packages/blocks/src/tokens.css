@@ -1,0 +1,15 @@
+@custom-media --mobile (max-width: 640px);
+
+:root {
+  --color-bg: #ffffff;
+  --color-text: #1a1a1a;
+  --color-primary: #0b5fff;
+  --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+}

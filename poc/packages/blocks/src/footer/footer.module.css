@@ -1,0 +1,30 @@
+.footer {
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--color-text) 6%, var(--color-bg));
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.link {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.copyright {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 640px) {
+  .nav {
+    flex-direction: column;
+  }
+}
