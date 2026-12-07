@@ -54,7 +54,15 @@ export interface DataStore {
     get(tenantId: string, storeId: string): Promise<Store>;
     /** Owner lookup for callers already authorized for this exact store (a verified preview token). */
     ownerOf(storeId: string): Promise<string>;
-    create(tenantId: string, i: { name: string; subdomain: string; templateId: string }): Promise<Store>;
+    /** With `skipClone` the store gets neither the template pages nor a registered domain; the subdomain is only validated. */
+    create(
+      tenantId: string,
+      i: { name: string; subdomain: string; templateId: string; skipClone?: boolean },
+    ): Promise<Store>;
+    /** Copies template pages the store does not have yet; pages already present are left untouched. */
+    cloneTemplate(tenantId: string, storeId: string, templateId: string): Promise<void>;
+    /** Registers `<subdomain>.localhost`; idempotent for the same store. */
+    assignSubdomain(tenantId: string, storeId: string, subdomain: string): Promise<void>;
     remove(tenantId: string, storeId: string): Promise<void>;
     listTemplates(): Promise<Store[]>;
     createTemplate(tenantId: string, i: { name: string }): Promise<Store>;

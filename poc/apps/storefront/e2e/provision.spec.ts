@@ -1,0 +1,56 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { signToken } from '../src/lib/auth';
+
+const ORIGIN = 'http://localhost:3100';
+const token = (tenantId: string) => signToken({ sub: `user-${tenantId}`, tenantId, role: 'tenant' });
+
+async function api(request: APIRequestContext, tenantId: string, method: 'get' | 'post', path: string, data?: unknown) {
+  const res = await request[method](`${ORIGIN}${path}`, {
+    headers: { authorization: `Bearer ${await token(tenantId)}` },
+    data,
+  });
+  return { status: res.status(), body: await res.json() };
+}
+
+const hostGet = (request: APIRequestContext, sub: string) =>
+  request.get(`${ORIGIN}/`, { headers: { host: `${sub}.localhost:3100` }, maxRedirects: 0 });
+
+const input = (subdomain: string) => ({ name: subdomain, subdomain, templateId: 'tpl-fashion' });
+
+test('provisioning "new-shop" makes new-shop.localhost serve the template\'s home without a rebuild', async ({ request }) => {
+  expect((await hostGet(request, 'new-shop')).status()).toBe(404);
+
+  const job = await api(request, 'tenant-a', 'post', '/api/provision', input('new-shop'));
+  expect(job.status).toBe(202);
+  expect(job.body.status).toBe('done');
+
+  const res = await hostGet(request, 'new-shop');
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain('Нова колекція вже тут');
+});
+
+test('a failed job retries to done, rollback removes the host, and the subdomain is reusable', async ({ request }) => {
+  const failed = await api(request, 'tenant-a', 'post', '/api/provision', { ...input('retry-shop'), failAt: 'clone_pages' });
+  expect(failed.body.status).toBe('failed');
+  expect((await hostGet(request, 'retry-shop')).status()).toBe(404);
+
+  const done = await api(request, 'tenant-a', 'post', `/api/jobs/${failed.body.id}/retry`);
+  expect(done.body.status).toBe('done');
+  expect((await hostGet(request, 'retry-shop')).status()).toBe(200);
+
+  const rolled = await api(request, 'tenant-a', 'post', `/api/jobs/${failed.body.id}/rollback`);
+  expect(rolled.body.status).toBe('rolled_back');
+  expect((await hostGet(request, 'retry-shop')).status()).toBe(404);
+
+  const again = await api(request, 'tenant-a', 'post', '/api/provision', input('retry-shop'));
+  expect(again.body.status).toBe('done');
+  expect((await hostGet(request, 'retry-shop')).status()).toBe(200);
+});
+
+test('another tenant gets 403, a taken subdomain 409 and an unknown template 404', async ({ request }) => {
+  const job = await api(request, 'tenant-a', 'post', '/api/provision', input('private-shop'));
+  expect((await api(request, 'tenant-b', 'get', `/api/jobs/${job.body.id}`)).status).toBe(403);
+  expect((await api(request, 'tenant-b', 'post', `/api/jobs/${job.body.id}/rollback`)).status).toBe(403);
+  expect((await api(request, 'tenant-b', 'post', '/api/provision', input('private-shop'))).status).toBe(409);
+  expect((await api(request, 'tenant-a', 'post', '/api/provision', { ...input('other-shop'), templateId: 'nope' })).status).toBe(404);
+});

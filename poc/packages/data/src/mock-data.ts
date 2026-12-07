@@ -101,6 +101,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return store;
   };
 
+  const copyTemplatePages = (storeId: string, templateId: string) => {
+    for (const rev of storePages(templateId)) {
+      if (state.pages[pageKey(storeId, rev.slug, rev.locale)]) continue;
+      newRevision(storeId, rev.slug, rev.locale, clone(rev.data), 'template');
+    }
+  };
+
   return {
     domains: {
       resolve: (host) =>
@@ -126,11 +133,27 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const store = newStoreRecord(tenantId, i.name, false, i.subdomain, template);
-          for (const rev of storePages(template.id)) {
-            newRevision(store.id, rev.slug, rev.locale, clone(rev.data), 'template');
-          }
+          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, template);
+          if (!i.skipClone) copyTemplatePages(store.id, template.id);
           return store;
+        }),
+
+      cloneTemplate: (tenantId, storeId, templateId) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          const template = own(state.stores, templateId);
+          if (!template?.isTemplate) throw new NotFoundError(`Template ${templateId} not found`);
+          copyTemplatePages(storeId, template.id);
+        }),
+
+      assignSubdomain: (tenantId, storeId, subdomain) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (!SUBDOMAIN_RE.test(subdomain)) throw new ValidationError('Invalid subdomain');
+          if (Object.values(state.stores).some((s) => s.id !== storeId && s.subdomain === subdomain)) {
+            throw new ConflictError(`Subdomain ${subdomain} is taken`);
+          }
+          store.subdomain = subdomain;
         }),
 
       remove: (tenantId, storeId) =>

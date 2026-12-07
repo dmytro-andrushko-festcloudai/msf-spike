@@ -328,4 +328,60 @@ describe('inherited object keys as ids', () => {
     expect(await d.domains.resolve(`${id}.localhost`)).toBeNull();
     await expect(d.stores.saveAsTemplate(PLATFORM_TENANT, id, { name: 'n' })).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  describe('provisioning primitives', () => {
+    const create = (data: ReturnType<typeof createMockData>, subdomain = 'shop-x') =>
+      data.stores.create('tenant-a', { name: 'X', subdomain, templateId: 'tpl-fashion', skipClone: true });
+
+    it('skipClone creates a store with no pages and no domain', async () => {
+      const data = createMockData();
+      const store = await create(data);
+      expect(await data.pages.list('tenant-a', store.id)).toEqual([]);
+      expect(await data.domains.resolve('shop-x.localhost')).toBeNull();
+    });
+
+    it('skipClone still validates the subdomain and rejects a taken one', async () => {
+      const data = createMockData();
+      await expect(create(data, 'Bad_Sub')).rejects.toBeInstanceOf(ValidationError);
+      await expect(create(data, 'store-a')).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('cloneTemplate copies the template pages and is a no-op when they exist', async () => {
+      const data = createMockData();
+      const store = await create(data);
+      await data.stores.cloneTemplate('tenant-a', store.id, 'tpl-fashion');
+      const pages = await data.pages.list('tenant-a', store.id);
+      expect(pages.length).toBeGreaterThan(0);
+      const home = await data.pages.getDraft('tenant-a', store.id, 'home', 'uk');
+      await data.pages.saveDraft('tenant-a', store.id, 'home', 'uk', valid('Edited'), 'editor');
+      await data.stores.cloneTemplate('tenant-a', store.id, 'tpl-fashion');
+      expect(await data.pages.list('tenant-a', store.id)).toEqual(
+        pages.map((p) => (p.slug === 'home' ? { ...p, title: 'Edited' } : p)),
+      );
+      expect(home.source).toBe('template');
+    });
+
+    it('cloneTemplate guards ownership, template id and inherited keys', async () => {
+      const data = createMockData();
+      const store = await create(data);
+      await expect(data.stores.cloneTemplate('tenant-b', store.id, 'tpl-fashion')).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(data.stores.cloneTemplate('tenant-a', '__proto__', 'tpl-fashion')).rejects.toBeInstanceOf(NotFoundError);
+      for (const id of ['nope', 'store-a', '__proto__', 'constructor']) {
+        await expect(data.stores.cloneTemplate('tenant-a', store.id, id)).rejects.toBeInstanceOf(NotFoundError);
+      }
+    });
+
+    it('assignSubdomain registers the host, is idempotent and guards conflicts', async () => {
+      const data = createMockData();
+      const store = await create(data);
+      await data.stores.assignSubdomain('tenant-a', store.id, 'shop-x');
+      await data.stores.assignSubdomain('tenant-a', store.id, 'shop-x');
+      expect(await data.domains.resolve('shop-x.localhost')).toEqual({ storeId: store.id, tenantId: 'tenant-a' });
+      const other = await create(data, 'shop-y');
+      await expect(data.stores.assignSubdomain('tenant-a', other.id, 'shop-x')).rejects.toBeInstanceOf(ConflictError);
+      await expect(data.stores.assignSubdomain('tenant-a', other.id, 'Bad_Sub')).rejects.toBeInstanceOf(ValidationError);
+      await expect(data.stores.assignSubdomain('tenant-b', other.id, 'shop-z')).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(data.stores.assignSubdomain('tenant-a', 'constructor', 'shop-z')).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
 });
