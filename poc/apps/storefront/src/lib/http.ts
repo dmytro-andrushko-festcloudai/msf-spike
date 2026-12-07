@@ -4,7 +4,7 @@ import { AuthError } from './auth';
 
 const ENVELOPE_ALLOWANCE = 1_000;
 export const MAX_BODY_BYTES = MAX_PAGE_BYTES + ENVELOPE_ALLOWANCE;
-const LOCALE_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
+export const LOCALE_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
 export const DEFAULT_LOCALE = 'uk';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };

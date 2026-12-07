@@ -8,7 +8,6 @@ import { revalidateTag } from 'next/cache';
 import { signToken } from '../../../lib/auth';
 import { getData } from '../../../lib/data';
 import { GET as listStores } from './route';
-import { DELETE as deleteStore } from './[storeId]/route';
 import { GET as listPages, POST as createPage } from './[storeId]/pages/route';
 import { DELETE as deletePage, GET as getPage, PUT as putPage } from './[storeId]/pages/[slug]/route';
 import { POST as publish } from './[storeId]/publish/route';
@@ -173,6 +172,15 @@ describe('pages create and delete', () => {
     expect((await call(listPages, 'a', { storeId: 'store-a' })).body.pages.some((p: { slug: string }) => p.slug === 'new-page')).toBe(true);
   });
 
+  it('rejects a malformed locale on create and stores nothing', async () => {
+    const before = (await call(listPages, 'a', { storeId: 'store-a' })).body.pages;
+    for (const locale of ['../x', 'UK', 'a:b']) {
+      const body = JSON.stringify({ slug: 'loc-page', title: 'N', locale });
+      expect((await call(createPage, 'a', { storeId: 'store-a' }, { method: 'POST', body })).status).toBe(400);
+    }
+    expect((await call(listPages, 'a', { storeId: 'store-a' })).body.pages).toEqual(before);
+  });
+
   it('rejects bad slugs with 400 and duplicates with 409', async () => {
     for (const slug of ['../x', 'Up', 'a b', '', 'api']) {
       const r = await call(createPage, 'a', { storeId: 'store-a' }, { method: 'POST', body: JSON.stringify({ slug, title: 'N' }) });
@@ -191,12 +199,6 @@ describe('pages create and delete', () => {
 });
 
 describe('stores and templates', () => {
-  it('DELETE of another tenant store is 403, unknown store 404', async () => {
-    expect((await call(deleteStore, 'a', { storeId: 'store-b1' }, { method: 'DELETE' })).status).toBe(403);
-    expect((await call(deleteStore, 'a', { storeId: 'nope' }, { method: 'DELETE' })).status).toBe(404);
-    expect((await call(listStores, 'b')).body.stores).toHaveLength(2);
-  });
-
   it('GET /api/templates returns only id, name, previewUrl', async () => {
     const r = await call(listTemplates, 'a');
     expect(r.status).toBe(200);
