@@ -7,6 +7,7 @@ import type { Product } from '@poc/data';
 import { cachedPublished } from '../../../../lib/cache';
 import { getData } from '../../../../lib/data';
 import { DEFAULT_LOCALE, resolveSite } from '../../../../lib/site';
+import { themeStyle } from '../../../../lib/theme';
 
 type Params = Promise<{ host: string; slug?: string[] }>;
 
@@ -37,9 +38,7 @@ export default async function Page({ params }: { params: Params }) {
   byCollection.set(store.collectionId, await getData().catalog.products(store.collectionId));
   const config = buildPuckConfig({ products: (id) => byCollection.get(id) ?? [] });
 
-  const style = Object.fromEntries(
-    Object.entries(published.theme).map(([k, v]) => [`--color-${k}`, v]),
-  ) as CSSProperties;
+  const style = themeStyle(published.theme) as CSSProperties;
 
   return (
     <div style={style}>
