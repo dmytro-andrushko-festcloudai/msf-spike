@@ -1,6 +1,6 @@
 # PoC multi-storefront на замоканих даних: дизайн
 
-Статус: **на затвердженні**. Дата: 2026-12-07. Базується на [architecture.md](../../architecture.md) і ADR 0001–0003. Позначка «моє рішення» означає, що замовник цього не вирішував, і це можна змінити.
+Статус: **на затвердженні** (v2: Meta4-частина тепер справжній remote в окремій гілці). Дата: 2026-12-07. Базується на [architecture.md](../../architecture.md) і ADR 0001–0003. Позначка «моє рішення» означає, що замовник цього не вирішував, і це можна змінити.
 
 ## 1. Навіщо PoC
 
@@ -24,7 +24,7 @@
 
 - Next.js-застосунок runtime + редактор (`/_editor`).
 - Спільні пакети: схема блоків, блоки.
-- Mock-оболонка, що імітує Meta4 (вхід тенанта, список магазинів, iframe редактора, чат агента).
+- Справжній remote `storefront-cms` у Meta4, в окремій гілці `feat/storefront-poc` (git worktree `fest/meta4-storefront-poc`): список магазинів, створення з шаблону, iframe редактора, панель агента, задачі. Дані в ньому теж мокані.
 - Mock-шар даних (JSON-файли) за інтерфейсом, який потім замінимо на Hasura.
 - Mock-оркестратор (створення магазину з шаблону, задачі зі статусами).
 - Агент: валідація й конвеєр повністю; джерело відповіді моє рішення, див. §7.
@@ -32,13 +32,13 @@
 **Поза межами PoC** (і чого PoC не доводить)
 
 - Реальна Hasura і права на рівні рядків. Ізоляція тенантів у PoC перевіряється **на рівні нашого шару даних і токена**, а не бази: це не заміна тесту Hasura.
-- Справжній remote Meta4 (Module Federation, `RemoteName`, Host API): оболонка PoC лише імітує потік автентифікації й iframe.
+- Інтеграція в справжній backend Meta4 (security-service, tenant-manager, Hasura): remote працює на мок-хості Meta4 (`createMockHost`) і, як необовʼязкове розширення, в shell на dev-конфігу. Реєстрація remote в `RemoteName`, `write-runtime-config.mjs`, Jenkins, e2e Meta4 у PoC мінімальна (лише dev), без прод-розгортання.
 - Платежі, кошик, checkout, OMS, реальні DNS і TLS, CDN, спільний кеш (Redis), SMS, фіскалізація.
 - Міграція зі Strapi, нові блоки від агента, імпорт з Figma (див. §7).
 
 ## 3. Структура репозиторію
 
-Нова тека `poc/` у цьому репозиторії; npm workspaces, TypeScript, Node 24 (моє рішення: у середовищі Node 24.20, npm 11.19).
+Дві частини. (1) Нова тека `poc/` у цьому репозиторії; npm workspaces, TypeScript, Node 24 (моє рішення: у середовищі Node 24.20, npm 11.19).
 
 ```
 poc/
@@ -49,8 +49,16 @@ poc/
     data/                      інтерфейс репозиторіїв + mock-реалізація (JSON)
   apps/
     storefront/                Next.js: runtime, /_editor, API (draft, publish, agent, provision)
-    admin-shell/               mock Meta4: вхід тенанта, магазини, iframe, чат агента (Vite + React)
   mock-data/                   seed: тенанти, магазини, домени, шаблони, каталог, сторінки
+```
+
+(2) Гілка `feat/storefront-poc` від `origin/develop` репозиторію Meta4, у git worktree `/Users/dmytroandrushko/fest/meta4-storefront-poc` (так робоча тека `fest/meta4` з вашою незакоміченою правкою `config.dev.json` лишається недоторканою; гілка без upstream, у віддалений репозиторій не пушиться без вашої команди):
+
+```
+meta4-storefront-poc/
+  apps/storefront-cms/         новий remote за guides/new-remote.md (еталон apps/settings)
+  shared/contracts/            + 'storefront-cms' у RemoteName; типи StorefrontCmsProps
+  apps/shell/config/config.dev.json, i18n/{en,uk}.json   dev-реєстрація
 ```
 
 Стек (моє рішення, версії перевірено в npm 2026-12-07): Next 16.5, React 19.3, `@puckeditor/core` 0.24.2, `@base-ui/react` 1.9.0, zod 4.6, jose 6.3 (токени), Playwright для сценарних тестів, Vitest для юніт-тестів. Next 16 і React 19 узгоджені з Meta4 (React 19).
@@ -59,11 +67,11 @@ poc/
 
 ```mermaid
 flowchart LR
-  subgraph shell["admin-shell (mock Meta4)"]
-    login[вхід тенанта<br/>видає JWT]
+  subgraph shell["Meta4: remote storefront-cms (гілка feat/storefront-poc)"]
+    login[ідентичність з host.session<br/>або мок-хоста]
     list[магазини тенанта]
     frame[iframe редактора]
-    chat[чат агента]
+    chat[панель агента]
   end
   subgraph sf["apps/storefront (один білд)"]
     mw[middleware<br/>Host → store]
@@ -76,7 +84,7 @@ flowchart LR
     blocks[blocks]
     data[data: mock JSON]
   end
-  login -->|JWT| frame
+  login -->|dev-токен| frame
   frame -->|postMessage token| editor
   chat --> api
   list --> api
@@ -121,9 +129,13 @@ React-компоненти без `next/*` імпортів (приймають 
 - **Редактор:** `/_editor/[storeId]/[pageId]` це клієнтська сторінка Puck із конфігом із `block-schema`; зберігає чернетку через `POST /api/draft`; відкривається лише з дійсним токеном.
 - **Автентифікація:** HS256 JWT (jose) із claim `tenantId`, `userId`, `stores[]`; обидва застосунки поділяють секрет через env (PoC). Кожен API-виклик перевіряє, що `storeId` належить токену.
 
-### 4.5 Оболонка (`apps/admin-shell`)
+### 4.5 Remote `storefront-cms` (Meta4, гілка `feat/storefront-poc`)
 
-Мінімальний Vite + React (без Module Federation): вхід за вибором користувача (user-a, user-b), список магазинів тенанта, кнопки «Створити з шаблону» і «Відкрити редактор», iframe редактора, панель чату агента, перегляд задач. Токен передається в iframe через `postMessage` з перевіркою `origin`. Оболонка лежить на іншому origin, ніж storefront, щоб перевірити cross-origin.
+Справжній remote за guides/new-remote.md Meta4 (див. [meta4-reference.md §8](../../meta4-reference.md)): `apps/storefront-cms` (теги `type:app`, `scope:storefront-cms`), `remote.descriptor.ts` з маршрутом `/storefront/*` і пунктом NavBar, `@meta4/ui` для інтерфейсу, `@meta4/sdk` для хоста, власний клієнт даних. Екрани: список магазинів тенанта, «Створити з шаблону» (задача зі статусами), «Відкрити редактор» (iframe `/_editor/...` на storefront), панель чату агента (поки власна проста; вбудований `./AgentPanel` Meta4 у PoC не використовуємо, бо контекст редактора йому не передається), перегляд задач.
+
+Дані: **мокані** на боці storefront (єдине джерело `packages/data`); remote ходить у REST-API storefront (`/api/stores`, `/api/provision`, `/api/agent/*`) і не має власного мока, щоб не було двох джерел правди. Ідентичність: береться з `host.session.get()` (у мок-хості Meta4 це тестовий користувач; через `createMockHost` можна задати користувачів A і B), обмінюється на dev-токен через `POST /api/dev-token` storefront (аналог майбутньої перевірки JWT Meta4). Токен передається в iframe через `postMessage` з перевіркою `origin`; storefront і Meta4 мають різні origin, щоб перевірити cross-origin.
+
+Режими запуску: (а) основний, `npx nx serve storefront-cms` на мок-хості Meta4 (так працює кожен remote Meta4 без shell); (б) розширений, повний shell з dev-конфігом із `storefront-cms` на локальному порті (залежить від доступу до dev-backend Meta4).
 
 ### 4.6 Оркестратор (мок)
 
@@ -144,7 +156,7 @@ React-компоненти без `next/*` імпортів (приймають 
 | P0. Каркас | workspaces, `block-schema`, `data` з seed, перші 3 блоки, мінімальний Render | Юніт-тести схем і шару даних зелені; сторінка рендериться з seed |
 | P1. Багатотенантність (H1) | middleware, 3 хости, тема на магазин, SEO | Playwright: два хости показують різний контент; невідомий хост 404; один `next build` без env магазину |
 | P2. Редактор (H2) | `/_editor`, 7 блоків, збереження чернетки, публікація, знімки | Правка в редакторі → публікація → видно на сайті; один JSON рендериться в редакторі й на сервері; HTML містить контент без JS |
-| P3. Автентифікація й ізоляція (H3) | JWT, `postMessage`, перевірки в API | Токен тенанта A не читає й не пише магазин B (HTTP-тести 403); iframe без токена не відкривається |
+| P3. Remote Meta4 + автентифікація й ізоляція (H3) | `apps/storefront-cms` у гілці Meta4, dev-токен, `postMessage`, перевірки в API | Токен тенанта A не читає й не пише магазин B (HTTP-тести 403); iframe без токена не відкривається; `nx build storefront-cms --configuration=production` і `lint:boundaries` Meta4 зелені; remote працює на мок-хості |
 | P4. Кеш і публікація (H5) | теги, інвалідація, відкат | Публікація магазину A не змінює відповідь магазину B; відкат повертає попередню версію |
 | P5. Оркестратор (H7) | задачі, шаблони, збій і повтор | Новий магазин зʼявляється на новому хості без білда; збій кроку дає статус `failed`, повтор доводить до `done` |
 | P6. Агент (H6) | tools, валідація, чернетка, чат | Мок-агент створює валідну сторінку; навмисно невалідна відповідь відхиляється й виправляється; чернетка відкривається в редакторі |
@@ -154,7 +166,7 @@ React-компоненти без `next/*` імпортів (приймають 
 
 1. Код у `poc/` цього репозиторію, не в `msf_pv` і не в Meta4: PoC не повинен залежати від чужих репозиторіїв чи їх версій.
 2. Next 16 / React 19 (а не 14 / 18 як у `msf_pv`): обидва мають бути сумісні з Puck і Base UI; міграцію `msf_pv` оцінює окремо.
-3. Mock-оболонка на Vite замість справжнього remote Meta4: перевіряємо потік автентифікації, а не Module Federation.
+3. Справжній remote у гілці `feat/storefront-poc` від `origin/develop` Meta4 (worktree), на мок-хості Meta4: перевіряємо потік автентифікації, iframe та відповідність правилам Meta4. Зміни в Meta4 мінімальні й лише для dev; нічого не пушиться без вашої команди.
 4. Агент у PoC на моку з опційним Claude API; без Figma й зображень.
 5. Мок-дані зберігаються у файлі, не в SQLite/Postgres: достатньо для PoC, і шар даних ізольований інтерфейсом.
 6. HS256-секрет у env для токенів; у справжній системі це JWT Meta4 з перевіркою ключа.
@@ -162,6 +174,8 @@ React-компоненти без `next/*` імпортів (приймають 
 ## 8. Ризики PoC
 
 - **Puck + серверний рендер:** `rsc`-рендер вимагає, щоб блоки не мали клієнтських залежностей у серверній частині; блоки з `use client` потрібно відокремлювати. Якщо не вийде, H2 спростовано, і ADR 0001 повертається до варіанту B.
+- **Meta4 у гілці:** `develop` Meta4 рухається щодня (вже новіший коміт, ніж у моїй довідці), тож гілку треба періодично оновлювати від `origin/develop`; віддалена гілка `origin/feat/cms-editor` не стосується нас (Select в UI, iframe-блок lowcode).
+- **Монорепозиторій Meta4 важкий:** окремий worktree потребує власного `npm install` (великий `node_modules`) і сертифікатів та локального домену з `docs/LOCAL_SETUP.md` (я його не читав).
 - **iframe і cookies:** сторонні cookies у iframe блокуються браузерами; тому токен передається через `postMessage`, не cookie.
 - **Вимір H4 нечесний, якщо версії блоків різні за функціями:** обидві версії мають реалізовувати ту саму поведінку й дизайн.
 - **Мок не доводить Hasura:** твердження про ізоляцію тенантів у PoC слабші, ніж у реальній системі.
