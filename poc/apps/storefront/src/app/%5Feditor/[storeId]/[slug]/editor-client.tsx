@@ -66,6 +66,7 @@ export function EditorClient({ storeId, slug, origins }: Props) {
   const [draft, setDraft] = useState<Data | null>(null);
   const [products, setProducts] = useState<Record<string, Product[]>>({});
   const [status, setStatus] = useState<Status>(IDLE);
+  const [listening, setListening] = useState(false);
   const parentOrigin = useRef<string | null>(null);
   const requested = useRef(new Set<string>());
 
@@ -95,8 +96,12 @@ export function EditorClient({ storeId, slug, origins }: Props) {
       setToken(msg.token);
     };
     window.addEventListener('message', onMessage);
+    setListening(true);
     postToParent({ type: 'storefront:ready' });
-    return () => window.removeEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('message', onMessage);
+      setListening(false);
+    };
   }, [origins, postToParent]);
 
   useEffect(() => {
@@ -199,7 +204,12 @@ export function EditorClient({ storeId, slug, origins }: Props) {
     return <p className={styles.notice}>Відкрийте редактор з Meta4: ця сторінка працює лише вбудованою в Meta4.</p>;
   }
   if (phase === 'waiting' || phase === 'loading') {
-    return <p className={styles.notice}>{phase === 'waiting' ? 'Очікуємо авторизацію від Meta4…' : 'Завантажуємо чернетку…'}</p>;
+    return (
+      // The waiting text is also in the server HTML; this marker only appears once the message listener is attached.
+      <p className={styles.notice} data-bridge={listening ? 'listening' : undefined}>
+        {phase === 'waiting' ? 'Очікуємо авторизацію від Meta4…' : 'Завантажуємо чернетку…'}
+      </p>
+    );
   }
   if (phase === 'failed' || !draft) {
     return (

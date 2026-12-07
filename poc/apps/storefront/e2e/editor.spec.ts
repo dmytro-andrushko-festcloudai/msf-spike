@@ -66,29 +66,42 @@ test('changing the Banner title, saving and publishing shows the new title on st
   expect(html).toContain(title);
 });
 
+const WAITING = 'Очікуємо авторизацію від Meta4';
+
+// The waiting text is server-rendered; only the marker proves the message listener is attached.
+const listening = (editor: FrameLocator) => editor.locator('[data-bridge="listening"]', { hasText: WAITING });
+
+async function staysUnauthenticated(editor: FrameLocator) {
+  const deadline = Date.now() + 1_500;
+  while (Date.now() < deadline) {
+    await expect(listening(editor)).toBeVisible({ timeout: 100 });
+    await expect(editor.locator('#preview-frame')).toHaveCount(0, { timeout: 100 });
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
+
 test('a message from an unlisted origin does not authenticate (no draft shown)', async ({ page }) => {
   const token = await devToken();
-  const waiting = 'Очікуємо авторизацію від Meta4';
 
   await page.goto(`${FOREIGN_HARNESS}/?src=${encodeURIComponent(STOREFRONT + EDITOR_PATH)}`);
   const foreign = page.frameLocator('#editor');
-  await expect(foreign.getByText(waiting)).toBeVisible();
+  await expect(listening(foreign)).toBeVisible();
   await page.evaluate((t) => (window as unknown as { sendAuthNow(t: string): void }).sendAuthNow(t), token);
-  await page.waitForTimeout(1_500);
-  await expect(foreign.getByText(waiting)).toBeVisible();
-  await expect(foreign.locator('#preview-frame')).toHaveCount(0);
+  await staysUnauthenticated(foreign);
 
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + EDITOR_PATH)}`);
   const editor = page.frameLocator('#editor');
-  await expect(editor.getByText(waiting)).toBeVisible();
+  await expect(listening(editor)).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { received: { type: string }[] }).received.map((m) => m.type)))
+    .toContain('storefront:ready');
   const frame = page.frame({ url: (u) => u.pathname === EDITOR_PATH })!;
   // Allowed origin, wrong sender: a sibling frame of the parent.
   await page.evaluate((t) => (window as unknown as { sendFromSibling(t: string): void }).sendFromSibling(t), token);
+  await staysUnauthenticated(editor);
   // Wrong origin and wrong sender: the editor's own window.
   await frame.evaluate((t) => window.postMessage({ type: 'storefront:auth', token: t }, '*'), token);
-  await page.waitForTimeout(1_500);
-  await expect(editor.getByText(waiting)).toBeVisible();
-  await expect(editor.locator('#preview-frame')).toHaveCount(0);
+  await staysUnauthenticated(editor);
 });
 
 test('a draft the API rejects shows the first validation issue and is not saved', async ({ page }) => {
