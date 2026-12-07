@@ -50,8 +50,17 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   const file = opts.statePath ? `${opts.statePath}.jobs.json` : undefined;
   let records: Records = Object.create(null) as Records;
 
+  // A record being executed is mutated in place, so a reload must not swap it for a stale parsed copy.
+  const inFlight = new Set<string>();
+
   const reload = () => {
-    if (file && existsSync(/*turbopackIgnore: true*/ file)) records = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, 'utf8'));
+    if (!file || !existsSync(/*turbopackIgnore: true*/ file)) return;
+    const fresh: Records = JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, 'utf8'));
+    for (const id of inFlight) {
+      const live = own(records, id);
+      if (live) fresh[id] = live;
+    }
+    records = fresh;
   };
   const save = () => {
     if (!file) return;
@@ -100,6 +109,15 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   };
 
   const execute = async (rec: JobRecord): Promise<Job> => {
+    inFlight.add(rec.job.id);
+    try {
+      return await run(rec);
+    } finally {
+      inFlight.delete(rec.job.id);
+    }
+  };
+
+  const run = async (rec: JobRecord): Promise<Job> => {
     const { job } = rec;
     job.status = 'running';
     save();

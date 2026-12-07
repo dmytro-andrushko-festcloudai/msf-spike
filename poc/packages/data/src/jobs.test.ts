@@ -165,4 +165,63 @@ describe('provisioning jobs', () => {
     expect(done.status).toBe('done');
     expect(await one.get('tenant-a', failed.id)).toEqual(done);
   });
+
+  describe('in-flight jobs survive reloads', () => {
+    const slowSetup = () => {
+      const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+      const data = createMockData({ statePath });
+      let release!: () => void;
+      let reached!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const atStep = new Promise<void>((r) => (reached = r));
+      const clone = data.stores.cloneTemplate;
+      let slow = true;
+      data.stores.cloneTemplate = async (...a) => {
+        if (slow) {
+          reached();
+          await gate;
+        }
+        return clone(...a);
+      };
+      return { statePath, data, jobs: createJobs(data, { statePath }), release, atStep, fast: () => (slow = false) };
+    };
+
+    it('keeps progress of a slow job while get, list and another start reload the file', async () => {
+      const { statePath, data, jobs, release, atStep } = slowSetup();
+      const running = jobs.start('tenant-a', input);
+      await atStep;
+      const id = (await jobs.list('tenant-a'))[0]!.id;
+      await jobs.get('tenant-a', id);
+      await jobs.start('tenant-a', { ...input, subdomain: 'second-shop', failAt: 'create_store' });
+      await jobs.list('tenant-a');
+      release();
+      const job = await running;
+      expect(job.status).toBe('done');
+
+      const fresh = createJobs(data, { statePath });
+      const persisted = await fresh.get('tenant-a', id);
+      expect(persisted).toEqual(job);
+      expect(persisted.storeId).toBeTruthy();
+      expect(persisted.steps.every((s) => s.status === 'done')).toBe(true);
+    });
+
+    it('retry after an interleaved failure does not create a second store', async () => {
+      const { statePath, data, jobs, release, atStep, fast } = slowSetup();
+      const failing = jobs.start('tenant-a', { ...input, failAt: 'publish' });
+      await atStep;
+      const id = (await jobs.list('tenant-a'))[0]!.id;
+      await jobs.get('tenant-a', id);
+      await jobs.start('tenant-a', { ...input, subdomain: 'second-shop', failAt: 'create_store' });
+      release();
+      fast();
+      const failed = await failing;
+      expect(failed.status).toBe('failed');
+      const before = await storeCount(data);
+
+      const fresh = createJobs(data, { statePath });
+      expect(await fresh.get('tenant-a', id)).toEqual(failed);
+      expect((await fresh.retry('tenant-a', id)).status).toBe('done');
+      expect(await storeCount(data)).toBe(before);
+    });
+  });
 });
