@@ -1,6 +1,7 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MAX_PAGE_BYTES } from '@poc/block-schema';
 import { describe, expect, it } from 'vitest';
 import {
   ConflictError,
@@ -10,6 +11,13 @@ import {
   ValidationError,
   createMockData,
 } from './index';
+
+const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-data-')), 'state.json');
+const readState = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
+const revCount = (p: string, storeId: string) =>
+  Object.values<{ storeId: string }[]>(readState(p).pages)
+    .filter((r) => r[0]?.storeId === storeId)
+    .reduce((n, r) => n + r.length, 0);
 
 const valid = (title: string) => ({
   content: [{ type: 'RichText', props: { id: 'x', body: title } }],
@@ -46,13 +54,47 @@ describe('mock data', () => {
     expect(await createMockData().catalog.products('col-demo')).toHaveLength(24);
   });
 
-  it('pages.saveDraft throws ValidationError and leaves the draft unchanged for invalid data', async () => {
-    const d = createMockData();
+  it('pages.saveDraft throws ValidationError and leaves the draft and revision count unchanged for invalid data', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
     const before = await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    const count = revCount(statePath, 'store-a');
     await expect(
       d.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { content: [{ type: 'Nope' }], root: { props: {} } }, 'editor'),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).toEqual(before);
+    expect(revCount(statePath, 'store-a')).toBe(count);
+  });
+
+  it('pages.saveDraft rejects a page over MAX_PAGE_BYTES and changes nothing', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const before = await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    const count = revCount(statePath, 'store-a');
+    const huge = {
+      content: [{ type: 'RichText', props: { id: 'big', body: 'x'.repeat(MAX_PAGE_BYTES) } }],
+      root: { props: {} },
+    };
+    await expect(d.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', huge, 'editor')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect(await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).toEqual(before);
+    expect(revCount(statePath, 'store-a')).toBe(count);
+  });
+
+  it('publish.create fails on an invalid draft and leaves versions and the current version unchanged', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const versionsBefore = await d.publish.list('tenant-a', 'store-a');
+    const published = await d.pages.getPublished('store-a', 'home', 'uk');
+    const raw = readState(statePath);
+    const key = Object.keys(raw.pages).find((k) => k.startsWith('store-a\u0000about'))!;
+    raw.pages[key][raw.pages[key].length - 1].data = { content: [{ type: 'Nope', props: { id: 'z' } }], root: { props: {} } };
+    writeFileSync(statePath, JSON.stringify(raw));
+    await expect(d.publish.create('tenant-a', 'store-a')).rejects.toBeInstanceOf(ValidationError);
+    expect(await d.publish.list('tenant-a', 'store-a')).toEqual(versionsBefore);
+    expect(readState(statePath).versions['store-a'].currentId).toBe(published?.versionId);
+    expect(await d.pages.getPublished('store-a', 'home', 'uk')).toEqual(published);
   });
 
   it('pages.saveDraft on a missing page throws NotFoundError', async () => {
@@ -75,6 +117,31 @@ describe('mock data', () => {
     const pub = await d.pages.getPublished('store-a', 'home', 'uk');
     expect(pub?.versionId).toBe(v.id);
     expect(pub?.data.root.props.title).toBe('one');
+  });
+
+  it('cross-tenant calls on store-a all throw ForbiddenError and change nothing', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const v = (await d.publish.list('tenant-a', 'store-a'))[0]!;
+    const before = readFileSync(statePath, 'utf8');
+    const calls: [string, () => Promise<unknown>][] = [
+      ['saveDraft', () => d.pages.saveDraft('tenant-b', 'store-a', 'home', 'uk', valid('x'), 'editor')],
+      ['pages.list', () => d.pages.list('tenant-b', 'store-a')],
+      ['getDraft', () => d.pages.getDraft('tenant-b', 'store-a', 'home', 'uk')],
+      ['pages.create', () => d.pages.create('tenant-b', 'store-a', { slug: 'x', locale: 'uk', title: 't' })],
+      ['pages.remove', () => d.pages.remove('tenant-b', 'store-a', 'about', 'uk')],
+      ['publish.create', () => d.publish.create('tenant-b', 'store-a')],
+      ['publish.rollback', () => d.publish.rollback('tenant-b', 'store-a', v.id)],
+      ['publish.list', () => d.publish.list('tenant-b', 'store-a')],
+      ['stores.get', () => d.stores.get('tenant-b', 'store-a')],
+      ['stores.remove', () => d.stores.remove('tenant-b', 'store-a')],
+    ];
+    for (const [name, call] of calls) {
+      await expect(call(), name).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    expect(readFileSync(statePath, 'utf8')).toBe(before);
+    expect((await d.stores.get('tenant-a', 'store-a')).id).toBe('store-a');
+    expect(await d.publish.list('tenant-a', 'store-a')).toEqual([v]);
   });
 
   it('publish.create accepts an empty draft page', async () => {
