@@ -30,6 +30,39 @@ const PageSchema = z.strictObject({
   }),
 });
 
+// Puck gives "" for a cleared text field; for optional props that means "absent".
+function dropEmptyOptional(value: unknown, schema: z.ZodType): unknown {
+  let node: z.ZodType = schema;
+  while (node instanceof z.ZodOptional) node = node.unwrap() as z.ZodType;
+  if (node instanceof z.ZodArray && Array.isArray(value)) {
+    return value.map((v) => dropEmptyOptional(v, node.element as z.ZodType));
+  }
+  if (node instanceof z.ZodObject && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const shape = node.shape as Record<string, z.ZodType>;
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      const child = shape[k];
+      if (child && v === '' && child instanceof z.ZodOptional) continue;
+      out[k] = child ? dropEmptyOptional(v, child) : v;
+    }
+    return out;
+  }
+  return value;
+}
+
+function normalizePage(input: object): unknown {
+  const page = input as { content?: unknown };
+  if (!Array.isArray(page.content)) return input;
+  const content = page.content.map((block: unknown) => {
+    const b = block as { type?: unknown; props?: unknown };
+    if (typeof b !== 'object' || b === null || typeof b.type !== 'string') return block;
+    const def = (blockDefinitions as Record<string, { schema: z.ZodType } | undefined>)[b.type];
+    if (!def) return block;
+    return { ...b, props: dropEmptyOptional(b.props, def.schema) };
+  });
+  return { ...page, content };
+}
+
 export function validatePage(input: unknown): ValidationResult {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return { ok: false, issues: [{ path: '', message: 'Сторінка має бути об’єктом' }] };
@@ -45,7 +78,7 @@ export function validatePage(input: unknown): ValidationResult {
     return { ok: false, issues: [{ path: '', message: `Сторінка завелика (понад ${MAX_PAGE_BYTES} байт)` }] };
   }
 
-  const parsed = PageSchema.safeParse(input);
+  const parsed = PageSchema.safeParse(normalizePage(input));
   if (!parsed.success) {
     return {
       ok: false,

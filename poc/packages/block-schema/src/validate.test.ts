@@ -61,4 +61,41 @@ describe('validatePage', () => {
   it('accepts a page with an empty content array', () => {
     expect(validatePage({ content: [], root }).ok).toBe(true);
   });
+
+  describe('cleared optional text fields', () => {
+    const banner = { title: 'T', imageUrl: '', ctaHref: '', subtitle: '', ctaLabel: '' };
+
+    it('drops "" for optional props so the returned data omits the keys', () => {
+      const result = validatePage({ content: [{ type: 'Banner', props: { id: 'a', ...banner } }], root });
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        const props = result.data.content[0]!.props;
+        for (const k of ['imageUrl', 'ctaHref', 'subtitle', 'ctaLabel']) expect(k in props).toBe(false);
+      }
+    });
+
+    it('still rejects "" for a required href inside an array item', () => {
+      const result = validatePage({
+        content: [{ type: 'Header', props: { id: 'a', logoText: 'L', links: [{ label: 'x', href: '' }] } }],
+        root,
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.issues.some((i) => i.path.endsWith('href'))).toBe(true);
+    });
+
+    it('still rejects a javascript: optional href', () => {
+      const result = validatePage({
+        content: [{ type: 'Banner', props: { id: 'a', title: 'T', ctaHref: 'javascript:alert(1)' } }],
+        root,
+      });
+      expect(result.ok).toBe(false);
+    });
+
+    it('does not mutate the input', () => {
+      const input = { content: [{ type: 'Banner', props: { id: 'a', ...banner } }], root };
+      const copy = structuredClone(input);
+      validatePage(input);
+      expect(input).toEqual(copy);
+    });
+  });
 });
