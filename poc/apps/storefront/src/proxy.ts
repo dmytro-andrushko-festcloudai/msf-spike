@@ -8,6 +8,7 @@ const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previe
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
+const API = /^\/api(?:\/|$)/;
 const PREVIEW_PAGE = /^\/_preview\/([^/]+)\/([^/]+)$/;
 
 function decode(segment: string): string | null {
@@ -44,10 +45,36 @@ async function route(req: NextRequest): Promise<NextResponse> {
   return NextResponse.rewrite(url);
 }
 
+// Exact string match against the allow-list: no wildcard, suffix or case folding. Auth is by bearer token, so
+// no credentials header; a disallowed origin is simply not granted, and the browser blocks the read.
+function applyCors(req: NextRequest, res: NextResponse): void {
+  const origin = req.headers.get('origin');
+  res.headers.set('Vary', 'Origin');
+  if (origin !== null && allowedOrigins().includes(origin)) {
+    res.headers.set('Access-Control-Allow-Origin', origin);
+  }
+}
+
+function preflight(req: NextRequest): NextResponse | null {
+  if (req.method !== 'OPTIONS' || !req.headers.has('access-control-request-method')) return null;
+  const origin = req.headers.get('origin');
+  if (origin === null || !allowedOrigins().includes(origin)) return new NextResponse('Forbidden', { status: 403 });
+  const res = new NextResponse(null, { status: 204 });
+  res.headers.set('Access-Control-Allow-Origin', origin);
+  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.headers.set('Access-Control-Max-Age', '600');
+  res.headers.set('Vary', 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers');
+  return res;
+}
+
 // Set here rather than in next.config headers(): that is evaluated at build time and would freeze META4_ORIGIN.
 export async function proxy(req: NextRequest): Promise<NextResponse> {
-  const res = await route(req);
   const path = req.nextUrl.pathname;
+  const isApi = API.test(path);
+  const answered = isApi ? preflight(req) : null;
+  const res = answered ?? (await route(req));
+  if (isApi && !answered) applyCors(req, res);
   const framed = FRAMEABLE.test(path);
   res.headers.set(
     'Content-Security-Policy',

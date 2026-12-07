@@ -145,3 +145,119 @@ describe('/_blocks gate', () => {
     }
   });
 });
+
+describe('CORS on /api', () => {
+  const ORIGIN = 'http://127.0.0.1:3101';
+  const api = (path: string, init: { method?: string; origin?: string | null; headers?: Record<string, string> } = {}) => {
+    const headers: Record<string, string> = { host: 'localhost:3100', ...init.headers };
+    if (init.origin != null) headers.origin = init.origin;
+    return proxy(new NextRequest(`http://localhost:3100${path}`, { method: init.method ?? 'GET', headers }));
+  };
+  const preflight = (origin: string | null, path = '/api/stores') =>
+    api(path, { method: 'OPTIONS', origin, headers: { 'access-control-request-method': 'POST', 'access-control-request-headers': 'x-evil, authorization' } });
+  const corsHeaders = (res: Response) => [...res.headers.keys()].filter((k) => k.startsWith('access-control-'));
+
+  it('echoes an allowed origin with Vary: Origin on /api paths, including the public catalog', async () => {
+    for (const path of ['/api/stores', '/api/blocks', '/api/blocks/products']) {
+      const res = await api(path, { origin: ORIGIN });
+      expect(res.headers.get('access-control-allow-origin'), path).toBe(ORIGIN);
+      expect(res.headers.get('vary'), path).toBe('Origin');
+      expect(res.headers.get('x-middleware-next'), path).toBe('1');
+      expect(res.headers.get('access-control-allow-credentials'), path).toBeNull();
+      expect(res.headers.get('access-control-expose-headers'), path).toBeNull();
+    }
+  });
+
+  it('echoes each of several allowed origins individually', async () => {
+    for (const o of ['http://127.0.0.1:3101', 'https://meta4.example']) {
+      expect((await api('/api/blocks', { origin: o })).headers.get('access-control-allow-origin')).toBe(o);
+    }
+  });
+
+  it('adds no CORS headers, only Vary, for other, null, malformed or missing origins', async () => {
+    const origins = [
+      'https://evil.example',
+      'null',
+      '*',
+      '',
+      `${ORIGIN}/`,
+      'http://127.0.0.1:3102',
+      'http://127.0.0.1',
+      'HTTP://127.0.0.1:3101',
+      'https://META4.example',
+      'https://meta4.example.evil.example',
+      'https://evil.example https://meta4.example',
+      `${ORIGIN},https://meta4.example`,
+      null,
+    ];
+    for (const origin of origins) {
+      const res = await api('/api/blocks', { origin });
+      expect(corsHeaders(res), String(origin)).toEqual([]);
+      expect(res.headers.get('vary'), String(origin)).toBe('Origin');
+      expect(res.headers.get('x-middleware-next'), String(origin)).toBe('1');
+    }
+  });
+
+  it('adds no CORS headers outside /api', async () => {
+    for (const path of ['/', '/catalog', '/_editor/store-a/home', '/_blocks', '/apix', '/_next/static/x.js']) {
+      const res = await api(path, { origin: ORIGIN });
+      expect(corsHeaders(res), path).toEqual([]);
+      expect(res.headers.get('vary'), path).toBeNull();
+    }
+  });
+
+  it('answers an allowed preflight with 204 and the fixed headers, without reaching a handler', async () => {
+    for (const path of ['/api/stores', '/api/blocks', '/api/blocks/products', '/api/does-not-exist']) {
+      const res = await preflight(ORIGIN, path);
+      expect(res.status, path).toBe(204);
+      expect(res.headers.get('x-middleware-next'), path).toBeNull();
+      expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+      expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, DELETE, OPTIONS');
+      expect(res.headers.get('access-control-allow-headers')).toBe('Authorization, Content-Type');
+      expect(res.headers.get('access-control-max-age')).toBe('600');
+      expect(res.headers.get('vary')).toBe('Origin, Access-Control-Request-Method, Access-Control-Request-Headers');
+      expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+      expect(res.headers.get('content-security-policy')).toBe(NONE);
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(await res.text()).toBe('');
+    }
+  });
+
+  it('rejects a preflight from another origin with a bare 403 and no CORS headers', async () => {
+    for (const origin of ['https://evil.example', 'null', `${ORIGIN}/`, 'http://127.0.0.1:3102', '*']) {
+      const res = await preflight(origin);
+      expect(res.status, origin).toBe(403);
+      expect(corsHeaders(res), origin).toEqual([]);
+      expect(res.headers.get('x-middleware-next'), origin).toBeNull();
+      expect(res.headers.get('content-security-policy'), origin).toBe(NONE);
+    }
+  });
+
+  it('does not treat an OPTIONS without Access-Control-Request-Method as a preflight', async () => {
+    const res = await api('/api/stores', { method: 'OPTIONS', origin: ORIGIN });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+    expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    expect(res.headers.get('access-control-allow-methods')).toBeNull();
+  });
+
+  it('never answers a preflight outside /api', async () => {
+    const res = await preflight(ORIGIN, '/catalog');
+    expect(corsHeaders(res)).toEqual([]);
+    expect(res.status).not.toBe(204);
+  });
+
+  it('never emits * or credentials', async () => {
+    const all = [
+      await api('/api/blocks', { origin: ORIGIN }),
+      await api('/api/blocks'),
+      await preflight(ORIGIN),
+      await preflight('https://evil.example'),
+    ];
+    for (const res of all) {
+      expect(res.headers.get('access-control-allow-origin')).not.toBe('*');
+      expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+    }
+  });
+});
