@@ -24,9 +24,8 @@ export interface BlockDefinition<P = unknown> {
 
 const Href = z
   .string()
-  .refine((v) => v.startsWith('/') || v.startsWith('https://'), {
-    message: 'Посилання має починатися з "/" або "https://"',
-  });
+  .regex(/^(\/|https:\/\/)/, { message: 'Посилання має починатися з "/" або "https://"' })
+  .describe('Посилання: лише відносне, що починається з "/", або абсолютне з "https://"');
 
 const Link = z.strictObject({ label: z.string(), href: Href });
 
