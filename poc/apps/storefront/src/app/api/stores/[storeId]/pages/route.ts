@@ -1,0 +1,25 @@
+import { requireClaims } from '../../../../../lib/auth';
+import { getData } from '../../../../../lib/data';
+import { DEFAULT_LOCALE, handle, json, readJsonObject, str } from '../../../../../lib/http';
+
+type Ctx = { params: Promise<{ storeId: string }> };
+
+export function GET(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId } = await ctx.params;
+    return json({ pages: await getData().pages.list(claims.tenantId, storeId) });
+  });
+}
+
+export function POST(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId } = await ctx.params;
+    const body = await readJsonObject(req);
+    const slug = str(body.slug, 'slug', 100);
+    const title = str(body.title, 'title');
+    const locale = body.locale === undefined ? DEFAULT_LOCALE : str(body.locale, 'locale', 10);
+    return json(await getData().pages.create(claims.tenantId, storeId, { slug, locale, title }), 201);
+  });
+}

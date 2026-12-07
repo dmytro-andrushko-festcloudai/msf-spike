@@ -1,0 +1,28 @@
+import { ForbiddenError } from '@poc/data';
+import { requireClaims } from '../../../lib/auth';
+import { getData } from '../../../lib/data';
+import { BadRequest, handle, json, readJsonObject, str } from '../../../lib/http';
+
+export function GET(req: Request): Promise<Response> {
+  return handle(async () => {
+    await requireClaims(req);
+    const templates = await getData().stores.listTemplates();
+    return json(templates.map((t) => ({ id: t.id, name: t.name, previewUrl: `/_preview/${t.id}/home` })));
+  });
+}
+
+export function POST(req: Request): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    if (claims.role !== 'platform') throw new ForbiddenError('Platform role required');
+    const body = await readJsonObject(req);
+    const name = str(body.name, 'name');
+    if (body.fromStoreId !== undefined && typeof body.fromStoreId !== 'string') throw new BadRequest('Invalid fromStoreId');
+    const data = getData();
+    const template =
+      typeof body.fromStoreId === 'string'
+        ? await data.stores.saveAsTemplate(claims.tenantId, body.fromStoreId, { name })
+        : await data.stores.createTemplate(claims.tenantId, { name });
+    return json(template, 201);
+  });
+}
