@@ -1,14 +1,15 @@
 # Multi-storefront
 
-Платформа, де кожен тенант Meta4 (та його члени) створює вебсайт-магазин і керує ним через CMS та OMS.
+Платформа, де кожен тенант Meta4 (та його члени) отримує вебсайт-магазин автоматично: реєстрація, CMS/OMS/CRM, колекція товарів, домен, шаблон, редактор і генерація сторінок агентом.
 
 | Документ | Що всередині |
 | --- | --- |
-| [docs/architecture.md](docs/architecture.md) | Контекст, архітектура, відповідальності, фази, відкриті питання |
+| [docs/architecture.md](docs/architecture.md) | Архітектура, розгортання магазину, фази, відкриті питання |
+| [docs/decisions/0001-site-editor.md](docs/decisions/0001-site-editor.md) | ADR: редактор сторінок (Puck у `msf_pv` + iframe в Meta4) |
+| [docs/decisions/0002-content-store.md](docs/decisions/0002-content-store.md) | ADR: власна база Hasura замість Strapi |
+| [docs/decisions/0003-agent-page-generation.md](docs/decisions/0003-agent-page-generation.md) | ADR: агент генерує сторінки з наявних блоків |
+| [docs/meta4-reference.md](docs/meta4-reference.md) | Довідка про Meta4 |
+| [docs/strapi-reference.md](docs/strapi-reference.md) | Довідка про Strapi |
+| [docs/storefront-frontend-reference.md](docs/storefront-frontend-reference.md) | Довідка про Next.js-фронт `msf_pv` |
 
 Статус: **чернетка, spike**. Документи описують запропонований напрямок, а не реалізоване.
-| [docs/decisions/0001-site-editor.md](docs/decisions/0001-site-editor.md) | ADR: lowcode чи окремий редактор на Puck |
-| [docs/decisions/0002-content-store.md](docs/decisions/0002-content-store.md) | ADR: Strapi 5 чи Hasura для контенту |
-| [docs/meta4-reference.md](docs/meta4-reference.md) | Довідка про Meta4: архітектура, контракти, правила, додавання remote |
-| [docs/strapi-reference.md](docs/strapi-reference.md) | Довідка про Strapi: модель даних, ізоляція Space, інтеграції, ризики |
-| [docs/storefront-frontend-reference.md](docs/storefront-frontend-reference.md) | Довідка про Next.js-фронт `msf_pv`: маршрути, дані, OMS, розбіжності з ціллю |
