@@ -43,7 +43,7 @@ async function verify(token: string | null, aud: Audience): Promise<Record<strin
   if (!token) throw new AuthError('Missing token');
   const key = secret();
   try {
-    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'], audience: aud });
+    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'], audience: aud, requiredClaims: ['exp'] });
     return payload;
   } catch {
     throw new AuthError('Invalid token');

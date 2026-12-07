@@ -88,6 +88,20 @@ describe('preview and blocks tokens', () => {
   });
 });
 
+describe('tokens without exp', () => {
+  const noExp = (payload: Record<string, unknown>, aud: string) =>
+    new SignJWT(payload).setProtectedHeader({ alg: 'HS256' }).setAudience(aud).sign(secretBytes());
+  it('verifyToken rejects a session token without exp', async () => {
+    await expect(verifyToken(await noExp(claims, 'session'))).rejects.toBeInstanceOf(AuthError);
+  });
+  it('verifyPreviewToken rejects preview and blocks tokens without exp', async () => {
+    const preview = await noExp({ storeId: 'store-a', slug: 'home' }, 'preview');
+    const blocks = await noExp({ storeId: '*', slug: '*' }, 'blocks');
+    await expect(verifyPreviewToken(preview, 'preview')).rejects.toBeInstanceOf(AuthError);
+    await expect(verifyPreviewToken(blocks, 'blocks')).rejects.toBeInstanceOf(AuthError);
+  });
+});
+
 describe('requireClaims', () => {
   it('throws AuthError without a Bearer header', async () => {
     await expect(requireClaims(new Request('http://x/api'))).rejects.toBeInstanceOf(AuthError);
