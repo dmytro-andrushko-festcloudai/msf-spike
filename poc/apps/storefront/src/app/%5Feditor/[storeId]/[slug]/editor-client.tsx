@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
 import { buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
+import type { DevUserId } from '../../../../lib/dev-auth';
 import { isAllowedParent } from '../../../../lib/frame';
 import styles from './editor.module.css';
 
@@ -15,6 +16,7 @@ interface Props {
   storeId: string;
   slug: string;
   origins: string[];
+  devUserId: DevUserId | null;
 }
 
 const IDLE: Status = { kind: 'idle', text: '' };
@@ -69,7 +71,7 @@ function DrawerCard({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-export function EditorClient({ storeId, slug, origins }: Props) {
+export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   const [phase, setPhase] = useState<Phase>('waiting');
   const [token, setToken] = useState<string | null>(null);
   const [draft, setDraft] = useState<Data | null>(null);
@@ -94,7 +96,7 @@ export function EditorClient({ storeId, slug, origins }: Props) {
 
   useEffect(() => {
     if (window.parent === window) {
-      setPhase('no-parent');
+      if (!devUserId) setPhase('no-parent');
       return;
     }
     const onMessage = (e: MessageEvent) => {
@@ -111,10 +113,33 @@ export function EditorClient({ storeId, slug, origins }: Props) {
       window.removeEventListener('message', onMessage);
       setListening(false);
     };
-  }, [origins, postToParent]);
+  }, [origins, postToParent, devUserId]);
 
   useEffect(() => {
-    if (phase === 'no-parent') return;
+    if (!devUserId) return;
+    let cancelled = false;
+    (async () => {
+      const res = await fetch('/api/dev-token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ userId: devUserId }),
+      });
+      const body = res.ok ? ((await res.json()) as { token?: unknown }) : null;
+      if (cancelled) return;
+      if (typeof body?.token !== 'string' || !body.token) throw new Error(`dev-token ${res.status}`);
+      setToken(body.token);
+    })().catch(() => {
+      if (cancelled) return;
+      setStatus({ kind: 'error', text: 'Не вдалося отримати dev-токен.' });
+      setPhase('failed');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [devUserId]);
+
+  useEffect(() => {
+    if (phase === 'no-parent' || window.parent === window) return;
     const root = document.documentElement;
     let last = -1;
     const observer = new ResizeObserver(() => {

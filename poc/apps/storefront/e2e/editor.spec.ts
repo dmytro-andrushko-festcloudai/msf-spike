@@ -111,6 +111,22 @@ test('a message from an unlisted origin does not authenticate (no draft shown)',
   await staysUnauthenticated(editor);
 });
 
+test('under next start ?user= does not self-authenticate: the editor waits for the parent token', async ({ page }) => {
+  const devTokenCalls: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname === '/api/dev-token') devTokenCalls.push(r.url());
+  });
+  await page.goto(`${HARNESS}/?src=${encodeURIComponent(`${STOREFRONT}${EDITOR_PATH}?user=user-a`)}`);
+  const editor = page.frameLocator('#editor');
+  await expect(listening(editor)).toBeVisible();
+  await staysUnauthenticated(editor);
+  expect(devTokenCalls).toEqual([]);
+
+  await page.evaluate(async (t) => (window as unknown as { setToken(t: string): void }).setToken(t), await devToken());
+  await expect(banner(editor.frameLocator('#preview-frame')).locator('h1')).toHaveText(await draftBannerTitle());
+  expect(devTokenCalls).toEqual([]);
+});
+
 test('a draft the API rejects shows the first validation issue and is not saved', async ({ page }) => {
   const before = await draftBannerTitle();
   const { editor, canvas } = await openEditor(page);
