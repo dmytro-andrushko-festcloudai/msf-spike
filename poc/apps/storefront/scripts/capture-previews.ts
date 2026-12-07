@@ -1,0 +1,44 @@
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+import { BLOCK_TYPES } from '@poc/block-schema';
+import { signToken } from '../src/lib/auth';
+
+const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';
+const OUT = fileURLToPath(new URL('../public/block-previews/', import.meta.url));
+const WIDTH = 960;
+const MAX_HEIGHT = 600;
+
+async function blocksToken(): Promise<string> {
+  const session = await signToken({ sub: 'capture', tenantId: 'platform', role: 'platform' });
+  const res = await fetch(`${BASE}/api/preview-links`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${session}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ scope: 'blocks' }),
+  });
+  if (!res.ok) throw new Error(`preview-links answered ${res.status}`);
+  const { url } = (await res.json()) as { url: string };
+  const pt = new URL(url, BASE).searchParams.get('pt');
+  if (!pt) throw new Error('No pt in preview link');
+  return pt;
+}
+
+const pt = await blocksToken();
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: MAX_HEIGHT }, deviceScaleFactor: 1 });
+  for (const type of BLOCK_TYPES) {
+    await page.goto(`${BASE}/_blocks/${type}?variant=0&pt=${encodeURIComponent(pt)}`, { waitUntil: 'load' });
+    const main = page.locator('main');
+    const box = await main.boundingBox();
+    if (!box) throw new Error(`${type}: nothing rendered`);
+    await page.screenshot({
+      path: `${OUT}${type}.png`,
+      clip: { x: 0, y: 0, width: WIDTH, height: Math.min(Math.ceil(box.y + box.height), MAX_HEIGHT) },
+    });
+    console.log(`captured ${type}`);
+  }
+} finally {
+  await browser.close();
+}

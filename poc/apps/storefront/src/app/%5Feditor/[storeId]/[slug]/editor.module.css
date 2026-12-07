@@ -45,3 +45,19 @@
   background: #2563eb;
   color: #fff;
 }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cardImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  pointer-events: none;
+}

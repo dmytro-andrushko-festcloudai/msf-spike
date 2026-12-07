@@ -1,0 +1,33 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { blockDefinitions } from '@poc/block-schema';
+import { DEMO_COLLECTION, asBlockType, parseVariant, themeOfStore } from '../../../lib/blocks';
+import { blocksTokenValid } from '../../../lib/preview';
+import { getData } from '../../../lib/data';
+import { renderPage } from '../../../lib/render-page';
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
+
+type Params = Promise<{ type: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+
+export default async function BlockPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  await connection();
+  const { type: rawType } = await params;
+  const q = await searchParams;
+  // The proxy already answered 403 for a bad token; this guards against the page being reached any other way.
+  if (!(await blocksTokenValid(one(q.pt) ?? null))) notFound();
+
+  const type = asBlockType(rawType);
+  const variant = type && parseVariant(one(q.variant), type);
+  if (!type || variant === null) notFound();
+
+  const example = blockDefinitions[type].examples[variant] as Record<string, unknown>;
+  const products = type === 'ProductGrid' ? await getData().catalog.products(DEMO_COLLECTION) : [];
+  const theme = await themeOfStore(one(q.theme));
+  const data = { content: [{ type, props: { id: `${type}-${variant}`, ...example } }], root: { props: {} } };
+  return renderPage(data, theme, () => products);
+}

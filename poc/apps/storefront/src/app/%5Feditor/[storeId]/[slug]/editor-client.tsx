@@ -1,7 +1,7 @@
 'use client';
 
 import '@puckeditor/core/puck.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
 import { buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
@@ -57,6 +57,15 @@ function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onP
         Опублікувати
       </button>
     </>
+  );
+}
+
+function DrawerCard({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className={styles.card}>
+      <img className={styles.cardImage} src={`/block-previews/${name}.png`} alt="" loading="lazy" />
+      {children}
+    </div>
   );
 }
 
@@ -196,7 +205,10 @@ export function EditorClient({ storeId, slug, origins }: Props) {
 
   const busy = status.kind === 'busy';
   const overrides = useMemo<Partial<Overrides>>(
-    () => ({ headerActions: () => <HeaderActions onSave={save} onPublish={publish} busy={busy} /> }),
+    () => ({
+      headerActions: () => <HeaderActions onSave={save} onPublish={publish} busy={busy} />,
+      drawerItem: DrawerCard,
+    }),
     [save, publish, busy],
   );
 

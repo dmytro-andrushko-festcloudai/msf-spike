@@ -8,3 +8,12 @@ export async function previewTokenMatches(storeId: string, slug: string, pt: str
     return false;
   }
 }
+
+export async function blocksTokenValid(pt: string | null): Promise<boolean> {
+  try {
+    await verifyPreviewToken(pt, 'blocks');
+    return true;
+  } catch {
+    return false;
+  }
+}

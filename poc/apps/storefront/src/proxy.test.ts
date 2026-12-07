@@ -49,7 +49,16 @@ describe('host rewrite is unchanged', () => {
     expect((await run('/catalog')).headers.get('x-middleware-rewrite')).toBe(
       'http://localhost:3100/sites/store-a.localhost/catalog',
     );
-    for (const path of ['/api/stores', '/_next/static/x.js', '/_editor/store-a/home', '/_blocks/Banner', '/favicon.ico']) {
+    const blocks = await signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' });
+    for (const path of [
+      '/api/stores',
+      '/_next/static/x.js',
+      '/_editor/store-a/home',
+      '/_editor',
+      `/_blocks/Banner?pt=${blocks}`,
+      '/block-previews/Banner.png',
+      '/favicon.ico',
+    ]) {
       const res = await run(path);
       expect(res.headers.get('x-middleware-rewrite'), path).toBeNull();
       expect(res.headers.get('x-middleware-next'), path).toBe('1');
@@ -89,6 +98,44 @@ describe('/_preview gate', () => {
       `/_preview/store-a?pt=${await preview('store-a', 'home')}`,
       `/_preview/store-a/%E0%A4%A?pt=${await preview('store-a', 'home')}`,
       '/_preview',
+    ];
+    for (const path of cases) {
+      const res = await run(path);
+      expect(res.status, path).toBe(403);
+      expect(await res.text(), path).toBe('Forbidden');
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+    }
+  });
+});
+
+describe('/_blocks gate', () => {
+  const blocks = (ttl?: number) => signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' }, ttl);
+
+  it('passes bare /_blocks and /_blocks/<type> with a blocks token, with no-store and noindex', async () => {
+    const pt = await blocks();
+    for (const path of [`/_blocks?pt=${pt}`, `/_blocks/Banner?pt=${pt}&variant=1`]) {
+      const res = await run(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('x-middleware-rewrite'), path).toBeNull();
+      expect(res.headers.get('x-middleware-next'), path).toBe('1');
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('x-robots-tag'), path).toBe('noindex');
+    }
+  });
+
+  it('does not host-rewrite bare /_editor and /_preview', async () => {
+    expect((await run('/_editor')).headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('returns a bare 403 for missing, invalid, expired or wrong-scope tokens', async () => {
+    const preview = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
+    const cases = [
+      '/_blocks',
+      '/_blocks/Banner',
+      '/_blocks/Banner?pt=garbage',
+      `/_blocks/Banner?pt=${await blocks(-10)}`,
+      `/_blocks/Banner?pt=${preview}`,
+      `/_blocks?pt=${preview}`,
     ];
     for (const path of cases) {
       const res = await run(path);

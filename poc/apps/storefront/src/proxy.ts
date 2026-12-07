@@ -1,11 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
-import { previewTokenMatches } from './lib/preview';
+import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
-const PASS_THROUGH = /^\/(?:_next\/|api\/|_editor\/|_blocks\/|_preview\/|block-previews\/|favicon\.ico$)/;
-const FRAMEABLE = /^\/(?:_editor|_preview|_blocks)(?:\/|$)/;
+const RESERVED = '_(?:editor|blocks|preview)(?:\\/|$)';
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|favicon\\.ico$)`);
+const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
+const BLOCKS = /^\/_blocks(?:\/|$)/;
 const PREVIEW_PAGE = /^\/_preview\/([^/]+)\/([^/]+)$/;
 
 function decode(segment: string): string | null {
@@ -29,6 +31,11 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (PREVIEW.test(path)) {
     return (await previewAllowed(req)) ? NextResponse.next() : new NextResponse('Forbidden', { status: 403 });
   }
+  if (BLOCKS.test(path)) {
+    return (await blocksTokenValid(req.nextUrl.searchParams.get('pt')))
+      ? NextResponse.next()
+      : new NextResponse('Forbidden', { status: 403 });
+  }
   if (PASS_THROUGH.test(path)) return NextResponse.next();
   const host = normalizeHost(req.headers.get('host'));
   if (!host) return new NextResponse('Not found', { status: 404 });
@@ -50,7 +57,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   // Preview tokens travel in the query string.
   res.headers.set('Referrer-Policy', 'no-referrer');
   if (framed) res.headers.set('X-Robots-Tag', 'noindex');
-  if (PREVIEW.test(path)) res.headers.set('Cache-Control', 'no-store');
+  if (PREVIEW.test(path) || BLOCKS.test(path)) res.headers.set('Cache-Control', 'no-store');
   return res;
 }
 
