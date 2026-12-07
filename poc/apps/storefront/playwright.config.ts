@@ -21,7 +21,7 @@ export default defineConfig({
       port: 3100,
       reuseExistingServer: false,
       timeout: 240_000,
-      env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1' },
+      env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
     },
     {
       command: 'node e2e/harness/server.mjs 3101 3102',
