@@ -1,0 +1,5 @@
+{
+  "name": "@poc/storefront",
+  "private": true,
+  "type": "module"
+}
