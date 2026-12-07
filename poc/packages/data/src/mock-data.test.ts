@@ -50,6 +50,14 @@ describe('mock data', () => {
     await expect(createMockData().stores.get('tenant-a', 'zzz')).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it('stores.ownerOf returns the owning tenant and throws NotFoundError for a missing store', async () => {
+    const d = createMockData();
+    expect(await d.stores.ownerOf('store-a')).toBe('tenant-a');
+    expect(await d.stores.ownerOf('store-b1')).toBe('tenant-b');
+    expect(await d.stores.ownerOf('tpl-fashion')).toBe(PLATFORM_TENANT);
+    await expect(d.stores.ownerOf('zzz')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('seeds 24 products in col-demo', async () => {
     expect(await createMockData().catalog.products('col-demo')).toHaveLength(24);
   });

@@ -1,13 +1,9 @@
-import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Render } from '@puckeditor/core/rsc';
-import { buildPuckConfig } from '@poc/blocks';
-import type { Product } from '@poc/data';
 import { cachedPublished } from '../../../../lib/cache';
 import { getData } from '../../../../lib/data';
+import { renderPage } from '../../../../lib/render-page';
 import { DEFAULT_LOCALE, resolveSite } from '../../../../lib/site';
-import { themeStyle } from '../../../../lib/theme';
 
 type Params = Promise<{ host: string; slug?: string[] }>;
 
@@ -34,15 +30,6 @@ export default async function Page({ params }: { params: Params }) {
   const { site, published } = loaded;
 
   const store = await getData().stores.get(site.tenantId, site.storeId);
-  const byCollection = new Map<string, Product[]>();
-  byCollection.set(store.collectionId, await getData().catalog.products(store.collectionId));
-  const config = buildPuckConfig({ products: (id) => byCollection.get(id) ?? [] });
-
-  const style = themeStyle(published.theme) as CSSProperties;
-
-  return (
-    <div style={style}>
-      <Render config={config} data={published.data} />
-    </div>
-  );
+  const products = await getData().catalog.products(store.collectionId);
+  return renderPage(published.data, published.theme, (id) => (id === store.collectionId ? products : []));
 }

@@ -111,6 +111,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     stores: {
       list: (tenantId) => read(() => Object.values(state.stores).filter((s) => s.tenantId === tenantId)),
       get: (tenantId, storeId) => read(() => assertOwner(tenantId, storeId)),
+      ownerOf: (storeId) => read(() => getStore(storeId).tenantId),
       listTemplates: () => read(() => Object.values(state.stores).filter((s) => s.isTemplate)),
 
       create: (tenantId, i) =>

@@ -52,6 +52,8 @@ export interface DataStore {
   stores: {
     list(tenantId: string): Promise<Store[]>;
     get(tenantId: string, storeId: string): Promise<Store>;
+    /** Owner lookup for callers already authorized for this exact store (a verified preview token). */
+    ownerOf(storeId: string): Promise<string>;
     create(tenantId: string, i: { name: string; subdomain: string; templateId: string }): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;
     listTemplates(): Promise<Store[]>;

@@ -83,11 +83,18 @@ async function staysUnauthenticated(editor: FrameLocator) {
 test('a message from an unlisted origin does not authenticate (no draft shown)', async ({ page }) => {
   const token = await devToken();
 
+  // frame-ancestors makes the browser refuse to render the editor under an unlisted origin at all.
+  const served = page.waitForResponse((r) => new URL(r.url()).pathname === EDITOR_PATH);
   await page.goto(`${FOREIGN_HARNESS}/?src=${encodeURIComponent(STOREFRONT + EDITOR_PATH)}`);
+  expect((await served).status()).toBe(200);
   const foreign = page.frameLocator('#editor');
-  await expect(listening(foreign)).toBeVisible();
   await page.evaluate((t) => (window as unknown as { sendAuthNow(t: string): void }).sendAuthNow(t), token);
-  await staysUnauthenticated(foreign);
+  const deadline = Date.now() + 1_500;
+  while (Date.now() < deadline) {
+    await expect(foreign.getByText(WAITING)).toHaveCount(0, { timeout: 100 });
+    await expect(foreign.locator('#preview-frame')).toHaveCount(0, { timeout: 100 });
+    await new Promise((r) => setTimeout(r, 150));
+  }
 
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + EDITOR_PATH)}`);
   const editor = page.frameLocator('#editor');

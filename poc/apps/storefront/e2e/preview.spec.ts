@@ -1,0 +1,97 @@
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import { createMockData } from '@poc/data';
+import { signPreviewToken, signToken } from '../src/lib/auth';
+
+const STOREFRONT = 'http://localhost:3100';
+const HARNESS = 'http://127.0.0.1:3101';
+
+const session = () => signToken({ sub: 'user-a', tenantId: 'tenant-a', role: 'tenant' });
+
+async function previewUrl(request: APIRequestContext, storeId = 'store-a', slug = 'home'): Promise<string> {
+  const res = await request.post(`${STOREFRONT}/api/preview-links`, {
+    headers: { authorization: `Bearer ${await session()}` },
+    data: { storeId, slug, scope: 'preview' },
+  });
+  expect(res.status()).toBe(200);
+  const { url } = (await res.json()) as { url: string };
+  expect(url.startsWith('/_preview/')).toBe(true);
+  return url;
+}
+
+const main = (html: string) => /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1];
+
+async function bannerTitle(storeId: string, tenantId: string): Promise<string> {
+  const data = createMockData({ statePath: process.env.DATA_STATE_PATH });
+  const draft = await data.pages.getDraft(tenantId, storeId, 'home', 'uk');
+  return String(draft.data.content.find((c) => c.type === 'Banner')!.props.title);
+}
+
+test('/_preview without pt returns 403', async ({ request }) => {
+  const res = await request.get(`${STOREFRONT}/_preview/store-a/home`);
+  expect(res.status()).toBe(403);
+  expect(await res.text()).toBe('Forbidden');
+});
+
+test('/_preview with a token of another store returns 403 and none of its content', async ({ request }) => {
+  const url = await previewUrl(request, 'store-a', 'home');
+  const res = await request.get(`${STOREFRONT}${url.replace('/_preview/store-a/', '/_preview/store-b1/')}`);
+  expect(res.status()).toBe(403);
+  expect(await res.text()).not.toContain(await bannerTitle('store-b1', 'tenant-b'));
+});
+
+test('/_preview with an expired token returns 403', async ({ request }) => {
+  const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' }, -10);
+  expect((await request.get(`${STOREFRONT}/_preview/store-a/home?pt=${pt}`)).status()).toBe(403);
+});
+
+test('/_preview renders the draft, not the published page', async ({ request }) => {
+  const res = await request.get(`${STOREFRONT}${await previewUrl(request)}`);
+  expect(res.status()).toBe(200);
+  expect(await res.text()).toContain(await bannerTitle('store-a', 'tenant-a'));
+});
+
+test('after publish, preview HTML of the page equals the public page HTML', async ({ request }) => {
+  const published = await request.post(`${STOREFRONT}/api/stores/store-a/publish`, {
+    headers: { authorization: `Bearer ${await session()}` },
+  });
+  expect(published.ok()).toBe(true);
+
+  const preview = await (await request.get(`${STOREFRONT}${await previewUrl(request)}`)).text();
+  const pub = await (await request.get(`${STOREFRONT}/`, { headers: { host: 'store-a.localhost:3100' } })).text();
+  expect(main(preview)).toContain(await bannerTitle('store-a', 'tenant-a'));
+  expect(main(preview)).toBe(main(pub));
+});
+
+test("response of /_preview has frame-ancestors with the Meta4 origin, response of the public page has 'none'", async ({
+  request,
+}) => {
+  const preview = await request.get(`${STOREFRONT}${await previewUrl(request)}`);
+  expect(preview.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}`);
+  expect(preview.headers()['referrer-policy']).toBe('no-referrer');
+  expect(preview.headers()['x-content-type-options']).toBe('nosniff');
+  expect(preview.headers()['x-robots-tag']).toBe('noindex');
+  expect(preview.headers()['cache-control']).toContain('no-store');
+  expect(await preview.text()).toMatch(/<meta name="robots" content="noindex, nofollow"/);
+
+  const editor = await request.get(`${STOREFRONT}/_editor/store-a/home`);
+  expect(editor.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}`);
+
+  const others = [
+    request.get(`${STOREFRONT}/`, { headers: { host: 'store-a.localhost:3100' } }),
+    request.get(`${STOREFRONT}/sitemap.xml`, { headers: { host: 'store-a.localhost:3100' } }),
+    request.get(`${STOREFRONT}/nope`, { headers: { host: 'store-a.localhost:3100' } }),
+    request.get(`${STOREFRONT}/`, { headers: { host: 'nope.localhost:3100' } }),
+    request.get(`${STOREFRONT}/api/stores`),
+  ];
+  for (const res of await Promise.all(others)) {
+    expect(res.headers()['content-security-policy'], res.url()).toBe("frame-ancestors 'none'");
+    expect(res.headers()['referrer-policy'], res.url()).toBe('no-referrer');
+  }
+});
+
+test('Meta4 can embed the preview in an iframe', async ({ page, request }) => {
+  await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + (await previewUrl(request)))}`);
+  await expect(page.frameLocator('#editor').locator('main h1').first()).toHaveText(
+    await bannerTitle('store-a', 'tenant-a'),
+  );
+});
