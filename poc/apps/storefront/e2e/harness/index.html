@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Meta4 harness</title>
+    <style>
+      body { margin: 0; }
+      iframe { display: block; width: 100%; height: 900px; border: 0; }
+    </style>
+  </head>
+  <body>
+    <iframe id="editor"></iframe>
+    <script>
+      const src = new URLSearchParams(location.search).get('src');
+      const frame = document.getElementById('editor');
+      const target = new URL(src).origin;
+      let token = null;
+      let ready = false;
+      window.received = [];
+
+      const sendAuth = () => {
+        if (token && ready) frame.contentWindow.postMessage({ type: 'storefront:auth', token }, target);
+      };
+
+      window.addEventListener('message', (e) => {
+        if (e.origin !== target || e.source !== frame.contentWindow) return;
+        window.received.push(e.data);
+        if (e.data && e.data.type === 'storefront:ready') {
+          ready = true;
+          sendAuth();
+        }
+      });
+
+      window.setToken = (t) => {
+        token = t;
+        sendAuth();
+      };
+
+      // Skips the ready handshake: an embedder on an unlisted origin never receives `ready` but may still post.
+      window.sendAuthNow = (t) => frame.contentWindow.postMessage({ type: 'storefront:auth', token: t }, target);
+
+      // A same-origin window that is not the editor's parent: the editor must ignore it even though its origin is allowed.
+      window.sendFromSibling = (t) => {
+        const sibling = document.createElement('iframe');
+        sibling.srcdoc = '<script>parent.document.getElementById("editor").contentWindow.postMessage(' +
+          JSON.stringify({ type: 'storefront:auth', token: t }) + ', ' + JSON.stringify(target) + ');<\/script>';
+        document.body.append(sibling);
+      };
+
+      frame.src = src;
+    </script>
+  </body>
+</html>

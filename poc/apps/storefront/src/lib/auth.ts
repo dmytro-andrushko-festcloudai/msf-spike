@@ -1,5 +1,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 
+export { allowedOrigins } from './frame';
+
 export interface Claims {
   sub: string;
   tenantId: string;
@@ -84,12 +86,4 @@ export async function verifyPreviewToken(
 export async function requireClaims(req: Request): Promise<Claims> {
   const m = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') ?? '');
   return verifyToken(m?.[1] ?? null);
-}
-
-export function allowedOrigins(): string[] {
-  const raw = process.env.META4_ORIGIN;
-  const list = (raw ? raw.split(',') : ['http://localhost:4209'])
-    .map((o) => o.trim())
-    .filter((o) => o && o !== '*');
-  return list.length ? list : ['http://localhost:4209'];
 }
