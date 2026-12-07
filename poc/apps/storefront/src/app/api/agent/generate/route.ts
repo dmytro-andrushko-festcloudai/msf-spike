@@ -21,7 +21,7 @@ export function POST(req: Request): Promise<Response> {
 
     const result = await runAgent(getAgentModel(), prompt);
     if (!result.ok) return json({ result }, 422);
-    const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated');
+    const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated', claims.sub);
     return json({ result, revisionId: rev.id });
   });
 }

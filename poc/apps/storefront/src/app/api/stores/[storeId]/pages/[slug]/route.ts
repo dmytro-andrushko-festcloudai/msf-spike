@@ -30,6 +30,7 @@ export function PUT(req: Request, ctx: Ctx): Promise<Response> {
       locale,
       body.data,
       source as Revision['source'],
+      claims.sub,
     );
     return json(rev);
   });
@@ -39,7 +40,7 @@ export function DELETE(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId, slug } = await ctx.params;
-    await getData().pages.remove(claims.tenantId, storeId, slug, localeParam(req));
+    await getData().pages.remove(claims.tenantId, storeId, slug, localeParam(req), claims.sub);
     return noContent();
   });
 }

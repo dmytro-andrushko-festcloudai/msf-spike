@@ -4,12 +4,13 @@ import { signToken } from '../src/lib/auth';
 const ORIGIN = 'http://localhost:3100';
 const token = (tenantId: string) => signToken({ sub: `user-${tenantId}`, tenantId, role: 'tenant' });
 
-async function api(request: APIRequestContext, tenantId: string, method: 'get' | 'post', path: string, data?: unknown) {
+async function api(request: APIRequestContext, tenantId: string, method: 'get' | 'post' | 'delete', path: string, data?: unknown) {
   const res = await request[method](`${ORIGIN}${path}`, {
     headers: { authorization: `Bearer ${await token(tenantId)}` },
     data,
   });
-  return { status: res.status(), body: await res.json() };
+  const text = await res.text();
+  return { status: res.status(), body: text ? JSON.parse(text) : null };
 }
 
 const hostGet = (request: APIRequestContext, sub: string) =>
@@ -53,4 +54,15 @@ test('another tenant gets 403, a taken subdomain 409 and an unknown template 404
   expect((await api(request, 'tenant-b', 'post', `/api/jobs/${job.body.id}/rollback`)).status).toBe(403);
   expect((await api(request, 'tenant-b', 'post', '/api/provision', input('private-shop'))).status).toBe(409);
   expect((await api(request, 'tenant-a', 'post', '/api/provision', { ...input('other-shop'), templateId: 'nope' })).status).toBe(404);
+});
+
+test('deleting a store stops its host and lists the run history before that', async ({ request }) => {
+  const job = await api(request, 'tenant-b', 'post', '/api/provision', input('gone-shop'));
+  const history = await api(request, 'tenant-b', 'get', `/api/stores/${job.body.storeId}/history`);
+  expect(history.body.runs).toMatchObject([{ kind: 'provision', status: 'done', version: '0.0.1', by: 'user-tenant-b' }]);
+  expect((await hostGet(request, 'gone-shop')).status()).toBe(200);
+
+  expect((await api(request, 'tenant-a', 'delete', `/api/stores/${job.body.storeId}`)).status).toBe(403);
+  expect((await api(request, 'tenant-b', 'delete', `/api/stores/${job.body.storeId}`)).status).toBe(204);
+  expect((await hostGet(request, 'gone-shop')).status()).toBe(404);
 });

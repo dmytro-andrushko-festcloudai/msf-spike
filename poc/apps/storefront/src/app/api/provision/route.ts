@@ -22,6 +22,7 @@ export function POST(req: Request): Promise<Response> {
       subdomain: body.subdomain as string,
       templateId: body.templateId as string,
       failAt,
+      createdBy: claims.sub,
     });
     revalidateJobStore(job);
     return json(job, 202);
