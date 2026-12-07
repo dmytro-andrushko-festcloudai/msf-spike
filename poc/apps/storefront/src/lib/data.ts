@@ -1,13 +1,14 @@
 import { createJobs, createMockData, type DataStore, type JobsApi } from '@poc/data';
+import { resolveStatePath } from './state-path';
 
 const g = globalThis as { __pocData?: DataStore; __pocJobs?: JobsApi };
 
 export function getData(): DataStore {
-  g.__pocData ??= createMockData({ statePath: process.env.DATA_STATE_PATH });
+  g.__pocData ??= createMockData({ statePath: resolveStatePath() });
   return g.__pocData;
 }
 
 export function getJobs(): JobsApi {
-  g.__pocJobs ??= createJobs(getData(), { statePath: process.env.DATA_STATE_PATH });
+  g.__pocJobs ??= createJobs(getData(), { statePath: resolveStatePath() });
   return g.__pocJobs;
 }

@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3100",
+    "dev:reset": "rm -f ../../.data/state.json ../../.data/state.json.jobs.json",
     "build": "next build",
     "start": "next start -p 3100",
     "typecheck": "tsc --noEmit",
