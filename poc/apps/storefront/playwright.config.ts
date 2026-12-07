@@ -24,6 +24,12 @@ export default defineConfig({
       env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
     },
     {
+      command: 'next start -p 3103',
+      port: 3103,
+      reuseExistingServer: false,
+      env: { POC_BENCH: '1' },
+    },
+    {
       command: 'node e2e/harness/server.mjs 3101 3102',
       url: `${HARNESS_ORIGIN}/`,
       reuseExistingServer: false,

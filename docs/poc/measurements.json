@@ -1,0 +1,74 @@
+{
+  "meta": {
+    "lighthouse": "13.7.0",
+    "chrome": "159.0.8154.6",
+    "date": "2026-12-07T13:33:27.311Z",
+    "runs": 3,
+    "preset": "lighthouse default (mobile emulation, simulated 4x CPU / slow-4G throttling), performance category only",
+    "node": "v24.20.0",
+    "machine": "darwin 27.2.0, 10 x Apple M1 Pro, 32 GiB",
+    "note": "single machine, production build served by next start on localhost; jsBytes = sum of transferred Script bytes; medians of 3 runs"
+  },
+  "rows": [
+    {
+      "page": "base-ui",
+      "jsBytes": 198419,
+      "lcpMs": 913,
+      "tbtMs": 54
+    },
+    {
+      "page": "mui",
+      "jsBytes": 210740,
+      "lcpMs": 909,
+      "tbtMs": 55
+    }
+  ],
+  "runs": {
+    "base-ui": [
+      {
+        "jsBytes": 198419,
+        "jsResourceBytes": 620380,
+        "lcpMs": 920,
+        "tbtMs": 54,
+        "performanceScore": 1
+      },
+      {
+        "jsBytes": 198419,
+        "jsResourceBytes": 620380,
+        "lcpMs": 908,
+        "tbtMs": 56,
+        "performanceScore": 1
+      },
+      {
+        "jsBytes": 198419,
+        "jsResourceBytes": 620380,
+        "lcpMs": 913,
+        "tbtMs": 53,
+        "performanceScore": 1
+      }
+    ],
+    "mui": [
+      {
+        "jsBytes": 210740,
+        "jsResourceBytes": 682039,
+        "lcpMs": 912,
+        "tbtMs": 55,
+        "performanceScore": 1
+      },
+      {
+        "jsBytes": 210740,
+        "jsResourceBytes": 682039,
+        "lcpMs": 906,
+        "tbtMs": 53,
+        "performanceScore": 1
+      },
+      {
+        "jsBytes": 210740,
+        "jsResourceBytes": 682039,
+        "lcpMs": 909,
+        "tbtMs": 69,
+        "performanceScore": 1
+      }
+    ]
+  }
+}

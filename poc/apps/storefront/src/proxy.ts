@@ -4,7 +4,7 @@ import { normalizeHost } from './lib/host';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:editor|blocks|preview)(?:\\/|$)';
-const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|favicon\\.ico$)`);
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|bench\\/|favicon\\.ico$)`);
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;

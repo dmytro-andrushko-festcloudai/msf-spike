@@ -57,6 +57,8 @@ describe('host rewrite is unchanged', () => {
       '/_editor',
       `/_blocks/Banner?pt=${blocks}`,
       '/block-previews/Banner.png',
+      '/bench/mui',
+      '/bench/base-ui',
       '/favicon.ico',
     ]) {
       const res = await run(path);
@@ -64,6 +66,12 @@ describe('host rewrite is unchanged', () => {
       expect(res.headers.get('x-middleware-next'), path).toBe('1');
     }
     expect((await run('/', 'bad_host')).status).toBe(404);
+  });
+
+  it('still rewrites paths that merely start with bench', async () => {
+    expect((await run('/benchmark')).headers.get('x-middleware-rewrite')).toBe(
+      'http://localhost:3100/sites/store-a.localhost/benchmark',
+    );
   });
 });
 
