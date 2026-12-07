@@ -101,7 +101,8 @@ flowchart LR
 Інтерфейс, який потім реалізується Hasura без зміни споживачів:
 
 - `domains.resolve(host) → { storeId, tenantId } | null`
-- `stores.get/list(tenantId)`, `stores.create(tenantId, templateId)`
+- `stores.get/list(tenantId)`, `stores.create(tenantId, templateId)`, `stores.createTemplate`, `stores.saveAsTemplate` (лише роль `platform`)
+- `pages.create(tenantId, storeId, {slug, locale, title})`, `pages.remove(...)` (сторінку `home` видаляти не можна; slug лише `a-z0-9-`, унікальний у магазині й мові)
 - `pages.listRevisions(storeId, pageId)`, `pages.saveDraft(storeId, pageId, puckData, source)`, `pages.getPublished(storeId, slug, locale)`
 - `publish.create(storeId) → versionId`, `publish.rollback(storeId, versionId)`
 - `media.*`, `catalog.collections.get(collectionId)`, `catalog.products(collectionId)`
@@ -188,7 +189,7 @@ React-компоненти без `next/*` імпортів (приймають 
 | --- | --- | --- |
 | P0. Каркас | workspaces, `block-schema`, `data` з seed, перші 3 блоки, мінімальний Render | Юніт-тести схем і шару даних зелені; сторінка рендериться з seed |
 | P1. Багатотенантність (H1) | middleware, 3 хости, тема на магазин, SEO | Playwright: два хости показують різний контент; невідомий хост 404; один `next build` без env магазину |
-| P2. Редактор і каталог блоків (H2) | `/_editor`, 7 блоків, `GET /api/blocks`, `/_blocks`, превʼю-картинки, картки в панелі компонентів, збереження чернетки, публікація, знімки; редагування шаблону | Правка в редакторі → публікація → видно на сайті; один JSON рендериться в редакторі й на сервері; HTML містить контент без JS; кожен із 7 блоків має превʼю-картку, що збігається з рендером у галереї; шаблон редагується без жодного магазину |
+| P2. Редактор і каталог блоків (H2) | `/_editor`, 7 блоків, створення й видалення сторінок, створення шаблонів, `GET /api/blocks`, `/_blocks`, превʼю-картинки, картки в панелі компонентів, збереження чернетки, публікація, знімки; редагування шаблону | Правка в редакторі → публікація → видно на сайті; один JSON рендериться в редакторі й на сервері; HTML містить контент без JS; кожен із 7 блоків має превʼю-картку, що збігається з рендером у галереї; шаблон редагується без жодного магазину; нову сторінку можна створити, зібрати з блоків і опублікувати, невалідний slug відхиляється |
 | P3. Remote Meta4, перегляд, автентифікація й ізоляція (H3) | `apps/storefront-cms` у гілці Meta4, dev-токен, `postMessage`, перевірки в API | Токен тенанта A не читає й не пише магазин B (HTTP-тести 403); iframe без токена не відкривається; `nx build storefront-cms --configuration=production` і `lint:boundaries` Meta4 зелені; remote працює на мок-хості; екрани «Блоки», «Сторінка магазину» (превʼю й редактор в iframe), «Створення магазину» (картки шаблонів) працюють; `frame-ancestors` пускає лише origin Meta4; `/_preview` і публічний маршрут дають ідентичний HTML |
 | P4. Кеш і публікація (H5) | теги, інвалідація, відкат | Публікація магазину A не змінює відповідь магазину B; відкат повертає попередню версію |
 | P5. Оркестратор (H7) | задачі, шаблони, збій і повтор | Новий магазин зʼявляється на новому хості без білда; збій кроку дає статус `failed`, повтор доводить до `done` |
