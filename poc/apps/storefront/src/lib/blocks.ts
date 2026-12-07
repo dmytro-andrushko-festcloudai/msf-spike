@@ -18,7 +18,8 @@ export async function themeOfStore(storeId: string | undefined): Promise<Record<
   if (!storeId || storeId.length > 100) return {};
   const data = getData();
   try {
-    return (await data.stores.get(await data.stores.ownerOf(storeId), storeId)).theme;
+    const theme = (await data.stores.get(await data.stores.ownerOf(storeId), storeId)).theme;
+    return typeof theme === 'object' && theme !== null ? theme : {};
   } catch (e) {
     if (e instanceof NotFoundError) return {};
     throw e;

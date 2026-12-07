@@ -302,3 +302,30 @@ describe('mock data', () => {
     await expect(d.stores.saveAsTemplate('tenant-a', 'store-a', { name: 'x' })).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
+
+describe('inherited object keys as ids', () => {
+  const ids = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'];
+
+  it.each(ids)('%s is never found as a store, version list or published page', async (id) => {
+    const d = createMockData();
+    const t = 'tenant-a';
+    const calls: [string, () => Promise<unknown>][] = [
+      ['stores.get', () => d.stores.get(t, id)],
+      ['stores.ownerOf', () => d.stores.ownerOf(id)],
+      ['pages.list', () => d.pages.list(t, id)],
+      ['pages.getDraft', () => d.pages.getDraft(t, id, 'home', 'uk')],
+      ['pages.create', () => d.pages.create(t, id, { slug: 'x', locale: 'uk', title: 'x' })],
+      ['publish.list', () => d.publish.list(t, id)],
+      ['publish.create', () => d.publish.create(t, id)],
+      ['publish.rollback', () => d.publish.rollback(t, id, 'v')],
+      ['stores.create', () => d.stores.create(t, { name: 'n', subdomain: 'sub', templateId: id })],
+      ['stores.remove', () => d.stores.remove(t, id)],
+    ];
+    for (const [name, call] of calls) {
+      await expect(call(), name).rejects.toBeInstanceOf(NotFoundError);
+    }
+    expect(await d.pages.getPublished(id, 'home', 'uk')).toBeNull();
+    expect(await d.domains.resolve(`${id}.localhost`)).toBeNull();
+    await expect(d.stores.saveAsTemplate(PLATFORM_TENANT, id, { name: 'n' })).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

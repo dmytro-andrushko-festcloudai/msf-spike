@@ -88,8 +88,11 @@ test('bad type or variant is a 404, never a crash', async ({ request }) => {
     const res = await request.get(`${STOREFRONT}${path}${path.includes('?') ? '&' : '?'}pt=${pt}`);
     expect(res.status(), path).toBe(404);
   }
-  const unknownTheme = await request.get(`${STOREFRONT}/_blocks/Banner?theme=nope&pt=${pt}`);
-  expect(unknownTheme.status()).toBe(200);
+  for (const theme of ['nope', '__proto__', 'constructor', 'toString']) {
+    const res = await request.get(`${STOREFRONT}/_blocks/Banner?theme=${theme}&pt=${pt}`);
+    expect(res.status(), theme).toBe(200);
+    expect(await res.text(), theme).not.toContain('--color-primary');
+  }
 });
 
 test("each block's editor drawer card shows its preview image", async ({ page }) => {

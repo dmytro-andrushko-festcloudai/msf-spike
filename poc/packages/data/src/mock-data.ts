@@ -8,6 +8,10 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
 const DEFAULT_LOCALE = 'uk';
 
+// Ids come from callers; inherited keys such as __proto__ or constructor must never resolve to a record.
+const own = <T>(map: Record<string, T>, key: string): T | undefined =>
+  Object.hasOwn(map, key) ? map[key] : undefined;
+
 const clone = <T>(v: T): T => structuredClone(v);
 
 export function createMockData(opts: { statePath?: string } = {}): DataStore {
@@ -39,7 +43,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
 
   const getStore = (storeId: string): Store => {
-    const s = state.stores[storeId];
+    const s = own(state.stores, storeId);
     if (!s) throw new NotFoundError(`Store ${storeId} not found`);
     return s;
   };
@@ -117,7 +121,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       create: (tenantId, i) =>
         write(() => {
           if (!SUBDOMAIN_RE.test(i.subdomain)) throw new ValidationError('Invalid subdomain');
-          const template = state.stores[i.templateId];
+          const template = own(state.stores, i.templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${i.templateId} not found`);
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
@@ -205,7 +209,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
       getPublished: (storeId, slug, locale) =>
         read(() => {
-          const v = state.versions[storeId];
+          const v = own(state.versions, storeId);
           const version = v?.list.find((x) => x.id === v.currentId);
           const page = version?.pages.find((p) => p.slug === slug && p.locale === locale);
           return version && page ? { data: page.data, theme: version.theme, versionId: version.id } : null;
@@ -237,7 +241,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       rollback: (tenantId, storeId, versionId) =>
         write(() => {
           assertOwner(tenantId, storeId);
-          const v = state.versions[storeId];
+          const v = own(state.versions, storeId);
           if (!v?.list.some((x) => x.id === versionId)) throw new NotFoundError(`Version ${versionId} not found`);
           v.currentId = versionId;
         }),
@@ -245,7 +249,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       list: (tenantId, storeId) =>
         read(() => {
           assertOwner(tenantId, storeId);
-          return [...(state.versions[storeId]?.list ?? [])].reverse();
+          return [...(own(state.versions, storeId)?.list ?? [])].reverse();
         }),
     },
 
