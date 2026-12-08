@@ -48,22 +48,22 @@ beforeEach(() => {
 
 describe('store summary in GET /api/stores', () => {
   it('reports the live version and no draft for a seeded store', async () => {
-    expect(await summaryOf('b', 'store-b1')).toMatchObject({
+    expect(await summaryOf('a', 'store-a')).toMatchObject({
       status: 'published',
-      publishedVersion: '0.0.1',
+      publishedVersion: '0.0.3',
       draftVersion: null,
-      updatedBy: 'seed',
+      updatedBy: 'user-a',
     });
   });
 
   it('records the token user as the author of a draft and of a publish', async () => {
-    await call(putPage, 'b', { storeId: 'store-b1', slug: 'home' }, { method: 'PUT', body: draft });
-    expect(await summaryOf('b', 'store-b1')).toMatchObject({ draftVersion: '0.0.2', updatedBy: 'user-b' });
-    const r = await call(publish, 'b', { storeId: 'store-b1' }, { method: 'POST' });
-    expect(r.body).toMatchObject({ number: 2, version: '0.0.2', createdBy: 'user-b' });
-    expect(await summaryOf('b', 'store-b1')).toMatchObject({ publishedVersion: '0.0.2', draftVersion: null });
-    const versions = (await call(listVersions, 'b', { storeId: 'store-b1' })).body.versions;
-    expect(versions.map((v: { version: string }) => v.version)).toEqual(['0.0.2', '0.0.1']);
+    await call(putPage, 'a', { storeId: 'store-a', slug: 'home' }, { method: 'PUT', body: draft });
+    expect(await summaryOf('a', 'store-a')).toMatchObject({ draftVersion: '0.0.4', updatedBy: 'user-a' });
+    const r = await call(publish, 'a', { storeId: 'store-a' }, { method: 'POST' });
+    expect(r.body).toMatchObject({ number: 4, version: '0.0.4', createdBy: 'user-a' });
+    expect(await summaryOf('a', 'store-a')).toMatchObject({ publishedVersion: '0.0.4', draftVersion: null });
+    const versions = (await call(listVersions, 'a', { storeId: 'store-a' })).body.versions;
+    expect(versions.map((v: { version: string }) => v.version)).toEqual(['0.0.4', '0.0.3', '0.0.2', '0.0.1']);
   });
 });
 
@@ -90,7 +90,7 @@ describe('DELETE /api/stores/:id', () => {
     const r = await call(deleteStore, 'b', { storeId: 'store-b2' }, { method: 'DELETE' });
     expect(r.status).toBe(204);
     expect(await getData().domains.resolve('store-b2.localhost')).toBeNull();
-    expect((await call(listStores, 'b')).body.stores.map((s: { id: string }) => s.id)).toEqual(['store-b1']);
+    expect((await call(listStores, 'b')).body.stores.map((s: { id: string }) => s.id)).toEqual(['store-b1', 'store-b3']);
     expect(revalidateTag).toHaveBeenCalledWith('store:store-b2', { expire: 0 });
   });
 

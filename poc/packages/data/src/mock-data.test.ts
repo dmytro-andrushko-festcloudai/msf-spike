@@ -46,7 +46,7 @@ describe('mock data', () => {
   it("stores.list returns only the tenant's stores", async () => {
     const d = createMockData();
     expect((await d.stores.list('tenant-a')).map((s) => s.id)).toEqual(['store-a']);
-    expect((await d.stores.list('tenant-b')).map((s) => s.id).sort()).toEqual(['store-b1', 'store-b2']);
+    expect((await d.stores.list('tenant-b')).map((s) => s.id).sort()).toEqual(['store-b1', 'store-b2', 'store-b3']);
   });
 
   it("stores.get throws ForbiddenError for another tenant's store", async () => {
@@ -137,7 +137,8 @@ describe('mock data', () => {
   it('cross-tenant calls on store-a all throw ForbiddenError and change nothing', async () => {
     const statePath = tmpState();
     const d = createMockData({ statePath });
-    const v = (await d.publish.list('tenant-a', 'store-a'))[0]!;
+    const versions = await d.publish.list('tenant-a', 'store-a');
+    const v = versions[0]!;
     const before = readFileSync(statePath, 'utf8');
     const calls: [string, () => Promise<unknown>][] = [
       ['saveDraft', () => d.pages.saveDraft('tenant-b', 'store-a', 'home', 'uk', valid('x'), 'editor')],
@@ -156,7 +157,7 @@ describe('mock data', () => {
     }
     expect(readFileSync(statePath, 'utf8')).toBe(before);
     expect((await d.stores.get('tenant-a', 'store-a')).id).toBe('store-a');
-    expect(await d.publish.list('tenant-a', 'store-a')).toEqual([v]);
+    expect(await d.publish.list('tenant-a', 'store-a')).toEqual(versions);
   });
 
   it('publish.create accepts an empty draft page', async () => {

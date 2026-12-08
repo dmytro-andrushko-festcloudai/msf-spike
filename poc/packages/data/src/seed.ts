@@ -1,4 +1,5 @@
 import type { PageData } from '@poc/block-schema';
+import type { Job, JobInput, StepName } from './jobs';
 import type { Product, PublishVersion, Revision, Store } from './types';
 import { PLATFORM_TENANT } from './types';
 
@@ -28,9 +29,89 @@ const FLAVORS: Flavor[] = [
   { id: 'store-a', tenantId: 'tenant-a', name: 'Магазин A', isTemplate: false, primary: '#2563eb', tagline: 'Одяг для щоденного життя' },
   { id: 'store-b1', tenantId: 'tenant-b', name: 'Магазин B1', isTemplate: false, primary: '#059669', tagline: 'Свіжі продукти щодня' },
   { id: 'store-b2', tenantId: 'tenant-b', name: 'Магазин B2', isTemplate: false, primary: '#dc2626', tagline: 'Подарунки на будь-яку нагоду' },
+  { id: 'store-b3', tenantId: 'tenant-b', name: 'Магазин B3', isTemplate: false, primary: '#0891b2', tagline: 'Усе для дому' },
   { id: 'tpl-fashion', tenantId: PLATFORM_TENANT, name: 'Мода', isTemplate: true, primary: '#7c3aed', tagline: 'Нова колекція вже тут' },
   { id: 'tpl-grocery', tenantId: PLATFORM_TENANT, name: 'Бакалія', isTemplate: true, primary: '#ea580c', tagline: 'Усе для вашої кухні' },
 ];
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+interface History {
+  owner: string;
+  templateId: string;
+  /** Ms before seeding when the provisioning job started. */
+  provisionedAgo: number;
+  /** Set when the provisioning job is seeded as failed at this step: the store exists without a domain or versions. */
+  failedAt?: StepName;
+  /** Ms before seeding of each publish after the job's own; the job's publish is version 1. */
+  publishesAgo: number[];
+  /** Live version number when it is not the newest, as after a rollback. */
+  liveNumber?: number;
+  /** Ms before seeding of the last change: a draft change when newer than the live version, otherwise a rollback or a domain change. */
+  changedAgo?: number;
+  draftChangedAgo?: number;
+}
+
+const HISTORY: Record<string, History> = {
+  'store-a': { owner: 'user-a', templateId: 'tpl-fashion', provisionedAgo: 6 * DAY, publishesAgo: [4 * DAY, 1 * DAY] },
+  'store-b1': {
+    owner: 'user-b',
+    templateId: 'tpl-grocery',
+    provisionedAgo: 4 * DAY,
+    publishesAgo: [3 * DAY, 2 * DAY, 2 * HOUR],
+    changedAgo: 5 * MIN,
+    draftChangedAgo: 5 * MIN,
+  },
+  'store-b2': {
+    owner: 'user-b',
+    templateId: 'tpl-fashion',
+    provisionedAgo: 3 * DAY,
+    publishesAgo: [2 * DAY],
+    liveNumber: 1,
+    changedAgo: 1 * DAY,
+  },
+  'store-b3': {
+    owner: 'user-b',
+    templateId: 'tpl-grocery',
+    provisionedAgo: 30 * MIN,
+    failedAt: 'assign_subdomain',
+    publishesAgo: [],
+  },
+};
+
+/** Step durations of a seeded provisioning job, in ms, in step order. */
+const STEP_MS: Record<StepName, number> = { create_store: 4_000, clone_pages: 41_000, assign_subdomain: 130_000, publish: 6_000 };
+const STEPS: StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'publish'];
+
+export const seedVersionId = (storeId: string, n: number) => `${storeId}-v${n}`;
+
+const iso = (now: number, ago: number) => new Date(now - ago).toISOString();
+
+/** When each step of a store's seeded job starts and ends, and where it stops if it fails. */
+function jobTimeline(h: History, now: number) {
+  let t = now - h.provisionedAgo;
+  const steps: Job['steps'] = [];
+  for (const name of STEPS) {
+    const failed = h.failedAt === name;
+    const reached = !h.failedAt || STEPS.indexOf(name) <= STEPS.indexOf(h.failedAt);
+    if (!reached) {
+      steps.push({ name, status: 'pending' });
+      continue;
+    }
+    const startedAt = new Date(t).toISOString();
+    t += failed ? 65_000 : STEP_MS[name];
+    steps.push({
+      name,
+      status: failed ? 'failed' : 'done',
+      startedAt,
+      finishedAt: new Date(t).toISOString(),
+      ...(failed ? { error: 'DNS не відповів вчасно' } : {}),
+    });
+  }
+  return { steps, finishedAt: new Date(t).toISOString(), failed: Boolean(h.failedAt) };
+}
 
 const chrome = (f: Flavor, key: string) => [
   {
@@ -110,22 +191,27 @@ function pageFor(f: Flavor, slug: (typeof PAGE_SLUGS)[number]): PageData {
   }
 }
 
-export function seedState(): State {
-  const createdAt = new Date().toISOString();
+export function seedState(now = Date.now()): State {
   const state: State = { stores: {}, pages: {}, versions: {}, products: [] };
   for (const f of FLAVORS) {
+    const h = HISTORY[f.id];
+    const createdAt = h ? iso(now, h.provisionedAgo) : iso(now, 30 * DAY);
+    const timeline = h ? jobTimeline(h, now) : undefined;
+    const versionTimes = h && !h.failedAt ? [timeline!.finishedAt, ...h.publishesAgo.map((ago) => iso(now, ago))] : [];
+    const lastVersionAt = versionTimes.at(-1);
+    const updatedAt = h?.changedAgo !== undefined ? iso(now, h.changedAgo) : (lastVersionAt ?? timeline?.finishedAt ?? createdAt);
     state.stores[f.id] = {
       id: f.id,
       tenantId: f.tenantId,
       name: f.name,
       isTemplate: f.isTemplate,
-      subdomain: f.isTemplate ? '' : f.id,
+      subdomain: f.isTemplate || h?.failedAt ? '' : f.id,
       theme: { primary: f.primary },
       locales: [LOCALE],
       collectionId: 'col-demo',
-      updatedAt: createdAt,
-      updatedBy: SEED_ACTOR,
-      draftChangedAt: createdAt,
+      updatedAt,
+      updatedBy: h?.owner ?? SEED_ACTOR,
+      draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
     };
     for (const slug of PAGE_SLUGS) {
       state.pages[pageKey(f.id, slug, LOCALE)] = [
@@ -140,7 +226,17 @@ export function seedState(): State {
         },
       ];
     }
-    state.versions[f.id] = { list: [], currentId: null };
+    const list: PublishVersion[] = versionTimes.map((at, i) => ({
+      id: seedVersionId(f.id, i + 1),
+      storeId: f.id,
+      number: i + 1,
+      createdAt: at,
+      createdBy: h!.owner,
+      theme: { primary: f.primary },
+      pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageFor(f, slug) })),
+    }));
+    const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);
+    state.versions[f.id] = { list, currentId: live?.id ?? null };
   }
   for (let i = 1; i <= 24; i++) {
     state.products.push({
@@ -151,23 +247,35 @@ export function seedState(): State {
       imageUrl: `https://picsum.photos/seed/p${i}/400/400`,
     });
   }
-  for (const f of FLAVORS) {
-    if (f.isTemplate) continue;
-    const id = crypto.randomUUID();
-    state.versions[f.id] = {
-      currentId: id,
-      list: [
-        {
-          id,
-          storeId: f.id,
-          number: 1,
-          createdAt,
-          createdBy: SEED_ACTOR,
-          theme: { ...state.stores[f.id]!.theme },
-          pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageFor(f, slug) })),
-        },
-      ],
-    };
-  }
   return state;
+}
+
+export interface SeedJob {
+  job: Job;
+  input: Pick<JobInput, 'name' | 'subdomain' | 'templateId'>;
+}
+
+/** The provisioning jobs that created the seeded stores; `now` must match the one given to `seedState`. */
+export function seedJobs(now = Date.now()): SeedJob[] {
+  return FLAVORS.flatMap((f) => {
+    const h = HISTORY[f.id];
+    if (!h) return [];
+    const { steps, finishedAt, failed } = jobTimeline(h, now);
+    return [
+      {
+        job: {
+          id: `seed-job-${f.id}`,
+          tenantId: f.tenantId,
+          storeId: f.id,
+          status: failed ? 'failed' : 'done',
+          createdAt: iso(now, h.provisionedAgo),
+          createdBy: h.owner,
+          finishedAt,
+          ...(failed ? {} : { versionId: seedVersionId(f.id, 1) }),
+          steps,
+        },
+        input: { name: f.name, subdomain: f.id, templateId: h.templateId },
+      },
+    ];
+  });
 }

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
+import type { SeedJob } from './seed';
 import { SYSTEM_ACTOR, type DataStore } from './types';
 
 export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
@@ -54,9 +55,13 @@ type Records = Record<string, JobRecord>;
 const own = <T>(map: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(map, key) ? map[key] : undefined;
 
-export function createJobs(data: DataStore, opts: { statePath?: string } = {}): JobsApi {
+/** `seed` fills an empty jobs store: no jobs file yet, or no `statePath`. */
+export function createJobs(data: DataStore, opts: { statePath?: string; seed?: SeedJob[] } = {}): JobsApi {
   const file = opts.statePath ? `${opts.statePath}.jobs.json` : undefined;
   let records: Records = Object.create(null) as Records;
+  if (opts.seed && !(file && existsSync(/*turbopackIgnore: true*/ file))) {
+    for (const { job, input } of opts.seed) records[job.id] = { job: structuredClone(job), input, failAtConsumed: false };
+  }
 
   // A record being executed is mutated in place, so a reload must not swap it for a stale parsed copy.
   const inFlight = new Set<string>();

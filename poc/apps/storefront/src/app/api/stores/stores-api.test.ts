@@ -56,7 +56,7 @@ describe('auth and tenant scope', () => {
   it('lists only the token tenant stores, with no-store', async () => {
     const r = await call(listStores, 'b');
     expect(r.cache).toBe('no-store');
-    expect(r.body.stores.map((s: { id: string }) => s.id).sort()).toEqual(['store-b1', 'store-b2']);
+    expect(r.body.stores.map((s: { id: string }) => s.id).sort()).toEqual(['store-b1', 'store-b2', 'store-b3']);
   });
 
   it('PUT as tenant-a to store-b1 returns 403 and writes nothing', async () => {

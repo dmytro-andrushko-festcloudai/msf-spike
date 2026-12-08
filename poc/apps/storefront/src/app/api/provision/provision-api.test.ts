@@ -57,8 +57,11 @@ describe('provisioning API', () => {
     expect((await call(getJob, 'a', { params })).body).toEqual(r.body);
     expect((await call(getJob, 'b', { params })).status).toBe(403);
     expect((await call(getJob, 'a', { params: { jobId: '__proto__' } })).status).toBe(404);
-    expect((await call(listJobs, 'a')).body.jobs).toHaveLength(1);
-    expect((await call(listJobs, 'b')).body.jobs).toEqual([]);
+    const own = (await call(listJobs, 'a')).body.jobs as { id: string; tenantId: string }[];
+    expect(own.map((j) => j.id)).toContain(r.body.id);
+    expect(own.every((j) => j.tenantId === 'tenant-a')).toBe(true);
+    const other = (await call(listJobs, 'b')).body.jobs as { id: string }[];
+    expect(other.map((j) => j.id)).not.toContain(r.body.id);
   });
 
   it('maps conflicts, unknown templates and bad input', async () => {
