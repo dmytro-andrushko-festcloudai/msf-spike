@@ -222,3 +222,18 @@ The «Завдання» tab lists only provisioning and migration jobs, so a pu
   - polling stays as it is today.
 - [ ] **Step 5: Build, validate, render** against the seed mock (extend the scratch mock with `/api/runs`). Expected: `no problems`; the render shows the store-b1 publishes and the store-b2 rollback next to the provisioning cards.
 - [ ] **Step 6: Install** `jobs.json`, commit in the worktree `Show the whole run journal on the jobs tab`.
+
+### Task 11: Open the site from the store page
+
+The store page can open a single page's draft preview from its row, but has no way to open the whole site. Both open in a new tab; nothing is embedded.
+
+**Files (worktree `meta4-storefront-poc`, under `apps/storefront-cms/lowcode/`):** `src/store.ts`, `src/scripts/store.txt`, `pages/store.json`; install `store.json` into the shell overrides (copy only).
+
+**Interfaces:**
+- Consumes: `session.siteUrl(subdomain)` (`src/scripts/session.txt`, unused so far), the store's `subdomain` and `summary.publishedVersion` from the store the page already loads, the existing `store.preview(item)`.
+
+- [ ] **Step 1:** In the page header, before «Зберегти як шаблон», add two secondary buttons:
+  - `Відкрити сайт` (icon ExternalLink or the closest the icon set has): `app.navigate(session.siteUrl(subdomain), { newTab: true })`; disabled with tooltip `Сайт ще не опубліковано` when there is no published version or no subdomain.
+  - `Переглянути чернетку` (icon Eye): opens the draft preview of the first page that is not `removed` (prefer `home`) in a new tab through the existing `preview(item)`; disabled when no such page exists.
+- [ ] **Step 2:** Build, validate, render against the scratch mock. Expected: `no problems`; both buttons visible; `Відкрити сайт` disabled on a store without a published version.
+- [ ] **Step 3:** Install `store.json`, commit in the worktree `Open the site and the draft from the store page`.
