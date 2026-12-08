@@ -110,6 +110,14 @@ describe('run journal', () => {
     await expect(d.runs.list('tenant-b', 'store-a')).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it("runs.list without a store returns every run of the tenant's stores, newest first", async () => {
+    const runs = await createMockData().runs.list('tenant-b');
+    expect(new Set(runs.map((r) => r.storeId))).toEqual(new Set(['store-b1', 'store-b2', 'store-b3']));
+    expect(runs.every((r) => r.tenantId === 'tenant-b')).toBe(true);
+    const times = runs.map((r) => r.createdAt);
+    expect(times).toEqual([...times].sort().reverse());
+  });
+
   it('runs.update merges the patch, rejects an unknown id and a foreign run', async () => {
     const d = createMockData();
     const run = await d.runs.start('tenant-a', {

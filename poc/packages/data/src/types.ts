@@ -175,8 +175,8 @@ export interface DataStore {
       runId: string,
       patch: Partial<Pick<RunRecord, 'storeId' | 'status' | 'finishedAt' | 'versionId' | 'steps'>>,
     ): Promise<RunRecord>;
-    /** Newest first. */
-    list(tenantId: string, storeId: string): Promise<RunRecord[]>;
+    /** Newest first; without `storeId`, every run of the tenant. */
+    list(tenantId: string, storeId?: string): Promise<RunRecord[]>;
   };
   catalog: { products(collectionId: string): Promise<Product[]> };
 }

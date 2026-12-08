@@ -31,8 +31,10 @@ export function publishRun(
 }
 
 /** Newest first; runs created in the same millisecond keep the later one first. */
-export const runsOf = (state: State, storeId: string): RunRecord[] =>
+export const runsWhere = (state: State, keep: (r: RunRecord) => boolean): RunRecord[] =>
   Object.values(state.runs)
-    .filter((r) => r.storeId === storeId)
+    .filter(keep)
     .reverse()
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+
+export const runsOf = (state: State, storeId: string): RunRecord[] => runsWhere(state, (r) => r.storeId === storeId);

@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
-import { newRun, publishRun, runsOf } from './runs';
+import { newRun, publishRun, runsOf, runsWhere } from './runs';
 import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,
@@ -466,6 +466,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
       list: (tenantId, storeId) =>
         read(() => {
+          if (storeId === undefined) return runsWhere(state, (r) => r.tenantId === tenantId);
           assertOwner(tenantId, storeId);
           return runsOf(state, storeId);
         }),
