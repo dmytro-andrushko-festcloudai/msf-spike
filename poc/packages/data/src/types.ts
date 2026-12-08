@@ -1,4 +1,5 @@
 import type { PageData, ValidationIssue } from '@poc/block-schema';
+import type { StepName, StepStatus } from './jobs';
 
 export type { PageData, ValidationIssue };
 
@@ -63,6 +64,31 @@ export interface Product {
   imageUrl: string;
 }
 
+export type Tier = 'shared' | 'dedicated';
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate';
+export type RunStepName = StepName | 'prepare_pool' | 'switch_routing' | 'release_pool';
+
+/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback or a tier migration. */
+export interface RunRecord {
+  id: string;
+  tenantId: string;
+  storeId?: string;
+  kind: RunKind;
+  status: 'pending' | 'running' | 'done' | 'failed' | 'rolled_back';
+  attempt: number;
+  jobId?: string;
+  versionId?: string;
+  /** The version that was live before a rollback. */
+  fromVersionId?: string;
+  tier?: { from: Tier; to: Tier };
+  createdAt: string;
+  createdBy: string;
+  finishedAt?: string;
+  steps: { name: RunStepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[];
+}
+
+export type RunInput = Omit<RunRecord, 'id' | 'tenantId' | 'createdAt' | 'status'> & { status?: RunRecord['status'] };
+
 /** Actor recorded when a caller does not name one. */
 export const SYSTEM_ACTOR = 'system';
 
@@ -116,9 +142,22 @@ export interface DataStore {
     ): Promise<{ data: PageData; theme: Record<string, string>; versionId: string } | null>;
   };
   publish: {
-    create(tenantId: string, storeId: string, actor?: string): Promise<PublishVersion>;
+    /** Appends a publish run, or with `inRun` sets the version on that run instead. */
+    create(tenantId: string, storeId: string, actor?: string, opts?: { inRun?: string }): Promise<PublishVersion>;
     rollback(tenantId: string, storeId: string, versionId: string, actor?: string): Promise<void>;
     list(tenantId: string, storeId: string): Promise<PublishVersion[]>;
+  };
+  runs: {
+    /** `status` defaults to `running`. */
+    start(tenantId: string, run: RunInput): Promise<RunRecord>;
+    /** Shallow merge: `steps` replaces the whole list. */
+    update(
+      tenantId: string,
+      runId: string,
+      patch: Partial<Pick<RunRecord, 'storeId' | 'status' | 'finishedAt' | 'versionId' | 'steps'>>,
+    ): Promise<RunRecord>;
+    /** Newest first. */
+    list(tenantId: string, storeId: string): Promise<RunRecord[]>;
   };
   catalog: { products(collectionId: string): Promise<Product[]> };
 }

@@ -3,8 +3,17 @@ import { dirname } from 'node:path';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
+import { newRun, publishRun, runsOf } from './runs';
 import { pageKey, seedState, type State } from './seed';
-import { PLATFORM_TENANT, SYSTEM_ACTOR, type DataStore, type PageRecord, type Revision, type Store } from './types';
+import {
+  PLATFORM_TENANT,
+  SYSTEM_ACTOR,
+  type DataStore,
+  type PageRecord,
+  type Revision,
+  type RunRecord,
+  type Store,
+} from './types';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
@@ -16,7 +25,7 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined =>
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-// State files written before stores and versions carried authors and numbers still load.
+// State files written before stores and versions carried authors and numbers, or before the run journal, still load.
 function normalize(state: State): State {
   for (const s of Object.values(state.stores)) {
     s.updatedAt ??= new Date(0).toISOString();
@@ -28,6 +37,18 @@ function normalize(state: State): State {
       x.number ??= i + 1;
       x.createdBy ??= SYSTEM_ACTOR;
     });
+  }
+  if (!state.runs) {
+    state.runs = {};
+    for (const [storeId, v] of Object.entries(state.versions)) {
+      const store = own(state.stores, storeId);
+      if (!store) continue;
+      // Reads reload without saving, so these ids must come out the same on every load.
+      for (const x of v.list) {
+        const id = `run-${x.id}`;
+        state.runs[id] = publishRun(store.tenantId, storeId, 'publish', x.createdBy, x.createdAt, { versionId: x.id }, id);
+      }
+    }
   }
   return state;
 }
@@ -73,6 +94,18 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const s = getStore(storeId);
     if (s.tenantId !== tenantId) throw new ForbiddenError(`Store ${storeId} belongs to another tenant`);
     return s;
+  };
+
+  const getRun = (tenantId: string, runId: string): RunRecord => {
+    const run = own(state.runs, runId);
+    if (!run) throw new NotFoundError(`Run ${runId} not found`);
+    if (run.tenantId !== tenantId) throw new ForbiddenError(`Run ${runId} belongs to another tenant`);
+    return run;
+  };
+
+  const addRun = (run: RunRecord) => {
+    state.runs[run.id] = run;
+    return run;
   };
 
   const touch = (store: Store, actor: string, draft: boolean, at = new Date().toISOString()) => {
@@ -201,6 +234,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           assertOwner(tenantId, storeId);
           delete state.stores[storeId];
           delete state.versions[storeId];
+          for (const run of runsOf(state, storeId)) delete state.runs[run.id];
           for (const key of Object.keys(state.pages)) {
             if (state.pages[key]?.[0]?.storeId === storeId) delete state.pages[key];
           }
@@ -292,9 +326,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     },
 
     publish: {
-      create: (tenantId, storeId, actor = SYSTEM_ACTOR) =>
+      create: (tenantId, storeId, actor = SYSTEM_ACTOR, opts = {}) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
+          const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
           const pages = storePages(storeId).map((r) => {
             const result = validatePage(r.data);
             if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
@@ -313,6 +348,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           v.list.push(version);
           v.currentId = version.id;
           touch(store, actor, false, version.createdAt);
+          if (inRun) inRun.versionId = version.id;
+          else addRun(publishRun(tenantId, storeId, 'publish', actor, version.createdAt, { versionId: version.id }));
           return version;
         }),
 
@@ -321,14 +358,40 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const v = own(state.versions, storeId);
           if (!v?.list.some((x) => x.id === versionId)) throw new NotFoundError(`Version ${versionId} not found`);
+          const from = v.currentId;
           v.currentId = versionId;
-          touch(store, actor, false);
+          const at = new Date().toISOString();
+          touch(store, actor, false, at);
+          const ids = { versionId, ...(from ? { fromVersionId: from } : {}) };
+          addRun(publishRun(tenantId, storeId, 'rollback', actor, at, ids));
         }),
 
       list: (tenantId, storeId) =>
         read(() => {
           assertOwner(tenantId, storeId);
           return [...(own(state.versions, storeId)?.list ?? [])].reverse();
+        }),
+    },
+
+    runs: {
+      start: (tenantId, run) =>
+        write(() => {
+          if (run.storeId !== undefined) assertOwner(tenantId, run.storeId);
+          return addRun(newRun(tenantId, run));
+        }),
+
+      update: (tenantId, runId, patch) =>
+        write(() => {
+          const run = getRun(tenantId, runId);
+          if (patch.storeId !== undefined) assertOwner(tenantId, patch.storeId);
+          Object.assign(run, patch);
+          return run;
+        }),
+
+      list: (tenantId, storeId) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return runsOf(state, storeId);
         }),
     },
 

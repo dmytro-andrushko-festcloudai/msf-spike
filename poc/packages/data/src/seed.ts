@@ -1,6 +1,7 @@
 import type { PageData } from '@poc/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
-import type { Product, PublishVersion, Revision, Store } from './types';
+import { publishRun } from './runs';
+import type { Product, PublishVersion, Revision, RunRecord, Store } from './types';
 import { PLATFORM_TENANT } from './types';
 
 export interface State {
@@ -8,6 +9,7 @@ export interface State {
   pages: Record<string, Revision[]>;
   versions: Record<string, { list: PublishVersion[]; currentId: string | null }>;
   products: Product[];
+  runs: Record<string, RunRecord>;
 }
 
 export const pageKey = (storeId: string, slug: string, locale: string) => `${storeId}\u0000${slug}\u0000${locale}`;
@@ -88,6 +90,7 @@ const STEPS: StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'p
 export const seedVersionId = (storeId: string, n: number) => `${storeId}-v${n}`;
 
 const iso = (now: number, ago: number) => new Date(now - ago).toISOString();
+const provisionRunId = (storeId: string) => `seed-run-${storeId}-1`;
 
 /** When each step of a store's seeded job starts and ends, and where it stops if it fails. */
 function jobTimeline(h: History, now: number) {
@@ -192,7 +195,7 @@ function pageFor(f: Flavor, slug: (typeof PAGE_SLUGS)[number]): PageData {
 }
 
 export function seedState(now = Date.now()): State {
-  const state: State = { stores: {}, pages: {}, versions: {}, products: [] };
+  const state: State = { stores: {}, pages: {}, versions: {}, products: [], runs: {} };
   for (const f of FLAVORS) {
     const h = HISTORY[f.id];
     const createdAt = h ? iso(now, h.provisionedAgo) : iso(now, 30 * DAY);
@@ -237,6 +240,7 @@ export function seedState(now = Date.now()): State {
     }));
     const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);
     state.versions[f.id] = { list, currentId: live?.id ?? null };
+    if (h) seedRuns(state, f, h, now, list);
   }
   for (let i = 1; i <= 24; i++) {
     state.products.push({
@@ -250,8 +254,45 @@ export function seedState(now = Date.now()): State {
   return state;
 }
 
+/** The same timeline as the versions: the provisioning attempt, each later publish and a rollback to the live version. */
+function seedRuns(state: State, f: Flavor, h: History, now: number, list: PublishVersion[]) {
+  const { steps, finishedAt, failed } = jobTimeline(h, now);
+  const provision: RunRecord = {
+    id: provisionRunId(f.id),
+    tenantId: f.tenantId,
+    storeId: f.id,
+    kind: 'provision',
+    status: failed ? 'failed' : 'done',
+    attempt: 1,
+    jobId: `seed-job-${f.id}`,
+    ...(failed ? {} : { versionId: seedVersionId(f.id, 1) }),
+    createdAt: iso(now, h.provisionedAgo),
+    createdBy: h.owner,
+    finishedAt,
+    steps,
+  };
+  const runs = [
+    provision,
+    ...list
+      .slice(1)
+      .map((v) =>
+        publishRun(f.tenantId, f.id, 'publish', h.owner, v.createdAt, { versionId: v.id }, `seed-run-${v.id}`),
+      ),
+  ];
+  const newest = list.at(-1);
+  if (h.liveNumber !== undefined && h.changedAgo !== undefined && newest) {
+    const target = seedVersionId(f.id, h.liveNumber);
+    const rollback = { versionId: target, fromVersionId: newest.id };
+    const at = iso(now, h.changedAgo);
+    runs.push(publishRun(f.tenantId, f.id, 'rollback', h.owner, at, rollback, `seed-run-${f.id}-rollback`));
+  }
+  for (const r of runs) state.runs[r.id] = r;
+}
+
 export interface SeedJob {
   job: Job;
+  /** The journal run that records this job's attempt. */
+  runId: string;
   input: Pick<JobInput, 'name' | 'subdomain' | 'templateId'>;
 }
 
@@ -275,6 +316,7 @@ export function seedJobs(now = Date.now()): SeedJob[] {
           steps,
         },
         input: { name: f.name, subdomain: f.id, templateId: h.templateId },
+        runId: provisionRunId(f.id),
       },
     ];
   });
