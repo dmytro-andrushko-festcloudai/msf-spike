@@ -53,6 +53,7 @@ describe('page revisions', () => {
       createdBy: 'user-b',
       isDraft: true,
       isLive: false,
+      versions: [],
     });
 
     const v2 = await d.publish.create('tenant-a', s.id, 'user-a');

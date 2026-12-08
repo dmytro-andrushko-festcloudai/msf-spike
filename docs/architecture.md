@@ -35,12 +35,12 @@
 | --- | --- |
 | `Store` | `tenantId`, `name`, `isTemplate`, `subdomain` (порожній у шаблону й у магазину, чия задача впала до `assign_subdomain`), `theme` (CSS-змінні), `locales`, `collectionId`, `serveType` (`dynamic` / `static`), `tier` (`shared` / `dedicated`, статичний сайт завжди `shared`), `updatedAt`/`updatedBy`, `draftChangedAt` (остання зміна сторінок чи теми) |
 | Шаблон | Той самий `Store` з `isTemplate: true` під тенантом `platform` (`PLATFORM_TENANT`). Створювати й зберігати шаблони може лише роль `platform` |
-| `Revision` | Версія чернетки сторінки (`slug`, `locale`, `data` це Puck `Data`), `source`: `editor` / `agent_generated` / `template`. Чернетка це остання ревізія |
-| `PublishVersion` | Незмінний знімок усіх сторінок і теми магазину; `number` іде від 1 на магазин. Поточна версія це вказівник `currentId`; відкат лише переставляє вказівник і номера не бере |
+| `Revision` | Версія чернетки сторінки (`slug`, `locale`, `data` це Puck `Data`), `source`: `editor` / `agent_generated` / `template` / `restore`. Чернетка це остання ревізія. У списку ревізій `versions` це версії (`0.0.N`), знімок яких її використав |
+| `PublishVersion` | Незмінний знімок усіх сторінок і теми магазину; `number` іде від 1 на магазин; `basedOnId` це жива версія на момент публікації. Вибіркова публікація бере голову лише вибраних сторінок, решту переносить із живої версії ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)). Поточна версія це вказівник `currentId`; відкат лише переставляє вказівник і номера не бере |
 | `PageSummary.status` | Обчислюється порівнянням чернетки з поточною версією: `published`, `changed`, `new`, `removed` (ще в поточній версії, але видалена з чернетки). `version` це номер версії, з якої сторінка не змінювалась |
 | `RunRecord` | Запис журналу запусків ([§3](#3-журнал-запусків-і-задачі)) |
 | `Job` | Задача з кроками; живе окремо від стану ([§3](#3-журнал-запусків-і-задачі)) |
-| `StoreSummary` | Для списку сайтів: `status` (`published` / `draft`), опублікована й чернеткова версія (`0.0.N`), `serveType`, `tier`, `profile` (похідний, [§4](#4-розміщення-tier-servetype-профілі-кеш)), `migratingTo` (рівень, куди йде активне переведення) |
+| `StoreSummary` | Для списку сайтів: `status` (`published` / `draft`), опублікована й чернеткова версія (`0.0.N`), `serveType`, `tier`, `profile` (похідний, [§4](#4-розміщення-tier-servetype-профілі-кеш)), `migratingTo` (рівень, куди йде активне переведення), `themeChanged` (тема чернетки відрізняється від теми живої версії) |
 
 Ізоляція: кожен метод `DataStore` приймає `tenantId` явно і перевіряє власника (`assertOwner`); чужий магазин дає `ForbiddenError` (403) без змін стану. Id від клієнта шукаються лише серед власних ключів обʼєкта (`own()` через `Object.hasOwn`), тож `__proto__` чи `constructor` не знаходять запис. Публічний сайт отримує `storeId` лише із зарезолвленого хоста, не з запиту.
 
@@ -110,8 +110,9 @@
 | `DELETE /api/stores/:id` | сесія, власник | Видаляє магазин; 409, поки йде задача; інвалідація |
 | `GET` / `POST /api/stores/:id/pages` | сесія, власник | Список сторінок зі статусами; створення порожньої сторінки (`slug`, `title`, `locale`) |
 | `GET` / `PUT` / `DELETE /api/stores/:id/pages/:slug` | сесія, власник | Чернетка; збереження (`data`, `source`) з валідацією; видалення (крім `home`). `?locale=`, за замовчуванням `uk` |
-| `GET` / `POST /api/stores/:id/publish` | сесія, власник | Версії; публікація всіх чернеток знімком (невалідна сторінка 400) |
-| `POST /api/stores/:id/publish/:versionId/rollback` | сесія, власник | Робить версію поточною |
+| `GET` / `POST /api/stores/:id/publish` | сесія, власник | Версії; публікація знімком. Без тіла чи з `{}` усе (усі чернетки й тема); `{ pages?: [{ slug, locale }], theme?: boolean }` публікує лише вибрані сторінки й/або тему, решту переносить із живої версії. 400: невалідна чи невідома сторінка, неправильна форма, `pages: []` з `theme: false` (`Nothing to publish`) |
+| `POST /api/stores/:id/publish/:versionId/rollback` | сесія, власник | Робить версію поточною; на вже поточну 409 `Version is already live` |
+| `GET /api/stores/:id/publish/:versionId/diff` | сесія, власник | Що зміниться, якщо версія стане поточною: `{ from, to, pages: [{ slug, locale, change }], theme }` |
 | `GET /api/stores/:id/history` | сесія, власник | Журнал магазину і поточна версія |
 | `POST /api/stores/:id/migrate` | сесія, власник | Задача переведення `{ tier }`; 202 |
 | `POST /api/stores/:id/subdomain` | сесія, власник | Задача зміни піддомену `{ subdomain }`; старий хост перестає працювати одразу; 202 |
@@ -230,6 +231,7 @@ flowchart LR
 | [0004 розміщення](decisions/0004-deployment-tiers.md) | Спільний і виділені пули з одного образа, рівень у даних магазину |
 | [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md) | `serveType` з шаблону, похідний профіль, кеш за профілем |
 | [0006 модель даних](decisions/0006-data-model-meta4-conventions.md) | Цільова схема як компонент даних Meta4 `storefront`: `Website`, ревізії й версії як артефакти й маніфести, журнал як provisioning |
+| [0007 вибіркова публікація і відкат](decisions/0007-selective-publish-and-rollback.md) | Версія це повний знімок; невибрані сторінки переносяться з живої версії; відкат цілого сайту це вказівник, однієї сторінки це відновлення плюс публікація; перевірки посилань немає |
 
 ## 11. Що де живе
 

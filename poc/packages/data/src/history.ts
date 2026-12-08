@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { profileOf, type PublishVersion, type RunKind, type RunRecord, type Store, type StoreSummary, type Tier } from './types';
 
 export interface Run {
@@ -41,6 +42,7 @@ export function summarizeStore(
     tier: store.tier,
     profile: profileOf(store),
     migratingTo: migration?.tier?.to ?? null,
+    themeChanged: !live || !isDeepStrictEqual(live.theme, store.theme),
   };
 }
 

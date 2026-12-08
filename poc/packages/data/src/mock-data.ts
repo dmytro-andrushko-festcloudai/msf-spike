@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
-import { summarizeStore } from './history';
+import { formatVersion, summarizeStore } from './history';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere } from './runs';
 import { pageKey, seedState, type State } from './seed';
 import {
@@ -12,6 +12,7 @@ import {
   TIERS,
   type DataStore,
   type PageSummary,
+  type PublishOptions,
   type PublishVersion,
   type Revision,
   type RevisionSummary,
@@ -19,6 +20,7 @@ import {
   type ServeType,
   type Store,
   type Tier,
+  type VersionDiff,
 } from './types';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -474,6 +476,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const revs = state.pages[pageKey(storeId, slug, locale)]!;
           const live = liveVersion(storeId);
           const liveId = live && pageIn(live, slug, locale)?.revisionId;
+          const list = [...(own(state.versions, storeId)?.list ?? [])].sort((a, b) => a.number - b.number);
           const numberOf = new Map(revs.map((r) => [r.id, r.number]));
           return [...revs]
             .sort((a, b) => b.number - a.number)
@@ -490,6 +493,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
                 ...(r.createdBy ? { createdBy: r.createdBy } : {}),
                 isDraft: r === head,
                 isLive: r.id === liveId,
+                versions: list
+                  .filter((x) => x.pages.some((p) => p.revisionId === r.id))
+                  .map((x) => formatVersion(x.number)),
               };
             });
         }),
@@ -529,13 +535,36 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
+          const live = liveVersion(storeId);
           const heads = storePages(storeId);
-          const pages = heads.map((r) => {
-            const result = validatePage(r.data);
-            if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
-            return { slug: r.slug, locale: r.locale, data: result.data, revisionId: r.id };
-          });
-          for (const r of heads) r.status = 'provision';
+          const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
+          if (chosen) {
+            if (chosen.size === 0 && opts.theme === false) throw new ValidationError('Nothing to publish');
+            for (const key of chosen) {
+              const [, slug, locale] = key.split('\u0000');
+              if (!state.pages[key] && !(live && pageIn(live, slug!, locale!))) {
+                throw new ValidationError(`Page ${slug}/${locale} not found`);
+              }
+            }
+          }
+          const isChosen = (slug: string, locale: string) => !chosen || chosen.has(pageKey(storeId, slug, locale));
+          const taken: Revision[] = [];
+          const pages: PublishVersion['pages'] = [];
+          for (const r of heads) {
+            if (isChosen(r.slug, r.locale)) {
+              const result = validatePage(r.data);
+              if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
+              pages.push({ slug: r.slug, locale: r.locale, data: result.data, revisionId: r.id });
+              taken.push(r);
+            } else {
+              const carried = live && pageIn(live, r.slug, r.locale);
+              if (carried) pages.push(clone(carried));
+            }
+          }
+          for (const p of live?.pages ?? []) {
+            if (!state.pages[pageKey(storeId, p.slug, p.locale)] && !isChosen(p.slug, p.locale)) pages.push(clone(p));
+          }
+          for (const r of taken) r.status = 'provision';
           const v = (state.versions[storeId] ??= { list: [], currentId: null });
           const version = {
             id: crypto.randomUUID(),
@@ -544,7 +573,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             createdAt: new Date().toISOString(),
             createdBy: actor,
             pages,
-            theme: { ...store.theme },
+            theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
+            ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
           };
           v.list.push(version);
           v.currentId = version.id;
@@ -559,12 +589,39 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const v = own(state.versions, storeId);
           if (!v?.list.some((x) => x.id === versionId)) throw new NotFoundError(`Version ${versionId} not found`);
+          if (v.currentId === versionId) throw new ConflictError('Version is already live');
           const from = v.currentId;
           v.currentId = versionId;
           const at = new Date().toISOString();
           touch(store, actor, false, at);
           const ids = { versionId, ...(from ? { fromVersionId: from } : {}) };
           addRun(publishRun(tenantId, storeId, 'rollback', actor, at, ids));
+        }),
+
+      diff: (tenantId, storeId, versionId) =>
+        read((): VersionDiff => {
+          assertOwner(tenantId, storeId);
+          const v = own(state.versions, storeId);
+          const to = v?.list.find((x) => x.id === versionId);
+          if (!to) throw new NotFoundError(`Version ${versionId} not found`);
+          const from = liveVersion(storeId);
+          const before = from?.pages ?? [];
+          const pages: VersionDiff['pages'] = [];
+          for (const p of to.pages) {
+            const was = from && pageIn(from, p.slug, p.locale);
+            if (!was) pages.push({ slug: p.slug, locale: p.locale, change: 'added' });
+            else if (!isDeepStrictEqual(was.data, p.data)) pages.push({ slug: p.slug, locale: p.locale, change: 'changed' });
+          }
+          for (const p of before) {
+            if (!pageIn(to, p.slug, p.locale)) pages.push({ slug: p.slug, locale: p.locale, change: 'removed' });
+          }
+          pages.sort((a, b) => a.slug.localeCompare(b.slug) || a.locale.localeCompare(b.locale));
+          return {
+            from: from?.number ?? 0,
+            to: to.number,
+            pages,
+            theme: from && !isDeepStrictEqual(from.theme, to.theme) ? 'changed' : 'same',
+          };
         }),
 
       list: (tenantId, storeId) =>

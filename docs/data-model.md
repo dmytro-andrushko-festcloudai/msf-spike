@@ -157,9 +157,11 @@ erDiagram
 | `version` | string | ні | `0.0.N` |
 | `revision` | int | ні | N, від 1 на сайт; відкат номера не бере |
 | `status` | string | ні | `storefront_publish_version_statuses` (§3) |
-| `based_on_publish_version` → `based_on_publish_version_fcp_id` | PublishVersion | так | що було живим у момент публікації |
+| `based_on_publish_version` → `based_on_publish_version_fcp_id` | PublishVersion | так | що було живим у момент публікації (у PoC `basedOnId`; немає в першої версії й у старих файлів стану) |
 | `theme` | jsonb | ні | знімок теми з URL логотипа |
 | `settings` | jsonb | так | знімок `Website.settings` |
+
+Версія це повний знімок. Вибіркова публікація ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)) бере голову ревізії лише для вибраних сторінок, а решту сторінок і (без вибору теми) тему переносить із живої версії: ті самі `page_revision` і `theme`. Тому ревізія може входити в кілька версій, а `PageRevision.version` лишається першою з них; усі версії ревізії дає запит по `PublishVersionPage` (у PoC `RevisionSummary.versions`).
 
 ### PublishVersionPage (`publish_version_pages`)
 
@@ -412,6 +414,9 @@ erDiagram
 | `PublishVersion.id/storeId/number` | `PublishVersion.fcp_id`, `website`, `revision` (+ `version` "0.0.N") |
 | `PublishVersion.pages[{slug, locale, data}]` | `PublishVersionPage{slug, locale, page_revision → content}` |
 | `PublishVersion.theme` | `PublishVersion.theme` |
+| `PublishVersion.basedOnId` | `PublishVersion.based_on_publish_version` |
+| `RevisionSummary.versions` | `PublishVersionPage.page_revision` → `PublishVersion.version` усіх версій, що використали ревізію |
+| `StoreSummary.themeChanged` | обчислюється: `WebsiteTheme` ≠ `PublishVersion.theme` поточної версії |
 | `versions[storeId].currentId` | `Website.current_publish_version` |
 | `StoreSummary.*` | обчислюється (`profile` з `serve_type` + `tier`, `migratingTo` з активної задачі `storefront_migration_tier`) |
 | `Job.id/storeId` | `WebsiteProvisioning.fcp_id`, `website` |

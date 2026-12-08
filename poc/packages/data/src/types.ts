@@ -68,6 +68,8 @@ export interface RevisionSummary {
   isDraft: boolean;
   /** The revision the live version took for this page. */
   isLive: boolean;
+  /** Versions ("0.0.N", oldest first) whose snapshot used this revision, carried-over pages included. */
+  versions: string[];
 }
 
 export interface PublishVersion {
@@ -80,6 +82,23 @@ export interface PublishVersion {
   /** `revisionId` is absent when a version from an older state file matched no revision. */
   pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
   theme: Record<string, string>;
+  /** The version that was live when this one was published; absent for the first and for older state files. */
+  basedOnId?: string;
+}
+
+export interface PublishOptions {
+  /** Pages whose head revision goes live; absent means every page. The rest come from the live version. */
+  pages?: { slug: string; locale: string }[];
+  /** False keeps the live version's theme; absent means the draft theme goes live. */
+  theme?: boolean;
+}
+
+/** What switching from the current version to `to` would change. */
+export interface VersionDiff {
+  from: number;
+  to: number;
+  pages: { slug: string; locale: string; change: 'changed' | 'added' | 'removed' }[];
+  theme: 'same' | 'changed';
 }
 
 export interface StoreSummary {
@@ -93,6 +112,8 @@ export interface StoreSummary {
   tier: Tier;
   profile: DeploymentProfile;
   migratingTo: Tier | null;
+  /** The draft theme differs from the live version's (true when nothing is live yet). */
+  themeChanged: boolean;
 }
 
 export interface Product {
@@ -235,7 +256,15 @@ export interface DataStore {
   };
   publish: {
     /** Appends a publish run, or with `inRun` sets the version on that run instead. */
-    create(tenantId: string, storeId: string, actor?: string, opts?: { inRun?: string }): Promise<PublishVersion>;
+    create(
+      tenantId: string,
+      storeId: string,
+      actor?: string,
+      opts?: PublishOptions & { inRun?: string },
+    ): Promise<PublishVersion>;
+    /** Pages and theme of `versionId` compared with the current version; 404 for an unknown version. */
+    diff(tenantId: string, storeId: string, versionId: string): Promise<VersionDiff>;
+    /** Switches the current version; 409 when `versionId` is already the current one. */
     rollback(tenantId: string, storeId: string, versionId: string, actor?: string): Promise<void>;
     list(tenantId: string, storeId: string): Promise<PublishVersion[]>;
     /** Id of the live version, or null when the store was never published. */
