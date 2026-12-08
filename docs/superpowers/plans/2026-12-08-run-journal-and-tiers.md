@@ -271,3 +271,14 @@ The store page becomes three tabs, in this order: `Основна інформа
 - [ ] **Step 3: Labels everywhere:** kind `Зміна піддомену`, done status `Змінено`, step `Звільнення старої адреси` (`assign_subdomain` keeps `Призначення піддомену`); history and jobs cards show `<from or —> → <to>` for subdomain runs.
 - [ ] **Step 4: Build, validate, render** all pages against the scratch mock extended with the new endpoints. Expected: `no problems`; info tab renders for store-b1 and store-b3.
 - [ ] **Step 5: Install** pages and the new override entry, update the README rows, commit in the worktree `Split the store page into tabs and edit its name and subdomain`.
+
+### Task 15: One page for the storefront section
+
+The section tabs «Магазини / Завдання / Блоки / Агент» are three separate pages (`storefront`, `storefront/jobs`, `storefront/blocks`), so the whole page redraws on every switch. They become one page with the active tab kept in `?tab=`, like the store page.
+
+**Files (worktree `meta4-storefront-poc`, under `apps/storefront-cms/lowcode/`):** `src/stores.ts`, `src/jobs.ts`, `src/blocks.ts`, their scripts, `src/shared.ts`, `overrides.json`, `pages/*.json`, `README.md`; install into the shell overrides (copy only).
+
+- [ ] **Step 1:** One page `storefront` → `pages/stores.json` with the shared header (title `Вітрина`, «Створити магазин» visible on the stores tab only), the section tab strip and three tab bodies: `?tab=stores` (default for a missing or unknown value), `?tab=jobs`, `?tab=blocks`. `Агент` stays a tab entry that opens the React remote in a new tab, as today, and never becomes the active tab. Switching writes `tab` with `app.setSearchParams({ tab }, { replace: true })`, keeps `user`, and does not navigate.
+- [ ] **Step 2:** Each tab's data loads when the tab is first opened; polling (jobs) runs only while its tab is visible and survives `'aborted'` results; stores and jobs reload after a create, migrate, retry or rollback as today.
+- [ ] **Step 3:** Remove the routes `storefront/jobs` and `storefront/blocks` and the pages `jobs.json`, `blocks.json` (also in the shell overrides). Every link that pointed at them now uses `storefront?tab=jobs|blocks` (store page, create flow, README).
+- [ ] **Step 4:** Build, validate, render each tab for user-b; check switching keeps `user` and writes `tab`, a reload opens the same tab. Install and commit `Show the storefront section as one page with tabs`.
