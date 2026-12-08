@@ -7,6 +7,8 @@ import { PLATFORM_TENANT } from './types';
 export interface State {
   stores: Record<string, Store>;
   pages: Record<string, Revision[]>;
+  /** Page keys removed from the draft; their revisions stay in `pages`. */
+  deletedPages: Record<string, true>;
   versions: Record<string, { list: PublishVersion[]; currentId: string | null }>;
   products: Product[];
   runs: Record<string, RunRecord>;
@@ -346,7 +348,7 @@ function contactPage(f: Flavor): PageData {
 }
 
 export function seedState(now = Date.now()): State {
-  const state: State = { stores: {}, pages: {}, versions: {}, products: [], runs: {} };
+  const state: State = { stores: {}, pages: {}, deletedPages: {}, versions: {}, products: [], runs: {} };
   for (const f of FLAVORS) {
     const h = HISTORY[f.id];
     const createdAt = h ? iso(now, h.provisionedAgo) : iso(now, 30 * DAY);

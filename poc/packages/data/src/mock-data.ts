@@ -58,6 +58,7 @@ function normalize(state: State): State {
     s.tier ??= 'shared';
     s.serveType ??= 'dynamic';
   }
+  state.deletedPages ??= {};
   for (const revs of Object.values(state.pages)) {
     // The list is append-only, so its order is creation order, and the head must keep the largest number.
     revs.forEach((r, i) => {
@@ -181,16 +182,21 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     if (tenantId !== PLATFORM_TENANT) throw new ForbiddenError('Only the platform tenant can manage templates');
   };
 
+  // A soft-deleted page keeps its revisions under its key; every draft read goes through these two.
+  const draftRevisions = (key: string): Revision[] | undefined =>
+    Object.hasOwn(state.deletedPages, key) ? undefined : own(state.pages, key);
+
   const latest = (storeId: string, slug: string, locale: string): Revision => {
-    const revs = state.pages[pageKey(storeId, slug, locale)];
+    const revs = draftRevisions(pageKey(storeId, slug, locale));
     const rev = revs?.[revs.length - 1];
     if (!rev) throw new NotFoundError(`Page ${slug}/${locale} not found`);
     return rev;
   };
 
   const storePages = (storeId: string): Revision[] =>
-    Object.values(state.pages)
-      .map((revs) => revs[revs.length - 1])
+    Object.entries(state.pages)
+      .filter(([key]) => draftRevisions(key))
+      .map(([, revs]) => revs[revs.length - 1])
       .filter((r): r is Revision => !!r && r.storeId === storeId);
 
   const newRevision = (
@@ -222,7 +228,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
   // Only the store's own page keys are searched, so an id from another store or tenant is never found.
   const findRevision = (storeId: string, revisionId: string, page?: { slug: string; locale: string }): Revision => {
-    for (const revs of Object.values(state.pages)) {
+    for (const [key, revs] of Object.entries(state.pages)) {
+      if (!draftRevisions(key)) continue;
       const rev = revs.find((r) => r.id === revisionId);
       if (rev && rev.storeId === storeId && (!page || (rev.slug === page.slug && rev.locale === page.locale))) return rev;
     }
@@ -300,7 +307,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       };
     });
     const removed = (live?.pages ?? [])
-      .filter((p) => !state.pages[pageKey(storeId, p.slug, p.locale)])
+      .filter((p) => !draftRevisions(pageKey(storeId, p.slug, p.locale)))
       .map(
         (p): PageSummary => ({
           slug: p.slug,
@@ -386,7 +393,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           delete state.versions[storeId];
           for (const run of runsOf(state, storeId)) delete state.runs[run.id];
           for (const key of Object.keys(state.pages)) {
-            if (state.pages[key]?.[0]?.storeId === storeId) delete state.pages[key];
+            if (state.pages[key]?.[0]?.storeId === storeId) {
+              delete state.pages[key];
+              delete state.deletedPages[key];
+            }
           }
         }),
 
@@ -430,8 +440,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!SLUG_RE.test(i.slug) || i.slug.length > 60 || i.slug === 'api') {
             throw new ValidationError(`Invalid slug "${i.slug}"`);
           }
-          if (state.pages[pageKey(storeId, i.slug, i.locale)]) {
-            throw new ConflictError(`Page ${i.slug}/${i.locale} already exists`);
+          const key = pageKey(storeId, i.slug, i.locale);
+          if (draftRevisions(key)) throw new ConflictError(`Page ${i.slug}/${i.locale} already exists`);
+          if (Object.hasOwn(state.deletedPages, key)) {
+            delete state.pages[key];
+            delete state.deletedPages[key];
           }
           touch(store, actor, true);
           const data = { content: [], root: { props: { title: i.title } } };
@@ -443,8 +456,26 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           if (slug === 'home') throw new ValidationError('The home page cannot be removed');
           latest(storeId, slug, locale);
-          delete state.pages[pageKey(storeId, slug, locale)];
+          state.deletedPages[pageKey(storeId, slug, locale)] = true;
           touch(store, actor, true);
+        }),
+
+      restorePage: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const key = pageKey(storeId, slug, locale);
+          const live = liveVersion(storeId);
+          const livePage = Object.hasOwn(state.deletedPages, key) && live ? pageIn(live, slug, locale) : undefined;
+          const revs = own(state.pages, key);
+          if (!livePage || !revs) throw new NotFoundError(`No deleted live page ${slug}/${locale}`);
+          const from = revs.find((r) => r.id === livePage.revisionId);
+          delete state.deletedPages[key];
+          const rev = newRevision(storeId, slug, locale, clone(from?.data ?? livePage.data), 'restore', actor, from?.id);
+          touch(store, actor, true, rev.createdAt);
+          const to = rev.number;
+          const revisionNumber = { from: from?.number ?? to - 1, to };
+          addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
+          return rev;
         }),
 
       list: (tenantId, storeId) =>
@@ -542,7 +573,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (chosen.size === 0 && opts.theme === false) throw new ValidationError('Nothing to publish');
             for (const key of chosen) {
               const [, slug, locale] = key.split('\u0000');
-              if (!state.pages[key] && !(live && pageIn(live, slug!, locale!))) {
+              if (!draftRevisions(key) && !(live && pageIn(live, slug!, locale!))) {
                 throw new ValidationError(`Page ${slug}/${locale} not found`);
               }
             }
@@ -562,7 +593,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             }
           }
           for (const p of live?.pages ?? []) {
-            if (!state.pages[pageKey(storeId, p.slug, p.locale)] && !isChosen(p.slug, p.locale)) pages.push(clone(p));
+            if (!draftRevisions(pageKey(storeId, p.slug, p.locale)) && !isChosen(p.slug, p.locale)) pages.push(clone(p));
           }
           for (const r of taken) r.status = 'provision';
           const v = (state.versions[storeId] ??= { list: [], currentId: null });

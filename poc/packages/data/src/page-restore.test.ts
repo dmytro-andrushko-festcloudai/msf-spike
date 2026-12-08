@@ -1,0 +1,153 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ForbiddenError, NotFoundError, createMockData, type DataStore } from './index';
+
+const T = 'tenant-a';
+const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-restore-page-')), 'state.json');
+const valid = (title: string) => ({
+  content: [{ type: 'RichText', props: { id: 'x', body: title } }],
+  root: { props: { title } },
+});
+
+async function published(d: DataStore, subdomain = 'rp') {
+  const s = await d.stores.create(T, { name: 'N', subdomain, templateId: 'tpl-fashion' }, 'user-a');
+  await d.pages.saveDraft(T, s.id, 'about', 'uk', valid('About'), 'editor', 'user-a');
+  await d.publish.create(T, s.id, 'user-a');
+  return s.id;
+}
+const summary = async (d: DataStore, id: string, slug = 'about') =>
+  (await d.pages.list(T, id)).find((p) => p.slug === slug);
+
+describe('soft-deleted pages', () => {
+  it('remove keeps the revisions but hides the page from the draft', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    const before = await d.pages.listRevisions(T, id, 'about', 'uk');
+    await d.pages.remove(T, id, 'about', 'uk', 'user-b');
+    await expect(d.pages.getDraft(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.listRevisions(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.saveDraft(T, id, 'about', 'uk', valid('x'), 'editor')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.getRevision(T, id, before[0]!.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await summary(d, id)).toMatchObject({ status: 'removed', title: 'About' });
+  });
+
+  it('restorePage creates revision n+1 from the live revision and the page is published again', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    const live = (await d.pages.listRevisions(T, id, 'about', 'uk')).find((r) => r.isLive)!;
+    await d.pages.remove(T, id, 'about', 'uk', 'user-b');
+    const rev = await d.pages.restorePage(T, id, 'about', 'uk', 'user-c');
+    expect(rev).toMatchObject({ source: 'restore', basedOnId: live.id, number: live.number + 1, status: 'draft', createdBy: 'user-c' });
+    expect(rev.data.root.props.title).toBe('About');
+    expect(await summary(d, id)).toMatchObject({ status: 'published', updatedBy: 'user-c' });
+    expect((await d.pages.getDraft(T, id, 'about', 'uk')).id).toBe(rev.id);
+    const list = await d.pages.listRevisions(T, id, 'about', 'uk');
+    expect(list[0]).toMatchObject({ id: rev.id, isDraft: true, basedOnNumber: live.number });
+  });
+
+  it('restores from the live revision, not from newer unpublished edits', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.saveDraft(T, id, 'about', 'uk', valid('Edited'), 'editor', 'user-a');
+    await d.pages.remove(T, id, 'about', 'uk');
+    const rev = await d.pages.restorePage(T, id, 'about', 'uk', 'user-a');
+    expect(rev.data.root.props.title).toBe('About');
+    expect(rev.number).toBe(4);
+  });
+
+  it('restorePage appends a done restore_revision run visible in the history and the runs', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    const rev = await d.pages.restorePage(T, id, 'about', 'uk', 'user-c');
+    const run = (await d.runs.list(T, id)).find((r) => r.kind === 'restore_revision');
+    expect(run).toMatchObject({ status: 'done', createdBy: 'user-c', revisionId: rev.id });
+    expect(run?.revisionNumber?.to).toBe(rev.number);
+    expect((await d.runs.list(T)).some((r) => r.id === run!.id)).toBe(true);
+  });
+
+  it('a page that is not deleted, unknown, or deleted but no longer live cannot be restored', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.restorePage(T, id, 'nope', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await d.pages.remove(T, id, 'about', 'uk');
+    await d.publish.create(T, id);
+    expect(await summary(d, id)).toBeUndefined();
+    await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.getDraft(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('a draft-only page that is removed is not restorable', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.create(T, id, { slug: 'extra', locale: 'uk', title: 'E' });
+    await d.pages.remove(T, id, 'extra', 'uk');
+    await expect(d.pages.restorePage(T, id, 'extra', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('create with the slug of a deleted page starts a fresh history, live or not', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    const again = await d.pages.create(T, id, { slug: 'about', locale: 'uk', title: 'Again' });
+    expect(again.number).toBe(1);
+    expect(await d.pages.listRevisions(T, id, 'about', 'uk')).toHaveLength(1);
+    expect(await summary(d, id)).toMatchObject({ status: 'changed' });
+    await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+
+    await d.pages.remove(T, id, 'about', 'uk');
+    await d.publish.create(T, id);
+    const third = await d.pages.create(T, id, { slug: 'about', locale: 'uk', title: 'Third' });
+    expect(third.number).toBe(1);
+    expect(await summary(d, id)).toMatchObject({ status: 'new' });
+  });
+
+  it('a selective publish that leaves the deleted page out keeps it restorable', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    await d.publish.create(T, id, 'user-a', { pages: [{ slug: 'home', locale: 'uk' }] });
+    expect(await summary(d, id)).toMatchObject({ status: 'removed' });
+    await d.pages.restorePage(T, id, 'about', 'uk');
+  });
+
+  it('a removed page restored twice is a 404 the second time', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    await d.pages.restorePage(T, id, 'about', 'uk');
+    await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("isolates tenants and never resolves inherited keys", async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    await expect(d.pages.restorePage('tenant-b', id, 'about', 'uk')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(d.pages.restorePage(T, id, '__proto__', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.restorePage(T, '__proto__', 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('the deletion mark survives a state file round trip', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    const again = createMockData({ statePath });
+    await expect(again.pages.getDraft(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    expect(JSON.parse(readFileSync(statePath, 'utf8')).deletedPages).toBeTypeOf('object');
+    await again.pages.restorePage(T, id, 'about', 'uk');
+    expect((await createMockData({ statePath }).pages.getDraft(T, id, 'about', 'uk')).source).toBe('restore');
+  });
+
+  it('removing the store removes the marks with it', async () => {
+    const d = createMockData();
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    await d.stores.remove(T, id);
+    await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

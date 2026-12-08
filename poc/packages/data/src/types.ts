@@ -215,7 +215,13 @@ export interface DataStore {
       i: { slug: string; locale: string; title: string },
       actor?: string,
     ): Promise<Revision>;
+    /** Soft delete: the revisions are kept and the page leaves the draft; it stays live until the next publish. */
     remove(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<void>;
+    /**
+     * Brings back a page deleted from the draft that is still in the live version: a new head revision (`restore`) copies the
+     * live revision and the deletion mark is cleared. 404 for any other page, including one deleted and no longer live.
+     */
+    restorePage(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<Revision>;
     /** Draft pages in creation order, then pages deleted from the draft that are still live. */
     list(tenantId: string, storeId: string): Promise<PageSummary[]>;
     getDraft(tenantId: string, storeId: string, slug: string, locale: string): Promise<Revision>;

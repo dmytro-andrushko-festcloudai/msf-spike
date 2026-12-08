@@ -469,7 +469,10 @@ restoreRevision(tenantId: string, storeId: string, revisionId: string, actor?: s
 
 - `isDraft`: найбільший `number`; `isLive`: `revisionId` цієї сторінки в поточній версії.
 - `restoreRevision` перевіряє власника й те, що ревізія належить цій сторінці сайту (пошук лише серед власних ключів, `own()`), копіює `data` у нову ревізію `{ source: 'restore', basedOnId: revisionId, number: max + 1, status: 'draft' }`, оновлює `draftChangedAt`, пише миттєвий запуск `restore_revision` (`revisionId`, крок `restore_revision`, статус `done`). У схемі це WebsiteProvisioningLog `{ workflow_name: storefront_revision_restore, state: PAGES, status: OK, attempt: 1, page_revision_fcp_id: <нова>, website_provisioning_fcp_id: null }` з одним кроком `{ identifier: restore_revision, position: 1, status: OK, content: "{\"message\":\"Restored revision 3 as 7\"}" }`. Відновлення живої ревізії допустиме (це скасування чернетки). Відновлює лише чернетку; щоб стало живим, потрібна публікація.
-- Відновити сторінку, видалену з чернетки, але живу (`removed`), окремий випадок: знімає `deleted` зі сторінки й створює ревізію RESTORE з тієї, що в поточній версії.
+- Видалення сторінки м'яке (`Page.deleted = true`, ревізії лишаються). У PoC мітка це запис `deletedPages[pageKey] = true` у файлі стану (поруч із `pages`, `normalize()` додає порожній запис у старих файлах); ревізії лежать під тим самим ключем. Видалена сторінка для чернетки відсутня: `storePages`, голови публікації, `pages.list` (рядки чернетки), `getDraft`/`saveDraft`/`listRevisions`/`getRevision`/`restoreRevision` дають 404, як раніше. `pages.list` повертає її як `removed`, поки вона в живій версії.
+- `restorePage(tenantId, storeId, slug, locale, actor?)` лише для сторінки, що видалена **і** ще є в живій версії (інакше 404: видалена й вже не жива лишається видаленою). Створює нову голову `{ source: 'restore', basedOnId: <ревізія сторінки в живій версії>, number: max + 1, status: 'draft' }` з копією її `data`, знімає мітку `deleted`, оновлює `draftChangedAt`, пише миттєвий запуск `restore_revision` (як `restoreRevision`). Статус після цього `published`, бо дані збігаються з живими. Якщо ревізії живої версії вже немає (старий файл стану), копіюється знімок сторінки з версії.
+- Створення сторінки з тим самим slug, поки стара видалена, починає нову історію: старі ревізії відкидаються, мітка знімається, статус `changed`/`new` за звичайним правилом. Так було й до м'якого видалення; 409 тут вводити не стали, бо адмінка вже покладається на повторне створення, а відновлення це окрема дія.
+- Після публікації без видаленої сторінки вона вже не жива: ревізії лишаються у сховищі, але недосяжні (немає списку таких сторінок, відновити не можна). Файли стану до цієї зміни не мають міток: сторінки, видалені раніше, втратили історію, мігрувати нічого.
 
 REST:
 
@@ -478,6 +481,7 @@ REST:
 | `GET /api/stores/:id/pages/:slug/revisions?locale=` | список вище |
 | `GET /api/stores/:id/pages/:slug/revisions/:revisionId` | ревізія з `data` (для превʼю й порівняння) |
 | `POST /api/stores/:id/pages/:slug/revisions/:revisionId/restore` `{ basedOnId? }` | 201 нова ревізія; 404 чужа/не тієї сторінки; 409 якщо `basedOnId` не голова |
+| `POST /api/stores/:id/pages/:slug/restore?locale=` | 201 нова ревізія (`restore`) видаленої, але живої сторінки; 404 не видалена, невідома або вже не жива; 403 чужий тенант |
 
 Той самий запит у Hasura (імена звʼязків за правилом meta4dev, звірити після деплою):
 
