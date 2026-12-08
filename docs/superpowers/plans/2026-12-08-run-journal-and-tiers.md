@@ -1,0 +1,171 @@
+# Run Journal and Store Tiers Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Record every provisioning, publish, rollback and migration of a store as a run in one journal, add a store tier (shared or dedicated pool) chosen at creation and changed by a migration job, and show all of it on the low-code pages.
+
+**Architecture:** A `runs` collection in the mock data state is the single source of a store's history: `publish.create` and `publish.rollback` append their run in the same write, and the jobs runner mirrors each job attempt into a run. `Store.tier` is data; a migration is a job of kind `migrate` whose `switch_routing` step flips the tier. The history endpoint returns journal runs plus the live version; the low-code pages read the new fields.
+
+**Tech Stack:** Existing PoC stack (Next 16, Vitest, Playwright, `@poc/data` mock store); Meta4 low-code pages built with the `lowcode-page-json` skill. No new dependencies.
+
+**Spec:** No separate spec. The decisions below come from the conversation of 2026-12-08 and [ADR 0004](../../decisions/0004-deployment-tiers.md); the UI contract is the one already built in `meta4-storefront-poc` commit after `92e161d0f` (create modal tier picker, store card tier badge, «Змінити розміщення» modal calling `POST /api/stores/:id/migrate`).
+
+## Decisions
+
+- One journal for all runs; history is no longer derived from versions plus jobs (`buildHistory` is removed).
+- A job retry starts a new run (`attempt` + 1) for the same job; the failed attempt stays in the history. Steps already done are copied into the new run with their original times.
+- The user chooses only `shared` or `dedicated`; the platform assigns the concrete dedicated pool (not modelled here).
+- The tier switches atomically in the `switch_routing` step; `prepare_pool` and `release_pool` are no-ops in the mock.
+- A rollback run carries the target version as `version` and the version it replaced as `fromVersion`.
+- The deployment-tiers plan (`2026-12-07-deployment-tiers.md`, not implemented) keeps dedicated stores in a static `deploy/pools.json`. With tiers in data, that registry must later derive its dedicated store list from `Store.tier`. This plan does not touch pools, routing or env; it adds a note to ADR 0004 (Task 8).
+
+## Global Constraints
+
+- Spike repo `/Users/dmytroandrushko/fest/multi-storefront-spike`, branch `feat/poc`, code under `poc/`. Low-code pages in the worktree `/Users/dmytroandrushko/fest/meta4-storefront-poc` (branch `feat/storefront-poc`), `apps/storefront-cms/lowcode`. In `/Users/dmytroandrushko/fest/meta4` only copy built pages into `apps/shell/config/page-overrides/storefront/`; never commit there and never touch `config.dev.json`.
+- Tier values are exactly `'shared' | 'dedicated'`; a store without a tier (old state files) is `'shared'`.
+- Run kinds are exactly `'provision' | 'publish' | 'rollback' | 'migrate'`. Migrate step names, in order: `prepare_pool`, `switch_routing`, `release_pool`.
+- Ukrainian UI copy, used verbatim: kinds `Створення магазину`, `Публікація`, `Відкат`, `Переведення`; done status per kind `Опубліковано` (provision, publish), `Відкочено` (rollback), `Переведено` (migrate); steps `Підготовка пулу`, `Перемикання доменів`, `Звільнення старого пулу`; tiers `Спільний пул`, `Виділений пул`; live marker `Поточна версія`; attempt `Спроба N`.
+- All existing tests stay green: `npm test` and `npm run typecheck` in `poc/`; Playwright in `poc/apps/storefront`. Port 3100 is held by the user's `next dev`: run Playwright on a temporary copy with shifted ports and delete it after.
+- Low-code: no comments in scripts; no blocked identifiers (`history`, `parent`, `top`, `location`, ...) as names; every page passes `tool.mjs validate`.
+- Commit messages: short imperative sentence, no type/scope prefix, no attribution. Code comments only for a non-obvious reason. Never commit `approuches.md` or `apps/storefront/AGENTS.md`.
+
+## Review Focus
+
+- A migration requested while another job for the store is pending or running, or to the tier the store already has: 409 / 400, nothing written.
+- Deleting a store while its migration runs: 409 (the existing job check must see `migrate` jobs).
+- An old `.data/state.json` without `runs` or `tier` still loads: stores are `shared`, history shows publish runs rebuilt from versions.
+- A rolled-back provision job removes the store and its runs; another tenant never sees or lists foreign runs (`runs.list` with a foreign store is 403).
+- A failed migration leaves the tier unchanged when it failed before `switch_routing`, and changed when it failed after it; `migratingTo` is null once the run is no longer pending or running.
+
+---
+
+### Task 1: Journal in the data layer
+
+**Files:**
+- Create: `poc/packages/data/src/runs.ts`, `poc/packages/data/src/runs.test.ts`
+- Modify: `poc/packages/data/src/types.ts`, `poc/packages/data/src/seed.ts` (`State`, seeded runs), `poc/packages/data/src/mock-data.ts`, `poc/packages/data/src/index.ts`
+
+**Interfaces:**
+- Produces in `types.ts`:
+  - `type Tier = 'shared' | 'dedicated'`; `type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate'`; `type RunStepName = StepName | 'prepare_pool' | 'switch_routing' | 'release_pool'`.
+  - `interface RunRecord { id: string; tenantId: string; storeId?: string; kind: RunKind; status: 'pending' | 'running' | 'done' | 'failed' | 'rolled_back'; attempt: number; jobId?: string; versionId?: string; fromVersionId?: string; tier?: { from: Tier; to: Tier }; createdAt: string; createdBy: string; finishedAt?: string; steps: { name: RunStepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[] }`.
+  - `DataStore.runs`: `start(tenantId: string, run: Omit<RunRecord, 'id' | 'tenantId' | 'createdAt' | 'status'> & { status?: RunRecord['status'] }): Promise<RunRecord>`; `update(tenantId: string, runId: string, patch: Partial<Pick<RunRecord, 'storeId' | 'status' | 'finishedAt' | 'versionId' | 'steps'>>): Promise<RunRecord>`; `list(tenantId: string, storeId: string): Promise<RunRecord[]>` (newest `createdAt` first, `assertOwner`).
+  - `publish.create(tenantId, storeId, actor?, opts?: { inRun?: string })`: without `inRun` appends a `publish` run (`status 'done'`, one step `publish` done, `versionId`); with `inRun` sets `versionId` on that run instead.
+  - `publish.rollback` appends a `rollback` run: `versionId` = target, `fromVersionId` = previous `currentId`, one step `publish` done.
+- `State` gains `runs: Record<string, RunRecord>`; `stores.remove` deletes the store's runs; `normalize()` adds `runs = {}` and, when it was missing, one `publish` run per existing version (`createdBy` and `createdAt` of the version).
+- `runs.ts` holds the pure helpers used by `mock-data.ts`: `newRun(...)`, `runsOf(state, storeId)`.
+- `seedState(now)` fills `state.runs` from the same timeline as `seedJobs(now)`: one `provision` run per store (id `seed-run-<storeId>-1`, `jobId` `seed-job-<storeId>`, `versionId` of version 1 unless failed), one `publish` run per later version, a `rollback` run for store-b2 at 1 day ago from v2 to v1 by `user-b`, and store-b3's failed attempt-1 `provision` run with the step error `DNS не відповів вчасно`. Seeded jobs (`SeedJob`) gain `runId`.
+
+- [ ] **Step 1: Write failing tests** in `runs.test.ts`: the seed gives store-b2 runs `['rollback', 'publish', 'provision']` newest first and store-b3 one failed `provision` run; a publish appends one done `publish` run with the new `versionId` and the actor; a rollback appends a `rollback` run with `versionId` = target and `fromVersionId` = the replaced live version; `publish.create(..., { inRun })` appends nothing and sets `versionId` on that run; `runs.list` is newest first and 403 (`ForbiddenError`) for another tenant; `runs.update` of an unknown id is `NotFoundError` and of a foreign run `ForbiddenError`; `stores.remove` removes the store's runs; a state file without `runs` loads with one publish run per version.
+- [ ] **Step 2: Run** `npx vitest run src/runs.test.ts` in `poc/packages/data`. Expected: FAIL.
+- [ ] **Step 3: Implement** as in Interfaces. Run ids `crypto.randomUUID()`; `runs.start` defaults `status` to `'running'`.
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: all pass.
+- [ ] **Step 5: Commit** `Record publish and rollback runs in a journal`.
+
+### Task 2: Jobs write their attempts to the journal
+
+**Files:**
+- Modify: `poc/packages/data/src/jobs.ts`, `poc/packages/data/src/jobs.test.ts`
+
+**Interfaces:**
+- Consumes: `data.runs.start/update`, `publish.create(..., { inRun })`, seeded runs and `SeedJob.runId` (Task 1).
+- `JobRecord` gains `runId: string`. `start` creates the run (`kind: 'provision'`, `attempt: 1`, `jobId`, steps pending) before executing; after `create_store` the run gets `storeId`. Every job status or step change is mirrored with `runs.update` (status, steps, finishedAt, versionId). `retry` starts a new run with `attempt` + 1 whose done steps keep their times. `rollback` marks the current run `rolled_back` (the store removal then deletes it with the store's runs; that is expected).
+- The publish step calls `publish.create(tenantId, storeId, createdBy, { inRun: runId })`.
+
+- [ ] **Step 1: Write failing tests:** a successful job leaves exactly one `provision` run for the store, `done`, four done steps with times, `versionId` of version 1, and no separate `publish` run; a job failing at `assign_subdomain` then retried leaves two runs, attempt 1 `failed` with the step `error`, attempt 2 `done`, whose first two steps carry attempt 1's times.
+- [ ] **Step 2: Run** `npx vitest run src/jobs.test.ts`. Expected: FAIL.
+- [ ] **Step 3: Implement.** Mirror in one helper called wherever `save()` follows a job change.
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: all pass (history is still derived by `buildHistory` until Task 3).
+- [ ] **Step 5: Commit** `Record each provisioning attempt as a run`.
+
+### Task 3: History from the journal
+
+**Files:**
+- Modify: `poc/packages/data/src/history.ts`, `poc/packages/data/src/history.test.ts`, `poc/apps/storefront/src/app/api/stores/[storeId]/history/route.ts`, `poc/apps/storefront/src/app/api/stores/history-api.test.ts`
+
+**Interfaces:**
+- Consumes: `RunRecord`, `data.runs.list`, `data.publish.list` (Task 1); provision runs written by jobs (Task 2).
+- Produces in `history.ts`: `interface Run { id; kind: RunKind; status: RunRecord['status']; attempt: number; startedAt: string; finishedAt: string | null; by: string; version: string | null; fromVersion: string | null; tier: { from: Tier; to: Tier } | null; live: boolean; steps: RunRecord['steps'] }` and `toHistory(runs: RunRecord[], versions: PublishVersion[], currentId: string | null): { runs: Run[]; liveVersion: string | null }`. `live` is true only on the newest `done` run whose `versionId` equals `currentId`. `buildHistory` is deleted.
+- `GET /api/stores/:id/history` → `{ runs, liveVersion }`.
+
+- [ ] **Step 1: Write failing tests:** `toHistory` marks only the rollback run live after publish v1, publish v2, rollback to v1; formats `version`/`fromVersion` as `0.0.N`; a run with no version has `version: null, live: false`; step `error` is passed through. API test: after a publish and a rollback the endpoint returns `liveVersion: '0.0.1'` and kinds newest first `['rollback', 'publish', ...]`.
+- [ ] **Step 2: Run** the two test files. Expected: FAIL.
+- [ ] **Step 3: Implement** `toHistory` and switch the route to `runs.list` + `publish.list` (the list is newest first; take `currentId` from the store's versions record via a new `publish.current(tenantId, storeId): Promise<string | null>` or by extending `publish.list` to return it; pick `publish.current`).
+- [ ] **Step 4: Rewrite** the seed-history test in `history.test.ts` («seeds the provisioning job of each store…») against `runs.list` + `toHistory`, then run `npm test` and `npm run typecheck` in `poc/`. Expected: all pass.
+- [ ] **Step 5: Commit** `Serve store history from the run journal`.
+
+### Task 4: Store tier at creation
+
+**Files:**
+- Modify: `poc/packages/data/src/types.ts`, `poc/packages/data/src/mock-data.ts`, `poc/packages/data/src/jobs.ts`, `poc/apps/storefront/src/app/api/provision/route.ts`, tests next to each
+
+**Interfaces:**
+- `Store.tier: Tier` (normalize: missing → `'shared'`); `stores.create(tenantId, { ..., tier?: Tier })` (default `'shared'`); `JobInput.tier?: Tier`, passed to `create_store`; `POST /api/provision` accepts optional `tier`, anything other than the two values is 400 `Invalid tier`.
+- `StoreSummary` gains `tier: Tier` and `migratingTo: Tier | null` (always null until Task 5).
+
+- [ ] **Step 1: Write failing tests:** provision with `tier: 'dedicated'` creates a dedicated store; without it a shared one; `tier: 'gold'` is 400 and starts no job; `GET /api/stores` shows `tier` on the store and in `summary`.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: pass.
+- [ ] **Step 5: Commit** `Choose the store tier at creation`.
+
+### Task 5: Migration job and endpoint
+
+**Files:**
+- Create: `poc/apps/storefront/src/app/api/stores/[storeId]/migrate/route.ts`, `.../migrate/migrate-api.test.ts`
+- Modify: `poc/packages/data/src/jobs.ts`, `poc/packages/data/src/types.ts` (`stores.setTier`), `poc/packages/data/src/mock-data.ts`, `poc/packages/data/src/history.ts` (`summarizeStore`), `poc/apps/storefront/src/lib/jobs-http.ts`, tests
+
+**Interfaces:**
+- `Job` gains `kind: 'provision' | 'migrate'` (old jobs normalize to `'provision'`) and its `steps` use `RunStepName`. `JobsApi.migrate(tenantId: string, storeId: string, i: { tier: Tier; createdBy?: string; failAt?: 'prepare_pool' | 'switch_routing' | 'release_pool' }): Promise<Job>` runs `prepare_pool` (no-op), `switch_routing` (`data.stores.setTier(tenantId, storeId, tier, actor)`), `release_pool` (no-op), mirrored into a `migrate` run with `tier: { from, to }`.
+- `stores.setTier(tenantId, storeId, tier, actor?)`: `touch(store, actor, false)`.
+- Rejections, all before any write: same tier → `ValidationError('Store is already on <tier>')`; template store → `ValidationError`; a pending or running job for the store → `ConflictError`.
+- `summarizeStore(store, versions, runs)`: `migratingTo` = `tier.to` of a `migrate` run that is `pending` or `running`, else null. `stores.summaries` passes the store's runs.
+- `POST /api/stores/:storeId/migrate` body `{ tier }` → 202 with the job (same shape as provision), 400/403/404/409 via `handle`; revalidates `store:<id>` after the job (reuse `revalidateJobStore`). `failAt` accepted under the same dev-only rule as provision.
+- Retry and rollback of a migrate job: retry as in Task 2; rollback of a migrate job is `ConflictError('Migration jobs cannot be rolled back')` (moving back is a new migration).
+
+- [ ] **Step 1: Write failing tests:** migrate shared → dedicated: 202, job `done`, store `tier: 'dedicated'`, history newest run `kind 'migrate'`, `tier {from:'shared', to:'dedicated'}`, three done steps; same tier 400; another tenant 403; while a provision job of that store is running 409; `failAt: 'prepare_pool'` leaves tier shared and the run failed, `failAt: 'release_pool'` leaves tier dedicated; `migratingTo` is `'dedicated'` while the job is running (start without awaiting, check summary, then await) and null after; `DELETE /api/stores/:id` during a running migration is 409; rollback of a migrate job is 409.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement.** Generalise the runner over a per-kind step table instead of duplicating it.
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: pass.
+- [ ] **Step 5: Commit** `Move a store between tiers with a migration job`.
+
+### Task 6: Seed tiers and a migration
+
+**Files:**
+- Modify: `poc/packages/data/src/seed.ts`, `poc/packages/data/src/history.test.ts`
+
+**Interfaces:**
+- Store-b1 is `dedicated` through a seeded `migrate` run (`seed-run-store-b1-migrate`) and done job (`seed-job-store-b1-migrate`, `kind 'migrate'`, three done steps), 2.5 days ago (between versions 0.0.2 and 0.0.3), by `user-b`; all other seeded stores are `shared`.
+
+- [ ] **Step 1: Write failing tests:** store-b1 history contains one `migrate` run with `tier {from:'shared', to:'dedicated'}` between publishes 0.0.2 and 0.0.3; its summary has `tier 'dedicated'`, `migratingTo null`; `jobs.list('tenant-b')` includes the migrate job with `kind 'migrate'`; retrying `seed-job-store-b3` adds a done attempt-2 run.
+- [ ] **Step 2: Run** them. Expected: FAIL.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: pass.
+- [ ] **Step 5: Commit** `Seed store tiers and a migration`.
+
+### Task 7: End-to-end
+
+**Files:**
+- Modify: `poc/apps/storefront/e2e/provision.spec.ts`
+
+- [ ] **Step 1: Add tests:** provision with `tier: 'dedicated'` → `GET /api/stores` shows the tier; migrate it back to shared → job done, history newest run is `migrate` with `tier {from:'dedicated', to:'shared'}`; publish then rollback on that store → history newest run `rollback`, `live: true`, and the public host serves the rolled-back version.
+- [ ] **Step 2: Run** Playwright on a temporary copy of `poc/` with ports shifted to 3110–3113 (rename the copy's workspace package to avoid the duplicate-name clash), then delete the copy. Expected: all specs pass.
+- [ ] **Step 3: Commit** `Cover tiers, migration and rollback history end to end`.
+
+### Task 8: Low-code pages and docs
+
+**Files:**
+- Modify (worktree `meta4-storefront-poc`, under `apps/storefront-cms/`): `src/api/types.ts`, `lowcode/src/scripts/history.txt`, `lowcode/src/history.ts`, `lowcode/src/scripts/stores.txt`, `lowcode/src/scripts/jobs.txt`, `lowcode/src/jobs.ts`, `lowcode/pages/*.json`, `lowcode/README.md`
+- Modify (spike): `docs/decisions/0004-deployment-tiers.md` (note), `docs/architecture.md` (history and tiers line)
+
+**Interfaces:**
+- Consumes: `GET /api/stores/:id/history` → `{ runs: Run[], liveVersion }` (Task 3), `Store.tier`, `summary.tier`, `summary.migratingTo` (Tasks 4–5), job `kind` (Task 5).
+- `types.ts` mirrors `Run`, `Tier`, `RunKind`, `RunStepName`, `StoreSummary.tier/migratingTo`, `Job.kind`.
+
+- [ ] **Step 1: History page:** card title is the kind label; status label per kind (Global Constraints); `Поточна версія` badge on the live run; rollback shows `fromVersion → version`; migrate shows `<from tier> → <to tier>`; `Спроба N` when `attempt > 1`; a failed step shows its `error` under the step; labels for the three migrate steps; the step strip `qty` stays `currentItem.steps.length`.
+- [ ] **Step 2: Stores page:** read `summary.migratingTo` instead of `store.migratingTo` (tier from `store.tier`, fallback `summary.tier`).
+- [ ] **Step 3: Jobs page:** show the kind label per job and the migrate step labels.
+- [ ] **Step 4: Build and validate** all six pages with `tool.mjs build`/`validate`; render history, stores and jobs against a mock that returns the seed shapes of Tasks 1 and 6; compare with the design. Expected: `no problems`, no console errors.
+- [ ] **Step 5: Install** the built pages into `/Users/dmytroandrushko/fest/meta4/apps/shell/config/page-overrides/storefront/` (copy only).
+- [ ] **Step 6: Docs:** ADR 0004 gets a short «Розміщення в даних» note: the tier is `Store.tier`, changed only by a migration job; the pool registry must derive dedicated stores from it. `architecture.md` mentions the run journal.
+- [ ] **Step 7: Commit** in the worktree `Show the run journal and store tiers on the low-code pages`; in the spike `Note store tiers in data in ADR 0004`.
