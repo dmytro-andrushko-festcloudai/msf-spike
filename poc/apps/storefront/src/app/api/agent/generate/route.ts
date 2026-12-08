@@ -1,6 +1,6 @@
 import { requireClaims } from '../../../../lib/auth';
 import { getData } from '../../../../lib/data';
-import { AgentUnavailableError, getAgentModel, runAgent } from '../../../../lib/agent';
+import { AgentAbortedError, AgentUnavailableError, getAgentModel, runAgent } from '../../../../lib/agent';
 import { BadRequest, DEFAULT_LOCALE, handle, json, readJsonObject, str } from '../../../../lib/http';
 
 const MAX_PROMPT = 4000;
@@ -21,9 +21,11 @@ export function POST(req: Request): Promise<Response> {
 
     let result;
     try {
-      result = await runAgent(getAgentModel(), prompt);
+      // A client that goes away aborts the run: the CLI child is killed and no draft is saved.
+      result = await runAgent(getAgentModel(), prompt, { signal: req.signal });
     } catch (e) {
       if (e instanceof AgentUnavailableError) return json({ error: e.message }, 503);
+      if (e instanceof AgentAbortedError) return json({ error: 'Client closed request' }, 499);
       throw e;
     }
     if (!result.ok) return json({ result }, 422);

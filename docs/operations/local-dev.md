@@ -43,7 +43,8 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
 | `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
 | `USE_CLAUDE_CLI=1` | Агент іде через локальний Claude Code CLI (`claude -p`, підписка після `claude login`, без API-ключа); має пріоритет над `ANTHROPIC_API_KEY`. Деталі в [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів) |
-| `CLAUDE_CLI_BIN` | Шлях до бінарника CLI для `USE_CLAUDE_CLI=1`, за замовчуванням `claude` з PATH; без нього агент відповідає 503 |
+| `CLAUDE_CLI_BIN` | Шлях до бінарника CLI для `USE_CLAUDE_CLI=1`, за замовчуванням `claude` з PATH; якщо бінарника немає або він не запускається, агент відповідає 503 |
+| `AGENT_TIMEOUT_MS` | Бюджет часу на одну генерацію агентом (усі спроби разом), мс; за замовчуванням 150000 |
 | `ANTHROPIC_API_KEY` | Без `USE_CLAUDE_CLI` з ним агент іде в `claudeAgentModel` (SDK не встановлено, шлях не перевірявся); без обох мок-модель |
 | `STOREFRONT_URL` | Адреса сервера для `npm run capture-previews` (за замовчуванням `http://localhost:3100`) |
 

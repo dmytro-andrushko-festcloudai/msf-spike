@@ -8,8 +8,13 @@ export interface AgentModel {
     prompt: string;
     blocks: Record<string, object>;
     feedback?: ValidationIssue[];
+    signal?: AbortSignal;
+    /** Time left in the run's budget; a model that can bound its own call should not exceed it. */
+    timeoutMs?: number;
   }): Promise<unknown>;
 }
+
+export class AgentAbortedError extends Error {}
 
 export type AgentResult =
   | { ok: true; data: PageData; attempts: number }
@@ -17,6 +22,15 @@ export type AgentResult =
 
 const MAX_FEEDBACK_ISSUES = 20;
 const MAX_ISSUE_TEXT = 200;
+const DEFAULT_BUDGET_MS = 150_000;
+// A retry with less time than this left cannot produce a page, so the run stops instead.
+const MIN_ATTEMPT_MS = 250;
+const OUT_OF_TIME: ValidationIssue = { path: '', message: 'Вичерпано час на генерацію' };
+
+function budgetFromEnv(): number {
+  const v = Number(process.env.AGENT_TIMEOUT_MS);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_BUDGET_MS;
+}
 
 function boundIssues(issues: ValidationIssue[]): ValidationIssue[] {
   return issues.slice(0, MAX_FEEDBACK_ISSUES).map((i) => ({
@@ -28,16 +42,24 @@ function boundIssues(issues: ValidationIssue[]): ValidationIssue[] {
 export async function runAgent(
   model: AgentModel,
   prompt: string,
-  opts: { maxRetries?: number } = {},
+  opts: { maxRetries?: number; budgetMs?: number; signal?: AbortSignal } = {},
 ): Promise<AgentResult> {
   const maxAttempts = (opts.maxRetries ?? 2) + 1;
+  const deadline = Date.now() + (opts.budgetMs ?? budgetFromEnv());
+  const { signal } = opts;
   const blocks = blocksJsonSchema();
   let feedback: ValidationIssue[] | undefined;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const remaining = deadline - Date.now();
+    if (attempt > 1 && remaining < MIN_ATTEMPT_MS) {
+      return { ok: false, issues: [...(feedback ?? []), OUT_OF_TIME], attempts: attempt - 1 };
+    }
+    if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
     let issues: ValidationIssue[];
     try {
-      const raw = await model.generate({ prompt, blocks, feedback });
+      const raw = await model.generate({ prompt, blocks, feedback, signal, timeoutMs: remaining });
+      if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
       const v = validatePage(raw);
       if (v.ok && v.data.content.length === 0) {
         issues = [{ path: 'content', message: 'Сторінка має містити хоча б один блок' }];
@@ -47,11 +69,13 @@ export async function runAgent(
         issues = v.issues;
       }
     } catch (e) {
-      if (e instanceof AgentUnavailableError) throw e;
+      if (e instanceof AgentUnavailableError || e instanceof AgentAbortedError) throw e;
+      if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
       issues = [{ path: '', message: 'Модель не повернула коректну відповідь' }];
     }
     feedback = boundIssues(issues);
     if (attempt === maxAttempts) return { ok: false, issues: feedback, attempts: attempt };
+    if (deadline - Date.now() < MIN_ATTEMPT_MS) return { ok: false, issues: [...feedback, OUT_OF_TIME], attempts: attempt };
   }
   return { ok: false, issues: feedback ?? [], attempts: maxAttempts };
 }

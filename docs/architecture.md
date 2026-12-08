@@ -126,7 +126,7 @@
 | `GET /api/blocks` | публічний | Метадані блоків з `previewUrl` на PNG у `/block-previews/` |
 | `GET /api/blocks/products?collectionId=` | публічний | Товари колекції для канвасу редактора |
 | `POST /api/preview-links` | сесія; `blocks` лише `platform` | `scope: 'preview'` → посилання `/_preview/:storeId/:slug?pt=` (токен на 5 хв); `scope: 'blocks'` → `/_blocks?pt=` |
-| `POST /api/agent/generate` | сесія, власник | `{ storeId, slug, prompt }`: агент пише лише чернетку (`agent_generated`); невдача 422; немає Claude Code CLI (`USE_CLAUDE_CLI=1`) 503 |
+| `POST /api/agent/generate` | сесія, власник | `{ storeId, slug, prompt }`: агент пише лише чернетку (`agent_generated`); невдача або вичерпаний бюджет часу 422; CLI (`USE_CLAUDE_CLI=1`) не знайдено, не авторизовано чи не знає прапорця 503 з причиною; клієнт відʼєднався 499 без запису |
 
 CORS (`src/proxy.ts`) лише для `/api/*`: `Access-Control-Allow-Origin` дорівнює origin запиту, лише якщо той точно є в `META4_ORIGIN`; без `*` і без credentials. Preflight з іншого origin дає 403; дозволені методи `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
 
