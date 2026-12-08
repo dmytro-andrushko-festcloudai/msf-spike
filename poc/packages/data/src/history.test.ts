@@ -247,6 +247,7 @@ describe('run history', () => {
         fromVersion: null,
         tier: null,
         subdomain: null,
+        revisionNumber: null,
         live: false,
         steps,
       },

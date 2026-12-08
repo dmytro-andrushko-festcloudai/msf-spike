@@ -23,6 +23,17 @@ export function convertRun(tenantId: string, storeId: string, createdBy: string,
   return instantRun(tenantId, storeId, 'convert', 'convert', createdBy, at, {}, id);
 }
 
+/** A page revision copied into a new draft revision. */
+export function restoreRun(
+  tenantId: string,
+  storeId: string,
+  createdBy: string,
+  at: string,
+  rest: Pick<RunRecord, 'revisionId' | 'revisionNumber'>,
+): RunRecord {
+  return instantRun(tenantId, storeId, 'restore_revision', 'restore_revision', createdBy, at, rest);
+}
+
 function instantRun(
   tenantId: string,
   storeId: string,
@@ -30,7 +41,7 @@ function instantRun(
   step: RunStepName,
   createdBy: string,
   at: string,
-  rest: Pick<RunRecord, 'versionId' | 'fromVersionId'>,
+  rest: Pick<RunRecord, 'versionId' | 'fromVersionId' | 'revisionId' | 'revisionNumber'>,
   id: string = crypto.randomUUID(),
 ): RunRecord {
   return {

@@ -42,11 +42,32 @@ export interface Revision {
   storeId: string;
   slug: string;
   locale: string;
+  /** Sequential per page and locale from 1; the draft has the largest. */
+  number: number;
   data: PageData;
-  source: 'editor' | 'agent_generated' | 'template';
+  source: 'editor' | 'agent_generated' | 'template' | 'restore';
+  /** The revision a restore copied. */
+  basedOnId?: string;
+  /** Stored: a publish sets 'provision' on every revision it takes, and nothing sets it back. */
+  status: 'draft' | 'provision';
   createdAt: string;
   /** Absent on revisions saved before authors were recorded. */
   createdBy?: string;
+}
+
+export interface RevisionSummary {
+  id: string;
+  number: number;
+  source: Revision['source'];
+  status: Revision['status'];
+  basedOnId?: string;
+  basedOnNumber?: number;
+  createdAt: string;
+  createdBy?: string;
+  /** The head revision, which is the page's draft. */
+  isDraft: boolean;
+  /** The revision the live version took for this page. */
+  isLive: boolean;
 }
 
 export interface PublishVersion {
@@ -56,7 +77,8 @@ export interface PublishVersion {
   number: number;
   createdAt: string;
   createdBy: string;
-  pages: { slug: string; locale: string; data: PageData }[];
+  /** `revisionId` is absent when a version from an older state file matched no revision. */
+  pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
   theme: Record<string, string>;
 }
 
@@ -89,13 +111,17 @@ export type DeploymentProfile = 'static-edge' | 'dynamic-shared' | 'dynamic-dedi
 export const profileOf = (store: Pick<Store, 'serveType' | 'tier'>): DeploymentProfile =>
   store.serveType === 'static' ? 'static-edge' : `dynamic-${store.tier}`;
 
-export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert';
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert' | 'restore_revision';
 export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
 export type SubdomainStepName = 'assign_subdomain' | 'release_subdomain';
 export type ConvertStepName = 'convert';
-export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName;
+export type RestoreStepName = 'restore_revision';
+export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName;
 
-/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration, a subdomain change or a static site turned dynamic. */
+/**
+ * One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration,
+ * a subdomain change, a static site turned dynamic or a page revision restored.
+ */
 export interface RunRecord {
   id: string;
   tenantId: string;
@@ -110,6 +136,10 @@ export interface RunRecord {
   tier?: { from: Tier; to: Tier };
   /** `from` is '' for a store that had no subdomain. */
   subdomain?: { from: string; to: string };
+  /** The revision a restore created. */
+  revisionId?: string;
+  /** A restore: the number of the revision copied and of the new one. */
+  revisionNumber?: { from: number; to: number };
   createdAt: string;
   createdBy: string;
   finishedAt?: string;
@@ -176,6 +206,26 @@ export interface DataStore {
       data: unknown,
       source: Revision['source'],
       actor?: string,
+    ): Promise<Revision>;
+    /** Newest first, without page data. */
+    listRevisions(tenantId: string, storeId: string, slug: string, locale: string): Promise<RevisionSummary[]>;
+    /** With `page`, a revision of another page of the store is not found either. */
+    getRevision(
+      tenantId: string,
+      storeId: string,
+      revisionId: string,
+      page?: { slug: string; locale: string },
+    ): Promise<Revision>;
+    /**
+     * Copies the revision's data into a new draft revision and appends a done `restore_revision` run; nothing is published.
+     * Conflict when `basedOnId` is given and is not the page's head revision.
+     */
+    restoreRevision(
+      tenantId: string,
+      storeId: string,
+      revisionId: string,
+      actor?: string,
+      opts?: { basedOnId?: string; page?: { slug: string; locale: string } },
     ): Promise<Revision>;
     getPublished(
       storeId: string,

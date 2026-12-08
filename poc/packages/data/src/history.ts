@@ -12,6 +12,8 @@ export interface Run {
   fromVersion: string | null;
   tier: { from: Tier; to: Tier } | null;
   subdomain: { from: string; to: string } | null;
+  /** A restore: the number of the revision copied and of the new one. */
+  revisionNumber: { from: number; to: number } | null;
   /** Only the newest done run that put the live version in place. */
   live: boolean;
   steps: RunRecord['steps'];
@@ -67,6 +69,7 @@ export function toHistory(
       fromVersion: label(r.fromVersionId),
       tier: r.tier ?? null,
       subdomain: r.subdomain ?? null,
+      revisionNumber: r.revisionNumber ?? null,
       live: r === liveRun,
       steps: r.steps,
     })),

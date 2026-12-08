@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
-import { convertRun, newRun, publishRun, runsOf, runsWhere } from './runs';
+import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere } from './runs';
 import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,
@@ -14,6 +14,7 @@ import {
   type PageSummary,
   type PublishVersion,
   type Revision,
+  type RevisionSummary,
   type RunRecord,
   type ServeType,
   type Store,
@@ -36,7 +37,17 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined =>
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-// State files written before stores and versions carried authors and numbers, before the run journal, tiers or serve types still load.
+/**
+ * The revision a version took for a page, for versions published before they recorded it: the newest revision
+ * with the same data made by then, else the oldest with the same data.
+ */
+function matchRevision(revs: Revision[], at: string, data: PageData): Revision | undefined {
+  const same = revs.filter((r) => isDeepStrictEqual(r.data, data));
+  return [...same].reverse().find((r) => r.createdAt <= at) ?? same[0];
+}
+
+// State files written before stores and versions carried authors and numbers, before the run journal, tiers,
+// serve types or revision numbers still load.
 function normalize(state: State): State {
   for (const s of Object.values(state.stores)) {
     s.updatedAt ??= new Date(0).toISOString();
@@ -45,10 +56,24 @@ function normalize(state: State): State {
     s.tier ??= 'shared';
     s.serveType ??= 'dynamic';
   }
+  for (const revs of Object.values(state.pages)) {
+    // The list is append-only, so its order is creation order, and the head must keep the largest number.
+    revs.forEach((r, i) => {
+      r.number ??= i + 1;
+      r.status ??= 'draft';
+    });
+  }
   for (const v of Object.values(state.versions)) {
     v.list.forEach((x, i) => {
       x.number ??= i + 1;
       x.createdBy ??= SYSTEM_ACTOR;
+      for (const p of x.pages) {
+        const revs = own(state.pages, pageKey(x.storeId, p.slug, p.locale)) ?? [];
+        const rev = p.revisionId === undefined ? matchRevision(revs, x.createdAt, p.data) : revs.find((r) => r.id === p.revisionId);
+        if (!rev) continue;
+        p.revisionId = rev.id;
+        rev.status = 'provision';
+      }
     });
   }
   if (!state.runs) {
@@ -70,7 +95,7 @@ const parse = (path: string): State => normalize(JSON.parse(readFileSync(/*turbo
 
 export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const { statePath } = opts;
-  let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? parse(statePath) : seedState();
+  let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? parse(statePath) : normalize(seedState());
 
   const save = () => {
     if (!statePath) return;
@@ -173,20 +198,38 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     data: PageData,
     source: Revision['source'],
     actor: string,
+    basedOnId?: string,
   ) => {
+    const revs = (state.pages[pageKey(storeId, slug, locale)] ??= []);
     const rev: Revision = {
       id: crypto.randomUUID(),
       storeId,
       slug,
       locale,
+      number: revs.reduce((m, r) => Math.max(m, r.number), 0) + 1,
       data,
       source,
+      ...(basedOnId === undefined ? {} : { basedOnId }),
+      status: 'draft',
       createdAt: new Date().toISOString(),
       createdBy: actor,
     };
-    const key = pageKey(storeId, slug, locale);
-    (state.pages[key] ??= []).push(rev);
+    revs.push(rev);
     return rev;
+  };
+
+  // Only the store's own page keys are searched, so an id from another store or tenant is never found.
+  const findRevision = (storeId: string, revisionId: string, page?: { slug: string; locale: string }): Revision => {
+    for (const revs of Object.values(state.pages)) {
+      const rev = revs.find((r) => r.id === revisionId);
+      if (rev && rev.storeId === storeId && (!page || (rev.slug === page.slug && rev.locale === page.locale))) return rev;
+    }
+    throw new NotFoundError(`Revision ${revisionId} not found`);
+  };
+
+  const liveVersion = (storeId: string): PublishVersion | undefined => {
+    const v = own(state.versions, storeId);
+    return v?.list.find((x) => x.id === v.currentId);
   };
 
   const newStoreRecord = (
@@ -424,6 +467,54 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           return newRevision(storeId, slug, locale, result.data, source, actor);
         }),
 
+      listRevisions: (tenantId, storeId, slug, locale) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          const head = latest(storeId, slug, locale);
+          const revs = state.pages[pageKey(storeId, slug, locale)]!;
+          const live = liveVersion(storeId);
+          const liveId = live && pageIn(live, slug, locale)?.revisionId;
+          const numberOf = new Map(revs.map((r) => [r.id, r.number]));
+          return [...revs]
+            .sort((a, b) => b.number - a.number)
+            .map((r): RevisionSummary => {
+              const basedOnNumber = r.basedOnId === undefined ? undefined : numberOf.get(r.basedOnId);
+              return {
+                id: r.id,
+                number: r.number,
+                source: r.source,
+                status: r.status,
+                ...(r.basedOnId === undefined ? {} : { basedOnId: r.basedOnId }),
+                ...(basedOnNumber === undefined ? {} : { basedOnNumber }),
+                createdAt: r.createdAt,
+                ...(r.createdBy ? { createdBy: r.createdBy } : {}),
+                isDraft: r === head,
+                isLive: r.id === liveId,
+              };
+            });
+        }),
+
+      getRevision: (tenantId, storeId, revisionId, page) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return findRevision(storeId, revisionId, page);
+        }),
+
+      restoreRevision: (tenantId, storeId, revisionId, actor = SYSTEM_ACTOR, opts = {}) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const from = findRevision(storeId, revisionId, opts.page);
+          const head = latest(storeId, from.slug, from.locale);
+          if (opts.basedOnId !== undefined && opts.basedOnId !== head.id) {
+            throw new ConflictError(`Page ${from.slug}/${from.locale} changed since revision ${opts.basedOnId}`);
+          }
+          const rev = newRevision(storeId, from.slug, from.locale, clone(from.data), 'restore', actor, from.id);
+          touch(store, actor, true, rev.createdAt);
+          const revisionNumber = { from: from.number, to: rev.number };
+          addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
+          return rev;
+        }),
+
       getPublished: (storeId, slug, locale) =>
         read(() => {
           const v = own(state.versions, storeId);
@@ -438,11 +529,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
-          const pages = storePages(storeId).map((r) => {
+          const heads = storePages(storeId);
+          const pages = heads.map((r) => {
             const result = validatePage(r.data);
             if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
-            return { slug: r.slug, locale: r.locale, data: result.data };
+            return { slug: r.slug, locale: r.locale, data: result.data, revisionId: r.id };
           });
+          for (const r of heads) r.status = 'provision';
           const v = (state.versions[storeId] ??= { list: [], currentId: null });
           const version = {
             id: crypto.randomUUID(),

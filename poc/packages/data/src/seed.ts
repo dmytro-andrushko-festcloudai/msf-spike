@@ -372,11 +372,13 @@ export function seedState(now = Date.now()): State {
     const author = h?.owner ?? SEED_ACTOR;
     for (const slug of LAYOUT_PAGES[f.layout]) {
       const times = [createdAt, ...(h?.edits ?? []).filter((e) => e.slug === slug).map((e) => iso(now, e.ago))];
-      state.pages[pageKey(f.id, slug, LOCALE)] = times.sort().map((at) => ({
+      state.pages[pageKey(f.id, slug, LOCALE)] = times.sort().map((at, i) => ({
         id: crypto.randomUUID(),
         storeId: f.id,
         slug,
         locale: LOCALE,
+        number: i + 1,
+        status: 'draft',
         data: pageAt(f, h, slug, now, at),
         source: f.isTemplate ? 'template' : 'editor',
         createdAt: at,
