@@ -282,3 +282,46 @@ The section tabs «Магазини / Завдання / Блоки / Агент
 - [ ] **Step 2:** Each tab's data loads when the tab is first opened; polling (jobs) runs only while its tab is visible and survives `'aborted'` results; stores and jobs reload after a create, migrate, retry or rollback as today.
 - [ ] **Step 3:** Remove the routes `storefront/jobs` and `storefront/blocks` and the pages `jobs.json`, `blocks.json` (also in the shell overrides). Every link that pointed at them now uses `storefront?tab=jobs|blocks` (store page, create flow, README).
 - [ ] **Step 4:** Build, validate, render each tab for user-b; check switching keeps `user` and writes `tab`, a reload opens the same tab. Install and commit `Show the storefront section as one page with tabs`.
+
+## Part 2: Websites, not only stores
+
+Source: three design notes pasted by the user (rename «Магазини» to «Сайти»; template categories; a deployment profile per template: static-edge for landings, Next.js shared or dedicated for stores). Recommended path of the notes: start with cache policy per profile on the shared Next.js pool, move static sites to an exported bucket later. The PoC already caches the public pages with `unstable_cache` and the tag `store:<id>`, purged on publish, so the first step is mostly a profile in the data and an HTTP cache policy; no static export is built here.
+
+**Decisions (rulings, provisional):**
+- Data and API keep `stores` / `storeId`; only UI copy says «сайт». Cost if wrong: a later rename of the API.
+- `Store.siteType: 'store' | 'site'`, default `'store'` for old state files (every seeded store stays a store). A template carries a `siteType`; a provisioned store inherits it. `Store.tier` stays; a `site` is always `'shared'` (it has no pool of its own).
+- `DeploymentProfile = 'static-edge' | 'commerce-shared' | 'commerce-dedicated'`, derived: site → `static-edge`; store + shared → `commerce-shared`; store + dedicated → `commerce-dedicated`. Not stored.
+- Upgrade only one way: a site becomes a store (`Увімкнути функції магазину`); a store never becomes a site (409).
+- Out of scope: static export to a bucket, the Puck editor, the AI agent and voice input, auto-detecting commerce blocks in an empty site, the React `storefront-cms` remote copy (it keeps saying «магазин»), the design artifact (offered afterwards).
+
+### Task 16: Site type and deployment profile in the PoC
+
+**Files:** `poc/packages/data/src/types.ts`, `seed.ts`, `mock-data.ts`, `jobs.ts` (provision), history module if run kinds change, tests; `poc/apps/storefront/src/app/api/provision/route.ts`, `.../api/templates` route, `.../api/stores/[storeId]/route.ts` (PATCH), `.../migrate/route.ts`, `src/proxy.ts` (cache headers) and their tests.
+
+**Interfaces:**
+- Produces: `SiteType`, `DeploymentProfile`, `profileOf(store): DeploymentProfile`; `Store.siteType`; `StoreSummary.siteType` and `StoreSummary.profile`; template list items `{ id, name, siteType }` (add to the current shape); run kind `'convert'` (single step `convert`, done at once) with label data only, no job.
+- `POST /api/provision` accepts the same body; `siteType` comes from the template; `tier: 'dedicated'` with a `site` template → 400 `A site has no dedicated pool`.
+- `POST /api/stores/:id/migrate` on a `site` → 409 `A site runs on the static edge`.
+- `PATCH /api/stores/:id` body `{ siteType: 'store' }` upgrades a site (409 for a store that is already a store, 400 for any other value; may be combined with `name` in one body); it writes a `convert` run (`by`, `startedAt`, status `done`) and revalidates `store:<id>`.
+- Seed: three new templates `tpl-business` «Бізнес та послуги», `tpl-landing` «Лендінг», `tpl-empty` «Порожній сайт», all `siteType: 'site'`, with 1–3 pages each built from existing blocks (`tpl-empty`: one `home` page with a single text/banner block); the existing two stay `store`. One seeded site for tenant B: `site-b4` «Сайт-візитка» from `tpl-business`, published once (2 versions is fine), tier shared. Keep seeded store-b1..b3 as they are.
+- Public pages (`/sites/<host>/…`): add a `Cache-Control` by profile of the store the host resolves to — `static-edge`: `public, s-maxage=31536000, stale-while-revalidate=86400`; `commerce-*`: `public, s-maxage=60, stale-while-revalidate=300`; plus `Cache-Tag: store:<id>` for CDN purging. Preview/editor/blocks paths keep `no-store`. If Next cannot set it where the host is resolved, set it in `src/proxy.ts` after the resolution it already does, and say so in the report.
+
+- [ ] **Step 1: Failing tests:** profile derivation for all three cases; old state files normalize `siteType: 'store'`; provision from a site template gives a `site` store with tier shared and rejects `dedicated`; migrate on a site → 409; PATCH upgrade → store, one `convert` run in history/`/api/runs`, store tag revalidated, second upgrade → 409, other tenant 403, 401 without a token; template list carries `siteType`; seed has the three site templates and `site-b4`; cache headers per profile on a resolved host and `no-store` on preview paths.
+- [ ] **Step 2: Implement**, `npm test` and `npm run typecheck` in `poc/` pass; Playwright only if e2e-read shapes change (shifted-port copy).
+- [ ] **Step 3: Commit** `Add site type and deployment profile`.
+
+### Task 17: Sites in the low-code UI
+
+**Files (worktree copy `wt-tabs`, under `apps/storefront-cms/`):** `src/api/types.ts`; `lowcode/src/stores.ts`, `store.ts`, `info.ts`, `history.ts`, `jobs.ts`, `shared.ts` and their scripts, `lowcode/README.md`; install built pages (copy only).
+
+**Interfaces:** consumes Task 16 (`siteType`, `profile` on summaries and templates, `PATCH /api/stores/:id { siteType: 'store' }`, run kind `convert`).
+
+- [ ] **Step 1: Copy.** UI says «сайт» everywhere on the low-code pages: tab `Сайти`, button `Створити сайт`, modal `Новий сайт`, `Назва сайту`, `Видалити сайт?`, empty/search texts, breadcrumbs, jobs/history card titles (`Сайт <id>`), the move modal and the info rows; the kind `Створення магазину` becomes `Створення сайту`. Page title stays `Вітрина`. Keep a copy table in the report.
+- [ ] **Step 2: Create modal.** Template gallery grouped by tabs `Усі | Інтернет-магазини | Лендінги та сайти`; each template card shows a micro-badge (`Кошик і каталог` for `store`, `Статична сторінка` for `site`); under the gallery a summary line for the chosen template: store → `Режим роботи: динамічний магазин (Next.js • Спільний пул). Підтримує кошик, фільтри та живі залишки.` with the existing tier picker as `Змінити на виділений сервер`; site → `Режим роботи: швидка статика (Static CDN). Миттєве завантаження з кешу без окремого сервера.` and no tier picker (tier sent as `shared`).
+- [ ] **Step 3: Cards, info tab, history.** Card row `Режим хостингу`: `Static CDN` (neutral badge) or `Next.js • Спільний пул` / `Next.js • Виділений пул`; the move (swap) button is hidden for sites. Info tab row `Розміщення` for a site: badge `Static CDN` and button `Увімкнути функції магазину` (confirm dialog: `Сайт стане магазином і працюватиме на Next.js у спільному пулі. Повернути назад не можна.`, then PATCH, reload); for a store as today. History and jobs cards for `convert` runs: kind `Увімкнення функцій магазину`, status `Увімкнено`, step `Перемикання режиму`.
+- [ ] **Step 4: Build, validate, render** stores, store (each tab) and jobs for a store, a site and the create modal against the scratch mock extended with `siteType`/`profile`, the new templates and `site-b4`; look at the screenshots. Expected: `no problems`.
+- [ ] **Step 5: Install and commit** (copy into the meta4 page-overrides; commit in the scratch worktree on top of its HEAD) `Show websites and their hosting mode on the low-code pages`.
+
+### Local run (controller)
+
+After Tasks 16 and 17: back up and regenerate `poc/.data/state.json` from the new seed, check the running `next dev` on 3100 serves the new templates, the site `site-b4` and the cache headers (`curl -I` on `site-b4.localhost:3100`), and tell the user which pages to open.
