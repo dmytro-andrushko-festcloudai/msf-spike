@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildHistory, createJobs, createMockData, formatVersion, seedJobs } from './index';
+import { createJobs, createMockData, formatVersion, seedJobs, toHistory, type DataStore, type PublishVersion, type RunRecord } from './index';
 
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-history-')), 'state.json');
 const page = (title: string) => ({
@@ -10,6 +10,12 @@ const page = (title: string) => ({
   root: { props: { title } },
 });
 const tick = () => new Promise((r) => setTimeout(r, 5));
+const historyOf = async (d: DataStore, tenantId: string, storeId: string) =>
+  toHistory(
+    await d.runs.list(tenantId, storeId),
+    await d.publish.list(tenantId, storeId),
+    await d.publish.current(tenantId, storeId),
+  );
 
 describe('versions and authors', () => {
   it('numbers versions per store and keeps the number through a rollback', async () => {
@@ -56,22 +62,28 @@ describe('versions and authors', () => {
     expect(await d.domains.resolve('store-b3.localhost')).toBeNull();
   });
 
-  it('seeds the provisioning job of each store, so the history starts with it', async () => {
+  it('seeds the provisioning run of each store, so the history starts with it', async () => {
     const d = createMockData();
-    const jobs = createJobs(d, { seed: seedJobs() });
-    const all = await jobs.list('tenant-b');
-    const b1 = buildHistory('store-b1', [...(await d.publish.list('tenant-b', 'store-b1'))].reverse(), all);
-    expect(b1.map((r) => [r.kind, r.version, r.status])).toEqual([
-      ['publish', '0.0.4', 'done'],
-      ['publish', '0.0.3', 'done'],
-      ['publish', '0.0.2', 'done'],
-      ['provision', '0.0.1', 'done'],
+    const b1 = await historyOf(d, 'tenant-b', 'store-b1');
+    expect(b1.liveVersion).toBe('0.0.4');
+    expect(b1.runs.map((r) => [r.kind, r.version, r.status, r.live])).toEqual([
+      ['publish', '0.0.4', 'done', true],
+      ['publish', '0.0.3', 'done', false],
+      ['publish', '0.0.2', 'done', false],
+      ['provision', '0.0.1', 'done', false],
     ]);
-    expect(b1.at(-1)?.steps.every((step) => step.startedAt && step.finishedAt)).toBe(true);
-    const b3 = buildHistory('store-b3', [], all);
-    expect(b3).toMatchObject([{ kind: 'provision', status: 'failed', version: null }]);
-    expect(b3[0]!.steps.map((step) => step.status)).toEqual(['done', 'done', 'failed', 'pending']);
-    expect(await jobs.list('tenant-a')).toHaveLength(1);
+    expect(b1.runs.at(-1)?.steps.every((step) => step.startedAt && step.finishedAt)).toBe(true);
+    const b2 = await historyOf(d, 'tenant-b', 'store-b2');
+    expect(b2.runs.map((r) => [r.kind, r.version, r.fromVersion, r.live])).toEqual([
+      ['rollback', '0.0.1', '0.0.2', true],
+      ['publish', '0.0.2', null, false],
+      ['provision', '0.0.1', null, false],
+    ]);
+    const b3 = await historyOf(d, 'tenant-b', 'store-b3');
+    expect(b3).toMatchObject({ liveVersion: null, runs: [{ kind: 'provision', status: 'failed', version: null, live: false }] });
+    expect(b3.runs[0]!.steps.map((step) => step.status)).toEqual(['done', 'done', 'failed', 'pending']);
+    expect(b3.runs[0]!.steps[2]!.error).toBe('DNS не відповів вчасно');
+    expect(await createJobs(d, { seed: seedJobs() }).list('tenant-a')).toHaveLength(1);
   });
 
   it('retries the seeded failed job to a published store with its subdomain', async () => {
@@ -133,24 +145,102 @@ describe('store summary', () => {
 });
 
 describe('run history', () => {
-  it('turns a provisioning job into a run with timed steps and its version', async () => {
-    const d = createMockData();
-    const job = await createJobs(d).start('tenant-b', {
-      name: 'N',
-      subdomain: 'hist-one',
-      templateId: 'tpl-fashion',
-      createdBy: 'user-b',
-    });
-    const [run, ...rest] = buildHistory(job.storeId!, await d.publish.list('tenant-b', job.storeId!), [job]);
-    expect(rest).toEqual([]);
-    expect(run).toMatchObject({ kind: 'provision', status: 'done', version: '0.0.1', by: 'user-b' });
-    expect(run!.finishedAt).toBeTruthy();
-    expect(run!.steps.map((s) => s.name)).toEqual(['create_store', 'clone_pages', 'assign_subdomain', 'publish']);
-    for (const s of run!.steps) expect(s.finishedAt! >= s.startedAt!).toBe(true);
-    expect((await d.stores.get('tenant-b', job.storeId!)).updatedBy).toBe('user-b');
+  const version = (id: string, number: number): PublishVersion => ({
+    id,
+    storeId: 's',
+    number,
+    createdAt: '',
+    createdBy: 'u',
+    pages: [],
+    theme: {},
+  });
+  const run = (r: Partial<RunRecord>): RunRecord => ({
+    id: 'r',
+    tenantId: 't',
+    storeId: 's',
+    kind: 'publish',
+    status: 'done',
+    attempt: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    createdBy: 'u',
+    steps: [],
+    ...r,
   });
 
-  it('keeps steps that never ran as pending and has no version for a failed run', async () => {
+  it('marks only the rollback live after publishing v1 and v2 and rolling back to v1', async () => {
+    const d = createMockData();
+    const s = await d.stores.create('tenant-b', { name: 'N', subdomain: 'hist-roll', templateId: 'tpl-fashion' }, 'user-b');
+    const v1 = await d.publish.create('tenant-b', s.id, 'user-b');
+    await tick();
+    await d.publish.create('tenant-b', s.id, 'user-c');
+    await tick();
+    await d.publish.rollback('tenant-b', s.id, v1.id, 'user-d');
+    const h = await historyOf(d, 'tenant-b', s.id);
+    expect(h.liveVersion).toBe('0.0.1');
+    expect(h.runs.map((r) => [r.kind, r.version, r.fromVersion, r.by, r.live])).toEqual([
+      ['rollback', '0.0.1', '0.0.2', 'user-d', true],
+      ['publish', '0.0.2', null, 'user-c', false],
+      ['publish', '0.0.1', null, 'user-b', false],
+    ]);
+  });
+
+  it('maps a record to a run: start, end, author, attempt, tier and steps with their error', () => {
+    const steps: RunRecord['steps'] = [
+      { name: 'create_store', status: 'done', startedAt: 'a', finishedAt: 'b' },
+      { name: 'assign_subdomain', status: 'failed', startedAt: 'b', finishedAt: 'c', error: 'boom' },
+      { name: 'publish', status: 'pending' },
+    ];
+    const { runs, liveVersion } = toHistory(
+      [run({ id: 'x', kind: 'provision', status: 'failed', attempt: 2, createdBy: 'user-b', finishedAt: 'c', steps })],
+      [],
+      null,
+    );
+    expect(liveVersion).toBeNull();
+    expect(runs).toEqual([
+      {
+        id: 'x',
+        kind: 'provision',
+        status: 'failed',
+        attempt: 2,
+        startedAt: '2026-01-01T00:00:00.000Z',
+        finishedAt: 'c',
+        by: 'user-b',
+        version: null,
+        fromVersion: null,
+        tier: null,
+        live: false,
+        steps,
+      },
+    ]);
+  });
+
+  it('passes a pending run and a tier change through', () => {
+    const tier = { from: 'shared', to: 'dedicated' } as const;
+    const { runs } = toHistory([run({ kind: 'migrate', status: 'pending', tier })], [], null);
+    expect(runs[0]).toMatchObject({ kind: 'migrate', status: 'pending', tier, finishedAt: null, live: false });
+  });
+
+  it('formats versions as 0.0.N and leaves a run without a version not live', () => {
+    const versions = [version('v3', 3), version('v1', 1)];
+    const { runs, liveVersion } = toHistory(
+      [run({ id: 'a', status: 'running' }), run({ id: 'b', versionId: 'v3', fromVersionId: 'v1', kind: 'rollback' })],
+      versions,
+      'v3',
+    );
+    expect(liveVersion).toBe('0.0.3');
+    expect(runs.map((r) => [r.id, r.version, r.fromVersion, r.live])).toEqual([
+      ['a', null, null, false],
+      ['b', '0.0.3', '0.0.1', true],
+    ]);
+  });
+
+  it('marks no run live when the current version has no done run', () => {
+    const { runs, liveVersion } = toHistory([run({ versionId: 'v1', status: 'failed' })], [version('v1', 1)], 'v1');
+    expect(liveVersion).toBe('0.0.1');
+    expect(runs[0]!.live).toBe(false);
+  });
+
+  it('records a provisioning job attempt with its version, and a retry as a second attempt', async () => {
     const d = createMockData();
     const jobs = createJobs(d);
     const failed = await jobs.start('tenant-b', {
@@ -158,33 +248,16 @@ describe('run history', () => {
       subdomain: 'hist-two',
       templateId: 'tpl-fashion',
       failAt: 'assign_subdomain',
+      createdBy: 'user-b',
     });
-    const [run] = buildHistory(failed.storeId!, [], [failed]);
-    expect(run).toMatchObject({ status: 'failed', version: null });
-    expect(run!.steps.map((s) => s.status)).toEqual(['done', 'done', 'failed', 'pending']);
-    expect(run!.steps[3]!.startedAt).toBeUndefined();
-
-    const retried = await jobs.retry('tenant-b', failed.id);
-    const [after] = buildHistory(retried.storeId!, await d.publish.list('tenant-b', retried.storeId!), [retried]);
-    expect(after).toMatchObject({ status: 'done', version: '0.0.1' });
-    expect(after!.steps.every((s) => s.status === 'done')).toBe(true);
-  });
-
-  it('adds later publishes as single-step runs, newest first', async () => {
-    const d = createMockData();
-    const job = await createJobs(d).start('tenant-b', { name: 'N', subdomain: 'hist-three', templateId: 'tpl-fashion' });
-    await tick();
-    await d.publish.create('tenant-b', job.storeId!, 'user-c');
-    const runs = buildHistory(job.storeId!, await d.publish.list('tenant-b', job.storeId!), [job]);
-    expect(runs.map((r) => [r.kind, r.version])).toEqual([
-      ['publish', '0.0.2'],
-      ['provision', '0.0.1'],
+    await jobs.retry('tenant-b', failed.id);
+    const { runs } = await historyOf(d, 'tenant-b', failed.storeId!);
+    expect(runs.map((r) => [r.kind, r.attempt, r.status, r.version, r.live])).toEqual([
+      ['provision', 2, 'done', '0.0.1', true],
+      ['provision', 1, 'failed', null, false],
     ]);
-    expect(runs[0]).toMatchObject({ by: 'user-c', status: 'done', steps: [{ name: 'publish', status: 'done' }] });
-  });
-
-  it('ignores jobs of other stores', () => {
-    expect(buildHistory('store-b1', [], [{ id: 'j', tenantId: 't', storeId: 'other', status: 'done', createdAt: '', createdBy: '', steps: [] }])).toEqual([]);
+    expect(runs[0]!.by).toBe('user-b');
+    expect(runs[1]!.steps.map((s) => s.status)).toEqual(['done', 'done', 'failed', 'pending']);
   });
 });
 

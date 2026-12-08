@@ -10,6 +10,7 @@ import { DELETE as deleteStore } from './[storeId]/route';
 import { GET as history } from './[storeId]/history/route';
 import { PUT as putPage } from './[storeId]/pages/[slug]/route';
 import { GET as listVersions, POST as publish } from './[storeId]/publish/route';
+import { POST as rollback } from './[storeId]/publish/[versionId]/rollback/route';
 import { POST as provision } from '../provision/route';
 
 const tokens = {
@@ -77,6 +78,18 @@ describe('GET /api/stores/:id/history', () => {
       ['publish', '0.0.2', 'user-b'],
       ['provision', '0.0.1', 'user-b'],
     ]);
+  });
+
+  it('marks the rollback live and returns the live version, newest first', async () => {
+    const versions = (await call(listVersions, 'a', { storeId: 'store-a' })).body.versions as { id: string; version: string }[];
+    const first = versions.find((v) => v.version === '0.0.1')!;
+    await call(publish, 'a', { storeId: 'store-a' }, { method: 'POST' });
+    await call(rollback, 'a', { storeId: 'store-a', versionId: first.id }, { method: 'POST' });
+    const r = await call(history, 'a', { storeId: 'store-a' });
+    expect(r.body.liveVersion).toBe('0.0.1');
+    const runs = r.body.runs as { kind: string; version: string; live: boolean }[];
+    expect(runs.map((x) => x.kind).slice(0, 2)).toEqual(['rollback', 'publish']);
+    expect(runs.filter((x) => x.live)).toMatchObject([{ kind: 'rollback', version: '0.0.1' }]);
   });
 
   it('is 403 for another tenant and 401 without a token', async () => {

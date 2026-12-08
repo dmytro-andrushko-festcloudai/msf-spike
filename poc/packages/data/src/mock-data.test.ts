@@ -149,6 +149,7 @@ describe('mock data', () => {
       ['publish.create', () => d.publish.create('tenant-b', 'store-a')],
       ['publish.rollback', () => d.publish.rollback('tenant-b', 'store-a', v.id)],
       ['publish.list', () => d.publish.list('tenant-b', 'store-a')],
+      ['publish.current', () => d.publish.current('tenant-b', 'store-a')],
       ['stores.get', () => d.stores.get('tenant-b', 'store-a')],
       ['stores.remove', () => d.stores.remove('tenant-b', 'store-a')],
     ];
@@ -324,6 +325,7 @@ describe('inherited object keys as ids', () => {
       ['pages.getDraft', () => d.pages.getDraft(t, id, 'home', 'uk')],
       ['pages.create', () => d.pages.create(t, id, { slug: 'x', locale: 'uk', title: 'x' })],
       ['publish.list', () => d.publish.list(t, id)],
+      ['publish.current', () => d.publish.current(t, id)],
       ['publish.create', () => d.publish.create(t, id)],
       ['publish.rollback', () => d.publish.rollback(t, id, 'v')],
       ['stores.create', () => d.stores.create(t, { name: 'n', subdomain: 'sub', templateId: id })],

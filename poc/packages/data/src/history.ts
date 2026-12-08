@@ -1,22 +1,19 @@
-import type { Job, StepName, StepStatus } from './jobs';
-import type { PublishVersion, Store, StoreSummary } from './types';
-
-export interface RunStep {
-  name: StepName;
-  status: StepStatus;
-  startedAt?: string;
-  finishedAt?: string;
-}
+import type { PublishVersion, RunKind, RunRecord, Store, StoreSummary, Tier } from './types';
 
 export interface Run {
   id: string;
-  kind: 'provision' | 'publish';
+  kind: RunKind;
+  status: RunRecord['status'];
+  attempt: number;
   startedAt: string;
   finishedAt: string | null;
-  status: Job['status'];
-  version: string | null;
   by: string;
-  steps: RunStep[];
+  version: string | null;
+  fromVersion: string | null;
+  tier: { from: Tier; to: Tier } | null;
+  /** Only the newest done run that put the live version in place. */
+  live: boolean;
+  steps: RunRecord['steps'];
 }
 
 export const formatVersion = (n: number) => `0.0.${n}`;
@@ -35,40 +32,33 @@ export function summarizeStore(store: Store, versions: { list: PublishVersion[];
   };
 }
 
-/** Newest first. A version created by a provisioning job's publish step belongs to that job's run. */
-export function buildHistory(storeId: string, versions: PublishVersion[], jobs: Job[]): Run[] {
-  const byId = new Map(versions.map((v) => [v.id, v]));
-  const ownJobs = jobs.filter((j) => j.storeId === storeId);
-  const fromJobs = new Set(ownJobs.flatMap((j) => (j.versionId ? [j.versionId] : [])));
-
-  const provisionRuns = ownJobs.map((j): Run => {
-    const version = j.versionId ? byId.get(j.versionId) : undefined;
-    return {
-      id: j.id,
-      kind: 'provision',
-      startedAt: j.createdAt,
-      finishedAt: j.finishedAt ?? null,
-      status: j.status,
-      version: version ? formatVersion(version.number) : null,
-      by: j.createdBy,
-      steps: j.steps.map(({ name, status, startedAt, finishedAt }) => ({ name, status, startedAt, finishedAt })),
-    };
-  });
-
-  const publishRuns = versions
-    .filter((v) => v.storeId === storeId && !fromJobs.has(v.id))
-    .map(
-      (v): Run => ({
-        id: v.id,
-        kind: 'publish',
-        startedAt: v.createdAt,
-        finishedAt: v.createdAt,
-        status: 'done',
-        version: formatVersion(v.number),
-        by: v.createdBy,
-        steps: [{ name: 'publish', status: 'done', startedAt: v.createdAt, finishedAt: v.createdAt }],
-      }),
-    );
-
-  return [...provisionRuns, ...publishRuns].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+/** Runs keep the journal's order: newest first. */
+export function toHistory(
+  runs: RunRecord[],
+  versions: PublishVersion[],
+  currentId: string | null,
+): { runs: Run[]; liveVersion: string | null } {
+  const numberOf = new Map(versions.map((v) => [v.id, v.number]));
+  const label = (id: string | undefined) => {
+    const n = id === undefined ? undefined : numberOf.get(id);
+    return n === undefined ? null : formatVersion(n);
+  };
+  const liveRun = currentId === null ? undefined : runs.find((r) => r.status === 'done' && r.versionId === currentId);
+  return {
+    runs: runs.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      status: r.status,
+      attempt: r.attempt,
+      startedAt: r.createdAt,
+      finishedAt: r.finishedAt ?? null,
+      by: r.createdBy,
+      version: label(r.versionId),
+      fromVersion: label(r.fromVersionId),
+      tier: r.tier ?? null,
+      live: r === liveRun,
+      steps: r.steps,
+    })),
+    liveVersion: label(currentId ?? undefined),
+  };
 }

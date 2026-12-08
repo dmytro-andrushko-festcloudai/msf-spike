@@ -146,6 +146,8 @@ export interface DataStore {
     create(tenantId: string, storeId: string, actor?: string, opts?: { inRun?: string }): Promise<PublishVersion>;
     rollback(tenantId: string, storeId: string, versionId: string, actor?: string): Promise<void>;
     list(tenantId: string, storeId: string): Promise<PublishVersion[]>;
+    /** Id of the live version, or null when the store was never published. */
+    current(tenantId: string, storeId: string): Promise<string | null>;
   };
   runs: {
     /** `status` defaults to `running`. */

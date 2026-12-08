@@ -371,6 +371,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           assertOwner(tenantId, storeId);
           return [...(own(state.versions, storeId)?.list ?? [])].reverse();
         }),
+
+      current: (tenantId, storeId) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return own(state.versions, storeId)?.currentId ?? null;
+        }),
     },
 
     runs: {
