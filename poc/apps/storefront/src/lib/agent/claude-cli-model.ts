@@ -20,12 +20,16 @@ export const CLI_CONTRACT = {
   maxTurns: ['--max-turns', '3'],
   envelope: { error: 'is_error', structured: 'structured_output', text: 'result' },
   unknownOption: /unknown option|unrecognized option|unknown argument/i,
-  notLoggedIn: /not logged in|\/login\b|claude login|invalid api key|oauth token (?:has )?expired|authentication (?:failed|error)/i,
+  // Only the CLI's own login hints: a proxy's "authentication failed" is not a missing login.
+  notLoggedIn: /not logged in|\/login\b|claude login|invalid api key/i,
+  usageLimit: /usage limit|rate limit|limit reached/i,
 } as const;
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
-const STDERR_TAIL_BYTES = 1024;
+const LOG_TEXT_CHARS = 1024;
+const MAX_SCAN_CHARS = 512 * 1024;
+const SCAN_STEPS_PER_CHAR = 8;
 // An allowlist: billing switches (ANTHROPIC_*, CLAUDE_CODE_USE_BEDROCK/VERTEX) and server secrets never reach the CLI, so it stays on the subscription login.
 const ENV_ALLOW = [
   'PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TMPDIR', 'SHELL', 'TERM', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR',
@@ -35,6 +39,7 @@ const ENV_ALLOW = [
 
 const NOT_FOUND = "Claude Code CLI не знайдено або не запускається. Перевірте CLAUDE_CLI_BIN і виконайте claude login на цьому комп'ютері.";
 const NOT_LOGGED_IN = 'Claude Code CLI не авторизовано. Виконайте claude login.';
+const USAGE_LIMIT = 'Ліміт підписки Claude вичерпано. Спробуйте пізніше.';
 const unknownFlag = (flag: string) => `Claude Code CLI не підтримує прапорець ${flag}. Перевірте версію: claude --help.`;
 
 let jsonSchemaSupported = true;
@@ -71,11 +76,19 @@ function childEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 type Obj = Record<string, unknown>;
 
-function* jsonObjects(text: string): Generator<Obj> {
-  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+/**
+ * Balanced-brace scan for JSON objects in free text. It runs on the request thread, so it is kept linear:
+ * a cut-off output stops the scan at the first start that runs off the end, and total work is capped.
+ */
+function* jsonObjects(input: string): Generator<Obj> {
+  const text = input.length > MAX_SCAN_CHARS ? input.slice(0, MAX_SCAN_CHARS) : input;
+  let steps = text.length * SCAN_STEPS_PER_CHAR;
+  let start = text.indexOf('{');
+  while (start !== -1) {
     let depth = 0;
     let inString = false;
-    for (let i = start; i < text.length; i++) {
+    let end = -1;
+    for (let i = start; i < text.length && steps > 0; i++, steps--) {
       const ch = text[i];
       if (inString) {
         if (ch === '\\') i++;
@@ -83,13 +96,22 @@ function* jsonObjects(text: string): Generator<Obj> {
       } else if (ch === '"') inString = true;
       else if (ch === '{') depth++;
       else if (ch === '}' && --depth === 0) {
-        try {
-          yield JSON.parse(text.slice(start, i + 1)) as Obj;
-        } catch {
-          // not JSON; try the next "{"
-        }
+        end = i;
         break;
       }
+    }
+    if (end === -1) return;
+    let parsed: Obj | undefined;
+    try {
+      parsed = JSON.parse(text.slice(start, end + 1)) as Obj;
+    } catch {
+      parsed = undefined;
+    }
+    if (parsed) {
+      yield parsed;
+      start = text.indexOf('{', end + 1);
+    } else {
+      start = text.indexOf('{', start + 1);
     }
   }
 }
@@ -125,12 +147,32 @@ export function parseEnvelope(stdout: string): unknown {
 
 class UnknownJsonSchemaFlag extends Error {}
 
-function warnFailure(reason: string, stderr: string, envelope?: Obj): void {
+function resultText(envelope: Obj | undefined): string {
+  const v = envelope?.[CLI_CONTRACT.envelope.text];
+  return typeof v === 'string' ? v : '';
+}
+
+/** The envelope `result` is logged only for CLI errors: on success it is model output that may echo the brief. */
+function warnFailure(reason: string, stderr: string, envelope?: Obj, logResult = false): void {
   const parts = [`[agent] Claude Code CLI attempt failed: ${reason}`];
   if (envelope) parts.push(`subtype=${String(envelope.subtype)}`);
-  const tail = stderr.slice(-STDERR_TAIL_BYTES).trim();
+  const result = logResult ? resultText(envelope).slice(0, LOG_TEXT_CHARS).trim() : '';
+  if (result) parts.push(`result: ${result}`);
+  const tail = stderr.slice(-LOG_TEXT_CHARS).trim();
   if (tail) parts.push(`stderr: ${tail}`);
   console.warn(parts.join('; '));
+}
+
+function accountError(text: string, stderr: string, envelope?: Obj): AgentUnavailableError | undefined {
+  if (CLI_CONTRACT.notLoggedIn.test(text)) {
+    warnFailure('not logged in', stderr, envelope, true);
+    return new AgentUnavailableError(NOT_LOGGED_IN);
+  }
+  if (CLI_CONTRACT.usageLimit.test(text)) {
+    warnFailure('usage limit', stderr, envelope, true);
+    return new AgentUnavailableError(USAGE_LIMIT);
+  }
+  return undefined;
 }
 
 /** Turns a failed run into the error runAgent should see; config problems become AgentUnavailableError. */
@@ -140,20 +182,7 @@ function classify(err: ExecFileException, stdout: string, stderr: string): Error
     return new AgentUnavailableError(NOT_FOUND);
   }
   if (err.name === 'AbortError') return new Error('Claude Code CLI aborted');
-  const envelope = envelopeFrom(stdout);
-  const resultText = typeof envelope?.[CLI_CONTRACT.envelope.text] === 'string' ? (envelope[CLI_CONTRACT.envelope.text] as string) : '';
-  const text = `${stderr}\n${resultText}`;
-  const unknown = CLI_CONTRACT.unknownOption.exec(text);
-  if (unknown) {
-    const flag = /--[a-z][a-z-]*/.exec(text.slice(unknown.index))?.[0] ?? 'unknown';
-    warnFailure(`unknown option ${flag}`, stderr);
-    if (flag === CLI_CONTRACT.jsonSchemaFlag) return new UnknownJsonSchemaFlag();
-    return new AgentUnavailableError(unknownFlag(flag));
-  }
-  if (CLI_CONTRACT.notLoggedIn.test(text)) {
-    warnFailure('not logged in', stderr, envelope);
-    return new AgentUnavailableError(NOT_LOGGED_IN);
-  }
+  // stdout is cut off on these paths, so it is not parsed.
   if (err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
     warnFailure('output over the cap', stderr);
     return new Error('Claude Code CLI output over the cap');
@@ -162,7 +191,18 @@ function classify(err: ExecFileException, stdout: string, stderr: string): Error
     warnFailure('timed out', stderr);
     return new Error('Claude Code CLI timed out');
   }
-  warnFailure(`exit ${String(err.code ?? err.signal)}`, stderr, envelope);
+  const envelope = envelopeFrom(stdout);
+  const text = `${stderr}\n${resultText(envelope)}`;
+  const unknown = CLI_CONTRACT.unknownOption.exec(text);
+  if (unknown) {
+    const flag = /--[a-z][a-z-]*/.exec(text.slice(unknown.index))?.[0] ?? 'unknown';
+    warnFailure(`unknown option ${flag}`, stderr);
+    if (flag === CLI_CONTRACT.jsonSchemaFlag) return new UnknownJsonSchemaFlag();
+    return new AgentUnavailableError(unknownFlag(flag));
+  }
+  const account = accountError(text, stderr, envelope);
+  if (account) return account;
+  warnFailure(`exit ${String(err.code ?? err.signal)}`, stderr, envelope, true);
   return new Error('Claude Code CLI failed');
 }
 
@@ -194,12 +234,12 @@ function parseOrWarn(stdout: string): unknown {
     return parseEnvelope(stdout);
   } catch (e) {
     const env = envelopeFrom(stdout);
-    const text = typeof env?.[CLI_CONTRACT.envelope.text] === 'string' ? (env[CLI_CONTRACT.envelope.text] as string) : '';
-    if (env?.[CLI_CONTRACT.envelope.error] === true && CLI_CONTRACT.notLoggedIn.test(text)) {
-      warnFailure('not logged in', '', env);
-      throw new AgentUnavailableError(NOT_LOGGED_IN);
+    const isError = env?.[CLI_CONTRACT.envelope.error] === true;
+    if (isError) {
+      const account = accountError(resultText(env), '', env);
+      if (account) throw account;
     }
-    warnFailure((e as Error).message, '', env);
+    warnFailure((e as Error).message, '', env, isError);
     throw e;
   }
 }

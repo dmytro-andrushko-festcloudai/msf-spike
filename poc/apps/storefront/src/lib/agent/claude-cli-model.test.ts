@@ -39,6 +39,12 @@ switch (${JSON.stringify(mode)}) {
     envelope({ result: JSON.stringify(valid) }); break;
   case 'sleep': setTimeout(() => envelope({ structured_output: valid }), 10000); break;
   case 'huge': process.stdout.write('x'.repeat(3 * 1024 * 1024)); break;
+  case 'huge-braces': process.stdout.write('{"type":"result","result":"' + '{"a":'.repeat(700000)); break;
+  case 'braces-sleep': process.stdout.write('{"type":"result","result":"' + '{"a":'.repeat(200000)); setTimeout(() => {}, 10000); break;
+  case 'usage-limit': envelope({ is_error: true, subtype: 'success', result: 'Claude AI usage limit reached|1765000000' }); process.exit(1);
+  case 'usage-limit-exit0': envelope({ is_error: true, subtype: 'success', result: 'Rate limit exceeded, try later' }); break;
+  case 'api-error': envelope({ is_error: true, subtype: 'success', result: 'API Error: 529 Overloaded ' + 'z'.repeat(3000) }); process.exit(1);
+  case 'proxy-auth': process.stderr.write('Proxy authentication failed (407)'); process.exit(1);
   default: process.exit(9);
 }
 `;
@@ -187,6 +193,37 @@ describe('claudeCliAgentModel', () => {
     const started = Date.now();
     await expect(model('sleep', { timeoutMs: 60_000 }).generate({ ...input, timeoutMs: 300 })).rejects.toThrow();
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it.each(['huge-braces', 'braces-sleep'])('classifies a cut-off output full of braces quickly (%s)', async (mode) => {
+    const started = Date.now();
+    await expect(model(mode, { timeoutMs: 1500 }).generate(input)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(4000);
+  });
+
+  it('scans an unbalanced 2 MB envelope in linear time', () => {
+    const started = Date.now();
+    expect(() => parseEnvelope('noise {"type":"result","result":"' + '{"a":'.repeat(400_000))).toThrow();
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('logs the result text of a failed envelope, truncated', async () => {
+    await expect(model('api-error').generate(input)).rejects.toThrow();
+    const logged = String(warn.mock.calls.at(-1)?.[0]);
+    expect(logged).toContain('API Error: 529 Overloaded');
+    expect(logged.length).toBeLessThan(1300);
+  });
+
+  it.each(['usage-limit', 'usage-limit-exit0'])('reports a subscription limit as unavailable (%s)', async (mode) => {
+    const err = (await model(mode).generate(input).catch((e: unknown) => e)) as Error;
+    expect(err).toBeInstanceOf(AgentUnavailableError);
+    expect(err.message).toBe('Ліміт підписки Claude вичерпано. Спробуйте пізніше.');
+  });
+
+  it('does not report a proxy authentication failure as a missing login', async () => {
+    const err = (await model('proxy-auth').generate(input).catch((e: unknown) => e)) as Error;
+    expect(err).not.toBeInstanceOf(AgentUnavailableError);
+    expect(JSON.stringify(warn.mock.calls)).toContain('Proxy authentication failed');
   });
 
   it('throws when the output exceeds the cap', async () => {
