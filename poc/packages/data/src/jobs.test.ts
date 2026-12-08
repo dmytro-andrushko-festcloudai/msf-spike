@@ -106,6 +106,62 @@ describe('provisioning jobs', () => {
     expect((await jobs.rollback('tenant-a', failed.id)).status).toBe('rolled_back');
   });
 
+  it('a job whose store was removed out of band still retries and rolls back', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });
+    await data.stores.remove('tenant-a', failed.storeId!);
+    const done = await jobs.retry('tenant-a', failed.id);
+    expect(done.status).toBe('done');
+    expect(done.storeId).not.toBe(failed.storeId);
+    expect(await data.runs.list('tenant-a', done.storeId!)).toMatchObject([
+      { kind: 'provision', attempt: 2, status: 'done', versionId: done.versionId },
+    ]);
+
+    const other = await jobs.start('tenant-a', { ...input, subdomain: 'other-shop', failAt: 'publish' });
+    await data.stores.remove('tenant-a', other.storeId!);
+    expect((await jobs.rollback('tenant-a', other.id)).status).toBe('rolled_back');
+  });
+
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'a journal update failing at call %i neither leaves the job running nor fails a done step',
+    async (failing) => {
+      const data = createMockData();
+      const update = data.runs.update.bind(data.runs);
+      let calls = 0;
+      data.runs.update = async (...a) => {
+        if (++calls === failing) throw new Error('journal down');
+        return update(...a);
+      };
+      const job = await createJobs(data).start('tenant-a', input);
+      expect(job.status).toBe('done');
+      expect(job.steps.every((s) => s.status === 'done')).toBe(true);
+      expect(await data.publish.list('tenant-a', job.storeId!)).toHaveLength(1);
+      const [run] = await data.runs.list('tenant-a', job.storeId!);
+      expect(run!.versionId).toBe(job.versionId);
+      // The tenth call is the last one, so only an earlier failure is caught up by a later update.
+      if (failing < 10) expect(run).toMatchObject({ status: 'done', steps: job.steps });
+    },
+  );
+
+  it('retrying a job left running by a crash closes its previous run as failed', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+    const data = createMockData({ statePath });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'publish' });
+    const file = `${statePath}.jobs.json`;
+    const records = JSON.parse(readFileSync(file, 'utf8'));
+    const rec = records[failed.id];
+    rec.job.status = 'running';
+    delete rec.job.finishedAt;
+    writeFileSync(file, JSON.stringify(records));
+    await data.runs.update('tenant-a', rec.runId, { status: 'running', finishedAt: undefined });
+
+    const done = await createJobs(data, { statePath }).retry('tenant-a', failed.id);
+    const [second, first] = await data.runs.list('tenant-a', done.storeId!);
+    expect(second).toMatchObject({ attempt: 2, status: 'done' });
+    expect(first).toMatchObject({ attempt: 1, status: 'failed' });
+    expect(first!.finishedAt).toBeTruthy();
+  });
+
   it('rollback marks the run rolled_back before the store and its runs go away', async () => {
     const { data, jobs } = setup();
     const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });

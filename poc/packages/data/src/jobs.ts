@@ -53,6 +53,7 @@ interface JobRecord {
 }
 
 type Records = Record<string, JobRecord>;
+type RunPatch = Parameters<DataStore['runs']['update']>[2];
 
 // Job ids come from callers; inherited keys such as __proto__ must never resolve to a record.
 const own = <T>(map: Record<string, T>, key: string): T | undefined =>
@@ -132,13 +133,26 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     },
   };
 
+  // The journal only mirrors the job: a failed update must not fail a done step or strand the job in `running`.
+  // The run may also be gone with a store removed out of band. A later update catches up when it can.
+  const journal = async (tenantId: string, runId: string | undefined, patch: RunPatch) => {
+    if (runId) await data.runs.update(tenantId, runId, patch).catch(() => undefined);
+  };
+
   const sync = async ({ job, runId }: JobRecord) => {
     save();
-    if (!runId) return;
     const { storeId, status, finishedAt, versionId } = job;
-    const steps = structuredClone(job.steps);
-    await data.runs.update(job.tenantId, runId, { storeId, status, finishedAt, versionId, steps });
+    await journal(job.tenantId, runId, { storeId, status, finishedAt, versionId, steps: structuredClone(job.steps) });
   };
+
+  const storeExists = (tenantId: string, storeId: string) =>
+    data.stores.get(tenantId, storeId).then(
+      () => true,
+      (e: unknown) => {
+        if (e instanceof NotFoundError) return false;
+        throw e;
+      },
+    );
 
   const startRun = async (rec: JobRecord) => {
     const { job } = rec;
@@ -157,10 +171,25 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     rec.attempt = attempt;
   };
 
+  const nextAttemptOf = async (rec: JobRecord) => {
+    const { job } = rec;
+    // Every step works on the store, so a store removed out of band is provisioned again from the start.
+    if (job.storeId && !(await storeExists(job.tenantId, job.storeId))) {
+      delete job.storeId;
+      delete job.versionId;
+      job.steps = job.steps.map((s) => ({ name: s.name, status: 'pending' }));
+    }
+    if (!rec.runId) return;
+    if (job.status === 'running') {
+      await journal(job.tenantId, rec.runId, { status: 'failed', finishedAt: new Date().toISOString() });
+    }
+    await startRun(rec);
+  };
+
   const execute = async (rec: JobRecord, nextAttempt = false): Promise<Job> => {
     inFlight.add(rec.job.id);
     try {
-      if (nextAttempt && rec.runId) await startRun(rec);
+      if (nextAttempt) await nextAttemptOf(rec);
       return await run(rec);
     } finally {
       inFlight.delete(rec.job.id);
@@ -280,7 +309,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         inFlight.add(jobId);
         try {
           // Removing the store deletes its runs, so the run is closed first.
-          if (rec.runId) await data.runs.update(tenantId, rec.runId, { status: 'rolled_back', finishedAt });
+          await journal(tenantId, rec.runId, { status: 'rolled_back', finishedAt });
           if (job.storeId) {
             await data.stores.remove(tenantId, job.storeId).catch((e: unknown) => {
               if (!(e instanceof NotFoundError)) throw e;
