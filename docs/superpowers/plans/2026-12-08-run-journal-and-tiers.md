@@ -197,3 +197,28 @@ The store page lists pages without telling which of them are live, edited since 
 - [ ] **Step 6: Low-code store page:** each page row shows a status badge (`Опубліковано` / `Змінено` / `Нова` / `Видалена`) and `v<version>` when not null; a removed page row is muted and has no edit action; the row's secondary line is `Оновлено <date> · <updatedBy>`. Build, validate, render with a mock of the seed shape. Expected: `no problems`.
 - [ ] **Step 7: Install** `store.json` into the shell overrides, then commit in the worktree `Show page status and version on the store page`.
 - [ ] **Controller step (after the task review):** add the same badges to the design artifact's «Магазин: сторінки» artboard.
+
+### Task 10: Every run on the jobs tab
+
+The «Завдання» tab lists only provisioning and migration jobs, so a publish or a rollback is visible only inside one store's history. The tab shows the whole tenant's run journal instead; job actions stay on the runs that belong to a job.
+
+**Files:**
+- Modify: `poc/packages/data/src/types.ts`, `poc/packages/data/src/runs.ts` (or wherever `runs.list` lives), `poc/packages/data/src/history.ts` (or wherever `toHistory` lives), their tests
+- Create: `poc/apps/storefront/src/app/api/runs/route.ts` and its test next to the other API tests
+- Modify (worktree `meta4-storefront-poc`, under `apps/storefront-cms/`): `src/api/types.ts`, `lowcode/src/jobs.ts`, `lowcode/src/scripts/jobs.txt`, `lowcode/pages/jobs.json`; install `jobs.json` into the shell overrides (copy only)
+
+**Interfaces:**
+- Consumes: `runs.list`, `toHistory(runs, versions, currentId)`, `publish.current` (Task 3), jobs list `GET /api/jobs`.
+- Produces: `runs.list(tenantId, storeId?)` — without `storeId`, every run of the tenant, newest first. `GET /api/runs` → `{ runs: (HistoryRun & { storeId: string; jobId: string | null })[] }`, newest first by `startedAt`, where `HistoryRun` is one element of `toHistory(...).runs` computed per store (so `version`, `fromVersion`, `live` mean the same as on the history page). Runs without a `storeId` are left out.
+
+- [ ] **Step 1: Failing tests:** `runs.list(tenant)` returns runs of all the tenant's stores and none of another tenant's; `GET /api/runs` as user-b on the seed returns runs of store-b1, store-b2 and store-b3 and none of store-a, newest first, each with `storeId`; the store-b2 rollback run carries `fromVersion` and `version`; a provision run carries its `jobId`; 401 without a token.
+- [ ] **Step 2: Implement**, then run `npm test` and `npm run typecheck` in `poc/`. Expected: pass.
+- [ ] **Step 3: Commit** in the spike `List the tenant run journal`.
+- [ ] **Step 4: Low-code jobs page** reads `GET /api/runs` for the cards and keeps `GET /api/jobs` for actions:
+  - one card per run: `Магазин <storeId>`, the kind badge, the status badge (the page's existing status labels), the step strip with the existing step labels (publish runs have the single `publish` step);
+  - publish card shows `Версія <version>`, rollback card shows `<fromVersion> → <version>`, migrate card shows `<from tier> → <to tier>` (tier labels from Global Constraints); every card shows `<by> · <startedAt>` and `Поточна версія` when `live`;
+  - `Спроба N` when `attempt > 1`; a failed step shows its `error`;
+  - «Повторити» / «Відкотити» only on the newest run of a job whose job (matched by `jobId`) is `failed`, with the same rules as today (no «Відкотити» for migrate);
+  - polling stays as it is today.
+- [ ] **Step 5: Build, validate, render** against the seed mock (extend the scratch mock with `/api/runs`). Expected: `no problems`; the render shows the store-b1 publishes and the store-b2 rollback next to the provisioning cards.
+- [ ] **Step 6: Install** `jobs.json`, commit in the worktree `Show the whole run journal on the jobs tab`.
