@@ -307,6 +307,7 @@ export function seedJobs(now = Date.now()): SeedJob[] {
       {
         job: {
           id: `seed-job-${f.id}`,
+          kind: 'provision',
           tenantId: f.tenantId,
           storeId: f.id,
           status: failed ? 'failed' : 'done',

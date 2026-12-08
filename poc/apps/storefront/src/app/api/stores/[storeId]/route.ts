@@ -14,7 +14,7 @@ export function DELETE(req: Request, ctx: Ctx): Promise<Response> {
     await data.stores.get(claims.tenantId, storeId);
     const jobs = await getJobs().list(claims.tenantId);
     if (jobs.some((j) => j.storeId === storeId && (j.status === 'running' || j.status === 'pending'))) {
-      throw new ConflictError(`Store ${storeId} is being provisioned`);
+      throw new ConflictError(`Store ${storeId} has a job in progress`);
     }
     await data.stores.remove(claims.tenantId, storeId);
     revalidateTag(`store:${storeId}`, { expire: 0 });

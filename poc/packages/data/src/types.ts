@@ -68,8 +68,10 @@ export interface Product {
 }
 
 export type Tier = 'shared' | 'dedicated';
+export const TIERS: readonly Tier[] = ['shared', 'dedicated'];
 export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate';
-export type RunStepName = StepName | 'prepare_pool' | 'switch_routing' | 'release_pool';
+export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
+export type RunStepName = StepName | MigrateStepName;
 
 /** One entry of a store's run journal: a provisioning attempt, a publish, a rollback or a tier migration. */
 export interface RunRecord {
@@ -112,6 +114,7 @@ export interface DataStore {
     cloneTemplate(tenantId: string, storeId: string, templateId: string, actor?: string): Promise<void>;
     /** Registers `<subdomain>.localhost`; idempotent for the same store. */
     assignSubdomain(tenantId: string, storeId: string, subdomain: string, actor?: string): Promise<void>;
+    setTier(tenantId: string, storeId: string, tier: Tier, actor?: string): Promise<void>;
     remove(tenantId: string, storeId: string): Promise<void>;
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;

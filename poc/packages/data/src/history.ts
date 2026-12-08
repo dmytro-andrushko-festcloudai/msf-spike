@@ -18,10 +18,15 @@ export interface Run {
 
 export const formatVersion = (n: number) => `0.0.${n}`;
 
-export function summarizeStore(store: Store, versions: { list: PublishVersion[]; currentId: string | null }): StoreSummary {
+export function summarizeStore(
+  store: Store,
+  versions: { list: PublishVersion[]; currentId: string | null },
+  runs: RunRecord[],
+): StoreSummary {
   const live = versions.list.find((v) => v.id === versions.currentId) ?? null;
   const maxNumber = versions.list.reduce((m, v) => Math.max(m, v.number), 0);
   const draftPending = !live || store.draftChangedAt > live.createdAt;
+  const migration = runs.find((r) => r.kind === 'migrate' && (r.status === 'pending' || r.status === 'running'));
   return {
     status: live ? 'published' : 'draft',
     publishedVersion: live ? formatVersion(live.number) : null,
@@ -30,7 +35,7 @@ export function summarizeStore(store: Store, versions: { list: PublishVersion[];
     updatedAt: store.updatedAt,
     updatedBy: store.updatedBy,
     tier: store.tier,
-    migratingTo: null,
+    migratingTo: migration?.tier?.to ?? null,
   };
 }
 

@@ -2,10 +2,7 @@ import { STEP_NAMES, type StepName, type Tier } from '@poc/data';
 import { requireClaims } from '../../../lib/auth';
 import { getJobs } from '../../../lib/data';
 import { BadRequest, handle, json, readJsonObject } from '../../../lib/http';
-import { revalidateJobStore } from '../../../lib/jobs-http';
-
-// `next start` runs with NODE_ENV=production, so the e2e server opts in explicitly.
-const failAtAllowed = () => process.env.NODE_ENV !== 'production' || process.env.POC_ALLOW_FAIL_AT === '1';
+import { failAtAllowed, revalidateJobStore } from '../../../lib/jobs-http';
 
 export function POST(req: Request): Promise<Response> {
   return handle(async () => {

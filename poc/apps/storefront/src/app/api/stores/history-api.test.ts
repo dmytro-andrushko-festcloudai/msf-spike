@@ -120,7 +120,7 @@ describe('DELETE /api/stores/:id', () => {
   it('is 409 while a provisioning job for the store is running', async () => {
     const jobs = getJobs();
     vi.spyOn(jobs, 'list').mockResolvedValueOnce([
-      { id: 'j', tenantId: 'tenant-b', storeId: 'store-b2', status: 'running', createdAt: '', createdBy: 'user-b', steps: [] },
+      { id: 'j', kind: 'provision', tenantId: 'tenant-b', storeId: 'store-b2', status: 'running', createdAt: '', createdBy: 'user-b', steps: [] },
     ]);
     expect((await call(deleteStore, 'b', { storeId: 'store-b2' }, { method: 'DELETE' })).status).toBe(409);
     expect(await getData().domains.resolve('store-b2.localhost')).not.toBeNull();

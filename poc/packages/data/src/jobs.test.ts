@@ -423,3 +423,106 @@ describe('provisioning jobs', () => {
     expect((await jobs.get('tenant-a', failed.id)).status).toBe('rolled_back');
   });
 });
+
+describe('migration jobs', () => {
+  const runsOf = (data: ReturnType<typeof createMockData>) => data.runs.list('tenant-a', 'store-a');
+
+  it('moves the store between tiers through three steps mirrored into a migrate run', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated', createdBy: 'user-a' });
+    expect(job).toMatchObject({ kind: 'migrate', status: 'done', storeId: 'store-a', createdBy: 'user-a' });
+    expect(job.steps.map((s) => [s.name, s.status])).toEqual([
+      ['prepare_pool', 'done'],
+      ['switch_routing', 'done'],
+      ['release_pool', 'done'],
+    ]);
+    expect(await data.stores.get('tenant-a', 'store-a')).toMatchObject({ tier: 'dedicated', updatedBy: 'user-a' });
+    const [run] = await runsOf(data);
+    expect(run).toMatchObject({ kind: 'migrate', status: 'done', attempt: 1, jobId: job.id, tier: { from: 'shared', to: 'dedicated' } });
+    expect(run!.steps).toEqual(job.steps);
+  });
+
+  it('marks provision jobs with their kind, including seeded ones', async () => {
+    const data = createMockData();
+    const jobs = createJobs(data, { seed: seedJobs() });
+    await jobs.start('tenant-a', input);
+    expect((await jobs.list('tenant-a')).every((j) => j.kind === 'provision')).toBe(true);
+  });
+
+  it('jobs from an old file without a kind load as provision jobs', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+    const data = createMockData({ statePath });
+    const job = await createJobs(data, { statePath }).start('tenant-a', input);
+    const file = `${statePath}.jobs.json`;
+    const records = JSON.parse(readFileSync(file, 'utf8'));
+    for (const rec of Object.values<{ job: Record<string, unknown> }>(records)) delete rec.job.kind;
+    writeFileSync(file, JSON.stringify(records));
+    expect((await createJobs(data, { statePath }).get('tenant-a', job.id)).kind).toBe('provision');
+  });
+
+  it('rejects before any write: same tier, unknown tier or failAt, template, foreign or unknown store', async () => {
+    const { data, jobs } = setup();
+    const before = await runsOf(data);
+    await expect(jobs.migrate('tenant-a', 'store-a', { tier: 'shared' })).rejects.toThrow(
+      new ValidationError('Store is already on shared'),
+    );
+    await expect(jobs.migrate('tenant-a', 'store-a', { tier: 'gold' as never })).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated', failAt: 'publish' as never }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(jobs.migrate('platform', 'tpl-fashion', { tier: 'dedicated' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(jobs.migrate('tenant-b', 'store-a', { tier: 'dedicated' })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(jobs.migrate('tenant-a', 'nope', { tier: 'dedicated' })).rejects.toBeInstanceOf(NotFoundError);
+    expect(await runsOf(data)).toEqual(before);
+    expect(await jobs.list('tenant-a')).toEqual([]);
+  });
+
+  it('a second migration of the store is a conflict while the first one runs', async () => {
+    const { data, jobs } = setup();
+    const setTier = data.stores.setTier.bind(data.stores);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    data.stores.setTier = async (...a) => {
+      await gate;
+      return setTier(...a);
+    };
+    const running = jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated' });
+    const second = jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated' });
+    await expect(second).rejects.toBeInstanceOf(ConflictError);
+    expect((await data.stores.summaries('tenant-a'))['store-a']).toMatchObject({ migratingTo: 'dedicated' });
+    release();
+    expect((await running).status).toBe('done');
+    expect((await data.stores.summaries('tenant-a'))['store-a']).toMatchObject({ tier: 'dedicated', migratingTo: null });
+    expect((await runsOf(data)).filter((r) => r.kind === 'migrate')).toHaveLength(1);
+  });
+
+  it('retries a failed migration as a new attempt that keeps the original tiers', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated', failAt: 'switch_routing' });
+    expect(failed.status).toBe('failed');
+    expect((await data.stores.get('tenant-a', 'store-a')).tier).toBe('shared');
+    const done = await jobs.retry('tenant-a', failed.id);
+    expect(done).toMatchObject({ kind: 'migrate', status: 'done' });
+    expect((await data.stores.get('tenant-a', 'store-a')).tier).toBe('dedicated');
+    expect((await runsOf(data)).slice(0, 2)).toMatchObject([
+      { kind: 'migrate', attempt: 2, status: 'done', tier: { from: 'shared', to: 'dedicated' } },
+      { kind: 'migrate', attempt: 1, status: 'failed', tier: { from: 'shared', to: 'dedicated' } },
+    ]);
+  });
+
+  it('a migration retry whose store was removed out of band is NotFound and provisions nothing', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated', failAt: 'prepare_pool' });
+    await data.stores.remove('tenant-a', 'store-a');
+    const count = await storeCount(data);
+    await expect(jobs.retry('tenant-a', failed.id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(await storeCount(data)).toBe(count);
+  });
+
+  it('cannot be rolled back', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated' });
+    await expect(jobs.rollback('tenant-a', job.id)).rejects.toThrow(new ConflictError('Migration jobs cannot be rolled back'));
+    expect((await data.stores.get('tenant-a', 'store-a')).tier).toBe('dedicated');
+  });
+});

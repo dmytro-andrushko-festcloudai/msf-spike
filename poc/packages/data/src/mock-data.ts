@@ -8,6 +8,7 @@ import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
+  TIERS,
   type DataStore,
   type PageRecord,
   type Revision,
@@ -233,6 +234,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           touch(store, actor, false);
         }),
 
+      setTier: (tenantId, storeId, tier, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (!TIERS.includes(tier)) throw new ValidationError('Invalid tier');
+          store.tier = tier;
+          touch(store, actor, false);
+        }),
+
       remove: (tenantId, storeId) =>
         write(() => {
           assertOwner(tenantId, storeId);
@@ -249,7 +258,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           Object.fromEntries(
             Object.values(state.stores)
               .filter((s) => s.tenantId === tenantId)
-              .map((s) => [s.id, summarizeStore(s, own(state.versions, s.id) ?? { list: [], currentId: null })]),
+              .map((s) => [
+                s.id,
+                summarizeStore(s, own(state.versions, s.id) ?? { list: [], currentId: null }, runsOf(state, s.id)),
+              ]),
           ),
         ),
 
