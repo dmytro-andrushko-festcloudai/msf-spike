@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
@@ -40,6 +41,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const save = () => {
     if (!statePath) return;
     const tmp = `${statePath}.${process.pid}.tmp`;
+    mkdirSync(dirname(statePath), { recursive: true });
     writeFileSync(tmp, JSON.stringify(state));
     renameSync(tmp, statePath);
   };

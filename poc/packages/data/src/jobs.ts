@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { SYSTEM_ACTOR, type DataStore } from './types';
 
@@ -76,6 +77,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string } = {}): 
   const save = () => {
     if (!file) return;
     const tmp = `${file}.${process.pid}.tmp`;
+    mkdirSync(dirname(file), { recursive: true });
     writeFileSync(tmp, JSON.stringify(records));
     renameSync(tmp, file);
   };

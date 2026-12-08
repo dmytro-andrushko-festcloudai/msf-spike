@@ -13,6 +13,13 @@ const setup = () => {
 const storeCount = async (data: ReturnType<typeof createMockData>) => (await data.stores.list('tenant-a')).length;
 
 describe('provisioning jobs', () => {
+  it('creates the state directory when it does not exist', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'missing', 'state.json');
+    const data = createMockData({ statePath });
+    await createJobs(data, { statePath }).start('tenant-a', input);
+    expect(existsSync(`${statePath}.jobs.json`)).toBe(true);
+  });
+
   it('a successful job ends done with all four steps done and a resolvable host', async () => {
     const { data, jobs } = setup();
     const job = await jobs.start('tenant-a', input);

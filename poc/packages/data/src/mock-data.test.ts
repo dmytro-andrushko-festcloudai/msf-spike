@@ -25,6 +25,13 @@ const valid = (title: string) => ({
 });
 
 describe('mock data', () => {
+  it('creates the state directory when it does not exist', async () => {
+    const p = join(mkdtempSync(join(tmpdir(), 'poc-data-')), 'missing', 'state.json');
+    const data = createMockData({ statePath: p });
+    await data.stores.list('tenant-a');
+    expect(readState(p).stores).toBeDefined();
+  });
+
   it('resolve returns null for an unknown host', async () => {
     expect(await createMockData().domains.resolve('nope.localhost')).toBeNull();
   });
