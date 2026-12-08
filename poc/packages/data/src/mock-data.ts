@@ -442,10 +442,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           }
           const key = pageKey(storeId, i.slug, i.locale);
           if (draftRevisions(key)) throw new ConflictError(`Page ${i.slug}/${i.locale} already exists`);
-          if (Object.hasOwn(state.deletedPages, key)) {
-            delete state.pages[key];
-            delete state.deletedPages[key];
-          }
+          delete state.deletedPages[key];
           touch(store, actor, true);
           const data = { content: [], root: { props: { title: i.title } } };
           return newRevision(storeId, i.slug, i.locale, data, 'editor', actor);
@@ -470,10 +467,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!livePage || !revs) throw new NotFoundError(`No deleted live page ${slug}/${locale}`);
           const from = revs.find((r) => r.id === livePage.revisionId);
           delete state.deletedPages[key];
-          const rev = newRevision(storeId, slug, locale, clone(from?.data ?? livePage.data), 'restore', actor, from?.id);
+          const rev = newRevision(storeId, slug, locale, clone(livePage.data), 'restore', actor, from?.id);
           touch(store, actor, true, rev.createdAt);
-          const to = rev.number;
-          const revisionNumber = { from: from?.number ?? to - 1, to };
+          const revisionNumber = from ? { from: from.number, to: rev.number } : undefined;
           addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
           return rev;
         }),

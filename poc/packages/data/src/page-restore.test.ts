@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -88,21 +88,73 @@ describe('soft-deleted pages', () => {
     await expect(d.pages.restorePage(T, id, 'extra', 'uk')).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('create with the slug of a deleted page starts a fresh history, live or not', async () => {
+  it('create with the slug of a deleted page keeps the history and numbers on, live or not', async () => {
     const d = createMockData();
     const id = await published(d);
+    const old = await d.pages.listRevisions(T, id, 'about', 'uk');
+    const live = old.find((r) => r.isLive)!;
     await d.pages.remove(T, id, 'about', 'uk');
     const again = await d.pages.create(T, id, { slug: 'about', locale: 'uk', title: 'Again' });
-    expect(again.number).toBe(1);
-    expect(await d.pages.listRevisions(T, id, 'about', 'uk')).toHaveLength(1);
+    expect(again.number).toBe(old[0]!.number + 1);
+    const list = await d.pages.listRevisions(T, id, 'about', 'uk');
+    expect(list).toHaveLength(old.length + 1);
+    expect(list.find((r) => r.id === live.id)?.isLive).toBe(true);
     expect(await summary(d, id)).toMatchObject({ status: 'changed' });
     await expect(d.pages.restorePage(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
 
     await d.pages.remove(T, id, 'about', 'uk');
     await d.publish.create(T, id);
     const third = await d.pages.create(T, id, { slug: 'about', locale: 'uk', title: 'Third' });
-    expect(third.number).toBe(1);
+    expect(third.number).toBe(again.number + 1);
     expect(await summary(d, id)).toMatchObject({ status: 'new' });
+  });
+
+  it('restore copies the live snapshot data, so a normalised field still gives published', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const id = await published(d);
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    const key = Object.keys(state.pages).find((k: string) => k.includes(id) && k.includes('about'))!;
+    const live = state.versions[id].list.find((v: { id: string }) => v.id === state.versions[id].currentId);
+    const page = live.pages.find((p: { slug: string }) => p.slug === 'about');
+    const rev = state.pages[key].find((r: { id: string }) => r.id === page.revisionId);
+    rev.data = { ...rev.data, extra: 'dropped by validatePage' };
+    writeFileSync(statePath, JSON.stringify(state));
+
+    const d2 = createMockData({ statePath });
+    await d2.pages.remove(T, id, 'about', 'uk');
+    const restored = await d2.pages.restorePage(T, id, 'about', 'uk');
+    expect(restored.data).toEqual(page.data);
+    expect(restored.data).not.toHaveProperty('extra');
+    expect(await summary(d2, id)).toMatchObject({ status: 'published' });
+  });
+
+  it('restore with a missing live revision records no revision numbers, and an old state file loads', async () => {
+    const statePath = tmpState();
+    const d = createMockData({ statePath });
+    const id = await published(d);
+    await d.pages.remove(T, id, 'about', 'uk');
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    const key = Object.keys(state.pages).find((k: string) => k.includes(id) && k.includes('about'))!;
+    const liveId = state.versions[id].list
+      .find((v: { id: string }) => v.id === state.versions[id].currentId)
+      .pages.find((p: { slug: string }) => p.slug === 'about').revisionId;
+    state.pages[key] = state.pages[key].filter((r: { id: string }) => r.id !== liveId);
+    writeFileSync(statePath, JSON.stringify(state));
+
+    const d2 = createMockData({ statePath });
+    const rev = await d2.pages.restorePage(T, id, 'about', 'uk');
+    expect(rev.basedOnId).toBeUndefined();
+    const run = (await d2.runs.list(T, id)).find((r) => r.kind === 'restore_revision');
+    expect(run?.revisionNumber).toBeUndefined();
+    expect(await summary(d2, id)).toMatchObject({ status: 'published' });
+
+    delete state.deletedPages;
+    writeFileSync(statePath, JSON.stringify(state));
+    const old = createMockData({ statePath });
+    expect((await old.pages.getDraft(T, id, 'home', 'uk')).slug).toBe('home');
+    await old.pages.remove(T, id, 'about', 'uk');
+    await expect(old.pages.getDraft(T, id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('a selective publish that leaves the deleted page out keeps it restorable', async () => {
