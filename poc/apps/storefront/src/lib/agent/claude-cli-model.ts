@@ -27,7 +27,11 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
 const STDERR_TAIL_BYTES = 1024;
 // An allowlist: billing switches (ANTHROPIC_*, CLAUDE_CODE_USE_BEDROCK/VERTEX) and server secrets never reach the CLI, so it stays on the subscription login.
-const ENV_ALLOW = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TMPDIR', 'SHELL', 'TERM', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR'];
+const ENV_ALLOW = [
+  'PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'TMPDIR', 'SHELL', 'TERM', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR',
+  // Behind a corporate proxy the CLI cannot reach the API without these.
+  'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
+];
 
 const NOT_FOUND = "Claude Code CLI не знайдено або не запускається. Перевірте CLAUDE_CLI_BIN і виконайте claude login на цьому комп'ютері.";
 const NOT_LOGGED_IN = 'Claude Code CLI не авторизовано. Виконайте claude login.';

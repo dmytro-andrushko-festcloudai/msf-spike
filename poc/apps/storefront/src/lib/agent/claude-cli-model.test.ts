@@ -136,13 +136,26 @@ describe('claudeCliAgentModel', () => {
         CLAUDE_CODE_OAUTH_TOKEN: 'oauth',
         CLAUDE_CONFIG_DIR: '/cfg',
         LC_ALL: 'uk_UA.UTF-8',
+        HTTPS_PROXY: 'http://proxy:3128',
+        HTTP_PROXY: 'http://proxy:3128',
+        NO_PROXY: 'localhost',
+        https_proxy: 'http://proxy:3128',
+        http_proxy: 'http://proxy:3128',
+        no_proxy: 'localhost',
+        NODE_EXTRA_CA_CERTS: '/ca.pem',
+        SSL_CERT_FILE: '/ca.pem',
       },
     }).generate(input);
     const keys = calls()[0]!.envKeys;
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'POC_JWT_SECRET', 'CLAUDECODE']) {
       expect(keys).not.toContain(k);
     }
-    expect(keys).toEqual(expect.arrayContaining(['PATH', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'LC_ALL']));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'PATH', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'LC_ALL',
+        'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
+      ]),
+    );
   });
 
   it('runs the child outside the repository', async () => {
@@ -247,9 +260,10 @@ describe('runAgent with the CLI model', () => {
 
   it('stops without further attempts when the total budget runs out', async () => {
     const started = Date.now();
-    const r = await runAgent(model('sleep'), 'x', { budgetMs: 400 });
+    // Long enough for the stub to start and log under a loaded parallel test run.
+    const r = await runAgent(model('sleep'), 'x', { budgetMs: 1500 });
     expect(r).toMatchObject({ ok: false, attempts: 1 });
-    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Date.now() - started).toBeLessThan(6000);
     expect(calls()).toHaveLength(1);
     if (!r.ok) expect(r.issues.map((i) => i.message)).toContain('Вичерпано час на генерацію');
   });
