@@ -111,7 +111,7 @@
 
 ## 10. lowcode (стисло)
 
-Експоненти: `./Module` (`/low-code/*`, sandbox, редактори модулів і custom blocks), `./Applications` (`/app/:application/:uiApplication/*`), `./PageViewer` (вбудовується іншими remotes). Шари: `editor`, `blocks`, `runtime`, `engine`, `viewer`, `platform`, `app`, `sandbox`. Viewer не імпортує editor; `engine/runtime/blocks/viewer/editor` не знають про `platform`/`sandbox`/`@meta4/sdk`: `EditorShell` приймає `host`, `panels`, `library`. Документ сторінки це Puck `Data`. Артефакти редагуються як чернетки: перше збереження клонує, не-чернетку. Підсумок порівняння з потребами сайту: [ADR 0001](decisions/0001-site-editor.md).
+Експоненти: `./Module` (`/low-code/*`, sandbox, редактори модулів і custom blocks), `./Applications` (`/app/:application/:uiApplication/*`), `./PageViewer` (вбудовується іншими remotes). Шари: `editor`, `blocks`, `runtime`, `engine`, `viewer`, `platform`, `app`, `sandbox`. Viewer не імпортує editor; `engine/runtime/blocks/viewer/editor` не знають про `platform`/`sandbox`/`@meta4/sdk`: `EditorShell` приймає `host`, `panels`, `library`. Документ сторінки це Puck `Data`. Артефакти редагуються як чернетки: перше збереження клонує, не-чернетку. Підсумок порівняння з потребами сайту: [ADR 0001](../decisions/0001-site-editor.md).
 
 ## 11. Що це означає для multi-storefront
 

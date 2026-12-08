@@ -1,6 +1,8 @@
 # Storefront-фронтенд (`fest/mfe-related/msf_pv`): довідка
 
-Репозиторій `festcloud/msf_pv`, пакет `storefront-template`, гілка `develop`, останній коміт 2026-11-23 (`ad44a5e`), 763 коміти. Читано 2026-12-05. Окремо існує старий прототип `fest/multi-storefront` (той самий репозиторій `msf_pv` у ранній версії, остання зміна 2024-11-13, 8 комітів); він застарів і описаний лише в [architecture.md](architecture.md) як прототип.
+> Напрям «Strapi за BFF», який пропонує §8, замінено: [ADR 0002](../decisions/0002-content-store.md) обирає Hasura замість Strapi, без BFF між редактором і даними.
+
+Репозиторій `festcloud/msf_pv`, пакет `storefront-template`, гілка `develop`, останній коміт 2026-11-23 (`ad44a5e`), 763 коміти. Читано 2026-12-05. Окремо існує старий прототип `fest/multi-storefront` (той самий репозиторій `msf_pv` у ранній версії, остання зміна 2024-11-13, 8 комітів); він застарів, і в цій документації не описується.
 
 Не читали: `.env` (секрети), більшість компонентів і сторінок побудовно, `Jenkinsfile` повністю, тести (їх у репозиторії не знайшов), реальні запити до Camel/OMS.
 
@@ -81,7 +83,7 @@ Next.js 14.2.13 (App Router), React 18, TypeScript, MUI 6 + `@mui/material-nextj
 | Один runtime обслуговує багато доменів | `PROJECT_ID`, `SITE_URL`, токени у змінних оточення на збірці | Резолвити Project за `Host` у middleware, кеш/конфіг на запит; токени не вшивати |
 | Контент тенанта ізольований | Єдиний `STRAPI_TOKEN` з повним доступом на сервері, фільтр за `project` у запитах | Токен, привʼязаний до Space (ізоляція вже є в Strapi, [strapi-reference.md](strapi-reference.md) §4), фільтр додає BFF, а не клієнт |
 | Інвалідація за подією | Лише `revalidate` за часом (≤15 хв) | Теги `store:{id}`, `page:{id}` + webhook публікації зі Strapi/BFF |
-| Блоки з редактора | Типізовані динамічні зони + `componentMap` | Мапінг Puck ↔ блоки або заміна, див. [ADR 0001](decisions/0001-site-editor.md) |
+| Блоки з редактора | Типізовані динамічні зони + `componentMap` | Мапінг Puck ↔ блоки або заміна, див. [ADR 0001](../decisions/0001-site-editor.md) |
 | Секрети тільки на сервері (P8) | `NEXT_PUBLIC_NOVA_API_KEY`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` публічні за природою; `STRAPI_TOKEN`, `OMS_*`, `CAMEL_TOKEN` передаються як Docker build-arg (лишаються в шарах образу) | Передавати секрети в runtime, не в `build-arg` |
 | Окрема тема й локалі на тенанта | Тема з Strapi вже динамічна; локалі `uk/en/pl` у коді, шрифт у репозиторії | Локалі й шрифти з конфігу магазину |
 
