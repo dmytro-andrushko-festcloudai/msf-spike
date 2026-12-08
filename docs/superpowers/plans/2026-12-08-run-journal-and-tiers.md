@@ -237,3 +237,37 @@ The store page can open a single page's draft preview from its row, but has no w
   - `Переглянути чернетку` (icon Eye): opens the draft preview of the first page that is not `removed` (prefer `home`) in a new tab through the existing `preview(item)`; disabled when no such page exists.
 - [ ] **Step 2:** Build, validate, render against the scratch mock. Expected: `no problems`; both buttons visible; `Відкрити сайт` disabled on a store without a published version.
 - [ ] **Step 3:** Install `store.json`, commit in the worktree `Open the site and the draft from the store page`.
+
+### Task 12: Rename a store and change its subdomain
+
+A store's subdomain is set once at creation and cannot change; a store whose provisioning failed at `assign_subdomain` (seed store-b3) stays without an address. The name cannot change either.
+
+**Files:**
+- Modify: `poc/packages/data/src/types.ts`, `poc/packages/data/src/mock-data.ts`, `poc/packages/data/src/jobs.ts`, the history/`toHistory` module, their tests; `poc/apps/storefront/src/app/api/stores/[storeId]/route.ts` (add `PATCH`)
+- Create: `poc/apps/storefront/src/app/api/stores/[storeId]/subdomain/route.ts` and its test (mirror `migrate/`)
+
+**Interfaces:**
+- `stores.rename(tenantId, storeId, name, actor)`: trimmed, 1–100 chars, else `ValidationError`; templates allowed only for the platform tenant as today's ownership rules say. `PATCH /api/stores/:storeId` body `{ name }` → 200 store.
+- `JobKind` and `RunKind` gain `'subdomain'`. Steps, in order: `assign_subdomain` (reuses the existing step name and label), `release_subdomain`. `release_subdomain` has no data effect in the mock (the registry resolves by the current `Store.subdomain`), it exists so the journal shows the old address being let go.
+- `jobs.changeSubdomain(tenantId, storeId, { subdomain, failAt? })`: 400 `Invalid subdomain` (same regex as create); 409 when the subdomain is taken by another store, equals the current one, or the store has a job in progress (same busy check and per-store lock as migrate); 400 for a template. The job and its run carry `subdomain: { from: string; to: string }` (`from` is `''` for a store without one). Rollback of a subdomain job → 409, like migrate.
+- `POST /api/stores/:storeId/subdomain` body `{ subdomain, failAt? }` → 202 job; `failAt` allowed only where `failAtAllowed` allows it today.
+- History runs (`toHistory`, hence `/api/stores/:id/history` and `/api/runs`) carry `subdomain: { from, to } | null`.
+- After the job finishes, the store tag is revalidated (the jobs HTTP helper already does this for every job; check it covers this route) and the public host `<old>.localhost` stops resolving while `<new>.localhost` serves the live version.
+
+- [ ] **Step 1: Failing tests:** rename trims, rejects empty/101 chars, other tenant 404; change subdomain on store-b3 (no subdomain) → job done, store resolves at the new host, run `{kind:'subdomain', subdomain:{from:'', to:…}}`; change on store-b1 → old host resolves to null, new host to store-b1; taken → 409; same → 409; invalid → 400; busy (migration running) → 409; template → 400; `failAt: 'release_subdomain'` → job failed, retry → done; rollback → 409; other tenant → 404; 401 without a token.
+- [ ] **Step 2: Implement**, then `npm test` and `npm run typecheck` in `poc/`. Expected: pass. Playwright only if e2e-read shapes change (shifted-port copy, as before).
+- [ ] **Step 3: Commit** `Rename a store and change its subdomain with a job`.
+
+### Task 13: Store page tabs
+
+The store page becomes three tabs, in this order: `Основна інформація`, `Сторінки`, `Історія`. The header (name, subdomain, «Відкрити сайт», «Переглянути чернетку», «Опублікувати») stays above the tabs on every tab.
+
+**Files (worktree `meta4-storefront-poc`, under `apps/storefront-cms/`):** `src/api/types.ts`; `lowcode/src/shared.ts`, `lowcode/src/store.ts`, `lowcode/src/history.ts`, new `lowcode/src/info.ts`, their scripts, `lowcode/src/stores.ts` and `lowcode/src/jobs.ts` (labels), `lowcode/overrides.json`, `lowcode/pages/*.json`, `lowcode/README.md`; install the built pages and `overrides.json` entries into the shell overrides (copy only).
+
+**Interfaces:** consumes Task 12 (`PATCH /api/stores/:id`, `POST /api/stores/:id/subdomain`, history/runs `subdomain`), `POST /api/stores/:id/migrate`.
+
+- [ ] **Step 1: Routes:** `storefront/:storeId/info` (new `info.json`), `storefront/:storeId` stays «Сторінки», `storefront/:storeId/history` stays «Історія»; a tab strip like the stores section's `navTabs` switches between them. The store card's ✎ opens «Сторінки», ⓘ opens «Історія» as today; the store card gets no new button.
+- [ ] **Step 2: «Основна інформація»:** rows `Назва` (input + `Зберегти`, disabled when unchanged or empty), `Піддомен` (input with suffix `.localhost` + `Змінити`, helper `Стара адреса перестане працювати`; for a store without a subdomain the helper is `Магазину не призначено піддомен` and the button is `Призначити`; while the subdomain job runs the row shows its steps and the button is disabled; a failed job shows its error and `Повторити`), `Розміщення` (tier badge + `Перевести`, the same move modal as on the stores page — move the modal builder into `shared.ts` so both pages use one), `Шаблон`, `Поточна версія`, `Створено`, `Оновлено`.
+- [ ] **Step 3: Labels everywhere:** kind `Зміна піддомену`, done status `Змінено`, step `Звільнення старої адреси` (`assign_subdomain` keeps `Призначення піддомену`); history and jobs cards show `<from or —> → <to>` for subdomain runs.
+- [ ] **Step 4: Build, validate, render** all pages against the scratch mock extended with the new endpoints. Expected: `no problems`; info tab renders for store-b1 and store-b3.
+- [ ] **Step 5: Install** pages and the new override entry, update the README rows, commit in the worktree `Split the store page into tabs and edit its name and subdomain`.
