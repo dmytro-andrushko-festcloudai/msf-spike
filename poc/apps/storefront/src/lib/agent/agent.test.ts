@@ -124,7 +124,9 @@ async function snapshot() {
     const t = s === 'store-a' ? 'tenant-a' : 'tenant-b';
     const pages = await d.pages.list(t, s);
     out[s] = {
-      drafts: await Promise.all(pages.map((p) => d.pages.getDraft(t, s, p.slug, p.locale))),
+      drafts: await Promise.all(
+        pages.filter((p) => p.status !== 'removed').map((p) => d.pages.getDraft(t, s, p.slug, p.locale)),
+      ),
       publishes: (await d.publish.list(t, s)).map((v) => v.id),
     };
   }

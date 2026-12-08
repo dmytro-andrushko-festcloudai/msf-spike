@@ -457,6 +457,27 @@ describe('page status and version', () => {
     expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', about: 'removed:1', delivery: 'new:null' });
   });
 
+  it('a page deleted and added again is new until published, then follows the new page', async () => {
+    const d = createMockData();
+    const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'readd', templateId: 'tpl-fashion' }, 'user-a');
+    await d.publish.create('tenant-a', s.id, 'user-a');
+
+    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
+    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'Про нас' }, 'user-b');
+    let about = (await d.pages.list('tenant-a', s.id)).filter((p) => p.slug === 'about');
+    expect(about).toHaveLength(1);
+    expect(about[0]).toMatchObject({ status: 'changed', version: 1, updatedBy: 'user-b' });
+
+    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
+    await d.publish.create('tenant-a', s.id, 'user-a');
+    expect((await d.pages.list('tenant-a', s.id)).map((p) => p.slug)).not.toContain('about');
+
+    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'Про нас' }, 'user-b');
+    expect(await statuses(d, s.id)).toMatchObject({ about: 'new:null', home: 'published:1' });
+    await d.publish.create('tenant-a', s.id, 'user-a');
+    expect(await statuses(d, s.id)).toMatchObject({ about: 'published:3', home: 'published:1' });
+  });
+
   it('reports the latest revision time and author, the store owner for cloned pages', async () => {
     const d = createMockData();
     const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'authors', templateId: 'tpl-fashion' }, 'user-a');
