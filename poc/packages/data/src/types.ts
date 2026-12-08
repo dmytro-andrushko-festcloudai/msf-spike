@@ -21,10 +21,18 @@ export interface Store {
   draftChangedAt: string;
 }
 
-export interface PageRecord {
+/** Draft against the live version: `removed` is still live but deleted from the draft. */
+export type PageStatus = 'published' | 'changed' | 'new' | 'removed';
+
+export interface PageSummary {
   slug: string;
   locale: string;
   title: string;
+  status: PageStatus;
+  /** Number of the version where the live page last changed; null for a page that is not live. */
+  version: number | null;
+  updatedAt: string;
+  updatedBy?: string;
 }
 
 export interface Revision {
@@ -35,6 +43,8 @@ export interface Revision {
   data: PageData;
   source: 'editor' | 'agent_generated' | 'template';
   createdAt: string;
+  /** Absent on revisions saved before authors were recorded. */
+  createdBy?: string;
 }
 
 export interface PublishVersion {
@@ -119,8 +129,8 @@ export interface DataStore {
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;
     listTemplates(): Promise<Store[]>;
-    createTemplate(tenantId: string, i: { name: string }): Promise<Store>;
-    saveAsTemplate(tenantId: string, storeId: string, i: { name: string }): Promise<Store>;
+    createTemplate(tenantId: string, i: { name: string }, actor?: string): Promise<Store>;
+    saveAsTemplate(tenantId: string, storeId: string, i: { name: string }, actor?: string): Promise<Store>;
   };
   pages: {
     create(
@@ -130,7 +140,8 @@ export interface DataStore {
       actor?: string,
     ): Promise<Revision>;
     remove(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<void>;
-    list(tenantId: string, storeId: string): Promise<PageRecord[]>;
+    /** Draft pages in creation order, then pages deleted from the draft that are still live. */
+    list(tenantId: string, storeId: string): Promise<PageSummary[]>;
     getDraft(tenantId: string, storeId: string, slug: string, locale: string): Promise<Revision>;
     saveDraft(
       tenantId: string,

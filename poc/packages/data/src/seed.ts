@@ -17,6 +17,7 @@ export const pageKey = (storeId: string, slug: string, locale: string) => `${sto
 const LOCALE = 'uk';
 export const SEED_ACTOR = 'seed';
 const PAGE_SLUGS = ['home', 'catalog', 'about', 'contact'] as const;
+type Slug = (typeof PAGE_SLUGS)[number];
 
 interface Flavor {
   id: string;
@@ -56,6 +57,16 @@ interface History {
   draftChangedAgo?: number;
   /** A done move off the shared tier, started this many ms before seeding. */
   migration?: { ago: number; to: Tier };
+  /** Owner's edits after provisioning: each sets props of one block and is in every version published after it. */
+  edits?: PageEdit[];
+}
+
+interface PageEdit {
+  slug: Slug;
+  ago: number;
+  /** Block id without the `<slug>-` prefix. */
+  block: string;
+  props: Record<string, unknown>;
 }
 
 const HISTORY: Record<string, History> = {
@@ -68,6 +79,10 @@ const HISTORY: Record<string, History> = {
     changedAgo: 5 * MIN,
     draftChangedAgo: 5 * MIN,
     migration: { ago: 2.5 * DAY, to: 'dedicated' },
+    edits: [
+      { slug: 'catalog', ago: 2.5 * DAY, block: 'text', props: { body: 'Сезонні овочі та фрукти: нові надходження щотижня.' } },
+      { slug: 'home', ago: 5 * MIN, block: 'banner', props: { subtitle: 'Знижка 10% на перше замовлення' } },
+    ],
   },
   'store-b2': {
     owner: 'user-b',
@@ -154,7 +169,18 @@ const footer = (f: Flavor, key: string) => ({
   props: { id: `${key}-footer`, copyright: `© 2026 ${f.name}`, links: [{ label: 'Контакти', href: '/contact' }] },
 });
 
-function pageFor(f: Flavor, slug: (typeof PAGE_SLUGS)[number]): PageData {
+/** The page as it was at `at`, with the edits made by then. */
+function pageAt(f: Flavor, h: History | undefined, slug: Slug, now: number, at: string): PageData {
+  const data = pageFor(f, slug);
+  for (const e of h?.edits ?? []) {
+    if (e.slug !== slug || iso(now, e.ago) > at) continue;
+    const block = data.content.find((c) => c.props.id === `${slug}-${e.block}`)!;
+    Object.assign(block.props, e.props);
+  }
+  return data;
+}
+
+function pageFor(f: Flavor, slug: Slug): PageData {
   const k = slug;
   switch (slug) {
     case 'home':
@@ -234,18 +260,19 @@ export function seedState(now = Date.now()): State {
       updatedBy: h?.owner ?? SEED_ACTOR,
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
     };
+    const author = h?.owner ?? SEED_ACTOR;
     for (const slug of PAGE_SLUGS) {
-      state.pages[pageKey(f.id, slug, LOCALE)] = [
-        {
-          id: crypto.randomUUID(),
-          storeId: f.id,
-          slug,
-          locale: LOCALE,
-          data: pageFor(f, slug),
-          source: f.isTemplate ? 'template' : 'editor',
-          createdAt,
-        },
-      ];
+      const times = [createdAt, ...(h?.edits ?? []).filter((e) => e.slug === slug).map((e) => iso(now, e.ago))];
+      state.pages[pageKey(f.id, slug, LOCALE)] = times.sort().map((at) => ({
+        id: crypto.randomUUID(),
+        storeId: f.id,
+        slug,
+        locale: LOCALE,
+        data: pageAt(f, h, slug, now, at),
+        source: f.isTemplate ? 'template' : 'editor',
+        createdAt: at,
+        createdBy: author,
+      }));
     }
     const list: PublishVersion[] = versionTimes.map((at, i) => ({
       id: seedVersionId(f.id, i + 1),
@@ -254,7 +281,7 @@ export function seedState(now = Date.now()): State {
       createdAt: at,
       createdBy: h!.owner,
       theme: { primary: f.primary },
-      pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageFor(f, slug) })),
+      pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
     }));
     const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);
     state.versions[f.id] = { list, currentId: live?.id ?? null };

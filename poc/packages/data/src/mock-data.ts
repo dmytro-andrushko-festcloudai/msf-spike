@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
@@ -10,7 +11,8 @@ import {
   SYSTEM_ACTOR,
   TIERS,
   type DataStore,
-  type PageRecord,
+  type PageSummary,
+  type PublishVersion,
   type Revision,
   type RunRecord,
   type Store,
@@ -133,7 +135,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       .map((revs) => revs[revs.length - 1])
       .filter((r): r is Revision => !!r && r.storeId === storeId);
 
-  const newRevision = (storeId: string, slug: string, locale: string, data: PageData, source: Revision['source']) => {
+  const newRevision = (
+    storeId: string,
+    slug: string,
+    locale: string,
+    data: PageData,
+    source: Revision['source'],
+    actor: string,
+  ) => {
     const rev: Revision = {
       id: crypto.randomUUID(),
       storeId,
@@ -142,6 +151,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       data,
       source,
       createdAt: new Date().toISOString(),
+      createdBy: actor,
     };
     const key = pageKey(storeId, slug, locale);
     (state.pages[key] ??= []).push(rev);
@@ -177,11 +187,55 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return store;
   };
 
-  const copyTemplatePages = (storeId: string, templateId: string) => {
+  const copyTemplatePages = (storeId: string, templateId: string, actor: string) => {
     for (const rev of storePages(templateId)) {
       if (state.pages[pageKey(storeId, rev.slug, rev.locale)]) continue;
-      newRevision(storeId, rev.slug, rev.locale, clone(rev.data), 'template');
+      newRevision(storeId, rev.slug, rev.locale, clone(rev.data), 'template', actor);
     }
+  };
+
+  const pageIn = (version: PublishVersion, slug: string, locale: string) =>
+    version.pages.find((p) => p.slug === slug && p.locale === locale);
+
+  const summarizePages = (storeId: string): PageSummary[] => {
+    const v = own(state.versions, storeId);
+    const live = v?.list.find((x) => x.id === v.currentId);
+    const chain = live ? v!.list.filter((x) => x.number <= live.number).sort((a, b) => b.number - a.number) : [];
+    const since = (slug: string, locale: string, data: PageData) => {
+      let number = live!.number;
+      for (const x of chain) {
+        const page = pageIn(x, slug, locale);
+        if (!page || !isDeepStrictEqual(page.data, data)) break;
+        number = x.number;
+      }
+      return number;
+    };
+    const drafts = storePages(storeId).map((r): PageSummary => {
+      const published = live && pageIn(live, r.slug, r.locale);
+      return {
+        slug: r.slug,
+        locale: r.locale,
+        title: r.data.root.props.title ?? r.slug,
+        status: !published ? 'new' : isDeepStrictEqual(published.data, r.data) ? 'published' : 'changed',
+        version: published ? since(r.slug, r.locale, published.data) : null,
+        updatedAt: r.createdAt,
+        ...(r.createdBy ? { updatedBy: r.createdBy } : {}),
+      };
+    });
+    const removed = (live?.pages ?? [])
+      .filter((p) => !state.pages[pageKey(storeId, p.slug, p.locale)])
+      .map(
+        (p): PageSummary => ({
+          slug: p.slug,
+          locale: p.locale,
+          title: p.data.root.props.title ?? p.slug,
+          status: 'removed',
+          version: since(p.slug, p.locale, p.data),
+          updatedAt: live!.createdAt,
+          updatedBy: live!.createdBy,
+        }),
+      );
+    return [...drafts, ...removed];
   };
 
   return {
@@ -210,7 +264,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
           const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier);
-          if (!i.skipClone) copyTemplatePages(store.id, template.id);
+          if (!i.skipClone) copyTemplatePages(store.id, template.id, actor);
           return store;
         }),
 
@@ -219,7 +273,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const template = own(state.stores, templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${templateId} not found`);
-          copyTemplatePages(storeId, template.id);
+          copyTemplatePages(storeId, template.id, actor);
           touch(store, actor, true);
         }),
 
@@ -265,21 +319,22 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           ),
         ),
 
-      createTemplate: (tenantId, i) =>
+      createTemplate: (tenantId, i, actor = SYSTEM_ACTOR) =>
         write(() => {
           assertPlatform(tenantId);
-          const tpl = newStoreRecord(PLATFORM_TENANT, i.name, true, '', SYSTEM_ACTOR);
-          newRevision(tpl.id, 'home', DEFAULT_LOCALE, { content: [], root: { props: { title: i.name } } }, 'template');
+          const tpl = newStoreRecord(PLATFORM_TENANT, i.name, true, '', actor);
+          const data = { content: [], root: { props: { title: i.name } } };
+          newRevision(tpl.id, 'home', DEFAULT_LOCALE, data, 'template', actor);
           return tpl;
         }),
 
-      saveAsTemplate: (tenantId, storeId, i) =>
+      saveAsTemplate: (tenantId, storeId, i, actor = SYSTEM_ACTOR) =>
         write(() => {
           assertPlatform(tenantId);
           const source = getStore(storeId);
-          const tpl = newStoreRecord(PLATFORM_TENANT, i.name, true, '', SYSTEM_ACTOR, source);
+          const tpl = newStoreRecord(PLATFORM_TENANT, i.name, true, '', actor, source);
           for (const rev of storePages(storeId)) {
-            newRevision(tpl.id, rev.slug, rev.locale, clone(rev.data), 'template');
+            newRevision(tpl.id, rev.slug, rev.locale, clone(rev.data), 'template', actor);
           }
           return tpl;
         }),
@@ -296,7 +351,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             throw new ConflictError(`Page ${i.slug}/${i.locale} already exists`);
           }
           touch(store, actor, true);
-          return newRevision(storeId, i.slug, i.locale, { content: [], root: { props: { title: i.title } } }, 'editor');
+          const data = { content: [], root: { props: { title: i.title } } };
+          return newRevision(storeId, i.slug, i.locale, data, 'editor', actor);
         }),
 
       remove: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>
@@ -311,9 +367,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       list: (tenantId, storeId) =>
         read(() => {
           assertOwner(tenantId, storeId);
-          return storePages(storeId).map(
-            (r): PageRecord => ({ slug: r.slug, locale: r.locale, title: r.data.root.props.title ?? r.slug }),
-          );
+          return summarizePages(storeId);
         }),
 
       getDraft: (tenantId, storeId, slug, locale) =>
@@ -329,7 +383,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const result = validatePage(data);
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
           touch(store, actor, true);
-          return newRevision(storeId, slug, locale, result.data, source);
+          return newRevision(storeId, slug, locale, result.data, source, actor);
         }),
 
       getPublished: (storeId, slug, locale) =>

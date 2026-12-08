@@ -11,7 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   const pages = await getData().pages.list(site.tenantId, site.storeId);
   const published: string[] = [];
   for (const p of pages) {
-    if (p.locale !== DEFAULT_LOCALE) continue;
+    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed') continue;
     if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
   }
   const urls = published

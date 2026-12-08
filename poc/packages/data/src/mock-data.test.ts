@@ -279,11 +279,12 @@ describe('mock data', () => {
   it('a removed page stays public until the next publish and is gone after it', async () => {
     const d = createMockData();
     await d.pages.remove('tenant-a', 'store-a', 'about', 'uk');
-    expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).not.toContain('about');
+    expect((await d.pages.list('tenant-a', 'store-a')).find((p) => p.slug === 'about')?.status).toBe('removed');
     await expect(d.pages.getDraft('tenant-a', 'store-a', 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
     expect(await d.pages.getPublished('store-a', 'about', 'uk')).not.toBeNull();
     await d.publish.create('tenant-a', 'store-a');
     expect(await d.pages.getPublished('store-a', 'about', 'uk')).toBeNull();
+    expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).not.toContain('about');
   });
 
   it("a tenant cannot create or remove pages in another tenant's store", async () => {
@@ -375,8 +376,9 @@ describe('inherited object keys as ids', () => {
       const home = await data.pages.getDraft('tenant-a', store.id, 'home', 'uk');
       await data.pages.saveDraft('tenant-a', store.id, 'home', 'uk', valid('Edited'), 'editor');
       await data.stores.cloneTemplate('tenant-a', store.id, 'tpl-fashion');
-      expect(await data.pages.list('tenant-a', store.id)).toEqual(
-        pages.map((p) => (p.slug === 'home' ? { ...p, title: 'Edited' } : p)),
+      const titles = (list: { slug: string; title: string }[]) => list.map((p) => [p.slug, p.title]);
+      expect(titles(await data.pages.list('tenant-a', store.id))).toEqual(
+        titles(pages.map((p) => (p.slug === 'home' ? { ...p, title: 'Edited' } : p))),
       );
       expect(home.source).toBe('template');
     });
@@ -403,5 +405,87 @@ describe('inherited object keys as ids', () => {
       await expect(data.stores.assignSubdomain('tenant-b', other.id, 'shop-z')).rejects.toBeInstanceOf(ForbiddenError);
       await expect(data.stores.assignSubdomain('tenant-a', 'constructor', 'shop-z')).rejects.toBeInstanceOf(NotFoundError);
     });
+  });
+});
+
+describe('page status and version', () => {
+  const statuses = async (d: ReturnType<typeof createMockData>, storeId: string, tenantId = 'tenant-a') =>
+    Object.fromEntries(
+      (await d.pages.list(tenantId, storeId)).map((p) => [p.slug, `${p.status}:${p.version}`]),
+    );
+
+  it('follows publish, edit, add, delete and rollback', async () => {
+    const d = createMockData();
+    const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'status', templateId: 'tpl-fashion' }, 'user-a');
+    expect(await statuses(d, s.id)).toEqual({
+      home: 'new:null',
+      catalog: 'new:null',
+      about: 'new:null',
+      contact: 'new:null',
+    });
+
+    const v1 = await d.publish.create('tenant-a', s.id, 'user-a');
+    expect(v1.number).toBe(1);
+    expect(await statuses(d, s.id)).toEqual({
+      home: 'published:1',
+      catalog: 'published:1',
+      about: 'published:1',
+      contact: 'published:1',
+    });
+
+    await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('edited'), 'editor', 'user-b');
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', about: 'published:1' });
+
+    await d.publish.create('tenant-a', s.id, 'user-a');
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'published:2', about: 'published:1' });
+
+    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'Доставка' }, 'user-c');
+    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
+    const list = await d.pages.list('tenant-a', s.id);
+    expect(list.map((p) => [p.slug, p.status])).toEqual([
+      ['home', 'published'],
+      ['catalog', 'published'],
+      ['contact', 'published'],
+      ['delivery', 'new'],
+      ['about', 'removed'],
+    ]);
+    const versions = await d.publish.list('tenant-a', s.id);
+    expect(list.find((p) => p.slug === 'about')).toMatchObject({ version: 1, updatedAt: versions[0]!.createdAt });
+    expect(list.find((p) => p.slug === 'delivery')).toMatchObject({ version: null, updatedBy: 'user-c' });
+
+    await d.publish.rollback('tenant-a', s.id, v1.id, 'user-a');
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', about: 'removed:1', delivery: 'new:null' });
+  });
+
+  it('reports the latest revision time and author, the store owner for cloned pages', async () => {
+    const d = createMockData();
+    const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'authors', templateId: 'tpl-fashion' }, 'user-a');
+    expect((await d.pages.list('tenant-a', s.id)).every((p) => p.updatedBy === 'user-a')).toBe(true);
+    const rev = await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('x'), 'editor', 'user-b');
+    expect(rev.createdBy).toBe('user-b');
+    const home = (await d.pages.list('tenant-a', s.id)).find((p) => p.slug === 'home');
+    expect(home).toMatchObject({ updatedAt: rev.createdAt, updatedBy: 'user-b' });
+  });
+
+  it('a store that was never published lists every page new', async () => {
+    expect(Object.values(await statuses(createMockData(), 'store-b3', 'tenant-b'))).toEqual(
+      Array(4).fill('new:null'),
+    );
+  });
+
+  it('seeds store-b1 with a draft that changes a published page', async () => {
+    const pages = await createMockData().pages.list('tenant-b', 'store-b1');
+    expect(pages.some((p) => p.status === 'changed')).toBe(true);
+    expect(pages.every((p) => p.updatedBy === 'user-b')).toBe(true);
+  });
+
+  it('loads revisions saved without an author', async () => {
+    const statePath = tmpState();
+    const raw = readState((createMockData({ statePath }), statePath));
+    for (const revs of Object.values<{ createdBy?: string }[]>(raw.pages)) for (const r of revs) delete r.createdBy;
+    writeFileSync(statePath, JSON.stringify(raw));
+    const home = (await createMockData({ statePath }).pages.list('tenant-a', 'store-a')).find((p) => p.slug === 'home');
+    expect(home).toMatchObject({ status: 'published', version: 1 });
+    expect(home?.updatedBy).toBeUndefined();
   });
 });

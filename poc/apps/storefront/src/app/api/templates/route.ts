@@ -21,8 +21,8 @@ export function POST(req: Request): Promise<Response> {
     const data = getData();
     const template =
       typeof body.fromStoreId === 'string'
-        ? await data.stores.saveAsTemplate(claims.tenantId, body.fromStoreId, { name })
-        : await data.stores.createTemplate(claims.tenantId, { name });
+        ? await data.stores.saveAsTemplate(claims.tenantId, body.fromStoreId, { name }, claims.sub)
+        : await data.stores.createTemplate(claims.tenantId, { name }, claims.sub);
     return json(template, 201);
   });
 }
