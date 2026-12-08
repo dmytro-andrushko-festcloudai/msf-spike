@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictError,
   ForbiddenError,
@@ -180,6 +180,24 @@ describe('provisioning jobs', () => {
       if (failing < 10) expect(run).toMatchObject({ status: 'done', steps: job.steps });
     },
   );
+
+  it.each([
+    ['warns about', new Error('journal down'), true],
+    ['stays silent on', new NotFoundError('run gone'), false],
+  ])('the journal %s a failed run update', async (_, error, warns) => {
+    const data = createMockData();
+    data.runs.update = async () => {
+      throw error;
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      expect((await createJobs(data).start('tenant-a', input)).status).toBe('done');
+      if (warns) expect(warn).toHaveBeenCalledWith(expect.any(String), error);
+      else expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
 
   it('retrying a job left running by a crash closes its previous run as failed', async () => {
     const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');

@@ -163,8 +163,12 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
 
   // The journal only mirrors the job: a failed update must not fail a done step or strand the job in `running`.
   // The run may also be gone with a store removed out of band. A later update catches up when it can.
+  // Any other failure is logged: it is the only trace of a store left with `migratingTo` set.
   const journal = async (tenantId: string, runId: string | undefined, patch: RunPatch) => {
-    if (runId) await data.runs.update(tenantId, runId, patch).catch(() => undefined);
+    if (!runId) return;
+    await data.runs.update(tenantId, runId, patch).catch((e: unknown) => {
+      if (!(e instanceof NotFoundError)) console.warn(`Run ${runId} journal update failed:`, e);
+    });
   };
 
   const sync = async ({ job, runId }: JobRecord) => {
