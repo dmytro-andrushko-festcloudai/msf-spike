@@ -13,7 +13,7 @@
 
 ## 2. Дизайн
 
-Макети лежать в артефакті «Вітрина (storefront) у Meta4: дизайн екранів» (https://claude.ai/artifact/YYQBQaP7qh3dpUnV9pHtWT), група дошок «Агент (план)» знизу:
+Макети лежать в артефакті «Вітрина (storefront) у Meta4: дизайн екранів» (https://claude.ai/artifact/WPEFcWacrZMVGSAkXAW4YX), група дошок «Агент (план)» знизу:
 
 | Дошка | Що показує |
 | --- | --- |
