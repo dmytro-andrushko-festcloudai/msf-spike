@@ -4,7 +4,7 @@ import { signToken } from '../src/lib/auth';
 const ORIGIN = 'http://localhost:3100';
 const token = (tenantId: string) => signToken({ sub: `user-${tenantId}`, tenantId, role: 'tenant' });
 
-async function api(request: APIRequestContext, tenantId: string, method: 'get' | 'post' | 'delete', path: string, data?: unknown) {
+async function api(request: APIRequestContext, tenantId: string, method: 'get' | 'post' | 'put' | 'delete', path: string, data?: unknown) {
   const res = await request[method](`${ORIGIN}${path}`, {
     headers: { authorization: `Bearer ${await token(tenantId)}` },
     data,
@@ -65,4 +65,48 @@ test('deleting a store stops its host and lists the run history before that', as
   expect((await api(request, 'tenant-a', 'delete', `/api/stores/${job.body.storeId}`)).status).toBe(403);
   expect((await api(request, 'tenant-b', 'delete', `/api/stores/${job.body.storeId}`)).status).toBe(204);
   expect((await hostGet(request, 'gone-shop')).status()).toBe(404);
+});
+
+test('a dedicated store migrates back to shared, and a rollback is the live run in its history', async ({ request }) => {
+  const job = await api(request, 'tenant-a', 'post', '/api/provision', { ...input('tier-shop'), tier: 'dedicated' });
+  expect(job.body.status).toBe('done');
+  const storeId: string = job.body.storeId;
+  const listed = async () =>
+    ((await api(request, 'tenant-a', 'get', '/api/stores')).body.stores as { id: string }[]).find((s) => s.id === storeId);
+  expect(await listed()).toMatchObject({ tier: 'dedicated', summary: { tier: 'dedicated', migratingTo: null } });
+
+  const migrated = await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/migrate`, { tier: 'shared' });
+  expect(migrated.status).toBe(202);
+  expect(migrated.body.status).toBe('done');
+  expect(await listed()).toMatchObject({ tier: 'shared', summary: { tier: 'shared', migratingTo: null } });
+  const history = async () => (await api(request, 'tenant-a', 'get', `/api/stores/${storeId}/history`)).body;
+  expect((await history()).runs[0]).toMatchObject({ kind: 'migrate', status: 'done', tier: { from: 'dedicated', to: 'shared' } });
+
+  const setBanner = async (title: string) => {
+    const draft = (await api(request, 'tenant-a', 'get', `/api/stores/${storeId}/pages/home`)).body as {
+      data: { content: { type: string; props: Record<string, unknown> }[]; root: unknown };
+    };
+    expect(draft.data.content.some((c) => c.type === 'Banner')).toBe(true);
+    const content = draft.data.content.map((c) => (c.type === 'Banner' ? { ...c, props: { ...c.props, title } } : c));
+    const saved = await api(request, 'tenant-a', 'put', `/api/stores/${storeId}/pages/home`, {
+      data: { content, root: draft.data.root },
+      source: 'editor',
+    });
+    expect(saved.status).toBe(200);
+  };
+  await setBanner('Перша версія tier-shop');
+  const first = await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish`);
+  expect(first.status).toBe(200);
+  await setBanner('Друга версія tier-shop');
+  expect((await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish`)).status).toBe(200);
+  expect(await (await hostGet(request, 'tier-shop')).text()).toContain('Друга версія tier-shop');
+
+  expect((await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish/${first.body.id}/rollback`)).status).toBe(200);
+  const after = await history();
+  expect(after.runs[0]).toMatchObject({ kind: 'rollback', status: 'done', version: first.body.version, live: true });
+  expect(after.liveVersion).toBe(first.body.version);
+
+  const html = await (await hostGet(request, 'tier-shop')).text();
+  expect(html).toContain('Перша версія tier-shop');
+  expect(html).not.toContain('Друга версія tier-shop');
 });
