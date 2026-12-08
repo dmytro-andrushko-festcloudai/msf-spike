@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken } from './lib/auth';
+import { getData } from './lib/data';
 import { proxy } from './proxy';
 
 beforeEach(() => vi.stubEnv('META4_ORIGIN', 'http://127.0.0.1:3101,https://meta4.example'));
@@ -267,5 +268,53 @@ describe('CORS on /api', () => {
       expect(res.headers.get('access-control-allow-origin')).not.toBe('*');
       expect(res.headers.get('access-control-allow-credentials')).toBeNull();
     }
+  });
+});
+
+describe('cache policy of public pages', () => {
+  const EDGE = 'public, s-maxage=31536000, stale-while-revalidate=86400';
+  const SHORT = 'public, s-maxage=60, stale-while-revalidate=300';
+
+  it('follows the deployment profile of the store the host resolves to, with its tag', async () => {
+    for (const [host, cache, tag] of [
+      ['site-b4.localhost:3100', EDGE, 'store:site-b4'],
+      ['store-a.localhost:3100', SHORT, 'store:store-a'],
+      ['store-b1.localhost:3100', SHORT, 'store:store-b1'],
+    ] as const) {
+      for (const path of ['/', '/contact', '/sitemap.xml']) {
+        const res = await run(path, host);
+        expect(res.headers.get('x-middleware-rewrite'), host + path).toMatch(/\/sites\//);
+        expect(res.headers.get('cache-control'), host + path).toBe(cache);
+        expect(res.headers.get('cache-tag'), host + path).toBe(tag);
+      }
+    }
+  });
+
+  it('switches to the dynamic policy once a static site is upgraded', async () => {
+    const data = getData();
+    await data.stores.update('tenant-b', 'site-b4', { serveType: 'dynamic' }, 'user-b');
+    try {
+      expect((await run('/', 'site-b4.localhost')).headers.get('cache-control')).toBe(SHORT);
+    } finally {
+      delete (globalThis as { __pocData?: unknown }).__pocData;
+    }
+  });
+
+  it('adds none for a host no store has', async () => {
+    const res = await run('/', 'nobody.localhost:3100');
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3100/sites/nobody.localhost');
+    expect(res.headers.get('cache-control')).toBeNull();
+    expect(res.headers.get('cache-tag')).toBeNull();
+  });
+
+  it('keeps no-store and no tag on editor, preview, blocks and API paths of a site host', async () => {
+    const pt = await signPreviewToken({ storeId: 'site-b4', slug: 'home', scope: 'preview' });
+    const blocks = await signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' });
+    for (const path of ['/_editor/site-b4/home', `/_preview/site-b4/home?pt=${pt}`, `/_blocks?pt=${blocks}`, '/_preview/site-b4/home']) {
+      const res = await run(path, 'site-b4.localhost:3100');
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('cache-tag'), path).toBeNull();
+    }
+    expect((await run('/api/stores', 'site-b4.localhost:3100')).headers.get('cache-tag')).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { ConflictError } from '@poc/data';
 import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../lib/auth';
 import { getData, getJobs } from '../../../../lib/data';
-import { handle, json, noContent, readJsonObject, str } from '../../../../lib/http';
+import { BadRequest, handle, json, noContent, readJsonObject, str } from '../../../../lib/http';
 
 type Ctx = { params: Promise<{ storeId: string }> };
 
@@ -27,6 +27,14 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
-    return json(await getData().stores.rename(claims.tenantId, storeId, str(body.name, 'name'), claims.sub));
+    const patch: { name?: string; serveType?: 'dynamic' } = {};
+    if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');
+    if (body.serveType !== undefined) {
+      if (body.serveType !== 'dynamic') throw new BadRequest('Invalid serveType');
+      patch.serveType = body.serveType;
+    }
+    const store = await getData().stores.update(claims.tenantId, storeId, patch, claims.sub);
+    if (patch.serveType) revalidateTag(`store:${storeId}`, { expire: 0 });
+    return json(store);
   });
 }

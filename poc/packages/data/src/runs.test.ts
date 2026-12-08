@@ -112,7 +112,7 @@ describe('run journal', () => {
 
   it("runs.list without a store returns every run of the tenant's stores, newest first", async () => {
     const runs = await createMockData().runs.list('tenant-b');
-    expect(new Set(runs.map((r) => r.storeId))).toEqual(new Set(['store-b1', 'store-b2', 'store-b3']));
+    expect(new Set(runs.map((r) => r.storeId))).toEqual(new Set(['site-b4', 'store-b1', 'store-b2', 'store-b3']));
     expect(runs.every((r) => r.tenantId === 'tenant-b')).toBe(true);
     const times = runs.map((r) => r.createdAt);
     expect(times).toEqual([...times].sort().reverse());

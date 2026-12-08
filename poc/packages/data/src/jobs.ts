@@ -8,7 +8,6 @@ import {
   type DataStore,
   type MigrateStepName,
   type RunRecord,
-  type RunStepName,
   type Store,
   type SubdomainStepName,
   type Tier,
@@ -17,6 +16,7 @@ import {
 export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
 export type JobKind = 'provision' | 'migrate' | 'subdomain';
+export type JobStepName = StepName | MigrateStepName | SubdomainStepName;
 
 export interface Job {
   id: string;
@@ -32,7 +32,7 @@ export interface Job {
   versionId?: string;
   /** Set on a subdomain job; `from` is '' for a store that had no subdomain. */
   subdomain?: { from: string; to: string };
-  steps: { name: RunStepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[];
+  steps: { name: JobStepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[];
 }
 
 export interface JobInput {
@@ -71,7 +71,7 @@ export const MIGRATE_STEP_NAMES: readonly MigrateStepName[] = ['prepare_pool', '
 
 export const SUBDOMAIN_STEP_NAMES: readonly SubdomainStepName[] = ['assign_subdomain', 'release_subdomain'];
 
-const STEPS_OF: Record<JobKind, readonly RunStepName[]> = {
+const STEPS_OF: Record<JobKind, readonly JobStepName[]> = {
   provision: STEP_NAMES,
   migrate: MIGRATE_STEP_NAMES,
   subdomain: SUBDOMAIN_STEP_NAMES,
@@ -93,7 +93,7 @@ type SubdomainRecordInput = { from: string; to: string };
 interface JobRecord {
   job: Job;
   input: ProvisionRecordInput | MigrateRecordInput | SubdomainRecordInput;
-  failAt?: RunStepName;
+  failAt?: JobStepName;
   failAtConsumed: boolean;
   /** The journal run of the current attempt; jobs saved before the journal have none. */
   runId?: string;
@@ -172,7 +172,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     return run;
   };
 
-  const stepFns: Record<RunStepName, (rec: JobRecord) => Promise<void>> = {
+  const stepFns: Record<JobStepName, (rec: JobRecord) => Promise<void>> = {
     create_store: async (rec) => {
       const { job } = rec;
       if (job.storeId) {
@@ -344,7 +344,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           steps: STEPS_OF[kind].map((n) => ({ name: n, status: 'pending' })),
         },
         input,
-        failAt: failAt as RunStepName | undefined,
+        failAt: failAt as JobStepName | undefined,
         failAtConsumed: false,
       };
       const { subdomain } = runDetail(rec);
@@ -371,8 +371,10 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (typeof templateId !== 'string') throw new ValidationError('Invalid templateId');
       if (!TIERS.includes(tier as Tier)) throw new ValidationError('Invalid tier');
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
-      if (!(await data.stores.listTemplates()).some((t) => t.id === templateId)) {
-        throw new NotFoundError(`Template ${templateId} not found`);
+      const template = (await data.stores.listTemplates()).find((t) => t.id === templateId);
+      if (!template) throw new NotFoundError(`Template ${templateId} not found`);
+      if (template.serveType === 'static' && tier !== 'shared') {
+        throw new ValidationError('A static site has no dedicated pool');
       }
       if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
 
@@ -410,6 +412,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       }
       return startStoreJob(tenantId, storeId, 'migrate', { createdBy, failAt }, async (store) => {
         if (store.isTemplate) throw new ValidationError('A template has no tier to migrate');
+        if (store.serveType === 'static') throw new ConflictError('A static site runs on the static edge');
         if (store.tier === tier) throw new ValidationError(`Store is already on ${store.tier}`);
         return { from: store.tier, tier: tier as Tier };
       });

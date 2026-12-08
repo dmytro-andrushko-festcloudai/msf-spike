@@ -178,7 +178,7 @@ describe('store summary', () => {
   });
 
   it("returns only the tenant's stores", async () => {
-    expect(Object.keys(await createMockData().stores.summaries('tenant-b')).sort()).toEqual(['store-b1', 'store-b2', 'store-b3']);
+    expect(Object.keys(await createMockData().stores.summaries('tenant-b')).sort()).toEqual(['site-b4', 'store-b1', 'store-b2', 'store-b3']);
   });
 });
 

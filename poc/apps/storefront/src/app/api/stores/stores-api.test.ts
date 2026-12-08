@@ -56,7 +56,7 @@ describe('auth and tenant scope', () => {
   it('lists only the token tenant stores, with no-store', async () => {
     const r = await call(listStores, 'b');
     expect(r.cache).toBe('no-store');
-    expect(r.body.stores.map((s: { id: string }) => s.id).sort()).toEqual(['store-b1', 'store-b2', 'store-b3']);
+    expect(r.body.stores.map((s: { id: string }) => s.id).sort()).toEqual(['site-b4', 'store-b1', 'store-b2', 'store-b3']);
   });
 
   it('PUT as tenant-a to store-b1 returns 403 and writes nothing', async () => {
@@ -199,11 +199,19 @@ describe('pages create and delete', () => {
 });
 
 describe('stores and templates', () => {
-  it('GET /api/templates returns only id, name, previewUrl', async () => {
+  it('GET /api/templates returns only id, name, serveType, previewUrl', async () => {
     const r = await call(listTemplates, 'a');
     expect(r.status).toBe(200);
     expect(r.body.length).toBeGreaterThan(0);
-    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['id', 'name', 'previewUrl']);
+    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['id', 'name', 'previewUrl', 'serveType']);
+    const serveTypes = Object.fromEntries(r.body.map((t: { id: string; serveType: string }) => [t.id, t.serveType]));
+    expect(serveTypes).toEqual({
+      'tpl-fashion': 'dynamic',
+      'tpl-grocery': 'dynamic',
+      'tpl-business': 'static',
+      'tpl-landing': 'static',
+      'tpl-empty': 'static',
+    });
   });
 
   it('POST /api/templates is 403 for a tenant; platform with fromStoreId gets 201 and it is listed', async () => {

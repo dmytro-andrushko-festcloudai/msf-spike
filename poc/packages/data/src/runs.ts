@@ -1,5 +1,5 @@
 import type { State } from './seed';
-import type { RunInput, RunRecord } from './types';
+import type { RunInput, RunKind, RunRecord, RunStepName } from './types';
 
 export function newRun(tenantId: string, input: RunInput, at = new Date().toISOString()): RunRecord {
   return { status: 'running', ...input, id: crypto.randomUUID(), tenantId, createdAt: at };
@@ -10,6 +10,24 @@ export function publishRun(
   tenantId: string,
   storeId: string,
   kind: 'publish' | 'rollback',
+  createdBy: string,
+  at: string,
+  rest: Pick<RunRecord, 'versionId' | 'fromVersionId'>,
+  id: string = crypto.randomUUID(),
+): RunRecord {
+  return instantRun(tenantId, storeId, kind, 'publish', createdBy, at, rest, id);
+}
+
+/** A static site turned dynamic: no job behind it, done at once. */
+export function convertRun(tenantId: string, storeId: string, createdBy: string, at: string, id?: string): RunRecord {
+  return instantRun(tenantId, storeId, 'convert', 'convert', createdBy, at, {}, id);
+}
+
+function instantRun(
+  tenantId: string,
+  storeId: string,
+  kind: RunKind,
+  step: RunStepName,
   createdBy: string,
   at: string,
   rest: Pick<RunRecord, 'versionId' | 'fromVersionId'>,
@@ -26,7 +44,7 @@ export function publishRun(
     createdAt: at,
     createdBy,
     finishedAt: at,
-    steps: [{ name: 'publish', status: 'done', startedAt: at, finishedAt: at }],
+    steps: [{ name: step, status: 'done', startedAt: at, finishedAt: at }],
   };
 }
 

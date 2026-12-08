@@ -46,7 +46,7 @@ describe('mock data', () => {
   it("stores.list returns only the tenant's stores", async () => {
     const d = createMockData();
     expect((await d.stores.list('tenant-a')).map((s) => s.id)).toEqual(['store-a']);
-    expect((await d.stores.list('tenant-b')).map((s) => s.id).sort()).toEqual(['store-b1', 'store-b2', 'store-b3']);
+    expect((await d.stores.list('tenant-b')).map((s) => s.id).sort()).toEqual(['site-b4', 'store-b1', 'store-b2', 'store-b3']);
   });
 
   it("stores.get throws ForbiddenError for another tenant's store", async () => {
@@ -193,7 +193,7 @@ describe('mock data', () => {
     await d.pages.saveDraft(PLATFORM_TENANT, 'tpl-fashion', 'home', 'uk', valid('t'), 'editor');
     expect((await d.pages.getDraft(PLATFORM_TENANT, 'tpl-fashion', 'home', 'uk')).data.root.props.title).toBe('t');
     await expect(d.pages.getDraft('tenant-a', 'tpl-fashion', 'home', 'uk')).rejects.toBeInstanceOf(ForbiddenError);
-    expect((await d.stores.listTemplates()).map((s) => s.id).sort()).toEqual(['tpl-fashion', 'tpl-grocery']);
+    expect((await d.stores.listTemplates()).map((s) => s.id).sort()).toEqual(['tpl-business', 'tpl-empty', 'tpl-fashion', 'tpl-grocery', 'tpl-landing']);
   });
 
   it('state survives re-creation with the same statePath', async () => {

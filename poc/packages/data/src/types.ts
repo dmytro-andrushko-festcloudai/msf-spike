@@ -14,6 +14,8 @@ export interface Store {
   theme: Record<string, string>;
   locales: string[];
   collectionId: string;
+  serveType: ServeType;
+  /** Always 'shared' for a static site. */
   tier: Tier;
   updatedAt: string;
   updatedBy: string;
@@ -65,7 +67,9 @@ export interface StoreSummary {
   lastPublishedAt: string | null;
   updatedAt: string;
   updatedBy: string;
+  serveType: ServeType;
   tier: Tier;
+  profile: DeploymentProfile;
   migratingTo: Tier | null;
 }
 
@@ -79,12 +83,19 @@ export interface Product {
 
 export type Tier = 'shared' | 'dedicated';
 export const TIERS: readonly Tier[] = ['shared', 'dedicated'];
-export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain';
+export type ServeType = 'dynamic' | 'static';
+export type DeploymentProfile = 'static-edge' | 'dynamic-shared' | 'dynamic-dedicated';
+
+export const profileOf = (store: Pick<Store, 'serveType' | 'tier'>): DeploymentProfile =>
+  store.serveType === 'static' ? 'static-edge' : `dynamic-${store.tier}`;
+
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert';
 export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
 export type SubdomainStepName = 'assign_subdomain' | 'release_subdomain';
-export type RunStepName = StepName | MigrateStepName | SubdomainStepName;
+export type ConvertStepName = 'convert';
+export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName;
 
-/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration or a subdomain change. */
+/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration, a subdomain change or a static site turned dynamic. */
 export interface RunRecord {
   id: string;
   tenantId: string;
@@ -117,7 +128,10 @@ export interface DataStore {
     get(tenantId: string, storeId: string): Promise<Store>;
     /** Owner lookup for callers already authorized for this exact store (a verified preview token). */
     ownerOf(storeId: string): Promise<string>;
-    /** With `skipClone` the store gets neither the template pages nor a registered domain; the subdomain is only validated. */
+    /**
+     * With `skipClone` the store gets neither the template pages nor a registered domain; the subdomain is only validated.
+     * The store takes the template's serve type.
+     */
     create(
       tenantId: string,
       i: { name: string; subdomain: string; templateId: string; tier?: Tier; skipClone?: boolean },
@@ -127,9 +141,15 @@ export interface DataStore {
     cloneTemplate(tenantId: string, storeId: string, templateId: string, actor?: string): Promise<void>;
     /** Registers `<subdomain>.localhost`; idempotent for the same store. */
     assignSubdomain(tenantId: string, storeId: string, subdomain: string, actor?: string): Promise<void>;
+    /** A static site cannot leave the shared tier. */
     setTier(tenantId: string, storeId: string, tier: Tier, actor?: string): Promise<void>;
     /** The name is trimmed and must be 1–100 characters. */
     rename(tenantId: string, storeId: string, name: string, actor?: string): Promise<Store>;
+    /**
+     * Validates the whole patch before changing anything. `serveType` only goes from 'static' to 'dynamic'
+     * and appends a done `convert` run.
+     */
+    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType }, actor?: string): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;

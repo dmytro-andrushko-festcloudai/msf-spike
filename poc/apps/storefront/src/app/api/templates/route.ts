@@ -7,7 +7,7 @@ export function GET(req: Request): Promise<Response> {
   return handle(async () => {
     await requireClaims(req);
     const templates = await getData().stores.listTemplates();
-    return json(templates.map((t) => ({ id: t.id, name: t.name, previewUrl: `/_preview/${t.id}/home` })));
+    return json(templates.map((t) => ({ id: t.id, name: t.name, serveType: t.serveType, previewUrl: `/_preview/${t.id}/home` })));
   });
 }
 

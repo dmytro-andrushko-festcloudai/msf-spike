@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { publicCacheHeaders } from './lib/cache-policy';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
@@ -42,7 +43,10 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (!host) return new NextResponse('Not found', { status: 404 });
   const url = req.nextUrl.clone();
   url.pathname = `/sites/${host}${path === '/' ? '' : path}`;
-  return NextResponse.rewrite(url);
+  const res = NextResponse.rewrite(url);
+  // A page cannot set its own response headers, and Next keeps a Cache-Control that is already set.
+  for (const [name, value] of Object.entries((await publicCacheHeaders(host)) ?? {})) res.headers.set(name, value);
+  return res;
 }
 
 // Exact string match against the allow-list: no wildcard, suffix or case folding. Auth is by bearer token, so
@@ -84,7 +88,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   // Preview tokens travel in the query string.
   res.headers.set('Referrer-Policy', 'no-referrer');
   if (framed) res.headers.set('X-Robots-Tag', 'noindex');
-  if (PREVIEW.test(path) || BLOCKS.test(path)) res.headers.set('Cache-Control', 'no-store');
+  if (framed) res.headers.set('Cache-Control', 'no-store');
   return res;
 }
 

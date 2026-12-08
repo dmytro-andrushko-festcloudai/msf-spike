@@ -103,7 +103,7 @@ describe('DELETE /api/stores/:id', () => {
     const r = await call(deleteStore, 'b', { storeId: 'store-b2' }, { method: 'DELETE' });
     expect(r.status).toBe(204);
     expect(await getData().domains.resolve('store-b2.localhost')).toBeNull();
-    expect((await call(listStores, 'b')).body.stores.map((s: { id: string }) => s.id)).toEqual(['store-b1', 'store-b3']);
+    expect((await call(listStores, 'b')).body.stores.map((s: { id: string }) => s.id)).toEqual(['store-b1', 'store-b3', 'site-b4']);
     expect(revalidateTag).toHaveBeenCalledWith('store:store-b2', { expire: 0 });
   });
 

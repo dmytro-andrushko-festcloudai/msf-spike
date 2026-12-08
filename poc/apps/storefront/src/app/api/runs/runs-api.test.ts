@@ -30,7 +30,7 @@ describe('GET /api/runs', () => {
     const r = await call(await signToken({ sub: 'user-b', tenantId: 'tenant-b', role: 'tenant' }));
     expect(r.status).toBe(200);
     const runs = r.body.runs as Listed[];
-    expect(new Set(runs.map((x) => x.storeId))).toEqual(new Set(['store-b1', 'store-b2', 'store-b3']));
+    expect(new Set(runs.map((x) => x.storeId))).toEqual(new Set(['site-b4', 'store-b1', 'store-b2', 'store-b3']));
     const times = runs.map((x) => x.startedAt);
     expect(times).toEqual([...times].sort().reverse());
     expect(runs.find((x) => x.storeId === 'store-b2' && x.kind === 'rollback')).toMatchObject({

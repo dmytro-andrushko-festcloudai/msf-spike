@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { summarizeStore } from './history';
-import { newRun, publishRun, runsOf, runsWhere } from './runs';
+import { convertRun, newRun, publishRun, runsOf, runsWhere } from './runs';
 import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,
@@ -15,6 +15,7 @@ import {
   type PublishVersion,
   type Revision,
   type RunRecord,
+  type ServeType,
   type Store,
   type Tier,
 } from './types';
@@ -23,6 +24,11 @@ const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
 const DEFAULT_LOCALE = 'uk';
 const MAX_STORE_NAME = 100;
+const STATIC_ON_EDGE = 'A static site runs on the static edge';
+
+const assertTierFits = (serveType: ServeType, tier: Tier) => {
+  if (serveType === 'static' && tier !== 'shared') throw new ValidationError('A static site has no dedicated pool');
+};
 
 // Ids come from callers; inherited keys such as __proto__ or constructor must never resolve to a record.
 const own = <T>(map: Record<string, T>, key: string): T | undefined =>
@@ -30,13 +36,14 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined =>
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-// State files written before stores and versions carried authors and numbers, before the run journal or before tiers, still load.
+// State files written before stores and versions carried authors and numbers, before the run journal, tiers or serve types still load.
 function normalize(state: State): State {
   for (const s of Object.values(state.stores)) {
     s.updatedAt ??= new Date(0).toISOString();
     s.updatedBy ??= SYSTEM_ACTOR;
     s.draftChangedAt ??= s.updatedAt;
     s.tier ??= 'shared';
+    s.serveType ??= 'dynamic';
   }
   for (const v of Object.values(state.versions)) {
     v.list.forEach((x, i) => {
@@ -120,6 +127,29 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     if (draft) store.draftChangedAt = at;
   };
 
+  const updateStore = (tenantId: string, storeId: string, patch: { name?: unknown; serveType?: unknown }, actor: string) => {
+    const store = assertOwner(tenantId, storeId);
+    const { name, serveType } = patch;
+    if (name === undefined && serveType === undefined) throw new ValidationError('Nothing to change');
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
+      throw new ValidationError('Invalid name');
+    }
+    if (serveType !== undefined) {
+      if (serveType !== 'dynamic') throw new ValidationError('Invalid serveType');
+      if (store.isTemplate) throw new ValidationError('A template has no serve type to change');
+      if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
+    }
+    const at = new Date().toISOString();
+    if (name !== undefined) store.name = trimmed;
+    if (serveType !== undefined) {
+      store.serveType = serveType;
+      addRun(convertRun(tenantId, storeId, actor, at));
+    }
+    touch(store, actor, false, at);
+    return store;
+  };
+
   const assertPlatform = (tenantId: string) => {
     if (tenantId !== PLATFORM_TENANT) throw new ForbiddenError('Only the platform tenant can manage templates');
   };
@@ -178,6 +208,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       theme: from ? { ...from.theme } : {},
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
       collectionId: from ? from.collectionId : 'col-demo',
+      serveType: from?.serveType ?? 'dynamic',
       tier,
       updatedAt: now,
       updatedBy: actor,
@@ -261,6 +292,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!SUBDOMAIN_RE.test(i.subdomain)) throw new ValidationError('Invalid subdomain');
           const template = own(state.stores, i.templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${i.templateId} not found`);
+          assertTierFits(template.serveType, i.tier ?? 'shared');
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
@@ -293,19 +325,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         write(() => {
           const store = assertOwner(tenantId, storeId);
           if (!TIERS.includes(tier)) throw new ValidationError('Invalid tier');
+          if (store.serveType === 'static' && tier !== 'shared') throw new ConflictError(STATIC_ON_EDGE);
           store.tier = tier;
           touch(store, actor, false);
         }),
 
-      rename: (tenantId, storeId, name, actor = SYSTEM_ACTOR) =>
-        write(() => {
-          const store = assertOwner(tenantId, storeId);
-          const trimmed = typeof name === 'string' ? name.trim() : '';
-          if (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME) throw new ValidationError('Invalid name');
-          store.name = trimmed;
-          touch(store, actor, false);
-          return store;
-        }),
+      rename: (tenantId, storeId, name, actor = SYSTEM_ACTOR) => write(() => updateStore(tenantId, storeId, { name }, actor)),
+
+      update: (tenantId, storeId, patch, actor = SYSTEM_ACTOR) => write(() => updateStore(tenantId, storeId, patch, actor)),
 
       remove: (tenantId, storeId) =>
         write(() => {

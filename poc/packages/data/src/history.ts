@@ -1,4 +1,4 @@
-import type { PublishVersion, RunKind, RunRecord, Store, StoreSummary, Tier } from './types';
+import { profileOf, type PublishVersion, type RunKind, type RunRecord, type Store, type StoreSummary, type Tier } from './types';
 
 export interface Run {
   id: string;
@@ -35,7 +35,9 @@ export function summarizeStore(
     lastPublishedAt: live?.createdAt ?? null,
     updatedAt: store.updatedAt,
     updatedBy: store.updatedBy,
+    serveType: store.serveType,
     tier: store.tier,
+    profile: profileOf(store),
     migratingTo: migration?.tier?.to ?? null,
   };
 }

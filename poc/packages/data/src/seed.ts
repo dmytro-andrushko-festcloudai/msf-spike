@@ -1,7 +1,7 @@
 import type { PageData } from '@poc/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
 import { publishRun } from './runs';
-import type { MigrateStepName, Product, PublishVersion, Revision, RunRecord, Store, Tier } from './types';
+import type { MigrateStepName, Product, PublishVersion, Revision, RunRecord, ServeType, Store, Tier } from './types';
 import { PLATFORM_TENANT } from './types';
 
 export interface State {
@@ -16,25 +16,41 @@ export const pageKey = (storeId: string, slug: string, locale: string) => `${sto
 
 const LOCALE = 'uk';
 export const SEED_ACTOR = 'seed';
-const PAGE_SLUGS = ['home', 'catalog', 'about', 'contact'] as const;
-type Slug = (typeof PAGE_SLUGS)[number];
+type Slug = 'home' | 'catalog' | 'about' | 'contact' | 'services';
+
+/** Which pages a seeded store or template has and how they are built. */
+type Layout = 'shop' | 'business' | 'landing' | 'empty';
+
+const LAYOUT_PAGES: Record<Layout, readonly Slug[]> = {
+  shop: ['home', 'catalog', 'about', 'contact'],
+  business: ['home', 'services', 'contact'],
+  landing: ['home'],
+  empty: ['home'],
+};
+
+const SERVE_TYPE: Record<Layout, ServeType> = { shop: 'dynamic', business: 'static', landing: 'static', empty: 'static' };
 
 interface Flavor {
   id: string;
   tenantId: string;
   name: string;
   isTemplate: boolean;
+  layout: Layout;
   primary: string;
   tagline: string;
 }
 
 const FLAVORS: Flavor[] = [
-  { id: 'store-a', tenantId: 'tenant-a', name: 'Магазин A', isTemplate: false, primary: '#2563eb', tagline: 'Одяг для щоденного життя' },
-  { id: 'store-b1', tenantId: 'tenant-b', name: 'Магазин B1', isTemplate: false, primary: '#059669', tagline: 'Свіжі продукти щодня' },
-  { id: 'store-b2', tenantId: 'tenant-b', name: 'Магазин B2', isTemplate: false, primary: '#dc2626', tagline: 'Подарунки на будь-яку нагоду' },
-  { id: 'store-b3', tenantId: 'tenant-b', name: 'Магазин B3', isTemplate: false, primary: '#0891b2', tagline: 'Усе для дому' },
-  { id: 'tpl-fashion', tenantId: PLATFORM_TENANT, name: 'Мода', isTemplate: true, primary: '#7c3aed', tagline: 'Нова колекція вже тут' },
-  { id: 'tpl-grocery', tenantId: PLATFORM_TENANT, name: 'Бакалія', isTemplate: true, primary: '#ea580c', tagline: 'Усе для вашої кухні' },
+  { id: 'store-a', tenantId: 'tenant-a', name: 'Магазин A', isTemplate: false, layout: 'shop', primary: '#2563eb', tagline: 'Одяг для щоденного життя' },
+  { id: 'store-b1', tenantId: 'tenant-b', name: 'Магазин B1', isTemplate: false, layout: 'shop', primary: '#059669', tagline: 'Свіжі продукти щодня' },
+  { id: 'store-b2', tenantId: 'tenant-b', name: 'Магазин B2', isTemplate: false, layout: 'shop', primary: '#dc2626', tagline: 'Подарунки на будь-яку нагоду' },
+  { id: 'store-b3', tenantId: 'tenant-b', name: 'Магазин B3', isTemplate: false, layout: 'shop', primary: '#0891b2', tagline: 'Усе для дому' },
+  { id: 'site-b4', tenantId: 'tenant-b', name: 'Сайт-візитка', isTemplate: false, layout: 'business', primary: '#0f766e', tagline: 'Бухгалтерія та консалтинг для малого бізнесу' },
+  { id: 'tpl-fashion', tenantId: PLATFORM_TENANT, name: 'Мода', isTemplate: true, layout: 'shop', primary: '#7c3aed', tagline: 'Нова колекція вже тут' },
+  { id: 'tpl-grocery', tenantId: PLATFORM_TENANT, name: 'Бакалія', isTemplate: true, layout: 'shop', primary: '#ea580c', tagline: 'Усе для вашої кухні' },
+  { id: 'tpl-business', tenantId: PLATFORM_TENANT, name: 'Бізнес та послуги', isTemplate: true, layout: 'business', primary: '#0f766e', tagline: 'Професійні послуги для вашого бізнесу' },
+  { id: 'tpl-landing', tenantId: PLATFORM_TENANT, name: 'Лендінг', isTemplate: true, layout: 'landing', primary: '#db2777', tagline: 'Запуск уже скоро' },
+  { id: 'tpl-empty', tenantId: PLATFORM_TENANT, name: 'Порожній сайт', isTemplate: true, layout: 'empty', primary: '#475569', tagline: 'Ваш новий сайт' },
 ];
 
 const MIN = 60_000;
@@ -99,6 +115,13 @@ const HISTORY: Record<string, History> = {
     failedAt: 'assign_subdomain',
     publishesAgo: [],
   },
+  'site-b4': {
+    owner: 'user-b',
+    templateId: 'tpl-business',
+    provisionedAgo: 2 * DAY,
+    publishesAgo: [1 * DAY],
+    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'text', props: { body: 'Ведемо облік для 40 компаній Києва з 2015 року.' } }],
+  },
 };
 
 /** Step durations of a seeded provisioning job, in ms, in step order. */
@@ -148,21 +171,26 @@ function migrationTimeline(ago: number, now: number) {
   return { steps, finishedAt: new Date(t).toISOString() };
 }
 
-const chrome = (f: Flavor, key: string) => [
-  {
-    type: 'Header' as const,
-    props: {
-      id: `${key}-header`,
-      logoText: f.name,
-      links: [
-        { label: 'Головна', href: '/' },
-        { label: 'Каталог', href: '/catalog' },
-        { label: 'Про нас', href: '/about' },
-        { label: 'Контакти', href: '/contact' },
-      ],
-    },
-  },
-];
+const NAV: Record<Layout, { label: string; href: string }[]> = {
+  shop: [
+    { label: 'Головна', href: '/' },
+    { label: 'Каталог', href: '/catalog' },
+    { label: 'Про нас', href: '/about' },
+    { label: 'Контакти', href: '/contact' },
+  ],
+  business: [
+    { label: 'Головна', href: '/' },
+    { label: 'Послуги', href: '/services' },
+    { label: 'Контакти', href: '/contact' },
+  ],
+  landing: [],
+  empty: [],
+};
+
+const header = (f: Flavor, key: string) => ({
+  type: 'Header' as const,
+  props: { id: `${key}-header`, logoText: f.name, links: NAV[f.layout] },
+});
 
 const footer = (f: Flavor, key: string) => ({
   type: 'Footer' as const,
@@ -181,13 +209,29 @@ function pageAt(f: Flavor, h: History | undefined, slug: Slug, now: number, at: 
 }
 
 function pageFor(f: Flavor, slug: Slug): PageData {
+  switch (f.layout) {
+    case 'shop':
+      return shopPage(f, slug);
+    case 'business':
+      return businessPage(f, slug);
+    case 'landing':
+      return landingPage(f);
+    case 'empty':
+      return {
+        root: { props: { title: f.name } },
+        content: [{ type: 'Banner', props: { id: 'home-banner', title: f.tagline, subtitle: 'Додайте блоки, щоб наповнити сторінку' } }],
+      };
+  }
+}
+
+function shopPage(f: Flavor, slug: Slug): PageData {
   const k = slug;
   switch (slug) {
     case 'home':
       return {
         root: { props: { title: `${f.name} — головна` } },
         content: [
-          ...chrome(f, k),
+          header(f, k),
           {
             type: 'Banner',
             props: {
@@ -206,7 +250,7 @@ function pageFor(f: Flavor, slug: Slug): PageData {
       return {
         root: { props: { title: `${f.name} — каталог` } },
         content: [
-          ...chrome(f, k),
+          header(f, k),
           { type: 'RichText', props: { id: `${k}-text`, heading: 'Каталог', body: `Увесь асортимент «${f.name}».` } },
           { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: 'col-demo', limit: 24, columns: 3 } },
           footer(f, k),
@@ -216,7 +260,7 @@ function pageFor(f: Flavor, slug: Slug): PageData {
       return {
         root: { props: { title: `${f.name} — про нас` } },
         content: [
-          ...chrome(f, k),
+          header(f, k),
           { type: 'RichText', props: { id: `${k}-text`, heading: 'Про нас', body: `${f.tagline}.\n\nМи працюємо для вас щодня.` } },
           {
             type: 'Faq',
@@ -226,15 +270,79 @@ function pageFor(f: Flavor, slug: Slug): PageData {
         ],
       };
     case 'contact':
+      return contactPage(f);
+    case 'services':
+      throw new Error('A shop has no services page');
+  }
+}
+
+function businessPage(f: Flavor, slug: Slug): PageData {
+  const k = slug;
+  switch (slug) {
+    case 'home':
       return {
-        root: { props: { title: `${f.name} — контакти` } },
+        root: { props: { title: `${f.name} — головна` } },
         content: [
-          ...chrome(f, k),
-          { type: 'ContactForm', props: { id: `${k}-form`, title: `Напишіть до «${f.name}»`, submitLabel: 'Надіслати' } },
+          header(f, k),
+          {
+            type: 'Banner',
+            props: {
+              id: `${k}-banner`,
+              title: f.tagline,
+              subtitle: `Ласкаво просимо на сайт «${f.name}»`,
+              ctaLabel: 'Наші послуги',
+              ctaHref: '/services',
+            },
+          },
+          { type: 'RichText', props: { id: `${k}-text`, heading: 'Чому ми', body: 'Досвідчена команда, прозорі ціни та відповідь у день звернення.' } },
           footer(f, k),
         ],
       };
+    case 'services':
+      return {
+        root: { props: { title: `${f.name} — послуги` } },
+        content: [
+          header(f, k),
+          { type: 'RichText', props: { id: `${k}-text`, heading: 'Послуги', body: 'Консультації, супровід і звітність під ключ.' } },
+          {
+            type: 'Faq',
+            props: { id: `${k}-faq`, items: [{ question: 'Скільки коштує?', answer: 'Ціну називаємо після короткої розмови.' }] },
+          },
+          footer(f, k),
+        ],
+      };
+    case 'contact':
+      return contactPage(f);
+    default:
+      throw new Error(`A business site has no ${slug} page`);
   }
+}
+
+function landingPage(f: Flavor): PageData {
+  const k = 'home';
+  return {
+    root: { props: { title: f.name } },
+    content: [
+      header(f, k),
+      { type: 'Banner', props: { id: `${k}-banner`, title: f.tagline, subtitle: 'Залиште контакти — повідомимо першими', ctaLabel: 'Залишити заявку', ctaHref: '/#form' } },
+      { type: 'RichText', props: { id: `${k}-text`, heading: 'Що на вас чекає', body: 'Коротко про продукт, його переваги та дату запуску.' } },
+      { type: 'Faq', props: { id: `${k}-faq`, items: [{ question: 'Коли запуск?', answer: 'Дату оголосимо в розсилці.' }] } },
+      { type: 'ContactForm', props: { id: `${k}-form`, title: 'Залишити заявку', submitLabel: 'Надіслати' } },
+      footer(f, k),
+    ],
+  };
+}
+
+function contactPage(f: Flavor): PageData {
+  const k = 'contact';
+  return {
+    root: { props: { title: `${f.name} — контакти` } },
+    content: [
+      header(f, k),
+      { type: 'ContactForm', props: { id: `${k}-form`, title: `Напишіть до «${f.name}»`, submitLabel: 'Надіслати' } },
+      footer(f, k),
+    ],
+  };
 }
 
 export function seedState(now = Date.now()): State {
@@ -255,13 +363,14 @@ export function seedState(now = Date.now()): State {
       theme: { primary: f.primary },
       locales: [LOCALE],
       collectionId: 'col-demo',
+      serveType: SERVE_TYPE[f.layout],
       tier: h?.migration?.to ?? 'shared',
       updatedAt,
       updatedBy: h?.owner ?? SEED_ACTOR,
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
     };
     const author = h?.owner ?? SEED_ACTOR;
-    for (const slug of PAGE_SLUGS) {
+    for (const slug of LAYOUT_PAGES[f.layout]) {
       const times = [createdAt, ...(h?.edits ?? []).filter((e) => e.slug === slug).map((e) => iso(now, e.ago))];
       state.pages[pageKey(f.id, slug, LOCALE)] = times.sort().map((at) => ({
         id: crypto.randomUUID(),
@@ -281,7 +390,7 @@ export function seedState(now = Date.now()): State {
       createdAt: at,
       createdBy: h!.owner,
       theme: { primary: f.primary },
-      pages: PAGE_SLUGS.map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
+      pages: LAYOUT_PAGES[f.layout].map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
     }));
     const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);
     state.versions[f.id] = { list, currentId: live?.id ?? null };
