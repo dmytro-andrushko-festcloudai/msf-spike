@@ -68,7 +68,7 @@
 
 ## Результати PoC
 
-PoC зроблено в новому застосунку Next 16.5 / React 19.3 / Puck 0.24.2, а не в `msf_pv`; вердикти H2–H4 і їхні межі в [архітектурі §10](../architecture.md#10-рішення), виміри H4 у [measurements.json](../poc/measurements.json).
+PoC зроблено в новому застосунку Next 16.5 / React 19.3 / Puck 0.24.2, а не в `msf_pv`; вердикти H2–H4 і їхні межі у [плані розвитку §4](../roadmap.md#4-гіпотези-poc), виміри H4 у [measurements.json](../poc/measurements.json).
 
 - Puck у Next і серверний рендер того самого `Data` через `@puckeditor/core/rsc`: **підтверджено**; `use client`-блоки (Faq, ContactForm) працюють і в канвасі, і в серверному рендері.
 - Міст iframe → `postMessage` → API з негативним тестом на чужий магазин: **підтверджено на аналозі Meta4** (Playwright-харнес з іншого origin). `frame-ancestors` і CORS задаються в runtime у `proxy.ts`.

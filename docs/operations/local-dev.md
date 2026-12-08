@@ -1,0 +1,74 @@
+# Multi-storefront: локальний запуск і тести
+
+Статус на 2026-12-08, гілка `feat/sites`. Як влаштовано те, що тут запускається: [architecture.md](../architecture.md); low-code сторінки Meta4: [architecture.md §7](../architecture.md#7-адмінка-low-code-сторінки-meta4).
+
+## Запуск
+
+Потрібні Node 24 і npm 11.
+
+```bash
+cd poc && npm install
+cd apps/storefront
+META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://localhost:4209 npm run dev
+# сайти: http://store-a.localhost:3100, http://store-b1.localhost:3100, http://site-b4.localhost:3100
+```
+
+Shell Meta4 з low-code сторінками: у `fest/meta4` після встановлення сторінок `npm run dev -- shell auth lowcode`, далі маршрут `storefront` будь-якого застосунку, наприклад `https://ui.internal-dev.festcloud.ai:4200/uk/app/<application>/<uiApplication>/storefront?user=user-b`.
+
+## Порти
+
+| Порт | Що |
+| --- | --- |
+| 3100 | storefront: `npm run dev` / `npm start`, e2e |
+| 3101, 3102 | e2e-харнес (`e2e/harness/server.mjs`): дозволений origin і чужий origin |
+| 3103 | e2e: другий `next start` з `POC_BENCH=1` |
+| 3104 | `scripts/measure.mjs` (виміри H4) |
+| 4209 | remote `storefront-cms` (`nx serve`, хост `ui.internal-dev.festcloud.ai`) |
+| 4200 | shell Meta4 (https, `ui.internal-dev.festcloud.ai`) |
+
+## Змінні середовища
+
+| Змінна | Що робить |
+| --- | --- |
+| `DATA_STATE_PATH` | Файл стану (поруч `<шлях>.jobs.json`). Без неї під `next dev` це `poc/.data/state.json`, інакше стан у памʼяті процесу |
+| `POC_JWT_SECRET` | Секрет HS256. Обовʼязковий у production; поза ним без нього вбудований секрет розробки |
+| `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` службових маршрутів, дозволені батьки `postMessage`, CORS. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
+| `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
+| `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
+| `ANTHROPIC_API_KEY` | З ним агент іде в `claudeAgentModel` (SDK не встановлено, шлях не перевірявся); без нього мок-модель |
+| `STOREFRONT_URL` | Адреса сервера для `npm run capture-previews` (за замовчуванням `http://localhost:3100`) |
+
+## Стан і seed
+
+- `npm run dev:reset` (в `apps/storefront`) видаляє `poc/.data/state.json` і файл задач (тека `poc/.data` git-ignored).
+- Seed: `store-a` (tenant-a, 3 версії); у tenant-b `store-b1` (переведений на `dedicated`, чернетка змінена після публікації), `store-b2` (відкочений на версію 1), `store-b3` (створення впало на `assign_subdomain`, без піддомену й версій), `site-b4` (статичний сайт); шаблони `tpl-fashion`, `tpl-grocery` (динамічні), `tpl-business`, `tpl-landing`, `tpl-empty` (статичні); 24 товари колекції `col-demo`.
+- Production-режим: `npm run build`, потім `DATA_STATE_PATH=… POC_JWT_SECRET=… npm start`; `/api/dev-token` і `?user=` там вимкнені.
+
+## Превʼю-картинки блоків і виміри H4
+
+Превʼю-картинки блоків: білд, `next start -p 3100` з тими самими `POC_JWT_SECRET` і `DATA_STATE_PATH`, потім `npm run capture-previews` (потрібна мережа для picsum.photos). Виміри H4 ([гіпотеза H4](../roadmap.md#4-гіпотези-poc)): білд, потім `node scripts/measure.mjs` (запускає сервер на 3104, перезаписує [docs/poc/measurements.json](../poc/measurements.json)).
+
+## Тести
+
+```bash
+cd poc
+npm test             # Vitest по всіх пакетах
+npm run typecheck
+cd apps/storefront
+npx playwright install chromium   # один раз
+npm run e2e          # playwright test
+```
+
+`npm run e2e` сам робить `next build` і піднімає сервери на 3100–3103 з тимчасовим `DATA_STATE_PATH`, `POC_JWT_SECRET=test-secret` і `POC_ALLOW_FAIL_AT=1`. Порти мають бути вільні: якщо на 3100 працює `next dev`, запускати на копії застосунку зі зсунутими портами.
+
+| Spec (`apps/storefront/e2e`) | Що доводить |
+| --- | --- |
+| `multitenancy` | Один білд віддає різні магазини за `Host`; невідомий хост, невідома сторінка й прямий `/sites/...` дають 404; sitemap лише свого магазину; контент без JS |
+| `editor` | Редактор рендерить ту саму розмітку Banner, що й публічна сторінка; правка → збереження → публікація; чужий origin і недійсний токен не відкривають чернетку; `?user=` не працює під `next start` |
+| `preview` | `/_preview` показує чернетку; 403 без токена, з токеном іншого магазину і простроченим; після публікації HTML превʼю дорівнює публічному; `frame-ancestors` |
+| `blocks` | Каталог блоків, PNG-превʼю, `/_blocks` лише з blocks-токеном платформи |
+| `cache` | Публікація одного магазину не змінює HTML іншого; відкат повертає попередній контент |
+| `cors` | CORS лише для дозволеного origin, preflight включно |
+| `provision` | Новий магазин працює без перебілда; збій → повтор → відкат; 403/409/404; видалення; переведення `dedicated` → `shared` і відкат у історії |
+| `agent` | Агент пише лише чернетку; чужий тенант 403 |
+| `bench` | Сторінки бенчмарку Base UI і MUI працюють однаково; без `POC_BENCH` 404 |
