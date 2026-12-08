@@ -69,6 +69,7 @@ describe('versions and authors', () => {
     expect(b1.runs.map((r) => [r.kind, r.version, r.status, r.live])).toEqual([
       ['publish', '0.0.4', 'done', true],
       ['publish', '0.0.3', 'done', false],
+      ['migrate', null, 'done', false],
       ['publish', '0.0.2', 'done', false],
       ['provision', '0.0.1', 'done', false],
     ]);
@@ -86,10 +87,39 @@ describe('versions and authors', () => {
     expect(await createJobs(d, { seed: seedJobs() }).list('tenant-a')).toHaveLength(1);
   });
 
+  it('seeds store-b1 as dedicated through a migration between 0.0.2 and 0.0.3; the other stores are shared', async () => {
+    const d = createMockData();
+    const b1 = await historyOf(d, 'tenant-b', 'store-b1');
+    const migrations = b1.runs.filter((r) => r.kind === 'migrate');
+    expect(migrations).toHaveLength(1);
+    const m = migrations[0]!;
+    expect(m).toMatchObject({ id: 'seed-run-store-b1-migrate', status: 'done', by: 'user-b', tier: { from: 'shared', to: 'dedicated' } });
+    expect(m.steps.map((s) => [s.name, s.status])).toEqual([
+      ['prepare_pool', 'done'],
+      ['switch_routing', 'done'],
+      ['release_pool', 'done'],
+    ]);
+    const at = (v: string) => b1.runs.find((r) => r.kind === 'publish' && r.version === v)!.startedAt;
+    expect(m.startedAt > at('0.0.2') && m.finishedAt! < at('0.0.3')).toBe(true);
+
+    const b = await d.stores.summaries('tenant-b');
+    expect(b['store-b1']).toMatchObject({ tier: 'dedicated', migratingTo: null });
+    expect([b['store-b2']!.tier, b['store-b3']!.tier]).toEqual(['shared', 'shared']);
+    expect((await d.stores.summaries('tenant-a'))['store-a']!.tier).toBe('shared');
+
+    const job = (await createJobs(d, { seed: seedJobs() }).list('tenant-b')).find((j) => j.id === 'seed-job-store-b1-migrate');
+    expect(job).toMatchObject({ kind: 'migrate', status: 'done', storeId: 'store-b1', createdBy: 'user-b' });
+    expect(job!.steps.every((s) => s.status === 'done')).toBe(true);
+  });
+
   it('retries the seeded failed job to a published store with its subdomain', async () => {
     const d = createMockData();
     const job = await createJobs(d, { seed: seedJobs() }).retry('tenant-b', 'seed-job-store-b3');
     expect(job.status).toBe('done');
+    expect((await d.runs.list('tenant-b', 'store-b3')).map((r) => [r.attempt, r.status])).toEqual([
+      [2, 'done'],
+      [1, 'failed'],
+    ]);
     expect(await d.domains.resolve('store-b3.localhost')).toEqual({ storeId: 'store-b3', tenantId: 'tenant-b' });
     expect((await d.stores.summaries('tenant-b'))['store-b3']).toMatchObject({ publishedVersion: '0.0.1' });
   });

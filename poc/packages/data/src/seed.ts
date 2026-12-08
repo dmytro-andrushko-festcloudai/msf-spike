@@ -1,7 +1,7 @@
 import type { PageData } from '@poc/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
 import { publishRun } from './runs';
-import type { Product, PublishVersion, Revision, RunRecord, Store } from './types';
+import type { MigrateStepName, Product, PublishVersion, Revision, RunRecord, Store, Tier } from './types';
 import { PLATFORM_TENANT } from './types';
 
 export interface State {
@@ -54,6 +54,8 @@ interface History {
   /** Ms before seeding of the last change: a draft change when newer than the live version, otherwise a rollback or a domain change. */
   changedAgo?: number;
   draftChangedAgo?: number;
+  /** A done move off the shared tier, started this many ms before seeding. */
+  migration?: { ago: number; to: Tier };
 }
 
 const HISTORY: Record<string, History> = {
@@ -65,6 +67,7 @@ const HISTORY: Record<string, History> = {
     publishesAgo: [3 * DAY, 2 * DAY, 2 * HOUR],
     changedAgo: 5 * MIN,
     draftChangedAgo: 5 * MIN,
+    migration: { ago: 2.5 * DAY, to: 'dedicated' },
   },
   'store-b2': {
     owner: 'user-b',
@@ -87,10 +90,14 @@ const HISTORY: Record<string, History> = {
 const STEP_MS: Record<StepName, number> = { create_store: 4_000, clone_pages: 41_000, assign_subdomain: 130_000, publish: 6_000 };
 const STEPS: StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'publish'];
 
+const MIGRATE_STEP_MS: Record<MigrateStepName, number> = { prepare_pool: 20_000, switch_routing: 5_000, release_pool: 10_000 };
+const MIGRATE_STEPS: MigrateStepName[] = ['prepare_pool', 'switch_routing', 'release_pool'];
+
 export const seedVersionId = (storeId: string, n: number) => `${storeId}-v${n}`;
 
 const iso = (now: number, ago: number) => new Date(now - ago).toISOString();
 const provisionRunId = (storeId: string) => `seed-run-${storeId}-1`;
+const migrateRunId = (storeId: string) => `seed-run-${storeId}-migrate`;
 
 /** When each step of a store's seeded job starts and ends, and where it stops if it fails. */
 function jobTimeline(h: History, now: number) {
@@ -114,6 +121,16 @@ function jobTimeline(h: History, now: number) {
     });
   }
   return { steps, finishedAt: new Date(t).toISOString(), failed: Boolean(h.failedAt) };
+}
+
+function migrationTimeline(ago: number, now: number) {
+  let t = now - ago;
+  const steps: Job['steps'] = MIGRATE_STEPS.map((name) => {
+    const startedAt = new Date(t).toISOString();
+    t += MIGRATE_STEP_MS[name];
+    return { name, status: 'done', startedAt, finishedAt: new Date(t).toISOString() };
+  });
+  return { steps, finishedAt: new Date(t).toISOString() };
 }
 
 const chrome = (f: Flavor, key: string) => [
@@ -212,7 +229,7 @@ export function seedState(now = Date.now()): State {
       theme: { primary: f.primary },
       locales: [LOCALE],
       collectionId: 'col-demo',
-      tier: 'shared',
+      tier: h?.migration?.to ?? 'shared',
       updatedAt,
       updatedBy: h?.owner ?? SEED_ACTOR,
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
@@ -287,6 +304,23 @@ function seedRuns(state: State, f: Flavor, h: History, now: number, list: Publis
     const at = iso(now, h.changedAgo);
     runs.push(publishRun(f.tenantId, f.id, 'rollback', h.owner, at, rollback, `seed-run-${f.id}-rollback`));
   }
+  if (h.migration) {
+    const { steps: migrateSteps, finishedAt: migratedAt } = migrationTimeline(h.migration.ago, now);
+    runs.push({
+      id: migrateRunId(f.id),
+      tenantId: f.tenantId,
+      storeId: f.id,
+      kind: 'migrate',
+      status: 'done',
+      attempt: 1,
+      jobId: `seed-job-${f.id}-migrate`,
+      tier: { from: 'shared', to: h.migration.to },
+      createdAt: iso(now, h.migration.ago),
+      createdBy: h.owner,
+      finishedAt: migratedAt,
+      steps: migrateSteps,
+    });
+  }
   for (const r of runs) state.runs[r.id] = r;
 }
 
@@ -294,10 +328,10 @@ export interface SeedJob {
   job: Job;
   /** The journal run that records this job's attempt. */
   runId: string;
-  input: Pick<JobInput, 'name' | 'subdomain' | 'templateId'>;
+  input: Pick<JobInput, 'name' | 'subdomain' | 'templateId'> | { from: Tier; tier: Tier };
 }
 
-/** The provisioning jobs that created the seeded stores; `now` must match the one given to `seedState`. */
+/** The provisioning and migration jobs behind the seeded runs; `now` must match the one given to `seedState`. */
 export function seedJobs(now = Date.now()): SeedJob[] {
   return FLAVORS.flatMap((f) => {
     const h = HISTORY[f.id];
@@ -320,6 +354,26 @@ export function seedJobs(now = Date.now()): SeedJob[] {
         input: { name: f.name, subdomain: f.id, templateId: h.templateId },
         runId: provisionRunId(f.id),
       },
+      ...(h.migration ? [migrateJob(f, h, h.migration, now)] : []),
     ];
   });
+}
+
+function migrateJob(f: Flavor, h: History, migration: NonNullable<History['migration']>, now: number): SeedJob {
+  const { steps, finishedAt } = migrationTimeline(migration.ago, now);
+  return {
+    job: {
+      id: `seed-job-${f.id}-migrate`,
+      kind: 'migrate',
+      tenantId: f.tenantId,
+      storeId: f.id,
+      status: 'done',
+      createdAt: iso(now, migration.ago),
+      createdBy: h.owner,
+      finishedAt,
+      steps,
+    },
+    input: { from: 'shared', tier: migration.to },
+    runId: migrateRunId(f.id),
+  };
 }

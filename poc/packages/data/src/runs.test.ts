@@ -39,11 +39,11 @@ describe('run journal', () => {
     });
   });
 
-  it('seeded jobs name their provision run', () => {
+  it('seeded jobs name their run', () => {
     const now = Date.now();
     const state = seedState(now);
     for (const { job, runId } of seedJobs(now)) {
-      expect(state.runs[runId]).toMatchObject({ kind: 'provision', jobId: job.id, storeId: job.storeId });
+      expect(state.runs[runId]).toMatchObject({ kind: job.kind, jobId: job.id, storeId: job.storeId });
     }
   });
 
