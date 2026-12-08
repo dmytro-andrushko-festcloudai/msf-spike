@@ -15,6 +15,13 @@ META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://localhost:4209 npm
 
 Shell Meta4 з low-code сторінками: у `fest/meta4` після встановлення сторінок `npm run dev -- shell auth lowcode`, далі маршрут `storefront` будь-якого застосунку, наприклад `https://ui.internal-dev.festcloud.ai:4200/uk/app/<application>/<uiApplication>/storefront?user=user-b`.
 
+Агент через Claude Code CLI (підписка, без API-ключа): один раз `claude --help` (звірити прапорці з [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів)) і `claude login`, потім замість команди вище:
+
+```bash
+USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://localhost:4209 npm run dev
+# інший шлях до бінарника: CLAUDE_CLI_BIN=/шлях/до/claude
+```
+
 ## Порти
 
 | Порт | Що |
@@ -35,7 +42,9 @@ Shell Meta4 з low-code сторінками: у `fest/meta4` після вст�
 | `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` службових маршрутів, дозволені батьки `postMessage`, CORS. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
 | `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
-| `ANTHROPIC_API_KEY` | З ним агент іде в `claudeAgentModel` (SDK не встановлено, шлях не перевірявся); без нього мок-модель |
+| `USE_CLAUDE_CLI=1` | Агент іде через локальний Claude Code CLI (`claude -p`, підписка після `claude login`, без API-ключа); має пріоритет над `ANTHROPIC_API_KEY`. Деталі в [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів) |
+| `CLAUDE_CLI_BIN` | Шлях до бінарника CLI для `USE_CLAUDE_CLI=1`, за замовчуванням `claude` з PATH; без нього агент відповідає 503 |
+| `ANTHROPIC_API_KEY` | Без `USE_CLAUDE_CLI` з ним агент іде в `claudeAgentModel` (SDK не встановлено, шлях не перевірявся); без обох мок-модель |
 | `STOREFRONT_URL` | Адреса сервера для `npm run capture-previews` (за замовчуванням `http://localhost:3100`) |
 
 ## Стан і seed

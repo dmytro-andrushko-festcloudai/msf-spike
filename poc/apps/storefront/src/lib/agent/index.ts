@@ -1,4 +1,5 @@
 import { blocksJsonSchema, validatePage, type PageData, type ValidationIssue } from '@poc/block-schema';
+import { AgentUnavailableError, claudeCliAgentModel } from './claude-cli-model';
 import { claudeAgentModel } from './claude-model';
 import { mockAgentModel } from './mock-model';
 
@@ -45,7 +46,8 @@ export async function runAgent(
       } else {
         issues = v.issues;
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof AgentUnavailableError) throw e;
       issues = [{ path: '', message: 'Модель не повернула коректну відповідь' }];
     }
     feedback = boundIssues(issues);
@@ -56,7 +58,7 @@ export async function runAgent(
 
 let override: AgentModel | undefined;
 
-/** Test hook; refuses to run outside NODE_ENV=test so production always picks by API key. */
+/** Test hook; refuses to run outside NODE_ENV=test so production always picks by environment. */
 export function setAgentModelForTests(model: AgentModel | undefined): void {
   if (process.env.NODE_ENV !== 'test') throw new Error('setAgentModelForTests is test-only');
   override = model;
@@ -64,8 +66,9 @@ export function setAgentModelForTests(model: AgentModel | undefined): void {
 
 export function getAgentModel(): AgentModel {
   if (override) return override;
+  if (process.env.USE_CLAUDE_CLI === '1') return claudeCliAgentModel({ bin: process.env.CLAUDE_CLI_BIN || 'claude' });
   const key = process.env.ANTHROPIC_API_KEY;
   return key ? claudeAgentModel(key) : mockAgentModel;
 }
 
-export { mockAgentModel, claudeAgentModel };
+export { mockAgentModel, claudeAgentModel, claudeCliAgentModel, AgentUnavailableError };

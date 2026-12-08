@@ -1,6 +1,6 @@
 import { requireClaims } from '../../../../lib/auth';
 import { getData } from '../../../../lib/data';
-import { getAgentModel, runAgent } from '../../../../lib/agent';
+import { AgentUnavailableError, getAgentModel, runAgent } from '../../../../lib/agent';
 import { BadRequest, DEFAULT_LOCALE, handle, json, readJsonObject, str } from '../../../../lib/http';
 
 const MAX_PROMPT = 4000;
@@ -19,7 +19,13 @@ export function POST(req: Request): Promise<Response> {
     await data.stores.get(claims.tenantId, storeId);
     await data.pages.getDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE);
 
-    const result = await runAgent(getAgentModel(), prompt);
+    let result;
+    try {
+      result = await runAgent(getAgentModel(), prompt);
+    } catch (e) {
+      if (e instanceof AgentUnavailableError) return json({ error: e.message }, 503);
+      throw e;
+    }
     if (!result.ok) return json({ result }, 422);
     const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated', claims.sub);
     return json({ result, revisionId: rev.id });

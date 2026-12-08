@@ -1,5 +1,5 @@
-import { BLOCK_TYPES, blocksJsonSchema } from '@poc/block-schema';
 import type { AgentModel } from './index';
+import { pageJsonSchema } from './page-schema';
 
 const SYSTEM = [
   'You build storefront pages by calling the submit_page tool exactly once.',
@@ -8,31 +8,6 @@ const SYSTEM = [
   'Every block needs a unique props.id. Links must be a path starting with "/" or an https:// URL.',
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
-
-function pageToolSchema() {
-  const perBlock = blocksJsonSchema();
-  const variants = BLOCK_TYPES.map((type) => {
-    const { $schema: _omit, ...props } = perBlock[type] as Record<string, unknown>;
-    const properties = { ...((props.properties as object | undefined) ?? {}), id: { type: 'string', minLength: 1 } };
-    return {
-      type: 'object',
-      properties: { type: { const: type }, props: { ...props, properties } },
-      required: ['type', 'props'],
-    };
-  });
-  return {
-    type: 'object',
-    properties: {
-      content: { type: 'array', items: { oneOf: variants } },
-      root: {
-        type: 'object',
-        properties: { props: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' } } } },
-        required: ['props'],
-      },
-    },
-    required: ['content', 'root'],
-  };
-}
 
 interface AnthropicLike {
   messages: {
@@ -64,7 +39,7 @@ export function claudeAgentModel(apiKey: string): AgentModel {
         max_tokens: 8000,
         system: SYSTEM,
         messages,
-        tools: [{ name: 'submit_page', description: 'Submit the finished page.', input_schema: pageToolSchema() }],
+        tools: [{ name: 'submit_page', description: 'Submit the finished page.', input_schema: pageJsonSchema() }],
         tool_choice: { type: 'tool', name: 'submit_page' },
       });
       return res.content.find((c) => c.type === 'tool_use')?.input;
