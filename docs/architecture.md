@@ -218,24 +218,7 @@ flowchart LR
 
 ### Модель даних: Hasura
 
-Інтерфейс `DataStore` ([§2](#2-модель-даних)) це контракт, який має реалізувати Hasura. Напрям мапінгу сутностей PoC на таблиці Hasura (дошки Hasura і Mapping) описано в артефакті [«MSF: структура даних»](https://claude.ai/artifact/KDMJaxd4TzKyouhPjQWTAm); обґрунтування й міграція зі Strapi в [ADR 0002](decisions/0002-content-store.md).
-
-```mermaid
-erDiagram
-  TENANT ||--o{ STORE : has
-  STORE ||--o{ DOMAIN : has
-  STORE }o--|| TEMPLATE : "cloned from"
-  STORE ||--o{ PAGE : has
-  PAGE ||--o{ PAGE_REVISION : "source: editor / agent_generated / template"
-  STORE ||--o{ PUBLISH_VERSION : "snapshots, current pointer"
-  STORE ||--o{ RUN : "journal"
-  STORE ||--o{ JOB : "provision / migrate / subdomain"
-  STORE ||--o{ MEDIA : has
-  STORE ||--o{ FORM : has
-  STORE ||--o{ PRODUCT_COLLECTION_LINK : uses
-```
-
-`STORE` у цілі несе `tier` і `serve_type`; `page_revision.puck_data` це `jsonb`; `publish_version` незмінний; відкат вказує попередню версію. Товари, ціни, замовлення живуть в OMS ([Q10](roadmap.md#5-відкриті-питання)). Права: рядки з `tenant_id`/`store_id`, права Hasura за JWT Meta4; публічна роль бачить лише опубліковане свого магазину.
+Цільова схема описана компонентом даних Meta4 `storefront` за конвенціями Hasura (`fcp_id`, `tenant_id`, `audit_*`, ключі `<ціль>_fcp_id`, статуси й журнал як у provisioning meta4dev): 14 записів, головний `Website`. Опис і мапінг PoC → схема: [data-model.md](data-model.md); машинна версія: [schema/storefront.data-component.json](schema/storefront.data-component.json); рішення: [ADR 0006](decisions/0006-data-model-meta4-conventions.md). Інтерфейс `DataStore` ([§2](#2-модель-даних)) це контракт, який має реалізувати Hasura. Товари, ціни й замовлення живуть в OMS: `Website` посилається на канал продажу OMS.
 
 ## 10. Рішення
 
@@ -246,6 +229,7 @@ erDiagram
 | [0003 агент](decisions/0003-agent-page-generation.md) | Агент збирає сторінку лише з наявних блоків, публікує людина |
 | [0004 розміщення](decisions/0004-deployment-tiers.md) | Спільний і виділені пули з одного образа, рівень у даних магазину |
 | [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md) | `serveType` з шаблону, похідний профіль, кеш за профілем |
+| [0006 модель даних](decisions/0006-data-model-meta4-conventions.md) | Цільова схема як компонент даних Meta4 `storefront`: `Website`, ревізії й версії як артефакти й маніфести, журнал як provisioning |
 
 ## 11. Що де живе
 

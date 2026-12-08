@@ -1,0 +1,3176 @@
+[
+ {
+  "name": "Website",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "A tenant website (an online shop or a simple site) served by the storefront runtime; a template is the same record with is_template under the platform tenant.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "websites",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_websites"
+  },
+  "source_schema": {
+   "name": "Website",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the Website record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "meta.description": "Human-readable name of the website (1-100 characters).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "serve_type",
+     "type": "string",
+     "meta.description": "How the website is served: DYNAMIC (website on the Next.js runtime) or STATIC (website without cart, edge cache).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_serve_types"
+    },
+    {
+     "name": "tier",
+     "type": "string",
+     "meta.description": "Deployment tier: SHARED or DEDICATED pool; a STATIC website is always SHARED. Changed only by a storefront_migration_tier provisioning.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_tiers"
+    },
+    {
+     "name": "is_template",
+     "type": "boolean",
+     "meta.description": "Indicates the website is a template; templates live under the platform tenant and are readable by every tenant.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "template_category",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Template catalog category; null for a website that is not a template.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_template_categories"
+    },
+    {
+     "name": "template_website",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Website"
+     ],
+     "meta.description": "Reference to the template the website was cloned from; null for a website created empty or a template created from scratch.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "template_website_fcp_id",
+     "meta.persistence.application.db.name": "template_website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "template_website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "sales_channel",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.oms.sales_channel_setup.SalesChannel"
+     ],
+     "meta.description": "Reference to the OMS sales channel (channel_type CMS) this website sells through; the product collection and price list come from its catalogs. Null for a website without commerce and for templates.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.eda.eventstore.name": "sales_channel_fcp_id",
+     "meta.persistence.application.db.name": "sales_channel_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "sales_channel_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "locales",
+     "type": {
+      "type": "array",
+      "items": "string"
+     },
+     "meta.description": "Locales the website is published in (e.g., [\"uk\",\"en\"]).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "default_locale",
+     "type": "string",
+     "meta.description": "Locale served when the request does not name one.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_locales"
+    },
+    {
+     "name": "current_publish_version",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PublishVersion"
+     ],
+     "meta.description": "Reference to the live publish version; null when the website was never published. A rollback only moves this pointer.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "current_publish_version_fcp_id",
+     "meta.persistence.application.db.name": "current_publish_version_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "current_publish_version_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "draft_changed_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of the last change to pages or theme; the draft differs from the live version when this is newer than the live version's creation.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "meta.description": "Indicates whether the website is served publicly; false blocks the website without deleting it.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "settings",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "json"
+      }
+     ],
+     "meta.description": "Website-level settings copied into every publish version (e.g., {\"seo\":{\"titleTemplate\":\"%s | Shop\"},\"gtmId\":\"GTM-XXXX\",\"currency\":\"UAH\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "external",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "External service identifiers (e.g., {\"strapiSpaceId\":\"12\",\"dedicatedPoolId\":\"pool-a\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.key": "storefront_website_external"
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "A tenant website (an online shop or a simple site) served by the storefront runtime; a template is the same record with is_template under the platform tenant.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "websites",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_websites"
+  }
+ },
+ {
+  "name": "WebsiteTheme",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Draft brand kit of a website (colors, fonts, radius, logo); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_themes",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_themes"
+  },
+  "source_schema": {
+   "name": "WebsiteTheme",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the WebsiteTheme record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website this theme belongs to; one theme per website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "colors",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "Color tokens keyed by name without prefix (e.g., {\"primary\":\"#0a7cff\",\"background\":\"#ffffff\"}); rendered as --color-<key>.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "font_family",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Body font family token (e.g., Inter).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "heading_font_family",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Heading font family token; falls back to font_family.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "radius",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Corner radius length token (e.g., 8px).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "logo_media_asset",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.MediaAsset"
+     ],
+     "meta.description": "Reference to the logo image.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "logo_media_asset_fcp_id",
+     "meta.persistence.application.db.name": "logo_media_asset_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "logo_media_asset_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "favicon_media_asset",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.MediaAsset"
+     ],
+     "meta.description": "Reference to the favicon image.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "favicon_media_asset_fcp_id",
+     "meta.persistence.application.db.name": "favicon_media_asset_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "favicon_media_asset_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "tokens",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "Other CSS custom properties keyed by full name (e.g., {\"--space-section\":\"64px\"}); sanitized before render.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Draft brand kit of a website (colors, fonts, radius, logo); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_themes",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_themes"
+  }
+ },
+ {
+  "name": "Domain",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Hostname that resolves to a website: the platform subdomain or a tenant's custom domain with DNS verification and TLS.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "domains",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_domains"
+  },
+  "source_schema": {
+   "name": "Domain",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the Domain record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website served on this hostname.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "hostname",
+     "type": "string",
+     "meta.description": "Normalized hostname (lower case, no port, no trailing dot); unique among records that are not deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "subdomain",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Label under the platform zone for a SUBDOMAIN record (e.g., shop-a); null for CUSTOM.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "domain_type",
+     "type": "string",
+     "meta.description": "Type of the hostname: SUBDOMAIN (platform zone) or CUSTOM (tenant-owned domain).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_domain_types"
+    },
+    {
+     "name": "is_primary",
+     "type": "boolean",
+     "meta.description": "Indicates the canonical hostname of the website; other hostnames redirect to it when redirect_to_primary is set.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "redirect_to_primary",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Indicates requests to this hostname are redirected to the primary one (e.g., www).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "verification_status",
+     "type": "string",
+     "meta.description": "DNS ownership verification status (TXT/CNAME/A).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_domain_verification_statuses"
+    },
+    {
+     "name": "verification_token",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Value the tenant puts into the TXT record; null for SUBDOMAIN.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "verified_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of the successful DNS verification.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tls_status",
+     "type": "string",
+     "meta.description": "TLS certificate status for the hostname.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_domain_tls_statuses"
+    },
+    {
+     "name": "tls_expiry_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Expiry of the issued certificate.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "external",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "External service identifiers (e.g., {\"certificateId\":\"cert-123\",\"dnsRecordId\":\"rec-456\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.key": "storefront_domain_external"
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Hostname that resolves to a website: the platform subdomain or a tenant's custom domain with DNS verification and TLS.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "domains",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_domains"
+  }
+ },
+ {
+  "name": "Page",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "A page of a website in one locale; its content lives in page revisions, the newest revision is the draft.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "pages",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_pages"
+  },
+  "source_schema": {
+   "name": "Page",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the Page record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website the page belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "slug",
+     "type": "string",
+     "meta.description": "Path of the page within the website (home for the root); unique per website and locale among records that are not deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "locale",
+     "type": "string",
+     "meta.description": "Locale of the page.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_locales"
+    },
+    {
+     "name": "title",
+     "type": "string",
+     "meta.description": "Draft title, mirrored from the page content's root.props.title on every save.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "is_home",
+     "type": "boolean",
+     "meta.description": "Indicates the page served at the website root; cannot be deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "locale_group_id",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier shared by the translations of one page across locales.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "position",
+     "type": [
+      "null",
+      "int"
+     ],
+     "meta.description": "Position of the page in admin lists and navigation; null sorts by creation time.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "A page of a website in one locale; its content lives in page revisions, the newest revision is the draft.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "pages",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_pages"
+  }
+ },
+ {
+  "name": "PageRevision",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Immutable content version of a page (Puck Data), following the Meta4 artifact pattern: revision number per page, version string once published, status and content.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "page_revisions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_page_revisions"
+  },
+  "source_schema": {
+   "name": "PageRevision",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the PageRevision record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "page",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Page",
+     "meta.description": "Reference to the page this revision belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_fcp_id",
+     "meta.persistence.application.db.name": "page_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website of the page; denormalized for indexing, partitioning and row permissions.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "revision",
+     "type": "int",
+     "meta.description": "Sequential number of the revision within the page, from 1; unique per page.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "version",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Publish version (\"0.0.N\") in which this revision first went live; null while it was never published.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "Artifact status as in Meta4: DRAFT (editable content not yet in any publish version), PROVISION (part of at least one publish version), IMPORTED (migrated from Strapi, not produced by the editor).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_page_revision_statuses"
+    },
+    {
+     "name": "source",
+     "type": "string",
+     "meta.description": "Who produced the content: EDITOR, AGENT_GENERATED, TEMPLATE (cloned), RESTORE (copy of an older revision), IMPORT.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_page_revision_sources"
+    },
+    {
+     "name": "content",
+     "type": {
+      "type": "string",
+      "logicalType": "json"
+     },
+     "meta.description": "Puck Data document of the page ({root, content, zones}); validated against the block schema before insert.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "content_bytes",
+     "type": "int",
+     "meta.description": "UTF-8 size of content in bytes, checked against the page size limit.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "based_on_page_revision",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PageRevision"
+     ],
+     "meta.description": "Revision the content started from: the previous draft head for EDITOR and AGENT_GENERATED, the restored revision for RESTORE, the template's revision for TEMPLATE.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "based_on_page_revision_fcp_id",
+     "meta.persistence.application.db.name": "based_on_page_revision_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "based_on_page_revision_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "website_provisioning_log",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.WebsiteProvisioningLog"
+     ],
+     "meta.description": "Reference to the run that produced the revision (agent generation, restore, provisioning clone); null for a plain editor save.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.application.db.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Immutable content version of a page (Puck Data), following the Meta4 artifact pattern: revision number per page, version string once published, status and content.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "page_revisions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_page_revisions"
+  }
+ },
+ {
+  "name": "PublishVersion",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Immutable snapshot of a website's pages and theme, following the Meta4 manifest pattern; the live one is Website.current_publish_version.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "publish_versions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_publish_versions"
+  },
+  "source_schema": {
+   "name": "PublishVersion",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the PublishVersion record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the published website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "version",
+     "type": "string",
+     "meta.description": "Display version \"0.0.N\" where N is revision.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "revision",
+     "type": "int",
+     "meta.description": "Sequential number of the version within the website, from 1; a rollback reuses a version and takes no number.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "Manifest status as in Meta4: DRAFT (pages still being attached), PROVISION (complete and provisioned, eligible to be current), IMPORTED (migrated from Strapi). Which version is live is Website.current_publish_version, not the status.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_publish_version_statuses"
+    },
+    {
+     "name": "based_on_publish_version",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PublishVersion"
+     ],
+     "meta.description": "Version that was live when this one was published; null for the first publish.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.application.db.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "theme",
+     "type": {
+      "type": "string",
+      "logicalType": "json"
+     },
+     "meta.description": "Snapshot of the website theme at publish time ({colors, fontFamily, headingFontFamily, radius, tokens, logo:{fcpId,url}, favicon:{fcpId,url}}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "settings",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "json"
+      }
+     ],
+     "meta.description": "Snapshot of Website.settings at publish time.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Immutable snapshot of a website's pages and theme, following the Meta4 manifest pattern; the live one is Website.current_publish_version.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "publish_versions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_publish_versions"
+  }
+ },
+ {
+  "name": "PublishVersionPage",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "A page included in a publish version: the routing keys at publish time and the immutable revision served.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "publish_version_pages",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_publish_version_pages"
+  },
+  "source_schema": {
+   "name": "PublishVersionPage",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the PublishVersionPage record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "publish_version",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.PublishVersion",
+     "meta.description": "Reference to the publish version.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "publish_version_fcp_id",
+     "meta.persistence.application.db.name": "publish_version_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "publish_version_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "page",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Page",
+     "meta.description": "Reference to the page.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_fcp_id",
+     "meta.persistence.application.db.name": "page_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "page_revision",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.PageRevision",
+     "meta.description": "Reference to the revision served for this page in this version.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_revision_fcp_id",
+     "meta.persistence.application.db.name": "page_revision_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_revision_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "slug",
+     "type": "string",
+     "meta.description": "Slug of the page at publish time; unique per version and locale.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "locale",
+     "type": "string",
+     "meta.description": "Locale of the page at publish time.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_locales"
+    },
+    {
+     "name": "is_home",
+     "type": "boolean",
+     "meta.description": "Indicates the page served at the website root in this version.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "A page included in a publish version: the routing keys at publish time and the immutable revision served.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "publish_version_pages",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_publish_version_pages"
+  }
+ },
+ {
+  "name": "WebsiteProvisioning",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Asynchronous job on a website (provisioning, tier migration, subdomain or domain change, static export, deprovisioning), following the Meta4 application provisioning pattern; each stage run and each retry is a provisioning log.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisionings",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisionings"
+  },
+  "source_schema": {
+   "name": "WebsiteProvisioning",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the WebsiteProvisioning record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Website"
+     ],
+     "meta.description": "Reference to the website; null until the WEBSITE stage of a provisioning creates it.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "workflow_name",
+     "type": "string",
+     "meta.description": "Workflow of the job, snake_case (e.g., storefront_provisioning, storefront_migration_tier, storefront_domain_subdomain, storefront_deprovisioning).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "state",
+     "type": "string",
+     "meta.description": "Current stage of the job (WEBSITE, PAGES, DOMAIN, PUBLISH, ROUTING, DEPROVISION, HARD_DEPROVISION); a rolled-back provisioning moves to DEPROVISION.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_provisioning_states"
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "Status of the current stage: IN_PROGRESS (queued or running), OK or FAILED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_provisioning_statuses",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "details",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "JSON string with the job request kept for retries and the last outcome (e.g., {\"input\":{\"name\":\"Shop\",\"subdomain\":\"shop-a\",\"templateWebsiteFcpId\":\"…\",\"tier\":\"SHARED\"},\"message\":\"Subdomain taken\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "start_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the job was accepted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "end_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the job last stopped with OK or FAILED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Asynchronous job on a website (provisioning, tier migration, subdomain or domain change, static export, deprovisioning), following the Meta4 application provisioning pattern; each stage run and each retry is a provisioning log.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisionings",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisionings"
+  }
+ },
+ {
+  "name": "WebsiteProvisioningLog",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "One run in a website's journal: one stage of a job, a retry of it, or an instant operation (publish, rollback, convert, revision restore), following the Meta4 provisioning log pattern.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisioning_logs",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisioning_logs"
+  },
+  "source_schema": {
+   "name": "WebsiteProvisioningLog",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the WebsiteProvisioningLog record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website_provisioning",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.WebsiteProvisioning"
+     ],
+     "meta.description": "Reference to the job this run belongs to; null for an instant operation.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_provisioning_fcp_id",
+     "meta.persistence.application.db.name": "website_provisioning_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_provisioning_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "website",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Website"
+     ],
+     "meta.description": "Reference to the website; null while a provisioning has not created it yet.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "workflow_name",
+     "type": "string",
+     "meta.description": "Workflow that ran, snake_case (e.g., storefront_provisioning_website, storefront_publish, storefront_rollback, storefront_revision_restore).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "state",
+     "type": "string",
+     "meta.description": "Stage the run executed (WEBSITE, PAGES, DOMAIN, PUBLISH, ROUTING, DEPROVISION, HARD_DEPROVISION).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_provisioning_states"
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "IN_PROGRESS (queued or running), OK or FAILED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_provisioning_statuses",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "attempt",
+     "type": "int",
+     "meta.description": "Attempt number of this stage within the job, from 1; 1 for an instant operation.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "publish_version",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PublishVersion"
+     ],
+     "meta.description": "Version the run created (storefront_publish, storefront_provisioning_publish) or made current (storefront_rollback).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "publish_version_fcp_id",
+     "meta.persistence.application.db.name": "publish_version_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "publish_version_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "based_on_publish_version",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PublishVersion"
+     ],
+     "meta.description": "Version that was live before the run changed it (storefront_publish, storefront_rollback).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.application.db.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "based_on_publish_version_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "page_revision",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.PageRevision"
+     ],
+     "meta.description": "Revision the run created (storefront_revision_restore, storefront_revision_generate).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_revision_fcp_id",
+     "meta.persistence.application.db.name": "page_revision_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_revision_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "details",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "JSON string with run parameters (e.g., {\"tier\":{\"from\":\"SHARED\",\"to\":\"DEDICATED\"}}, {\"subdomain\":{\"from\":\"\",\"to\":\"shop-a\"}}, {\"hostname\":\"shop.example.com\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "start_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the run started; null while it is queued.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "end_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the run finished.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "One run in a website's journal: one stage of a job, a retry of it, or an instant operation (publish, rollback, convert, revision restore), following the Meta4 provisioning log pattern.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisioning_logs",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisioning_logs"
+  }
+ },
+ {
+  "name": "WebsiteProvisioningLogDetail",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "A step of a run, following the Meta4 provisioning log detail pattern.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisioning_log_details",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisioning_log_details"
+  },
+  "source_schema": {
+   "name": "WebsiteProvisioningLogDetail",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the WebsiteProvisioningLogDetail record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website_provisioning_log",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.WebsiteProvisioningLog",
+     "meta.description": "Reference to the run this step belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.application.db.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_provisioning_log_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "identifier",
+     "type": "string",
+     "meta.description": "Step name, snake_case (e.g., create_website, clone_pages, assign_subdomain, publish).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_step_identifiers"
+    },
+    {
+     "name": "position",
+     "type": "int",
+     "meta.description": "Order of the step within the run, from 1.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "IN_PROGRESS (queued or running), OK or FAILED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_provisioning_statuses"
+    },
+    {
+     "name": "content",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "JSON string with the step message or error (e.g., {\"message\":\"Subdomain shop-a is taken\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "start_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the step started; kept from the original attempt when a retry copies a finished step.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "end_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp when the step finished.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "A step of a run, following the Meta4 provisioning log detail pattern.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "website_provisioning_log_details",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_website_provisioning_log_details"
+  }
+ },
+ {
+  "name": "MediaAsset",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Uploaded image or file of a tenant, stored in GCS behind the CDN, with generated WebP/AVIF variants.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "media_assets",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_media_assets"
+  },
+  "source_schema": {
+   "name": "MediaAsset",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the MediaAsset record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Website"
+     ],
+     "meta.description": "Reference to the website the asset belongs to; null for the tenant-wide library.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "folder",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Folder path in the media library (e.g., banners/summer).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "storage_key",
+     "type": "string",
+     "meta.description": "Object key in the bucket; starts with the tenant id (e.g., 42/websites/<websiteFcpId>/<fcpId>/original.jpg).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "original_filename",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "File name as uploaded.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "mime_type",
+     "type": "string",
+     "meta.description": "MIME type of the original (e.g., image/jpeg).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "size_bytes",
+     "type": "long",
+     "meta.description": "Size of the original in bytes.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "width",
+     "type": [
+      "null",
+      "int"
+     ],
+     "meta.description": "Width of the original in pixels; null for non-images.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "height",
+     "type": [
+      "null",
+      "int"
+     ],
+     "meta.description": "Height of the original in pixels; null for non-images.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "checksum",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "SHA-256 of the original, for deduplication.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "UPLOADING, PROCESSING, READY or FAILED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_media_statuses"
+    },
+    {
+     "name": "variants",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "json"
+      }
+     ],
+     "meta.description": "Generated variants (e.g., [{\"format\":\"webp\",\"width\":640,\"key\":\"…/640.webp\",\"bytes\":31000}]).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "alt",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "Alternative text keyed by locale (e.g., {\"uk\":\"Літня колекція\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "external",
+     "type": [
+      "null",
+      {
+       "type": "map",
+       "values": "string"
+      }
+     ],
+     "meta.description": "External service identifiers (e.g., {\"strapiMediaId\":\"981\",\"gcsGeneration\":\"1733650000000000\"}).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.key": "storefront_media_asset_external"
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Uploaded image or file of a tenant, stored in GCS behind the CDN, with generated WebP/AVIF variants.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "media_assets",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_media_assets"
+  }
+ },
+ {
+  "name": "PreviewLink",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Revocable link that shows a website's draft to people without a Meta4 session; only the token hash is stored.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "preview_links",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_preview_links"
+  },
+  "source_schema": {
+   "name": "PreviewLink",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the PreviewLink record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the previewed website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "page",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Page"
+     ],
+     "meta.description": "Reference to the previewed page; null for a link to the whole website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_fcp_id",
+     "meta.persistence.application.db.name": "page_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "scope",
+     "type": "string",
+     "meta.description": "PAGE (one page), WEBSITE (all draft pages) or BLOCKS (block catalog, platform only).",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_preview_scopes"
+    },
+    {
+     "name": "token_hash",
+     "type": "string",
+     "meta.description": "SHA-256 of the link token.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "label",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Human note on who the link is for.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "valid_from",
+     "type": {
+      "type": "string",
+      "logicalType": "timestamp"
+     },
+     "meta.description": "Timestamp from which the link works; set to the creation time by the service.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "valid_to",
+     "type": {
+      "type": "string",
+      "logicalType": "timestamp"
+     },
+     "meta.description": "Timestamp after which the link stops working.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "meta.description": "Indicates whether the link works; false means revoked, and audit_updated_at/by record when and by whom.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "last_used_date",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of the last successful open.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Revocable link that shows a website's draft to people without a Meta4 session; only the token hash is stored.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "preview_links",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_preview_links"
+  }
+ },
+ {
+  "name": "Redirect",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Optional. Redirect rule of a website, applied by the runtime before page lookup.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "redirects",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_redirects"
+  },
+  "source_schema": {
+   "name": "Redirect",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the Redirect record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "from_path",
+     "type": "string",
+     "meta.description": "Request path to match (e.g., /old-catalog); unique per website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "to_path",
+     "type": "string",
+     "meta.description": "Target path or absolute URL.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.validation.notEmpty.enabled": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "status_code",
+     "type": "int",
+     "meta.description": "HTTP status: 301, 302, 307 or 308.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "is_active",
+     "type": "boolean",
+     "meta.description": "Indicates whether the rule is applied.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Optional. Redirect rule of a website, applied by the runtime before page lookup.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "redirects",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_redirects"
+  }
+ },
+ {
+  "name": "FormSubmission",
+  "type": "record",
+  "meta_tags": {
+   "meta.description": "Optional. Submission of a ContactForm block on a public website.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "form_submissions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_form_submissions"
+  },
+  "source_schema": {
+   "name": "FormSubmission",
+   "type": "record",
+   "fields": [
+    {
+     "name": "fcp_id",
+     "type": "string",
+     "meta.description": "Canonical identifier for the FormSubmission record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.pk": true,
+     "meta.validation.pattern.regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+     "meta.validation.notEmpty.enabled": true,
+     "meta.validation.uniqueValue.enabled": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "uuid()"
+    },
+    {
+     "name": "website",
+     "type": "ai.festcloud.model.tenant.fest.storefront.storefront.Website",
+     "meta.description": "Reference to the website.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "website_fcp_id",
+     "meta.persistence.application.db.name": "website_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "website_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "page",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.storefront.storefront.Page"
+     ],
+     "meta.description": "Reference to the page with the form.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "page_fcp_id",
+     "meta.persistence.application.db.name": "page_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "page_fcp_id",
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "form_key",
+     "type": "string",
+     "meta.description": "Puck block id of the form, stable across revisions.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "locale",
+     "type": "string",
+     "meta.description": "Locale the form was submitted in.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_locales"
+    },
+    {
+     "name": "content",
+     "type": {
+      "type": "string",
+      "logicalType": "json"
+     },
+     "meta.description": "Submitted field values (e.g., {\"name\":\"…\",\"email\":\"…\",\"message\":\"…\"}); personal data, never logged.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "meta.description": "NEW, PROCESSED, SPAM or ARCHIVED.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.validation.value": "storefront_form_submission_statuses"
+    },
+    {
+     "name": "deleted",
+     "type": [
+      "null",
+      "boolean"
+     ],
+     "meta.description": "Flag indicating if the record is soft-deleted.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "tenant_id",
+     "type": "int",
+     "meta.description": "Identifier of the organizational tenant this record belongs to.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "tenant_id()",
+     "meta.persistence.application.db.index.enabled": true
+    },
+    {
+     "name": "audit_created_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was created.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "now()"
+    },
+    {
+     "name": "audit_created_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that created the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.insert": "principalfestcloudid()"
+    },
+    {
+     "name": "audit_source",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "The source system that last created or modified the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "applicationName()"
+    },
+    {
+     "name": "audit_updated_at",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "timestamp"
+      }
+     ],
+     "meta.description": "Timestamp of when the record was last updated.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "now()"
+    },
+    {
+     "name": "audit_updated_by",
+     "type": [
+      "null",
+      "string"
+     ],
+     "meta.description": "Identifier of the user or process that last updated the record.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.application.db.auto.update": "principalfestcloudid()"
+    }
+   ],
+   "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
+   "meta.description": "Optional. Submission of a ContactForm block on a public website.",
+   "meta.knl.enabled": true,
+   "meta.data.component.name": "storefront",
+   "meta.persistence.application.db.cdc": true,
+   "meta.persistence.application.db.name": "form_submissions",
+   "meta.persistence.application.db.enabled": true,
+   "meta.persistence.application.db.schema.name": "storefront",
+   "meta.persistence.application.db.graphql.name": "storefront_form_submissions"
+  }
+ }
+]

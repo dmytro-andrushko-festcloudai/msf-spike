@@ -8,9 +8,10 @@
 | --- | --- | --- |
 | [product-requirements.md](product-requirements.md) | Продукт, замовник | Мета й потік користувача, ролі, обсяг першої версії й що поза ним, що ще потрібно, нефункціональні вимоги |
 | [architecture.md](architecture.md) | Розробники, почати звідси | Що збудовано: компоненти, модель даних, журнал і задачі, розміщення й кеш, API, безпека, адмінка; цільова архітектура окремим розділом |
+| [data-model.md](data-model.md) | Розробники, архітектори | Цільова схема даних (компонент `storefront` за конвенціями Hasura), мапінг PoC → схема; машинна версія в [schema/](schema/) |
 | [roadmap.md](roadmap.md) | Усі, хто планує | Фази й стан, що не збудовано, дефекти PoC, гіпотези H1–H7, відкриті питання, кандидати на розвиток |
 | [operations/local-dev.md](operations/local-dev.md) | Розробники | Запуск, порти, змінні середовища, seed, тести |
-| [decisions/](decisions/) | Ті, хто питає «чому так» | ADR, незмінний журнал рішень: [0001 редактор](decisions/0001-site-editor.md), [0002 Hasura замість Strapi](decisions/0002-content-store.md), [0003 агент](decisions/0003-agent-page-generation.md), [0004 рівні розгортання](decisions/0004-deployment-tiers.md), [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md) |
+| [decisions/](decisions/) | Ті, хто питає «чому так» | ADR, незмінний журнал рішень: [0001 редактор](decisions/0001-site-editor.md), [0002 Hasura замість Strapi](decisions/0002-content-store.md), [0003 агент](decisions/0003-agent-page-generation.md), [0004 рівні розгортання](decisions/0004-deployment-tiers.md), [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md), [0006 модель даних](decisions/0006-data-model-meta4-conventions.md) |
 | [reference/](reference/) | Ті, хто інтегрує | Довідки про Meta4, Strapi і фронт `msf_pv` |
 
 ## Код
