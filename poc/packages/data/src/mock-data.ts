@@ -407,7 +407,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
               .filter((s) => s.tenantId === tenantId)
               .map((s) => [
                 s.id,
-                summarizeStore(s, own(state.versions, s.id) ?? { list: [], currentId: null }, runsOf(state, s.id)),
+                summarizeStore(
+                  s,
+                  own(state.versions, s.id) ?? { list: [], currentId: null },
+                  runsOf(state, s.id),
+                  summarizePages(s.id).some((p) => p.status !== 'published'),
+                ),
               ]),
           ),
         ),
@@ -462,10 +467,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const key = pageKey(storeId, slug, locale);
           const live = liveVersion(storeId);
-          const livePage = Object.hasOwn(state.deletedPages, key) && live ? pageIn(live, slug, locale) : undefined;
+          const livePage = live && pageIn(live, slug, locale);
           const revs = own(state.pages, key);
-          if (!livePage || !revs) throw new NotFoundError(`No deleted live page ${slug}/${locale}`);
-          const from = revs.find((r) => r.id === livePage.revisionId);
+          const deleted = Object.hasOwn(state.deletedPages, key) || !revs;
+          if (!livePage || !deleted) throw new NotFoundError(`No deleted live page ${slug}/${locale}`);
+          const from = revs?.find((r) => r.id === livePage.revisionId);
           delete state.deletedPages[key];
           const rev = newRevision(storeId, slug, locale, clone(livePage.data), 'restore', actor, from?.id);
           touch(store, actor, true, rev.createdAt);
@@ -593,6 +599,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           }
           for (const r of taken) r.status = 'provision';
           const v = (state.versions[storeId] ??= { list: [], currentId: null });
+          if (chosen && pages.length === 0) throw new ValidationError('Nothing to publish');
           const version = {
             id: crypto.randomUUID(),
             storeId,

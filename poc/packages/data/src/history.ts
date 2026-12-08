@@ -26,10 +26,12 @@ export function summarizeStore(
   store: Store,
   versions: { list: PublishVersion[]; currentId: string | null },
   runs: RunRecord[],
+  pagesPending: boolean,
 ): StoreSummary {
   const live = versions.list.find((v) => v.id === versions.currentId) ?? null;
   const maxNumber = versions.list.reduce((m, v) => Math.max(m, v.number), 0);
-  const draftPending = !live || store.draftChangedAt > live.createdAt;
+  const themeChanged = !live || !isDeepStrictEqual(live.theme, store.theme);
+  const draftPending = pagesPending || themeChanged;
   const migration = runs.find((r) => r.kind === 'migrate' && (r.status === 'pending' || r.status === 'running'));
   return {
     status: live ? 'published' : 'draft',
@@ -42,7 +44,7 @@ export function summarizeStore(
     tier: store.tier,
     profile: profileOf(store),
     migratingTo: migration?.tier?.to ?? null,
-    themeChanged: !live || !isDeepStrictEqual(live.theme, store.theme),
+    themeChanged,
   };
 }
 

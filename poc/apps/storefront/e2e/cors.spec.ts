@@ -19,7 +19,7 @@ test('preflight from the allowed origin gets 204 with the fixed headers', async 
   expect(res.status()).toBe(204);
   const h = res.headers();
   expect(h['access-control-allow-origin']).toBe(HARNESS);
-  expect(h['access-control-allow-methods']).toBe('GET, POST, PUT, DELETE, OPTIONS');
+  expect(h['access-control-allow-methods']).toBe('GET, POST, PUT, PATCH, DELETE, OPTIONS');
   expect(h['access-control-allow-headers']).toBe('Authorization, Content-Type');
   expect(h['access-control-max-age']).toBe('600');
   expect(h['access-control-allow-credentials']).toBeUndefined();

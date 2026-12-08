@@ -93,6 +93,31 @@ describe('POST /api/stores/:id/publish with a selection', () => {
   });
 });
 
+describe('the draft badge after a selective publish', () => {
+  const draftVersion = async () =>
+    ((await call(listStores, 'a')).body.stores as { id: string; summary: { draftVersion: string | null } }[]).find(
+      (x) => x.id === 'store-a',
+    )?.summary.draftVersion;
+
+  it('stays set while a page is still changed and clears after a full publish', async () => {
+    await edit('home', 'H1');
+    await edit('about', 'A1');
+    expect((await post('a', { pages: [{ slug: 'home', locale: 'uk' }] })).status).toBe(200);
+    expect(await draftVersion()).toBe('0.0.5');
+    expect((await post('a')).status).toBe(200);
+    expect(await draftVersion()).toBeNull();
+  });
+});
+
+describe('theme-only publish of a store that was never published', () => {
+  it('is 400 Nothing to publish', async () => {
+    const created = await getData().stores.create('tenant-a', { name: 'N', subdomain: 'theme-only', templateId: 'tpl-fashion' }, 'user-a');
+    const r = await post('a', { pages: [], theme: true }, created.id);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('Nothing to publish');
+  });
+});
+
 describe('GET /api/stores/:id/publish/:versionId/diff', () => {
   const versionIds = async () => (await getData().publish.list('tenant-a', 'store-a')).map((v) => v.id);
 

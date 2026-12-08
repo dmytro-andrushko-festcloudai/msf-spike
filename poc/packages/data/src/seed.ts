@@ -109,6 +109,7 @@ const HISTORY: Record<string, History> = {
     publishesAgo: [2 * DAY],
     liveNumber: 1,
     changedAgo: 1 * DAY,
+    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'banner', props: { subtitle: 'Подарунки до свят зі знижкою' } }],
   },
   'store-b3': {
     owner: 'user-b',
