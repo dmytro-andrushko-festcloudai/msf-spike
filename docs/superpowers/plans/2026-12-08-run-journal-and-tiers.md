@@ -169,3 +169,31 @@
 - [ ] **Step 5: Install** the built pages into `/Users/dmytroandrushko/fest/meta4/apps/shell/config/page-overrides/storefront/` (copy only).
 - [ ] **Step 6: Docs:** ADR 0004 gets a short «Розміщення в даних» note: the tier is `Store.tier`, changed only by a migration job; the pool registry must derive dedicated stores from it. `architecture.md` mentions the run journal.
 - [ ] **Step 7: Commit** in the worktree `Show the run journal and store tiers on the low-code pages`; in the spike `Note store tiers in data in ADR 0004`.
+
+### Task 9: Page version and status
+
+The store page lists pages without telling which of them are live, edited since the last publish, new or removed, and since which version a page has been as it is.
+
+**Files:**
+- Modify: `poc/packages/data/src/types.ts`, `poc/packages/data/src/mock-data.ts`, `poc/packages/data/src/seed.ts`, the `pages.list` tests in `poc/packages/data/src/mock-data.test.ts`, `poc/apps/storefront/src/app/api/stores/[storeId]/pages/route.ts` (only if the response shape needs it)
+- Modify (worktree `meta4-storefront-poc`, under `apps/storefront-cms/`): `src/api/types.ts`, `lowcode/src/store.ts`, `lowcode/src/scripts/store.txt`, `lowcode/pages/store.json`; install `store.json` into `/Users/dmytroandrushko/fest/meta4/apps/shell/config/page-overrides/storefront/` (copy only)
+
+**Interfaces:**
+- Consumes: `PublishVersion.pages`, `publish.current` (Task 3), revisions in `state.pages`.
+- Produces: `Revision.createdBy?: string` (written by every call that adds a revision; seed and template revisions use the store owner); `PageSummary` in `types.ts`:
+  `{ slug, locale, title, status: PageStatus, version: number | null, updatedAt: string, updatedBy?: string }` with `PageStatus = 'published' | 'changed' | 'new' | 'removed'`. `pages.list(tenantId, storeId)` returns `PageSummary[]`, removed pages included, sorted as today with removed pages last.
+
+**Rules:**
+- Status compares the latest revision's `data` with the live version's page (`publish.current`) by deep equality: same → `published`, different → `changed`, page absent from the live version → `new`, page in the live version but deleted from the draft → `removed`. No live version → every page is `new`.
+- `version`: the number of the oldest version in the chain of versions up to the live one in which the page's data equals its data in the live version (that is, the version where the page last changed); `null` for `new`. A rollback makes the live version an older number, so `version` never exceeds the live number. A removed page carries its live version's value, `updatedAt` of the deletion is not tracked: use the live version's `createdAt`.
+- `updatedAt`/`updatedBy`: the latest revision's `createdAt`/`createdBy`.
+- Ruling (deviates from the first proposal): no `revisionId` in `PublishVersion.pages`; data equality gives the same answer without a migration of old state files.
+
+- [ ] **Step 1: Write failing tests** in `mock-data.test.ts`: a fresh store before any publish lists every page `new`, `version: null`; after publish all `published` with `version` = that number; edit one page → that page `changed`, the others `published`; publish again → edited page `version` 2, untouched page still `version` 1; add a page → `new`; delete a published page → listed `removed`; rollback to v1 → the edited page `version` 1 and `changed`; `updatedBy` equals the user who saved the revision. Seed: store-b1 (draft 5 min ago) has at least one `changed` page.
+- [ ] **Step 2: Run** `npm test -w @poc/data`. Expected: FAIL.
+- [ ] **Step 3: Implement** in `mock-data.ts`; `normalize` leaves old revisions without `createdBy`.
+- [ ] **Step 4: Run** `npm test` and `npm run typecheck` in `poc/`. Expected: pass. Check every caller of `pages.list` (routes, harness, e2e) still compiles and the e2e specs that read `pages` still hold.
+- [ ] **Step 5: Commit** in the spike `Report page status and version in the page list`.
+- [ ] **Step 6: Low-code store page:** each page row shows a status badge (`Опубліковано` / `Змінено` / `Нова` / `Видалена`) and `v<version>` when not null; a removed page row is muted and has no edit action; the row's secondary line is `Оновлено <date> · <updatedBy>`. Build, validate, render with a mock of the seed shape. Expected: `no problems`.
+- [ ] **Step 7: Install** `store.json` into the shell overrides, then commit in the worktree `Show page status and version on the store page`.
+- [ ] **Controller step (after the task review):** add the same badges to the design artifact's «Магазин: сторінки» artboard.
