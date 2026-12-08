@@ -73,7 +73,7 @@
 
 ## 6. Кандидати на розвиток
 
-Ідеї зі списку побажань, звірені з кодом PoC (`feat/sites`). Це кандидати, а не план: у фази вони ще не внесені.
+Ідеї зі списку побажань, звірені з кодом PoC (`main`). Це кандидати, а не план: у фази вони ще не внесені.
 
 Словник: список каже `type` `site|store` і `serveType` `static|ssr-shared|ssr-dedicated`. У коді `site|store` це `Store.serveType` `static|dynamic`, а три варіанти списку це похідний профіль (`serveType` + `tier`): `static` → `static-edge`, `ssr-shared` → `dynamic-shared`, `ssr-dedicated` → `dynamic-dedicated` ([ADR 0005](decisions/0005-serve-type-and-profiles.md)).
 

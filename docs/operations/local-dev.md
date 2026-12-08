@@ -1,6 +1,6 @@
 # Multi-storefront: локальний запуск і тести
 
-Статус на 2026-12-08, гілка `feat/sites`. Як влаштовано те, що тут запускається: [architecture.md](../architecture.md); low-code сторінки Meta4: [architecture.md §7](../architecture.md#7-адмінка-low-code-сторінки-meta4).
+Статус на 2026-12-08, гілка `main`. Як влаштовано те, що тут запускається: [architecture.md](../architecture.md); low-code сторінки Meta4: [architecture.md §7](../architecture.md#7-адмінка-low-code-сторінки-meta4).
 
 ## Запуск
 

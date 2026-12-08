@@ -1,6 +1,6 @@
 # Multi-storefront: архітектура
 
-Статус на 2026-12-08. Код PoC: тека `poc/` цього репозиторію, гілка `feat/releases`, коміт `ba0143d` і виправлення після нього (останній коміт гілки). Адмінка: low-code сторінки Meta4 у репозиторії `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites`, коміт `747c19d5d` (не запушено). §1–7 описують те, що збудовано; ціль, яку ще не збудовано, окремо в [§9](#9-цільова-архітектура-не-збудовано). Вимоги в [product-requirements.md](product-requirements.md), фази й прогрес у [roadmap.md](roadmap.md).
+Статус на 2026-12-08. Код PoC: тека `poc/` цього репозиторію, гілка `main`, коміт `8539fff`. Адмінка: low-code сторінки Meta4 у репозиторії `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites`, коміт `747c19d5d` (не запушено). §1–7 описують те, що збудовано; ціль, яку ще не збудовано, окремо в [§9](#9-цільова-архітектура-не-збудовано). Вимоги в [product-requirements.md](product-requirements.md), фази й прогрес у [roadmap.md](roadmap.md).
 
 ## 1. Огляд і компоненти
 
@@ -238,6 +238,6 @@ flowchart LR
 
 | Що | Де |
 | --- | --- |
-| Код PoC | `poc/`, гілка `feat/sites` (`feat/poc` відстає: без `serveType` і профілів) |
+| Код PoC | `poc/`, гілка `main` |
 | Low-code сторінки й remote `storefront-cms` | `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites` (на 12 комітів попереду `feat/storefront-poc`) |
 | Робочі нотатки | `.superpowers/sdd/` (git-ignored, може зникнути) і `approuches.md` (нотатки про підходи до розміщення) |
