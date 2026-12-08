@@ -2,7 +2,7 @@ import { ConflictError } from '@poc/data';
 import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../lib/auth';
 import { getData, getJobs } from '../../../../lib/data';
-import { handle, noContent } from '../../../../lib/http';
+import { handle, json, noContent, readJsonObject, str } from '../../../../lib/http';
 
 type Ctx = { params: Promise<{ storeId: string }> };
 
@@ -19,5 +19,14 @@ export function DELETE(req: Request, ctx: Ctx): Promise<Response> {
     await data.stores.remove(claims.tenantId, storeId);
     revalidateTag(`store:${storeId}`, { expire: 0 });
     return noContent();
+  });
+}
+
+export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId } = await ctx.params;
+    const body = await readJsonObject(req);
+    return json(await getData().stores.rename(claims.tenantId, storeId, str(body.name, 'name'), claims.sub));
   });
 }

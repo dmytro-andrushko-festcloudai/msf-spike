@@ -2,11 +2,21 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import type { SeedJob } from './seed';
-import { SYSTEM_ACTOR, TIERS, type DataStore, type MigrateStepName, type RunStepName, type Tier } from './types';
+import {
+  SYSTEM_ACTOR,
+  TIERS,
+  type DataStore,
+  type MigrateStepName,
+  type RunRecord,
+  type RunStepName,
+  type Store,
+  type SubdomainStepName,
+  type Tier,
+} from './types';
 
 export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
-export type JobKind = 'provision' | 'migrate';
+export type JobKind = 'provision' | 'migrate' | 'subdomain';
 
 export interface Job {
   id: string;
@@ -20,6 +30,8 @@ export interface Job {
   finishedAt?: string;
   /** The version the publish step created. */
   versionId?: string;
+  /** Set on a subdomain job; `from` is '' for a store that had no subdomain. */
+  subdomain?: { from: string; to: string };
   steps: { name: RunStepName; status: StepStatus; startedAt?: string; finishedAt?: string; error?: string }[];
 }
 
@@ -38,9 +50,16 @@ export interface MigrateInput {
   failAt?: MigrateStepName;
 }
 
+export interface SubdomainInput {
+  subdomain: string;
+  createdBy?: string;
+  failAt?: SubdomainStepName;
+}
+
 export interface JobsApi {
   start(tenantId: string, i: JobInput): Promise<Job>;
   migrate(tenantId: string, storeId: string, i: MigrateInput): Promise<Job>;
+  changeSubdomain(tenantId: string, storeId: string, i: SubdomainInput): Promise<Job>;
   get(tenantId: string, jobId: string): Promise<Job>;
   list(tenantId: string): Promise<Job[]>;
   retry(tenantId: string, jobId: string): Promise<Job>;
@@ -50,7 +69,18 @@ export interface JobsApi {
 export const STEP_NAMES: readonly StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'publish'];
 export const MIGRATE_STEP_NAMES: readonly MigrateStepName[] = ['prepare_pool', 'switch_routing', 'release_pool'];
 
-const STEPS_OF: Record<JobKind, readonly RunStepName[]> = { provision: STEP_NAMES, migrate: MIGRATE_STEP_NAMES };
+export const SUBDOMAIN_STEP_NAMES: readonly SubdomainStepName[] = ['assign_subdomain', 'release_subdomain'];
+
+const STEPS_OF: Record<JobKind, readonly RunStepName[]> = {
+  provision: STEP_NAMES,
+  migrate: MIGRATE_STEP_NAMES,
+  subdomain: SUBDOMAIN_STEP_NAMES,
+};
+
+const NO_ROLLBACK: Partial<Record<JobKind, string>> = {
+  migrate: 'Migration jobs cannot be rolled back',
+  subdomain: 'Subdomain jobs cannot be rolled back',
+};
 
 const SUBDOMAIN_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_NAME = 80;
@@ -58,10 +88,11 @@ const MAX_NAME = 80;
 type ProvisionRecordInput = Omit<JobInput, 'failAt' | 'createdBy'>;
 /** `from` is the store's tier when the migration was asked for, so every attempt records the same move. */
 type MigrateRecordInput = { from: Tier; tier: Tier };
+type SubdomainRecordInput = { from: string; to: string };
 
 interface JobRecord {
   job: Job;
-  input: ProvisionRecordInput | MigrateRecordInput;
+  input: ProvisionRecordInput | MigrateRecordInput | SubdomainRecordInput;
   failAt?: RunStepName;
   failAtConsumed: boolean;
   /** The journal run of the current attempt; jobs saved before the journal have none. */
@@ -75,6 +106,13 @@ type RunPatch = Parameters<DataStore['runs']['update']>[2];
 // The job's kind decides the shape of its input.
 const provisionInput = (rec: JobRecord) => rec.input as ProvisionRecordInput;
 const migration = (rec: JobRecord) => rec.input as MigrateRecordInput;
+const subdomainChange = (rec: JobRecord) => rec.input as SubdomainRecordInput;
+
+const runDetail = (rec: JobRecord): Pick<RunRecord, 'tier' | 'subdomain'> => {
+  if (rec.job.kind === 'migrate') return { tier: { from: migration(rec).from, to: migration(rec).tier } };
+  if (rec.job.kind === 'subdomain') return { subdomain: { ...subdomainChange(rec) } };
+  return {};
+};
 
 // Job ids come from callers; inherited keys such as __proto__ must never resolve to a record.
 const own = <T>(map: Record<string, T>, key: string): T | undefined =>
@@ -150,8 +188,15 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     },
     clone_pages: (rec) =>
       data.stores.cloneTemplate(rec.job.tenantId, rec.job.storeId!, provisionInput(rec).templateId, rec.job.createdBy),
-    assign_subdomain: (rec) =>
-      data.stores.assignSubdomain(rec.job.tenantId, rec.job.storeId!, provisionInput(rec).subdomain, rec.job.createdBy),
+    assign_subdomain: async (rec) => {
+      const { job } = rec;
+      if (job.kind === 'provision' && (await data.stores.get(job.tenantId, job.storeId!)).subdomain) {
+        // A subdomain job may have given the store an address since this step failed; a retry must not take it back.
+        return;
+      }
+      const subdomain = job.kind === 'subdomain' ? subdomainChange(rec).to : provisionInput(rec).subdomain;
+      await data.stores.assignSubdomain(job.tenantId, job.storeId!, subdomain, job.createdBy);
+    },
     publish: async ({ job, runId }) => {
       job.versionId = (await data.publish.create(job.tenantId, job.storeId!, job.createdBy, { inRun: runId })).id;
     },
@@ -159,6 +204,8 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     switch_routing: (rec) =>
       data.stores.setTier(rec.job.tenantId, rec.job.storeId!, migration(rec).tier, rec.job.createdBy),
     release_pool: async () => {},
+    // The registry resolves by the store's current subdomain, so the old host is already gone.
+    release_subdomain: async () => {},
   };
 
   // The journal only mirrors the job: a failed update must not fail a done step or strand the job in `running`.
@@ -196,7 +243,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       attempt,
       jobId: job.id,
       storeId: job.storeId,
-      ...(job.kind === 'migrate' ? { tier: { from: migration(rec).from, to: migration(rec).tier } } : {}),
+      ...runDetail(rec),
       createdBy: job.createdBy,
       steps,
     });
@@ -207,9 +254,9 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   const nextAttemptOf = async (rec: JobRecord) => {
     const { job } = rec;
     // Every step works on the store, so a store removed out of band is provisioned again from the start;
-    // a migration has nothing left to move.
+    // any other job has nothing left to change.
     if (job.storeId && !(await storeExists(job.tenantId, job.storeId))) {
-      if (job.kind === 'migrate') throw new NotFoundError(`Store ${job.storeId} not found`);
+      if (job.kind !== 'provision') throw new NotFoundError(`Store ${job.storeId} not found`);
       delete job.storeId;
       delete job.versionId;
       job.steps = job.steps.map((s) => ({ name: s.name, status: 'pending' }));
@@ -268,6 +315,51 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     return structuredClone(job);
   };
 
+  /** `check` validates the request against the store and returns the job's input. */
+  const startStoreJob = async (
+    tenantId: string,
+    storeId: string,
+    kind: 'migrate' | 'subdomain',
+    { createdBy, failAt }: { createdBy: unknown; failAt: unknown },
+    check: (store: Store) => Promise<MigrateRecordInput | SubdomainRecordInput>,
+  ): Promise<Job> => {
+    // Under one per-store lock, so two calls for a store cannot both pass the conflict check before either records its job.
+    const id = await serialized(`store:${storeId}`, async () => {
+      const input = await check(await data.stores.get(tenantId, storeId));
+      reload();
+      const busy = Object.values(records).some(
+        (r) => r.job.storeId === storeId && (r.job.status === 'pending' || r.job.status === 'running'),
+      );
+      if (busy) throw new ConflictError(`Store ${storeId} has a job in progress`);
+
+      const rec: JobRecord = {
+        job: {
+          id: crypto.randomUUID(),
+          kind,
+          tenantId,
+          storeId,
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+          createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
+          steps: STEPS_OF[kind].map((n) => ({ name: n, status: 'pending' })),
+        },
+        input,
+        failAt: failAt as RunStepName | undefined,
+        failAtConsumed: false,
+      };
+      const { subdomain } = runDetail(rec);
+      if (subdomain) rec.job.subdomain = subdomain;
+      await startRun(rec);
+      records[rec.job.id] = rec;
+      save();
+      return rec.job.id;
+    });
+    return serialized(id, () => {
+      reload();
+      return execute(find(tenantId, id));
+    });
+  };
+
   return {
     async start(tenantId, i) {
       const input: unknown = i;
@@ -316,40 +408,25 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (failAt !== undefined && !MIGRATE_STEP_NAMES.includes(failAt as MigrateStepName)) {
         throw new ValidationError('Invalid failAt');
       }
-      // Under one per-store lock, so two calls for a store cannot both pass the conflict check before either records its job.
-      const id = await serialized(`store:${storeId}`, async () => {
-        const store = await data.stores.get(tenantId, storeId);
+      return startStoreJob(tenantId, storeId, 'migrate', { createdBy, failAt }, async (store) => {
         if (store.isTemplate) throw new ValidationError('A template has no tier to migrate');
         if (store.tier === tier) throw new ValidationError(`Store is already on ${store.tier}`);
-        reload();
-        const busy = Object.values(records).some(
-          (r) => r.job.storeId === storeId && (r.job.status === 'pending' || r.job.status === 'running'),
-        );
-        if (busy) throw new ConflictError(`Store ${storeId} has a job in progress`);
-
-        const rec: JobRecord = {
-          job: {
-            id: crypto.randomUUID(),
-            kind: 'migrate',
-            tenantId,
-            storeId,
-            status: 'pending',
-            createdAt: new Date().toISOString(),
-            createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
-            steps: STEPS_OF.migrate.map((n) => ({ name: n, status: 'pending' })),
-          },
-          input: { from: store.tier, tier: tier as Tier },
-          failAt: failAt as MigrateStepName | undefined,
-          failAtConsumed: false,
-        };
-        await startRun(rec);
-        records[rec.job.id] = rec;
-        save();
-        return rec.job.id;
+        return { from: store.tier, tier: tier as Tier };
       });
-      return serialized(id, () => {
-        reload();
-        return execute(find(tenantId, id));
+    },
+
+    async changeSubdomain(tenantId, storeId, i) {
+      const input: unknown = i;
+      const { subdomain, failAt, createdBy } = (input ?? {}) as Record<string, unknown>;
+      if (typeof subdomain !== 'string' || !SUBDOMAIN_RE.test(subdomain)) throw new ValidationError('Invalid subdomain');
+      if (failAt !== undefined && !SUBDOMAIN_STEP_NAMES.includes(failAt as SubdomainStepName)) {
+        throw new ValidationError('Invalid failAt');
+      }
+      return startStoreJob(tenantId, storeId, 'subdomain', { createdBy, failAt }, async (store) => {
+        if (store.isTemplate) throw new ValidationError('A template has no subdomain');
+        if (store.subdomain === subdomain) throw new ConflictError(`Store already has subdomain ${subdomain}`);
+        if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
+        return { from: store.subdomain, to: subdomain };
       });
     },
 
@@ -384,7 +461,8 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         reload();
         const rec = find(tenantId, jobId);
         const { job } = rec;
-        if (job.kind === 'migrate') throw new ConflictError('Migration jobs cannot be rolled back');
+        const refusal = NO_ROLLBACK[job.kind];
+        if (refusal) throw new ConflictError(refusal);
         if (job.status === 'rolled_back') return structuredClone(job);
         if (job.status === 'running') throw new ConflictError(`Job ${jobId} is running`);
         const finishedAt = new Date().toISOString();

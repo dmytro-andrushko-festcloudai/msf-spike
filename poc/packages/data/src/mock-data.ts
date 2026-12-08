@@ -22,6 +22,7 @@ import {
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
 const DEFAULT_LOCALE = 'uk';
+const MAX_STORE_NAME = 100;
 
 // Ids come from callers; inherited keys such as __proto__ or constructor must never resolve to a record.
 const own = <T>(map: Record<string, T>, key: string): T | undefined =>
@@ -294,6 +295,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!TIERS.includes(tier)) throw new ValidationError('Invalid tier');
           store.tier = tier;
           touch(store, actor, false);
+        }),
+
+      rename: (tenantId, storeId, name, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const trimmed = typeof name === 'string' ? name.trim() : '';
+          if (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME) throw new ValidationError('Invalid name');
+          store.name = trimmed;
+          touch(store, actor, false);
+          return store;
         }),
 
       remove: (tenantId, storeId) =>

@@ -11,6 +11,7 @@ export interface Run {
   version: string | null;
   fromVersion: string | null;
   tier: { from: Tier; to: Tier } | null;
+  subdomain: { from: string; to: string } | null;
   /** Only the newest done run that put the live version in place. */
   live: boolean;
   steps: RunRecord['steps'];
@@ -63,6 +64,7 @@ export function toHistory(
       version: label(r.versionId),
       fromVersion: label(r.fromVersionId),
       tier: r.tier ?? null,
+      subdomain: r.subdomain ?? null,
       live: r === liveRun,
       steps: r.steps,
     })),

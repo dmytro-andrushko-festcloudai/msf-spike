@@ -350,6 +350,22 @@ describe('inherited object keys as ids', () => {
     await expect(d.stores.saveAsTemplate(PLATFORM_TENANT, id, { name: 'n' })).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  describe('rename', () => {
+    it('trims the name, bounds it to 1-100 characters and guards ownership', async () => {
+      const data = createMockData();
+      expect((await data.stores.rename('tenant-a', 'store-a', '  New name  ', 'user-a')).name).toBe('New name');
+      expect(await data.stores.get('tenant-a', 'store-a')).toMatchObject({ name: 'New name', updatedBy: 'user-a' });
+      await data.stores.rename('tenant-a', 'store-a', 'x'.repeat(100));
+      for (const bad of ['', '   ', 'x'.repeat(101)]) {
+        await expect(data.stores.rename('tenant-a', 'store-a', bad)).rejects.toBeInstanceOf(ValidationError);
+      }
+      await expect(data.stores.rename('tenant-b', 'store-a', 'N')).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(data.stores.rename('tenant-a', 'nope', 'N')).rejects.toBeInstanceOf(NotFoundError);
+      await expect(data.stores.rename('tenant-a', 'tpl-fashion', 'N')).rejects.toBeInstanceOf(ForbiddenError);
+      expect((await data.stores.rename(PLATFORM_TENANT, 'tpl-fashion', 'Tpl')).name).toBe('Tpl');
+    });
+  });
+
   describe('provisioning primitives', () => {
     const create = (data: ReturnType<typeof createMockData>, subdomain = 'shop-x') =>
       data.stores.create('tenant-a', { name: 'X', subdomain, templateId: 'tpl-fashion', skipClone: true });

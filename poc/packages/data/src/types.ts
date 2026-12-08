@@ -79,11 +79,12 @@ export interface Product {
 
 export type Tier = 'shared' | 'dedicated';
 export const TIERS: readonly Tier[] = ['shared', 'dedicated'];
-export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate';
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain';
 export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
-export type RunStepName = StepName | MigrateStepName;
+export type SubdomainStepName = 'assign_subdomain' | 'release_subdomain';
+export type RunStepName = StepName | MigrateStepName | SubdomainStepName;
 
-/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback or a tier migration. */
+/** One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration or a subdomain change. */
 export interface RunRecord {
   id: string;
   tenantId: string;
@@ -96,6 +97,8 @@ export interface RunRecord {
   /** The version that was live before a rollback. */
   fromVersionId?: string;
   tier?: { from: Tier; to: Tier };
+  /** `from` is '' for a store that had no subdomain. */
+  subdomain?: { from: string; to: string };
   createdAt: string;
   createdBy: string;
   finishedAt?: string;
@@ -125,6 +128,8 @@ export interface DataStore {
     /** Registers `<subdomain>.localhost`; idempotent for the same store. */
     assignSubdomain(tenantId: string, storeId: string, subdomain: string, actor?: string): Promise<void>;
     setTier(tenantId: string, storeId: string, tier: Tier, actor?: string): Promise<void>;
+    /** The name is trimmed and must be 1–100 characters. */
+    rename(tenantId: string, storeId: string, name: string, actor?: string): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;

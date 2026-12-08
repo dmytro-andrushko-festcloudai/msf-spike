@@ -544,3 +544,95 @@ describe('migration jobs', () => {
     expect((await data.stores.get('tenant-a', 'store-a')).tier).toBe('dedicated');
   });
 });
+
+describe('subdomain jobs', () => {
+  const seeded = () => {
+    const data = createMockData();
+    return { data, jobs: createJobs(data, { seed: seedJobs() }) };
+  };
+
+  it('gives store-b3, whose provisioning failed before its subdomain, an address through two steps', async () => {
+    const { data, jobs } = seeded();
+    expect((await data.stores.get('tenant-b', 'store-b3')).subdomain).toBe('');
+    const job = await jobs.changeSubdomain('tenant-b', 'store-b3', { subdomain: 'b3-home', createdBy: 'user-b' });
+    expect(job).toMatchObject({ kind: 'subdomain', status: 'done', storeId: 'store-b3', subdomain: { from: '', to: 'b3-home' } });
+    expect(job.steps.map((s) => [s.name, s.status])).toEqual([
+      ['assign_subdomain', 'done'],
+      ['release_subdomain', 'done'],
+    ]);
+    expect(await data.domains.resolve('b3-home.localhost')).toEqual({ storeId: 'store-b3', tenantId: 'tenant-b' });
+    const [run] = await data.runs.list('tenant-b', 'store-b3');
+    expect(run).toMatchObject({ kind: 'subdomain', status: 'done', jobId: job.id, subdomain: { from: '', to: 'b3-home' } });
+    expect(run!.steps).toEqual(job.steps);
+  });
+
+  it("a retry of store-b3's failed provisioning keeps the subdomain given since", async () => {
+    const { data, jobs } = seeded();
+    await jobs.changeSubdomain('tenant-b', 'store-b3', { subdomain: 'b3-home' });
+    expect((await jobs.retry('tenant-b', 'seed-job-store-b3')).status).toBe('done');
+    expect((await data.stores.get('tenant-b', 'store-b3')).subdomain).toBe('b3-home');
+    expect(await data.domains.resolve('store-b3.localhost')).toBeNull();
+  });
+
+  it('moves store-b1 to a new host and the old one stops resolving', async () => {
+    const { data, jobs } = seeded();
+    const job = await jobs.changeSubdomain('tenant-b', 'store-b1', { subdomain: 'b1-new' });
+    expect(job.subdomain).toEqual({ from: 'store-b1', to: 'b1-new' });
+    expect(await data.domains.resolve('store-b1.localhost')).toBeNull();
+    expect(await data.domains.resolve('b1-new.localhost')).toEqual({ storeId: 'store-b1', tenantId: 'tenant-b' });
+  });
+
+  it('rejects before any write: invalid, taken or same subdomain, unknown failAt, template, foreign or unknown store', async () => {
+    const { data, jobs } = seeded();
+    const before = await data.runs.list('tenant-b');
+    const jobsBefore = await jobs.list('tenant-b');
+    await expect(jobs.changeSubdomain('tenant-b', 'store-b1', { subdomain: 'Bad_Name' })).rejects.toThrow(
+      new ValidationError('Invalid subdomain'),
+    );
+    await expect(jobs.changeSubdomain('tenant-b', 'store-b1', { subdomain: 'store-b2' })).rejects.toBeInstanceOf(ConflictError);
+    await expect(jobs.changeSubdomain('tenant-b', 'store-b1', { subdomain: 'store-b1' })).rejects.toBeInstanceOf(ConflictError);
+    await expect(
+      jobs.changeSubdomain('tenant-b', 'store-b1', { subdomain: 'b1-new', failAt: 'publish' as never }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(jobs.changeSubdomain('platform', 'tpl-fashion', { subdomain: 'tpl' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(jobs.changeSubdomain('tenant-a', 'store-b1', { subdomain: 'b1-new' })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(jobs.changeSubdomain('tenant-b', 'nope', { subdomain: 'b1-new' })).rejects.toBeInstanceOf(NotFoundError);
+    expect(await data.runs.list('tenant-b')).toEqual(before);
+    expect(await jobs.list('tenant-b')).toEqual(jobsBefore);
+  });
+
+  it('is a conflict while a migration of the store runs', async () => {
+    const { data, jobs } = setup();
+    const setTier = data.stores.setTier.bind(data.stores);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    data.stores.setTier = async (...a) => {
+      await gate;
+      return setTier(...a);
+    };
+    const running = jobs.migrate('tenant-a', 'store-a', { tier: 'dedicated' });
+    await expect(jobs.changeSubdomain('tenant-a', 'store-a', { subdomain: 'a-new' })).rejects.toBeInstanceOf(ConflictError);
+    release();
+    expect((await running).status).toBe('done');
+    expect((await data.stores.get('tenant-a', 'store-a')).subdomain).toBe('store-a');
+  });
+
+  it('failAt release_subdomain leaves the new host, and a retry finishes in a second attempt', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.changeSubdomain('tenant-a', 'store-a', { subdomain: 'a-new', failAt: 'release_subdomain' });
+    expect(failed.status).toBe('failed');
+    expect(await data.domains.resolve('a-new.localhost')).not.toBeNull();
+    expect((await jobs.retry('tenant-a', failed.id)).status).toBe('done');
+    expect((await data.runs.list('tenant-a', 'store-a')).slice(0, 2)).toMatchObject([
+      { kind: 'subdomain', attempt: 2, status: 'done', subdomain: { from: 'store-a', to: 'a-new' } },
+      { kind: 'subdomain', attempt: 1, status: 'failed', subdomain: { from: 'store-a', to: 'a-new' } },
+    ]);
+  });
+
+  it('cannot be rolled back', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.changeSubdomain('tenant-a', 'store-a', { subdomain: 'a-new' });
+    await expect(jobs.rollback('tenant-a', job.id)).rejects.toThrow(new ConflictError('Subdomain jobs cannot be rolled back'));
+    expect((await data.stores.get('tenant-a', 'store-a')).subdomain).toBe('a-new');
+  });
+});

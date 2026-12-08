@@ -246,10 +246,17 @@ describe('run history', () => {
         version: null,
         fromVersion: null,
         tier: null,
+        subdomain: null,
         live: false,
         steps,
       },
     ]);
+  });
+
+  it('passes a subdomain change through', () => {
+    const subdomain = { from: '', to: 'shop' };
+    const { runs } = toHistory([run({ kind: 'subdomain', status: 'done', subdomain })], [], null);
+    expect(runs[0]).toMatchObject({ kind: 'subdomain', subdomain, tier: null });
   });
 
   it('passes a pending run and a tier change through', () => {
