@@ -216,7 +216,7 @@ erDiagram
 | `POST /api/preview-links` | сесія; `blocks` лише `platform` | `scope: 'preview'` → посилання `/_preview/:storeId/:slug?pt=` (токен на 5 хв); `scope: 'blocks'` → `/_blocks?pt=` |
 | `POST /api/agent/generate` | сесія, власник | `{ storeId, slug, prompt }`: агент пише лише чернетку (`agent_generated`); невдача 422 |
 
-CORS (`src/proxy.ts`) лише для `/api/*`: `Access-Control-Allow-Origin` дорівнює origin запиту, лише якщо той точно є в `META4_ORIGIN`; без `*` і без credentials. Preflight з іншого origin дає 403; дозволені методи `GET, POST, PUT, DELETE, OPTIONS`.
+CORS (`src/proxy.ts`) лише для `/api/*`: `Access-Control-Allow-Origin` дорівнює origin запиту, лише якщо той точно є в `META4_ORIGIN`; без `*` і без credentials. Preflight з іншого origin дає 403; дозволені методи `GET, POST, PUT, PATCH, DELETE, OPTIONS`.
 
 ## 6. Публічний сайт і превʼю
 
@@ -388,7 +388,6 @@ npm run e2e          # playwright test
 - Превʼю бере живу тему магазину, публічна сторінка тему знімка; канвас редактора теми не застосовує.
 - `cachedPublished` кешує й `null` для довільних slug; `robots.txt` і `sitemap.xml` беруть `x-forwarded-proto` без перевірки.
 - `POST /api/dev-token` відповідає без `no-store`.
-- Preflight CORS не дозволяє `PATCH`, яким low-code сторінки перейменовують сайт і вмикають функції магазину; якщо запит іде з браузера з origin shell, браузер його заблокує. Не перевірено, чи low-code шле REST-запити з браузера.
 - Рік `s-maxage` для `static-edge` діє й на 404 зарезолвленого хоста (CDN може тримати 404 до очищення за `Cache-Tag`); помилка читання, крім `NotFoundError`, у `cache-policy.ts` дає 500.
 
 ### Фази

@@ -65,7 +65,7 @@ function preflight(req: NextRequest): NextResponse | null {
   if (origin === null || !allowedOrigins().includes(origin)) return new NextResponse('Forbidden', { status: 403 });
   const res = new NextResponse(null, { status: 204 });
   res.headers.set('Access-Control-Allow-Origin', origin);
-  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   res.headers.set('Access-Control-Max-Age', '600');
   res.headers.set('Vary', 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers');

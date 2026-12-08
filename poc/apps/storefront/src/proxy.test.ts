@@ -221,7 +221,7 @@ describe('CORS on /api', () => {
       expect(res.status, path).toBe(204);
       expect(res.headers.get('x-middleware-next'), path).toBeNull();
       expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
-      expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, DELETE, OPTIONS');
+      expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, PUT, PATCH, DELETE, OPTIONS');
       expect(res.headers.get('access-control-allow-headers')).toBe('Authorization, Content-Type');
       expect(res.headers.get('access-control-max-age')).toBe('600');
       expect(res.headers.get('vary')).toBe('Origin, Access-Control-Request-Method, Access-Control-Request-Headers');
