@@ -1,6 +1,6 @@
 # Multi-storefront: архітектура
 
-Статус на 2026-12-08. Код PoC: тека `poc/` цього репозиторію, гілка `feat/sites`, коміт `6ab1115`. Адмінка: low-code сторінки Meta4 у репозиторії `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites`, коміт `fcbf31012` (не запушено). Рішення мають свої [ADR](decisions/); відкриті питання в [§10](#10-рішення).
+Статус на 2026-12-08. Код PoC: тека `poc/` цього репозиторію, гілка `feat/sites`, коміт `71a83a8`. Адмінка: low-code сторінки Meta4 у репозиторії `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites`, коміт `e5e560606` (не запушено). Рішення мають свої [ADR](decisions/); відкриті питання в [§10](#10-рішення).
 
 Кожен розділ розводить **збудовано в PoC** (перевірено на коді цього коміту) і **ціль** (напрям, ще не збудовано). Усе, що не збудовано, зведено в [§11](#11-не-збудовано-і-наступні-кроки).
 
@@ -428,7 +428,7 @@ npm run e2e          # playwright test
 | Що | Де |
 | --- | --- |
 | Код PoC | Цей репозиторій, `poc/`, гілка `feat/sites` (`feat/poc` відстає: без `serveType` і профілів) |
-| Low-code сторінки й remote `storefront-cms` | `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites` (`fcbf31012`, на 10 комітів попереду `feat/storefront-poc`); `apps/storefront-cms/lowcode` і `apps/storefront-cms` |
+| Low-code сторінки й remote `storefront-cms` | `fest/meta4-storefront-poc`, локальна гілка `storefront-poc-sites` (`e5e560606`, на 11 комітів попереду `feat/storefront-poc`); `apps/storefront-cms/lowcode` і `apps/storefront-cms` |
 | Встановлені сторінки | Копія в `fest/meta4/apps/shell/config/page-overrides/storefront/` (git-ignored) |
 | Модель даних і мапінг на Hasura | Артефакт [«MSF: структура даних»](https://claude.ai/artifact/KDMJaxd4TzKyouhPjQWTAm) |
 | Довідки про зовнішні репозиторії | [docs/reference/](reference/): Meta4, Strapi, `msf_pv` |
