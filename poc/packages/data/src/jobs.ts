@@ -47,6 +47,9 @@ interface JobRecord {
   input: Omit<JobInput, 'failAt' | 'createdBy'>;
   failAt?: StepName;
   failAtConsumed: boolean;
+  /** The journal run of the current attempt; jobs saved before the journal have none. */
+  runId?: string;
+  attempt?: number;
 }
 
 type Records = Record<string, JobRecord>;
@@ -60,7 +63,9 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   const file = opts.statePath ? `${opts.statePath}.jobs.json` : undefined;
   let records: Records = Object.create(null) as Records;
   if (opts.seed && !(file && existsSync(/*turbopackIgnore: true*/ file))) {
-    for (const { job, input } of opts.seed) records[job.id] = { job: structuredClone(job), input, failAtConsumed: false };
+    for (const { job, input, runId } of opts.seed) {
+      records[job.id] = { job: structuredClone(job), input, failAtConsumed: false, runId, attempt: 1 };
+    }
   }
 
   // A record being executed is mutated in place, so a reload must not swap it for a stale parsed copy.
@@ -122,14 +127,40 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     clone_pages: ({ job, input }) => data.stores.cloneTemplate(job.tenantId, job.storeId!, input.templateId, job.createdBy),
     assign_subdomain: ({ job, input }) =>
       data.stores.assignSubdomain(job.tenantId, job.storeId!, input.subdomain, job.createdBy),
-    publish: async ({ job }) => {
-      job.versionId = (await data.publish.create(job.tenantId, job.storeId!, job.createdBy)).id;
+    publish: async ({ job, runId }) => {
+      job.versionId = (await data.publish.create(job.tenantId, job.storeId!, job.createdBy, { inRun: runId })).id;
     },
   };
 
-  const execute = async (rec: JobRecord): Promise<Job> => {
+  const sync = async ({ job, runId }: JobRecord) => {
+    save();
+    if (!runId) return;
+    const { storeId, status, finishedAt, versionId } = job;
+    const steps = structuredClone(job.steps);
+    await data.runs.update(job.tenantId, runId, { storeId, status, finishedAt, versionId, steps });
+  };
+
+  const startRun = async (rec: JobRecord) => {
+    const { job } = rec;
+    const attempt = (rec.attempt ?? 0) + 1;
+    const steps = job.steps.map((s) => (s.status === 'done' ? { ...s } : { name: s.name, status: 'pending' as const }));
+    const run = await data.runs.start(job.tenantId, {
+      kind: 'provision',
+      status: 'pending',
+      attempt,
+      jobId: job.id,
+      storeId: job.storeId,
+      createdBy: job.createdBy,
+      steps,
+    });
+    rec.runId = run.id;
+    rec.attempt = attempt;
+  };
+
+  const execute = async (rec: JobRecord, nextAttempt = false): Promise<Job> => {
     inFlight.add(rec.job.id);
     try {
+      if (nextAttempt && rec.runId) await startRun(rec);
       return await run(rec);
     } finally {
       inFlight.delete(rec.job.id);
@@ -140,14 +171,14 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
     const { job } = rec;
     job.status = 'running';
     delete job.finishedAt;
-    save();
+    await sync(rec);
     for (const step of job.steps) {
       if (step.status === 'done') continue;
       step.status = 'running';
       step.startedAt = new Date().toISOString();
       delete step.finishedAt;
       delete step.error;
-      save();
+      await sync(rec);
       try {
         if (rec.failAt === step.name && !rec.failAtConsumed) {
           rec.failAtConsumed = true;
@@ -156,20 +187,20 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         await stepFns[step.name](rec);
         step.status = 'done';
         step.finishedAt = new Date().toISOString();
-        save();
+        await sync(rec);
       } catch (e) {
         step.status = 'failed';
         step.finishedAt = new Date().toISOString();
         step.error = e instanceof Error ? e.message : 'Step failed';
         job.status = 'failed';
         job.finishedAt = step.finishedAt;
-        save();
+        await sync(rec);
         return structuredClone(job);
       }
     }
     job.status = 'done';
     job.finishedAt = new Date().toISOString();
-    save();
+    await sync(rec);
     return structuredClone(job);
   };
 
@@ -203,6 +234,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,
       };
+      await startRun(rec);
       records[id] = rec;
       save();
       return serialized(id, () => {
@@ -231,7 +263,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         const rec = find(tenantId, jobId);
         if (rec.job.status === 'done') return structuredClone(rec.job);
         if (rec.job.status === 'rolled_back') throw new ConflictError(`Job ${jobId} was rolled back`);
-        return execute(rec);
+        return execute(rec, true);
       });
     },
 
@@ -244,18 +276,21 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
         const { job } = rec;
         if (job.status === 'rolled_back') return structuredClone(job);
         if (job.status === 'running') throw new ConflictError(`Job ${jobId} is running`);
-        if (job.storeId) {
-          inFlight.add(jobId);
-          try {
-            await data.stores.remove(tenantId, job.storeId);
-          } catch (e) {
-            if (!(e instanceof NotFoundError)) throw e;
-          } finally {
-            inFlight.delete(jobId);
+        const finishedAt = new Date().toISOString();
+        inFlight.add(jobId);
+        try {
+          // Removing the store deletes its runs, so the run is closed first.
+          if (rec.runId) await data.runs.update(tenantId, rec.runId, { status: 'rolled_back', finishedAt });
+          if (job.storeId) {
+            await data.stores.remove(tenantId, job.storeId).catch((e: unknown) => {
+              if (!(e instanceof NotFoundError)) throw e;
+            });
           }
+        } finally {
+          inFlight.delete(jobId);
         }
         job.status = 'rolled_back';
-        job.finishedAt = new Date().toISOString();
+        job.finishedAt = finishedAt;
         save();
         return structuredClone(job);
       });

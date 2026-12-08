@@ -1,8 +1,16 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError, createJobs, createMockData } from './index';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+  createJobs,
+  createMockData,
+  seedJobs,
+} from './index';
 import type { StepName } from './index';
 
 const input = { name: 'New shop', subdomain: 'new-shop', templateId: 'tpl-fashion' };
@@ -35,6 +43,80 @@ describe('provisioning jobs', () => {
     expect(await jobs.get('tenant-a', job.id)).toEqual(job);
     expect((await jobs.list('tenant-a')).map((j) => j.id)).toEqual([job.id]);
     expect(await jobs.list('tenant-b')).toEqual([]);
+  });
+
+  it('a successful job leaves one done provision run that holds the first version', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.start('tenant-a', input);
+    const runs = await data.runs.list('tenant-a', job.storeId!);
+    expect(runs).toHaveLength(1);
+    const [run] = runs;
+    expect(run).toMatchObject({ kind: 'provision', status: 'done', attempt: 1, jobId: job.id, storeId: job.storeId });
+    expect(run!.finishedAt).toBe(job.finishedAt);
+    expect(run!.steps).toEqual(job.steps);
+    expect(run!.steps.every((s) => s.status === 'done' && s.startedAt && s.finishedAt)).toBe(true);
+    const versions = await data.publish.list('tenant-a', job.storeId!);
+    expect(versions).toHaveLength(1);
+    expect(run!.versionId).toBe(versions[0]!.id);
+    expect(run!.versionId).toBe(job.versionId);
+  });
+
+  it('a retried job leaves a failed and a done attempt, the second keeping earlier step times', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
+    const done = await jobs.retry('tenant-a', failed.id);
+    const [second, first] = await data.runs.list('tenant-a', done.storeId!);
+    expect(first).toMatchObject({ kind: 'provision', status: 'failed', attempt: 1, jobId: failed.id });
+    expect(first!.steps).toEqual(failed.steps);
+    expect(first!.steps[2]!.error).toMatch(/assign_subdomain/);
+    expect(first!.finishedAt).toBe(failed.finishedAt);
+    expect(second).toMatchObject({ kind: 'provision', status: 'done', attempt: 2, jobId: failed.id });
+    expect(second!.steps).toEqual(done.steps);
+    expect(second!.steps.slice(0, 2)).toEqual(failed.steps.slice(0, 2));
+    expect(second!.steps[2]!.error).toBeUndefined();
+    expect(second!.versionId).toBe(done.versionId);
+  });
+
+  it('retrying a seeded failed job adds attempt 2 after the seeded run', async () => {
+    const data = createMockData();
+    const job = await createJobs(data, { seed: seedJobs() }).retry('tenant-b', 'seed-job-store-b3');
+    const runs = await data.runs.list('tenant-b', 'store-b3');
+    expect(runs.map((r) => [r.id === 'seed-run-store-b3-1', r.attempt, r.status])).toEqual([
+      [false, 2, 'done'],
+      [true, 1, 'failed'],
+    ]);
+    expect(runs[0]!.versionId).toBe(job.versionId);
+  });
+
+  it('jobs from an old file without a run still retry and roll back, adding no provision run', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+    const data = createMockData({ statePath });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'publish' });
+    const file = `${statePath}.jobs.json`;
+    const records = JSON.parse(readFileSync(file, 'utf8'));
+    for (const rec of Object.values<Record<string, unknown>>(records)) delete rec.runId;
+    writeFileSync(file, JSON.stringify(records));
+    const provisions = async () =>
+      (await data.runs.list('tenant-a', failed.storeId!)).filter((r) => r.kind === 'provision');
+    const before = await provisions();
+
+    const jobs = createJobs(data, { statePath });
+    expect((await jobs.retry('tenant-a', failed.id)).status).toBe('done');
+    expect(await provisions()).toEqual(before);
+    expect((await jobs.rollback('tenant-a', failed.id)).status).toBe('rolled_back');
+  });
+
+  it('rollback marks the run rolled_back before the store and its runs go away', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });
+    const remove = data.stores.remove.bind(data.stores);
+    let seen: string | undefined;
+    data.stores.remove = async (tenantId, storeId) => {
+      seen = (await data.runs.list(tenantId, storeId))[0]!.status;
+      return remove(tenantId, storeId);
+    };
+    await jobs.rollback('tenant-a', failed.id);
+    expect(seen).toBe('rolled_back');
   });
 
   it('failAt clone_pages leaves status failed, steps before it done, error recorded', async () => {
