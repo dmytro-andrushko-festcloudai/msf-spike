@@ -13,6 +13,7 @@ import {
   type Revision,
   type RunRecord,
   type Store,
+  type Tier,
 } from './types';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -25,12 +26,13 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined =>
 
 const clone = <T>(v: T): T => structuredClone(v);
 
-// State files written before stores and versions carried authors and numbers, or before the run journal, still load.
+// State files written before stores and versions carried authors and numbers, before the run journal or before tiers, still load.
 function normalize(state: State): State {
   for (const s of Object.values(state.stores)) {
     s.updatedAt ??= new Date(0).toISOString();
     s.updatedBy ??= SYSTEM_ACTOR;
     s.draftChangedAt ??= s.updatedAt;
+    s.tier ??= 'shared';
   }
   for (const v of Object.values(state.versions)) {
     v.list.forEach((x, i) => {
@@ -152,6 +154,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     subdomain: string,
     actor: string,
     from?: Store,
+    tier: Tier = 'shared',
   ): Store => {
     const now = new Date().toISOString();
     const store: Store = {
@@ -163,6 +166,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       theme: from ? { ...from.theme } : {},
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
       collectionId: from ? from.collectionId : 'col-demo',
+      tier,
       updatedAt: now,
       updatedBy: actor,
       draftChangedAt: now,
@@ -204,7 +208,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template);
+          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier);
           if (!i.skipClone) copyTemplatePages(store.id, template.id);
           return store;
         }),

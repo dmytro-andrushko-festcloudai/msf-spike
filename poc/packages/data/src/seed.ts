@@ -212,6 +212,7 @@ export function seedState(now = Date.now()): State {
       theme: { primary: f.primary },
       locales: [LOCALE],
       collectionId: 'col-demo',
+      tier: 'shared',
       updatedAt,
       updatedBy: h?.owner ?? SEED_ACTOR,
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),

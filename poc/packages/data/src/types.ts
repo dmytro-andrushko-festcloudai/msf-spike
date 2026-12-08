@@ -14,6 +14,7 @@ export interface Store {
   theme: Record<string, string>;
   locales: string[];
   collectionId: string;
+  tier: Tier;
   updatedAt: string;
   updatedBy: string;
   /** Last change to pages or theme; the draft differs from the live version when this is newer than it. */
@@ -54,6 +55,8 @@ export interface StoreSummary {
   lastPublishedAt: string | null;
   updatedAt: string;
   updatedBy: string;
+  tier: Tier;
+  migratingTo: Tier | null;
 }
 
 export interface Product {
@@ -102,7 +105,7 @@ export interface DataStore {
     /** With `skipClone` the store gets neither the template pages nor a registered domain; the subdomain is only validated. */
     create(
       tenantId: string,
-      i: { name: string; subdomain: string; templateId: string; skipClone?: boolean },
+      i: { name: string; subdomain: string; templateId: string; tier?: Tier; skipClone?: boolean },
       actor?: string,
     ): Promise<Store>;
     /** Copies template pages the store does not have yet; pages already present are left untouched. */

@@ -127,6 +127,14 @@ describe('store summary', () => {
     });
   });
 
+  it('carries the store tier, with no migration in progress', async () => {
+    const d = createMockData();
+    const s = await d.stores.create('tenant-b', { name: 'N', subdomain: 'tier-one', templateId: 'tpl-fashion', tier: 'dedicated' });
+    const summaries = await d.stores.summaries('tenant-b');
+    expect(summaries[s.id]).toMatchObject({ tier: 'dedicated', migratingTo: null });
+    expect(summaries['store-b2']).toMatchObject({ tier: 'shared', migratingTo: null });
+  });
+
   it('lists a never published store as a draft of 0.0.1', async () => {
     const d = createMockData();
     const s = await d.stores.create('tenant-b', { name: 'N', subdomain: 'new-one', templateId: 'tpl-fashion' }, 'user-b');
@@ -270,6 +278,7 @@ describe('state files without the new fields', () => {
       delete s.updatedAt;
       delete s.updatedBy;
       delete s.draftChangedAt;
+      delete s.tier;
     }
     for (const v of Object.values<{ list: Record<string, unknown>[] }>(raw.versions)) {
       for (const x of v.list) {
@@ -283,7 +292,9 @@ describe('state files without the new fields', () => {
     expect((await d.stores.summaries('tenant-a'))['store-a']).toMatchObject({
       publishedVersion: '0.0.3',
       updatedBy: 'system',
+      tier: 'shared',
     });
+    expect((await d.stores.get('tenant-a', 'store-a')).tier).toBe('shared');
     expect((await d.publish.create('tenant-a', 'store-a', 'user-b')).number).toBe(4);
   });
 

@@ -1,4 +1,4 @@
-import { STEP_NAMES, type StepName } from '@poc/data';
+import { STEP_NAMES, type StepName, type Tier } from '@poc/data';
 import { requireClaims } from '../../../lib/auth';
 import { getJobs } from '../../../lib/data';
 import { BadRequest, handle, json, readJsonObject } from '../../../lib/http';
@@ -21,6 +21,7 @@ export function POST(req: Request): Promise<Response> {
       name: body.name as string,
       subdomain: body.subdomain as string,
       templateId: body.templateId as string,
+      tier: body.tier as Tier | undefined,
       failAt,
       createdBy: claims.sub,
     });

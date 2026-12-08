@@ -4,6 +4,8 @@ vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
 import { revalidateTag } from 'next/cache';
 import { signToken } from '../../../lib/auth';
+import { getData } from '../../../lib/data';
+import { GET as listStores } from '../stores/route';
 import { GET as listJobs } from '../jobs/route';
 import { GET as getJob } from '../jobs/[jobId]/route';
 import { POST as retry } from '../jobs/[jobId]/retry/route';
@@ -69,6 +71,26 @@ describe('provisioning API', () => {
     expect((await call(provision, 'a', { body: { ...body, templateId: 'nope' } })).status).toBe(404);
     expect((await call(provision, 'a', { body: { ...body, name: '' } })).status).toBe(400);
     expect((await call(provision, 'a', { body: { ...body, failAt: 'explode' } })).status).toBe(400);
+  });
+
+  it('provisions a store on the requested tier, shared by default, and lists it with its tier', async () => {
+    const dedicated = await call(provision, 'a', { body: { ...body, tier: 'dedicated' } });
+    expect(dedicated.status).toBe(202);
+    const shared = await call(provision, 'a', { body: { ...body, subdomain: 'api-shared' } });
+    const stores = (await call(listStores, 'a')).body.stores as { id: string; tier: string; summary: { tier: string } }[];
+    const tierOf = (id: string) => stores.find((s) => s.id === id);
+    expect(tierOf(dedicated.body.storeId)).toMatchObject({ tier: 'dedicated', summary: { tier: 'dedicated', migratingTo: null } });
+    expect(tierOf(shared.body.storeId)).toMatchObject({ tier: 'shared', summary: { tier: 'shared', migratingTo: null } });
+  });
+
+  it('rejects an unknown tier with 400 and starts no job', async () => {
+    const storesBefore = (await getData().stores.list('tenant-a')).length;
+    const jobsBefore = (await call(listJobs, 'a')).body.jobs;
+    const r = await call(provision, 'a', { body: { ...body, tier: 'gold' } });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('Invalid tier');
+    expect((await call(listJobs, 'a')).body.jobs).toEqual(jobsBefore);
+    expect((await getData().stores.list('tenant-a')).length).toBe(storesBefore);
   });
 
   it('retries a failed job and rolls back', async () => {

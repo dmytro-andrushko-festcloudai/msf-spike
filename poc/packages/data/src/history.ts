@@ -29,6 +29,8 @@ export function summarizeStore(store: Store, versions: { list: PublishVersion[];
     lastPublishedAt: live?.createdAt ?? null,
     updatedAt: store.updatedAt,
     updatedBy: store.updatedBy,
+    tier: store.tier,
+    migratingTo: null,
   };
 }
 

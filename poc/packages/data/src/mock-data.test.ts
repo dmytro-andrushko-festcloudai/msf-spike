@@ -223,6 +223,16 @@ describe('mock data', () => {
     expect((await d.pages.getDraft('tenant-a', s.id, 'home', 'uk')).source).toBe('template');
   });
 
+  it('stores.create takes a tier, shared by default; seeded stores and templates are shared', async () => {
+    const d = createMockData();
+    const base = { name: 'T', templateId: 'tpl-fashion' };
+    expect((await d.stores.create('tenant-a', { ...base, subdomain: 'tier-d', tier: 'dedicated' })).tier).toBe('dedicated');
+    expect((await d.stores.create('tenant-a', { ...base, subdomain: 'tier-s' })).tier).toBe('shared');
+    expect((await d.stores.get('tenant-a', 'store-a')).tier).toBe('shared');
+    expect((await d.stores.listTemplates()).every((t) => t.tier === 'shared')).toBe(true);
+    expect((await d.stores.createTemplate(PLATFORM_TENANT, { name: 'B' })).tier).toBe('shared');
+  });
+
   it('create rejects a duplicate subdomain', async () => {
     const d = createMockData();
     await expect(

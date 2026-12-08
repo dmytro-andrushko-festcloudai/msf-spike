@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import type { SeedJob } from './seed';
-import { SYSTEM_ACTOR, type DataStore } from './types';
+import { SYSTEM_ACTOR, type DataStore, type Tier } from './types';
 
 export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
@@ -25,6 +25,7 @@ export interface JobInput {
   name: string;
   subdomain: string;
   templateId: string;
+  tier?: Tier;
   failAt?: StepName;
   createdBy?: string;
 }
@@ -41,6 +42,7 @@ export const STEP_NAMES: readonly StepName[] = ['create_store', 'clone_pages', '
 
 const SUBDOMAIN_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_NAME = 80;
+const TIERS: readonly Tier[] = ['shared', 'dedicated'];
 
 interface JobRecord {
   job: Job;
@@ -236,12 +238,13 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, failAt, createdBy } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
       if (typeof subdomain !== 'string' || !SUBDOMAIN_RE.test(subdomain)) throw new ValidationError('Invalid subdomain');
       if (typeof templateId !== 'string') throw new ValidationError('Invalid templateId');
+      if (!TIERS.includes(tier as Tier)) throw new ValidationError('Invalid tier');
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
       if (!(await data.stores.listTemplates()).some((t) => t.id === templateId)) {
         throw new NotFoundError(`Template ${templateId} not found`);
@@ -259,7 +262,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
           steps: STEP_NAMES.map((n) => ({ name: n, status: 'pending' })),
         },
-        input: { name, subdomain, templateId },
+        input: { name, subdomain, templateId, tier: tier as Tier },
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,
       };

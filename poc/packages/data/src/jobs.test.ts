@@ -88,6 +88,44 @@ describe('provisioning jobs', () => {
     expect(runs[0]!.versionId).toBe(job.versionId);
   });
 
+  it('creates the store on the tier it was asked for, shared by default', async () => {
+    const { data, jobs } = setup();
+    const dedicated = await jobs.start('tenant-a', { ...input, tier: 'dedicated' });
+    expect((await data.stores.get('tenant-a', dedicated.storeId!)).tier).toBe('dedicated');
+    const shared = await jobs.start('tenant-a', { ...input, subdomain: 'shared-shop' });
+    expect((await data.stores.get('tenant-a', shared.storeId!)).tier).toBe('shared');
+  });
+
+  it('rejects an unknown tier and starts no job', async () => {
+    const { data, jobs } = setup();
+    const before = await storeCount(data);
+    await expect(jobs.start('tenant-a', { ...input, tier: 'gold' as never })).rejects.toThrow(
+      new ValidationError('Invalid tier'),
+    );
+    expect(await jobs.list('tenant-a')).toEqual([]);
+    expect(await storeCount(data)).toBe(before);
+  });
+
+  it('keeps the tier when a store removed out of band is provisioned again', async () => {
+    const { data, jobs } = setup();
+    const failed = await jobs.start('tenant-a', { ...input, tier: 'dedicated', failAt: 'publish' });
+    await data.stores.remove('tenant-a', failed.storeId!);
+    const done = await jobs.retry('tenant-a', failed.id);
+    expect((await data.stores.get('tenant-a', done.storeId!)).tier).toBe('dedicated');
+  });
+
+  it('jobs from an old file without a tier provision a shared store', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+    const data = createMockData({ statePath });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'create_store' });
+    const file = `${statePath}.jobs.json`;
+    const records = JSON.parse(readFileSync(file, 'utf8'));
+    for (const rec of Object.values<{ input: Record<string, unknown> }>(records)) delete rec.input.tier;
+    writeFileSync(file, JSON.stringify(records));
+    const done = await createJobs(data, { statePath }).retry('tenant-a', failed.id);
+    expect((await data.stores.get('tenant-a', done.storeId!)).tier).toBe('shared');
+  });
+
   it('jobs from an old file without a run still retry and roll back, adding no provision run', async () => {
     const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
     const data = createMockData({ statePath });
