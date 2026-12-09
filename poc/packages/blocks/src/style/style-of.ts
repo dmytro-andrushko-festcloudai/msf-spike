@@ -199,8 +199,8 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
 
 function atomOf(bp: Breakpoint, prop: string, value: string): StyleAtom {
   const href = hashOf([bp, prop, value]);
-  const repeat = BREAKPOINTS.indexOf(bp) + 1;
-  const selector = `.${href}`.repeat(bp === 'desktop' ? 1 : repeat);
+  // One class more than a block's own module CSS can have, so order against it never matters.
+  const selector = `.${href}`.repeat(BREAKPOINTS.indexOf(bp) + 2);
   const rule = `${selector}{${prop}:${value}}`;
   return { href, css: bp === 'desktop' ? rule : `@media ${MEDIA[bp]}{${rule}}` };
 }

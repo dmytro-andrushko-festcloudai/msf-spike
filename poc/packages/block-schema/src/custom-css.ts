@@ -410,7 +410,7 @@ export function parseCustomCss(text: string): ParsedCustomCss {
 
 export function emitCustomCss(rules: CssRule[], nodeId: string): string {
   if (!NodeId.safeParse(nodeId).success) return '';
-  const prefix = `.b-${nodeId}`.repeat(4);
+  const prefix = `.b-${nodeId}`.repeat(5);
   const byBreakpoint: Record<CssBreakpoint, string[]> = { desktop: [], tablet: [], mobile: [] };
 
   for (const rule of Array.isArray(rules) ? rules : []) {

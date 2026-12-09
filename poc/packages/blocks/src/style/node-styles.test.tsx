@@ -65,6 +65,31 @@ describe('NodeStyles', () => {
     expect(html).toContain('.a-x{color:red}.b-n{color:red}');
   });
 
+  it('editor mode renders the custom rule as a plain style without href, atoms still hoisted', () => {
+    const atoms = [{ href: 'a-x', css: '.a-x{color:red}' }];
+    const custom = { href: 'b-n-1', css: '.b-n{color:blue}' };
+    const html = renderToStaticMarkup(
+      <html>
+        <head />
+        <body>
+          <NodeStyles atoms={atoms} custom={custom} editor />
+        </body>
+      </html>,
+    );
+    expect(html).toContain('<head><style data-precedence="msf" data-href="a-x">.a-x{color:red}</style></head>');
+    expect(html).toContain('<style>.b-n{color:blue}</style>');
+    expect(html).not.toContain('b-n-1');
+    const site = renderToStaticMarkup(
+      <html>
+        <head />
+        <body>
+          <NodeStyles atoms={atoms} custom={custom} />
+        </body>
+      </html>,
+    );
+    expect(site).toContain('data-href="a-x b-n-1"');
+  });
+
   it('renders nothing for no atoms', () => {
     expect(renderToStaticMarkup(<NodeStyles atoms={[]} />)).toBe('');
   });
@@ -75,7 +100,7 @@ describe('NodeStyles', () => {
       expect(count(html, atom.css)).toBe(1);
     }
     expect(count(html, '<style')).toBe(1);
-    expect(html.slice(html.indexOf('<style'), html.indexOf('</style>'))).toContain(`data-href="${distinct()[0].href} `);
+    expect(html.slice(html.indexOf('<style'), html.indexOf('</style>'))).toContain(`data-href="${distinct()[0]!.href} `);
     expect(html.indexOf('<style')).toBeLessThan(html.indexOf('</head>'));
     expect(html).not.toContain('<script');
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { styleOf, effectiveProps } from './style-of';
 import styles from './layout.module.css';
+import type { StyleAtom as StyleAtomT } from './style-of';
 
 const cls = (...keys: string[]) => keys.map((k) => styles[k]);
 const classes = (r: { className: string }) => r.className.split(' ');
@@ -38,7 +39,7 @@ describe('styleOf atoms', () => {
     for (const atom of a.atoms) {
       expect(atom.href).toMatch(/^a-[0-9a-z]+$/);
       expect(classes(a)).toContain(atom.href);
-      expect(atom.css.startsWith(`.${atom.href}{`)).toBe(true);
+      expect(atom.css.startsWith(`.${atom.href}.${atom.href}{`)).toBe(true);
     }
   });
 
@@ -51,10 +52,10 @@ describe('styleOf atoms', () => {
     });
     const top = r.atoms.filter((a) => a.css.includes('padding-top'));
     expect(top).toHaveLength(3);
-    const [d, t, m] = top;
-    expect(d.css).toBe(`.${d.href}{padding-top:1px}`);
-    expect(t.css).toBe(`${T}.${t.href}.${t.href}{padding-top:2px}}`);
-    expect(m.css).toBe(`${M}.${m.href}.${m.href}.${m.href}{padding-top:3px}}`);
+    const [d, t, m] = top as [StyleAtomT, StyleAtomT, StyleAtomT];
+    expect(d.css).toBe(`.${d.href}.${d.href}{padding-top:1px}`);
+    expect(t.css).toBe(`${T}.${t.href}.${t.href}.${t.href}{padding-top:2px}}`);
+    expect(m.css).toBe(`${M}.${m.href}.${m.href}.${m.href}.${m.href}{padding-top:3px}}`);
     expect(new Set([d.href, t.href, m.href]).size).toBe(3);
     expect(css(r)).not.toContain('custom-media');
     expect(css(r)).not.toContain('--mobile');
@@ -67,7 +68,7 @@ describe('styleOf atoms', () => {
 
   it('(e) hidden gives display:none and visible again is restored by the cascade', () => {
     const r = styleOf('Text', { id: 'a', text: 'x', hidden: true });
-    expect(r.atoms.map((a) => a.css)).toEqual([expect.stringMatching(/^\.a-[0-9a-z]+\{display:none\}$/)]);
+    expect(r.atoms.map((a) => a.css)).toEqual([expect.stringMatching(/^(\.a-[0-9a-z]+){2}\{display:none\}$/)]);
 
     const back = styleOf('Text', {
       id: 'a',
@@ -75,8 +76,8 @@ describe('styleOf atoms', () => {
       adaptive: { tablet: { hidden: true }, mobile: { hidden: false } },
     });
     expect(back.atoms).toHaveLength(2);
-    expect(back.atoms[0].css).toMatch(/^@media \(max-width: 1024px\)\{\.a-[0-9a-z]+\.a-[0-9a-z]+\{display:none\}\}$/);
-    expect(back.atoms[1].css).toMatch(/^@media \(max-width: 640px\)\{(\.a-[0-9a-z]+){3}\{display:block\}\}$/);
+    expect(back.atoms[0]!.css).toMatch(/^@media \(max-width: 1024px\)\{(\.a-[0-9a-z]+){3}\{display:none\}\}$/);
+    expect(back.atoms[1]!.css).toMatch(/^@media \(max-width: 640px\)\{(\.a-[0-9a-z]+){4}\{display:block\}\}$/);
   });
 
   it('restores a Stack to flex, not block', () => {
@@ -230,6 +231,25 @@ describe('styleOf static classes', () => {
   });
 });
 
+describe('layers beat module CSS by specificity, not by stylesheet order', () => {
+  const classCount = (selector: string) => selector.match(/\.[\w-]+/g)!.length;
+  it('every atom layer has at least two classes, more than a module rule (one class)', () => {
+    const r = styleOf('Text', {
+      id: 'a', text: 'x', padding: '1px', adaptive: { tablet: { padding: '2px' }, mobile: { padding: '3px' } },
+    });
+    const counts = r.atoms.filter((a) => a.css.includes('padding-top')).map((a) => classCount(a.css.replace(/@media[^{]*\{/, '').split('{')[0]!));
+    expect(counts).toEqual([2, 3, 4]);
+  });
+
+  it('keeps the static classes layered and .bordered above module border resets', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(new URL('./layout.module.css', import.meta.url), 'utf8');
+    const layer = source.slice(source.indexOf('@layer'), source.indexOf('\n}\n'));
+    expect(layer).not.toContain('.bordered');
+    expect(source).toContain('.bordered.bordered {');
+  });
+});
+
 describe('layout.module.css', () => {
   it('only uses literal media queries and the spec selectors', async () => {
     const { readFileSync } = await import('node:fs');
@@ -251,7 +271,7 @@ describe('layout.module.css', () => {
 });
 
 describe('styleOf customCss', () => {
-  it('(g) emits one rule with the b-<id> class repeated four times and its media blocks', () => {
+  it('(g) emits one rule with the b-<id> class repeated five times and its media blocks', () => {
     const r = styleOf('Stack', {
       id: 'hero',
       children: [],
@@ -259,7 +279,7 @@ describe('styleOf customCss', () => {
     });
     expect(r.custom).toBeDefined();
     const c = r.custom!;
-    const b = '.b-hero.b-hero.b-hero.b-hero';
+    const b = '.b-hero.b-hero.b-hero.b-hero.b-hero';
     expect(c.css).toContain(`${b}{color:red}`);
     expect(c.css).toContain(`${b}:hover{opacity:.9}`);
     expect(c.css).toContain(`${T}${b}{padding:4px}}`);
@@ -401,7 +421,7 @@ describe('styleOf does not trust props', () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 2 ** 32;
     };
-    const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
+    const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)]!;
     const sizes = ['0', 'auto', '12px', '1.5rem', '50%', '100vw', '8px 16px', '1px 2px 3px 4px', ...hostile];
     const colors = ['#fff', '#aabbcc', '#aabbccdd', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'var(--color-primary)', ...hostile];
     const modes = ['fill', 'hug', 'fixed', 'x'];

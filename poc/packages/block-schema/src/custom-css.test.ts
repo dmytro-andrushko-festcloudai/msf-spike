@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALLOWED_PROPERTIES, emitCustomCss, parseCustomCss, type CssRule } from './custom-css';
 import { MAX_CUSTOM_CSS } from './layout';
 
-const P = '.b-x.b-x.b-x.b-x';
+const P = '.b-x.b-x.b-x.b-x.b-x';
 const emit = (text: string, id = 'x') => emitCustomCss(parseCustomCss(text).rules, id);
 const messages = (text: string) => parseCustomCss(text).issues.map((i) => i.message);
 
@@ -318,7 +318,7 @@ describe('emitCustomCss re-checks its input', () => {
     for (const id of ['', 'a b', 'a.b', 'a{b}', 'x</style>', 'a'.repeat(65), 'é']) {
       expect(emitCustomCss([rule()], id)).toBe('');
     }
-    expect(emitCustomCss([rule()], 'a_1-B')).toBe('.b-a_1-B.b-a_1-B.b-a_1-B.b-a_1-B{color:red}');
+    expect(emitCustomCss([rule()], 'a_1-B')).toBe('.b-a_1-B.b-a_1-B.b-a_1-B.b-a_1-B.b-a_1-B{color:red}');
   });
 
   it('returns an empty string for non-array rules instead of throwing', () => {
