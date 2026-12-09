@@ -1,0 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+describe('modules that reach the editor canvas in the browser', () => {
+  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
+    const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from '@poc\/data'/);
+  });
+});

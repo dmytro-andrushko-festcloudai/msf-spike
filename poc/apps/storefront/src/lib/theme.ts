@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@poc/data';
+import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@poc/data/theme-rules';
 import { parseColor, pickOnColor } from './color';
 
 const KEY = /^--[a-z0-9-]+$/;
