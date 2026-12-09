@@ -7,7 +7,7 @@ import { buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
 import { isAllowedParent } from '../../../../lib/frame';
-import { ThemedFrame } from '../../../../lib/themed-frame';
+import { CanvasTheme, withCanvasFrame } from '../../../../lib/themed-frame';
 import styles from './editor.module.css';
 
 type Phase = 'no-parent' | 'waiting' | 'loading' | 'ready' | 'failed';
@@ -237,12 +237,11 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
 
   const busy = status.kind === 'busy';
   const overrides = useMemo<Partial<Overrides>>(
-    () => ({
+    () => withCanvasFrame({
       headerActions: () => <HeaderActions onSave={save} onPublish={publish} busy={busy} />,
       drawerItem: DrawerCard,
-      iframe: ({ children }) => <ThemedFrame theme={theme}>{children}</ThemedFrame>,
     }),
-    [save, publish, busy, theme],
+    [save, publish, busy],
   );
 
   if (phase === 'no-parent') {
@@ -265,7 +264,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   }
 
   return (
-    <>
+    <CanvasTheme value={theme ?? {}}>
       <Puck
         config={config}
         data={draft}
@@ -277,6 +276,6 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
       <p role={status.kind === 'error' ? 'alert' : 'status'} className={styles.status} data-kind={status.kind}>
         {status.text}
       </p>
-    </>
+    </CanvasTheme>
   );
 }

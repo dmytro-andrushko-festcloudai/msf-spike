@@ -1,17 +1,36 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ThemedFrame } from './themed-frame';
+import { CanvasFrame, CanvasTheme, withCanvasFrame } from './themed-frame';
 
-describe('ThemedFrame', () => {
+const render = (theme: Record<string, string> | null) => {
+  const frame = createElement(CanvasFrame, null, createElement('i', null, 'x'));
+  return renderToStaticMarkup(theme ? createElement(CanvasTheme, { value: theme }, frame) : frame);
+};
+
+describe('CanvasFrame', () => {
   it('wraps the canvas in the same theme-root wrapper renderPage uses', () => {
-    const out = renderToStaticMarkup(createElement(ThemedFrame, { theme: { primary: '#6f4e37' } }, createElement('i', null, 'x')));
+    const out = render({ primary: '#6f4e37' });
     expect(out).toMatch(/^<div class="theme-root" style="[^"]*--color-primary:#6f4e37/);
     expect(out).toContain('background:var(--color-bg)');
     expect(out).toContain('--color-on-primary:#ffffff');
     expect(out).toContain('<i>x</i>');
   });
-  it('renders the bare children without a theme', () => {
-    expect(renderToStaticMarkup(createElement(ThemedFrame, { theme: null }, createElement('i', null, 'x')))).toBe('<i>x</i>');
+  it('renders the same wrapper with default colours before the theme is loaded', () => {
+    const out = render(null);
+    expect(out).toMatch(/^<div class="theme-root" style="[^"]*min-height:100vh/);
+    expect(out).toContain('background:var(--color-bg)');
+    expect(out).not.toContain('--color-primary:');
+    expect(out.replace(/style="[^"]*"/, '')).toBe(render({ primary: '#6f4e37' }).replace(/style="[^"]*"/, ''));
+  });
+});
+
+describe('withCanvasFrame', () => {
+  it('keeps one iframe component identity whatever the other overrides are', () => {
+    const a = withCanvasFrame({ headerActions: () => createElement('b') });
+    const b = withCanvasFrame({ headerActions: () => createElement('b'), drawerItem: () => createElement('b') });
+    expect(a.iframe).toBe(b.iframe);
+    expect(a.iframe).toBe(CanvasFrame);
+    expect(b.drawerItem).toBeDefined();
   });
 });
