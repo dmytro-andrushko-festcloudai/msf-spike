@@ -11,9 +11,16 @@ const ThemeContext = createContext<Record<string, string>>({});
 // a hug Stack would fill its parent on the canvas and hug its content on the site. The slot's `min-height`
 // (minEmptyHeight, the drop target of an empty Stack) is not touched. `:where()` keeps the selector at one
 // attribute, which beats Puck's single class by coming later and loses to a node's width atom.
+//
+// On the site the page is `main.theme-root`, a flex column whose items are the top-level nodes; on the canvas Puck puts
+// them in a block-level root zone, so margins collapse, auto margins and hug widths differ, and a Footer's
+// `margin-top: auto` (inside Puck's wrapper) cannot reach the bottom. The root zone becomes the flex column and
+// the wrapper of a Footer takes the auto margin.
 export const CANVAS_CSS = [
   '.theme-root style { display: none !important }',
   ':where([data-puck-component])[data-puck-dropzone] { width: auto; height: auto }',
+  '.theme-root > [data-puck-dropzone] { display: flex; flex-direction: column; flex: 1 }',
+  '.theme-root > [data-puck-dropzone] > [data-puck-component]:has(> footer) { margin-top: auto }',
 ].join('\n');
 
 export const CanvasTheme = ThemeContext.Provider;

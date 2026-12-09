@@ -17,6 +17,7 @@ export interface EditorHandle {
   page: Page;
   // The width the canvas really has, which the site page must be given to compare layouts.
   canvasWidth(): Promise<number>;
+  canvasHeight(): Promise<number>;
 }
 
 const session = () => signToken({ sub: 'user-a', tenantId: 'tenant-a', role: 'tenant' });
@@ -56,11 +57,12 @@ export async function openEditor(page: Page, slug: string, tree: TreeNode[], wid
     await ui.getByTestId(`device:${device}`).click();
     await expect.poll(canvasWidth).toBe(wide);
   }
-  return { ui, canvas, page, canvasWidth };
+  const canvasHeight = () => canvas.locator('body').evaluate(() => innerHeight);
+  return { ui, canvas, page, canvasWidth, canvasHeight };
 }
 
-/** The same draft as the public site renders it (the draft preview route), in its own page at `width` px. */
-export async function openSite(page: Page, slug: string, tree: TreeNode[], width: number): Promise<Page> {
+/** The same draft as the public site renders it (the draft preview route), in its own page at `width` x `height` px. */
+export async function openSite(page: Page, slug: string, tree: TreeNode[], width: number, height = 900): Promise<Page> {
   const authorization = await saveDraft(page, slug, tree);
   const link = await page.request.post(`${STOREFRONT}/api/preview-links`, {
     headers: { authorization },
@@ -69,7 +71,7 @@ export async function openSite(page: Page, slug: string, tree: TreeNode[], width
   expect(link.status()).toBe(200);
   const { url } = (await link.json()) as { url: string };
   const site = await page.context().newPage();
-  await site.setViewportSize({ width, height: 900 });
+  await site.setViewportSize({ width, height });
   await site.goto(`${STOREFRONT}${url}`);
   return site;
 }

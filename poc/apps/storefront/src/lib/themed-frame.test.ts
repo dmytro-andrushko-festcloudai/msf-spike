@@ -47,6 +47,21 @@ describe('canvas CSS and Puck slots', () => {
   });
 });
 
+describe('canvas CSS selectors', () => {
+  const selectors = CANVAS_CSS.split('}').map((r) => r.split('{')[0]!.trim()).filter(Boolean);
+
+  it('target Puck through data attributes only, never its hashed CSS-module class names', () => {
+    expect(selectors.length).toBeGreaterThanOrEqual(4);
+    for (const selector of selectors) expect(selector, selector).not.toMatch(/\._[A-Za-z]+[-_]/);
+    expect(selectors.filter((s) => s.includes('data-puck-'))).toHaveLength(selectors.length - 1);
+  });
+
+  it('turns the root zone into the flex column the site page is, and lets a Footer reach the bottom', () => {
+    expect(CANVAS_CSS).toMatch(/\.theme-root > \[data-puck-dropzone\]\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column[^}]*flex:\s*1/);
+    expect(CANVAS_CSS).toMatch(/:has\(> footer\)\s*\{\s*margin-top:\s*auto/);
+  });
+});
+
 describe('withCanvasFrame', () => {
   it('keeps one iframe component identity whatever the other overrides are', () => {
     const a = withCanvasFrame({ headerActions: () => createElement('b') });

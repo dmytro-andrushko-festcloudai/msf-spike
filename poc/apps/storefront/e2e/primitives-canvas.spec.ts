@@ -180,3 +180,58 @@ test.describe('hug-width Stacks on the canvas and on the site', () => {
     expect(height).toBeGreaterThanOrEqual(48);
   });
 });
+
+const TOP: TreeNode[] = [
+  node('Banner', { id: 'banner', title: 'Заголовок', ctaLabel: 'Каталог', ctaHref: '/catalog' }),
+  node('Stack', mark({ id: 'topAuto', margin: '0 auto', padding: '10px', children: [node('Button', mark({ id: 'topBtn', label: 'Кнопка', href: '/x' }))] })),
+  node('Stack', mark({ id: 'topMax', maxWidth: '400px', margin: '0 auto', children: [node('Text', mark({ id: 'topMaxText', text: 'Вузький' }))] })),
+  node('Stack', mark({ id: 'topA', margin: '20px 0', children: [node('Text', mark({ id: 'topAText', text: 'Перший' }))] })),
+  node('Stack', mark({ id: 'topB', margin: '20px 0', children: [node('Text', mark({ id: 'topBText', text: 'Другий' }))] })),
+  node('Stack', mark({ id: 'topFill', widthMode: 'fill', children: [node('Text', mark({ id: 'topFillText', text: 'Повна' }))] })),
+  node('Footer', { id: 'footer', copyright: '© Тест', links: [] }),
+];
+const TOP_BOXES: Record<string, string> = {
+  banner: 'section[class*="banner"]',
+  footer: 'footer',
+  ...Object.fromEntries(['topAuto', 'topBtn', 'topMax', 'topA', 'topB', 'topFill'].map((id) => [id, ID(id)])),
+};
+const SHORT: TreeNode[] = [
+  node('Stack', mark({ id: 'shortText', children: [node('Text', mark({ id: 'shortTextT', text: 'Коротка сторінка' }))] })),
+  node('Footer', { id: 'footer', copyright: '© Тест', links: [] }),
+];
+const SHORT_BOXES: Record<string, string> = { page: '.theme-root', shortText: ID('shortText'), footer: 'footer' };
+
+async function boxesOf(frame: { locator(selector: string): ReturnType<FrameLocator['locator']> }, selectors: Record<string, string>) {
+  const origin = await frame.locator('.theme-root').evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.x, r.y];
+  });
+  const out: Record<string, number[]> = {};
+  for (const [name, selector] of Object.entries(selectors)) {
+    out[name] = await frame.locator(selector).first().evaluate((e, [ox, oy]) => {
+      const r = e.getBoundingClientRect();
+      return [r.x - ox!, r.y - oy!, r.width, r.height];
+    }, origin as [number, number]);
+  }
+  return out;
+}
+
+test.describe('top-level nodes lay out as on the site', () => {
+  for (const [name, tree, selectors] of [
+    ['margins, auto margins, hug and legacy blocks', TOP, TOP_BOXES],
+    ['a short page ending with a Footer', SHORT, SHORT_BOXES],
+  ] as const) {
+    for (const target of [1280, 768, 500, 390]) {
+      test(`${name}: within 1px at ${target}px`, async ({ page }) => {
+        const open = await openEditor(page, 'prim-top', tree as TreeNode[], target);
+        const width = await open.canvasWidth();
+        const site = await openSite(page, 'prim-top', tree as TreeNode[], width, await open.canvasHeight());
+        const onSite = await boxesOf(site, selectors);
+        const onCanvas = await boxesOf(open.canvas, selectors);
+        for (const id of Object.keys(selectors)) {
+          onSite[id]!.forEach((v, i) => expect(Math.abs(v - onCanvas[id]![i]!), `${id}[${i}] site ${v} canvas ${onCanvas[id]![i]} at ${width}px`).toBeLessThanOrEqual(1));
+        }
+      });
+    }
+  }
+});
