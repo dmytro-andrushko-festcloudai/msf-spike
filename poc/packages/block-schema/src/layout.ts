@@ -4,7 +4,7 @@ export const MAX_DEPTH = 12;
 export const MAX_NODES = 600;
 export const MAX_CUSTOM_CSS = 2000;
 
-const SIZE = String.raw`(?:0|auto|\d+(?:\.\d+)?(?:px|rem|em|%|vw|vh))`;
+const SIZE = String.raw`(?:0|auto|\d{1,6}(?:\.\d{1,4})?(?:px|rem|em|%|vw|vh))`;
 
 export const SizeValue = z
   .string()
@@ -16,12 +16,12 @@ export const SpacingValue = z
   .regex(new RegExp(`^${SIZE}(?: ${SIZE}){0,3}$`), { message: 'Відступ: від 1 до 4 розмірів через один пробіл' })
   .describe('Відступ: від 1 до 4 розмірів через один пробіл');
 
-const CHANNEL = String.raw`\d{1,3}(?:\.\d+)?`;
-const ALPHA = String.raw`(?:0|1|0?\.\d+|1\.0+)`;
+const CHANNEL = String.raw`\d{1,3}(?:\.\d{1,4})?`;
+const ALPHA = String.raw`(?:0|1|0?\.\d{1,4}|1\.0{1,4})`;
 const COLOR = [
   '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})',
   `rgba?\\(${CHANNEL}, ?${CHANNEL}, ?${CHANNEL}(?:, ?${ALPHA})?\\)`,
-  'var\\(--color-[a-z0-9][a-z0-9-]*\\)',
+  'var\\(--color-[a-z0-9][a-z0-9-]{0,39}\\)',
 ].join('|');
 
 export const ColorValue = z

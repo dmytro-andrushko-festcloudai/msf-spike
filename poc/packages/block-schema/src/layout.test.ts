@@ -65,6 +65,29 @@ describe('NodeId', () => {
   });
 });
 
+describe('caps on digit runs and name length', () => {
+  it('sizes: at most 6 integer digits and 4 fraction digits', () => {
+    for (const v of ['999999px', '100000%', '0.1234rem', '123456.1234px']) expect(ok(SizeValue, v), v).toBe(true);
+    for (const v of ['1234567px', '0.12345rem', `${'9'.repeat(40)}px`, `1.${'9'.repeat(40)}px`]) expect(ok(SizeValue, v), v).toBe(false);
+  });
+  it('spacing inherits the size caps', () => {
+    expect(ok(SpacingValue, '999999px 0.1234px')).toBe(true);
+    expect(ok(SpacingValue, `1px ${'9'.repeat(7)}px`)).toBe(false);
+  });
+  it('var(--color-name): name at most 40 characters', () => {
+    const name = (n: number) => `var(--color-${'a'.repeat(n)})`;
+    expect(ok(ColorValue, name(40))).toBe(true);
+    expect(ok(ColorValue, name(41))).toBe(false);
+  });
+  it('colour channels: at most 3 integer digits and 4 fraction digits', () => {
+    expect(ok(ColorValue, 'rgb(255, 255.1234, 0)')).toBe(true);
+    expect(ok(ColorValue, 'rgba(255, 0, 0, 0.1234)')).toBe(true);
+    for (const v of ['rgb(1000, 0, 0)', 'rgb(1.12345, 0, 0)', 'rgba(1, 2, 3, 0.12345)', `rgb(${'1'.repeat(40)}, 0, 0)`]) {
+      expect(ok(ColorValue, v), v).toBe(false);
+    }
+  });
+});
+
 describe('limits', () => {
   it('exports the tree and css limits', () => {
     expect([MAX_DEPTH, MAX_NODES, MAX_CUSTOM_CSS]).toEqual([12, 600, 2000]);
