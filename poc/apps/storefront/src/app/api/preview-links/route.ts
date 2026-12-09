@@ -8,7 +8,7 @@ export function POST(req: Request): Promise<Response> {
     const claims = await requireClaims(req);
     const body = await readJsonObject(req);
     const { scope } = body;
-    if (scope !== 'preview' && scope !== 'blocks') throw new BadRequest('Invalid scope');
+    if (scope !== 'preview' && scope !== 'live' && scope !== 'blocks') throw new BadRequest('Invalid scope');
 
     if (scope === 'blocks') {
       if (claims.role !== 'platform') throw new ForbiddenError('Only the platform role can preview blocks');
@@ -22,6 +22,7 @@ export function POST(req: Request): Promise<Response> {
     else await getData().stores.get(claims.tenantId, storeId);
 
     const pt = await signPreviewToken({ storeId, slug, scope });
-    return json({ url: `/_preview/${encodeURIComponent(storeId)}/${encodeURIComponent(slug)}?pt=${encodeURIComponent(pt)}` });
+    const prefix = scope === 'live' ? '_live' : '_preview';
+    return json({ url: `/${prefix}/${encodeURIComponent(storeId)}/${encodeURIComponent(slug)}?pt=${encodeURIComponent(pt)}` });
   });
 }

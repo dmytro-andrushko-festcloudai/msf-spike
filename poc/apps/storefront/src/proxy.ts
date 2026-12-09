@@ -2,15 +2,17 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { publicCacheHeaders } from './lib/cache-policy';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
-import { blocksTokenValid, previewTokenMatches } from './lib/preview';
+import { blocksTokenValid, liveTokenMatches, previewTokenMatches } from './lib/preview';
 
-const RESERVED = '_(?:editor|blocks|preview)(?:\\/|$)';
+const RESERVED = '_(?:editor|blocks|preview|live)(?:\\/|$)';
 const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|bench\\/|favicon\\.ico$)`);
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
+const LIVE = /^\/_live(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
 const API = /^\/api(?:\/|$)/;
 const PREVIEW_PAGE = /^\/_preview\/([^/]+)\/([^/]+)$/;
+const LIVE_PAGE = /^\/_live\/([^/]+)\/([^/]+)$/;
 
 function decode(segment: string): string | null {
   try {
@@ -20,18 +22,29 @@ function decode(segment: string): string | null {
   }
 }
 
-async function previewAllowed(req: NextRequest): Promise<boolean> {
-  const m = PREVIEW_PAGE.exec(req.nextUrl.pathname);
+async function pageAllowed(
+  req: NextRequest,
+  pattern: RegExp,
+  matches: (storeId: string, slug: string, pt: string | null) => Promise<boolean>,
+): Promise<boolean> {
+  const m = pattern.exec(req.nextUrl.pathname);
   const storeId = m && decode(m[1]!);
   const slug = m && decode(m[2]!);
   if (!storeId || !slug) return false;
-  return previewTokenMatches(storeId, slug, req.nextUrl.searchParams.get('pt'));
+  return matches(storeId, slug, req.nextUrl.searchParams.get('pt'));
 }
 
 async function route(req: NextRequest): Promise<NextResponse> {
   const path = req.nextUrl.pathname;
   if (PREVIEW.test(path)) {
-    return (await previewAllowed(req)) ? NextResponse.next() : new NextResponse('Forbidden', { status: 403 });
+    return (await pageAllowed(req, PREVIEW_PAGE, previewTokenMatches))
+      ? NextResponse.next()
+      : new NextResponse('Forbidden', { status: 403 });
+  }
+  if (LIVE.test(path)) {
+    return (await pageAllowed(req, LIVE_PAGE, liveTokenMatches))
+      ? NextResponse.next()
+      : new NextResponse('Forbidden', { status: 403 });
   }
   if (BLOCKS.test(path)) {
     return (await blocksTokenValid(req.nextUrl.searchParams.get('pt')))

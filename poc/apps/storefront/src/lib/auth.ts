@@ -20,7 +20,7 @@ export class AuthError extends Error {
   }
 }
 
-type Scope = 'preview' | 'blocks';
+type Scope = 'preview' | 'live' | 'blocks';
 type Audience = 'session' | Scope;
 
 const DEV_SECRET = 'poc-dev-secret-not-for-production';
@@ -75,7 +75,7 @@ export async function signPreviewToken(
   ttlSeconds = 300,
 ): Promise<string> {
   const blocks = p.scope === 'blocks';
-  return sign({ storeId: blocks ? '*' : p.storeId, slug: blocks ? '*' : p.slug }, p.scope, ttlSeconds);
+  return sign({ storeId: blocks ? '*' : p.storeId, slug: blocks ? '*' : p.slug, scope: p.scope }, p.scope, ttlSeconds);
 }
 
 export async function verifyPreviewToken(
@@ -84,6 +84,8 @@ export async function verifyPreviewToken(
 ): Promise<{ storeId: string; slug: string }> {
   const p = await verify(token, scope);
   if (!isNonEmptyString(p.storeId) || !isNonEmptyString(p.slug)) throw new AuthError('Invalid token claims');
+  // Preview tokens issued before the scope claim existed have none; only the preview scope accepts them.
+  if (p.scope !== undefined ? p.scope !== scope : scope !== 'preview') throw new AuthError('Invalid token claims');
   const wildcard = scope === 'blocks';
   if ((p.storeId === '*') !== wildcard || (p.slug === '*') !== wildcard) throw new AuthError('Invalid token claims');
   return { storeId: p.storeId, slug: p.slug };

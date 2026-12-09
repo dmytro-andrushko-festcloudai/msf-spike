@@ -179,3 +179,65 @@ describe('POST /api/dev-token', () => {
     expect(await verifyToken((await res.json()).token)).toEqual(claims);
   });
 });
+
+describe('live tokens and the scope matrix', () => {
+  const ids = { storeId: 'store-a', slug: 'home' };
+  const mk = async () => ({
+    preview: await signPreviewToken({ ...ids, scope: 'preview' }),
+    live: await signPreviewToken({ ...ids, scope: 'live' }),
+    blocks: await signPreviewToken({ ...ids, scope: 'blocks' }),
+  });
+
+  it('round-trips a live token bound to the store and slug', async () => {
+    expect(await verifyPreviewToken((await mk()).live, 'live')).toEqual(ids);
+  });
+
+  it('accepts each token only for its own scope', async () => {
+    const t = await mk();
+    for (const [issued, tok] of Object.entries(t)) {
+      for (const scope of ['preview', 'live', 'blocks'] as const) {
+        const check = verifyPreviewToken(tok, scope);
+        if (issued === scope) await expect(check).resolves.toBeDefined();
+        else await expect(check).rejects.toBeInstanceOf(AuthError);
+      }
+    }
+  });
+
+  it('puts the scope into the signed payload', async () => {
+    const payload = JSON.parse(Buffer.from((await mk()).live.split('.')[1]!, 'base64url').toString());
+    expect(payload).toMatchObject({ ...ids, scope: 'live', aud: 'live' });
+  });
+
+  it('rejects a live token whose payload scope does not match its audience', async () => {
+    const forged = await new SignJWT({ ...ids, scope: 'preview' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setAudience('live')
+      .setExpirationTime('5m')
+      .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
+    await expect(verifyPreviewToken(forged, 'live')).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it('still accepts a legacy preview token without a scope claim, for preview only', async () => {
+    const legacy = await new SignJWT(ids)
+      .setProtectedHeader({ alg: 'HS256' })
+      .setAudience('preview')
+      .setExpirationTime('5m')
+      .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
+    expect(await verifyPreviewToken(legacy, 'preview')).toEqual(ids);
+    await expect(verifyPreviewToken(legacy, 'live')).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it('rejects a live token without a scope claim', async () => {
+    const bare = await new SignJWT(ids)
+      .setProtectedHeader({ alg: 'HS256' })
+      .setAudience('live')
+      .setExpirationTime('5m')
+      .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
+    await expect(verifyPreviewToken(bare, 'live')).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it('expires after five minutes by default', async () => {
+    const payload = JSON.parse(Buffer.from((await mk()).live.split('.')[1]!, 'base64url').toString());
+    expect(payload.exp - payload.iat).toBe(300);
+  });
+});
