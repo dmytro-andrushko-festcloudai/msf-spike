@@ -88,6 +88,9 @@ export type PlannerAnswer = { ok: true; clarify: string } | PlanResult;
 /** A planner answer is either `{ clarify }` (a question for the user) or a site plan. */
 export async function validatePlannerAnswer(raw: unknown, ctx: PlanContext): Promise<PlannerAnswer> {
   if (isObj(raw) && raw.clarify !== undefined) {
+    if (Object.keys(raw).length > 1) {
+      return { ok: false, issues: [{ path: 'clarify', message: 'Відповідь має бути або питанням clarify, або планом, не обома разом' }] };
+    }
     if (typeof raw.clarify === 'string' && raw.clarify.trim().length > 0 && raw.clarify.length <= MAX_CLARIFY) {
       return { ok: true, clarify: raw.clarify.trim() };
     }

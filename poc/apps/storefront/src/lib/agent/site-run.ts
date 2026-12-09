@@ -1,4 +1,4 @@
-import { validatePage } from '@poc/block-schema';
+import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, NotFoundError, type DataStore, type Job, type JobsApi } from '@poc/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
@@ -25,7 +25,7 @@ export interface SiteRunStep {
 export interface SiteRunPage {
   slug: string;
   title: string;
-  /** `draft`: the agent wrote the draft; `failed` or `skipped`: the site has no agent draft for this page. */
+  /** `draft`: the agent wrote the draft; `failed` or `skipped`: the page keeps what it had before (the template's page or an empty one). */
   status: 'pending' | 'running' | 'draft' | 'failed' | 'skipped';
   error?: string;
 }
@@ -234,6 +234,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   create.status = 'done';
   const storeId = run.storeId!;
   const generated: string[] = [];
+  const previous = new Map<string, PageData>();
 
   for (const page of plan.pages) {
     if (cancelled()) return;
@@ -256,10 +257,12 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         run.warnings.push(pageWarning(page.slug, s.error));
         continue;
       }
-      await data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE).catch(async (e: unknown) => {
+      const before = await data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE).catch(async (e: unknown) => {
         if (!(e instanceof NotFoundError)) throw e;
         await data.pages.create(tenantId, storeId, { slug: page.slug, locale: DEFAULT_LOCALE, title: page.title }, actor);
+        return data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE);
       });
+      previous.set(page.slug, before.data);
       await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor);
       generated.push(page.slug);
       s.status = 'done';
@@ -290,6 +293,8 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       const gen = step(run, `generate_page:${slug}`);
       gen.status = 'failed';
       gen.error = state.error;
+      // The stored draft failed the check: put back what the page had, so a failed page never keeps agent data.
+      await data.pages.saveDraft(tenantId, storeId, slug, DEFAULT_LOCALE, previous.get(slug)!, 'restore', actor);
       run.warnings.push(pageWarning(slug, state.error));
       invalid.push(slug);
     }

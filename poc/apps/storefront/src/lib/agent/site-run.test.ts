@@ -12,10 +12,11 @@ import { GET as progress } from '../../app/api/agent/sites/[runId]/route';
 import { POST as cancel } from '../../app/api/agent/sites/[runId]/cancel/route';
 import { POST as startRun } from '../../app/api/agent/sites/[runId]/start/route';
 import { resetCliContractForTests } from './claude-cli-model';
-import { setAgentModelForTests, type AgentModel } from './index';
+import { validatePage } from '@poc/block-schema';
+import { AgentUnavailableError, setAgentModelForTests, type AgentModel } from './index';
 import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
-import { validateSitePlan, type PlanContext } from './site-plan';
+import { validatePlannerAnswer, validateSitePlan, type PlanContext } from './site-plan';
 
 const tok = (tenantId: string) => signToken({ sub: `u-${tenantId}`, tenantId, role: 'tenant' });
 
@@ -357,6 +358,93 @@ describe('plan, confirmation and clarification', () => {
     expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(429);
     release();
     expect((await Promise.all(slow)).map((r) => r.status)).toEqual([200, 200, 200]);
+  });
+
+  it('rejects clarify mixed with plan fields, and an empty, blank or non-string clarify', async () => {
+    const answers = [{ clarify: 'Що?', ...goodPlan() }, { clarify: 'Що?', name: 'x' }, { clarify: '' }, { clarify: '   ' }, { clarify: 5 }];
+    for (const a of answers) {
+      const r = await validatePlannerAnswer(a, ctx);
+      expect(r.ok, JSON.stringify(a)).toBe(false);
+    }
+    expect(await validatePlannerAnswer({ clarify: ' Що? ' }, ctx)).toEqual({ ok: true, clarify: 'Що?' });
+    setAgentModelForTests({ ...mockAgentModel, plan: async (i) => ({ ...((await mockAgentModel.plan!(i)) as object), clarify: 'Що?' }) });
+    expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(422);
+  });
+
+  describe('the tenant slot is freed', () => {
+    const fillTwo = async () => {
+      await create('tenant-a', 'сайт кав\'ярні');
+      await create('tenant-a', 'сайт кав\'ярні');
+    };
+    const hasRoom = async () => (await create('tenant-a', 'сайт кав\'ярні')).status === 200;
+
+    it('after a plan that answers 422, 409 or 503', async () => {
+      await fillTwo();
+      expect((await create('tenant-a', 'сайт, no home')).status).toBe(422);
+      expect((await create('tenant-a', 'сайт кав\'ярні, always taken')).status).toBe(409);
+      setAgentModelForTests({ ...mockAgentModel, plan: async () => { throw new AgentUnavailableError('CLI'); } });
+      expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(503);
+      setAgentModelForTests(undefined);
+      expect(await hasRoom()).toBe(true);
+    });
+
+    it('after a clarify and after an aborted plan', async () => {
+      await fillTwo();
+      expect((await create('tenant-a', 'привіт')).body.status).toBe('clarify');
+      const ac = new AbortController();
+      setAgentModelForTests({ ...mockAgentModel, plan: async () => { ac.abort(); return {}; } });
+      const req = new Request('http://x/api/agent/sites', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await tok('tenant-a')}` },
+        body: JSON.stringify({ prompt: 'сайт кав\'ярні' }),
+        signal: ac.signal,
+      });
+      expect((await start(req)).status).toBe(499);
+      setAgentModelForTests(undefined);
+      expect(await hasRoom()).toBe(true);
+    });
+
+    it('after a run finishes', async () => {
+      const ids = [(await create('tenant-a', 'сайт кав\'ярні')).body.runId, (await create('tenant-a', 'сайт кав\'ярні')).body.runId, (await create('tenant-a', 'сайт кав\'ярні')).body.runId];
+      expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(429);
+      await begin('tenant-a', ids[0]);
+      await finished('tenant-a', ids[0]);
+      expect(await hasRoom()).toBe(true);
+    });
+
+    it('after a planned run expires', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await fillTwo();
+        await create('tenant-a', 'сайт кав\'ярні');
+        expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(429);
+        vi.setSystemTime(Date.now() + PLAN_TTL_MS + 1000);
+        expect(await hasRoom()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it('a draft that fails the final check is restored, the step and page fail, the run stays done', async () => {
+    const data = getData();
+    const original = data.pages.getDraft.bind(data.pages);
+    const bad = { content: [{ type: 'Banner', props: { id: 'b', title: 'x', ctaLabel: 'Go', ctaHref: 'javascript:alert(1)' } }], root: { props: {} } };
+    // saveDraft validates, so a draft that fails the final check can only be simulated on read-back.
+    const spy = vi.spyOn(data.pages, 'getDraft').mockImplementation(async (...args) => {
+      const d = await original(...args);
+      return args[2] === 'home' && d.source === 'agent_generated' ? { ...d, data: bad as never } : d;
+    });
+    const { final } = await run('сайт кав\'ярні');
+    spy.mockRestore();
+    expect(final.status).toBe('done');
+    expect(final.pages.map((p: { slug: string; status: string }) => `${p.slug}:${p.status}`)).toEqual(['home:failed', 'faq:draft', 'contacts:draft']);
+    expect(final.steps.find((s: { name: string }) => s.name === 'generate_page:home').status).toBe('failed');
+    expect(final.steps.find((s: { name: string }) => s.name === 'validate')).toMatchObject({ status: 'failed', error: expect.stringContaining('home') });
+    expect(final.warnings).toEqual([expect.stringContaining('Головна лишилась зі сторінки шаблону')]);
+    const home = await data.pages.getDraft('tenant-a', final.storeId, 'home', 'uk');
+    expect(home.source).toBe('restore');
+    expect(validatePage(home.data).ok).toBe(true);
   });
 
   it('takes the name and subdomain from the text and the colour from a hex value', async () => {
