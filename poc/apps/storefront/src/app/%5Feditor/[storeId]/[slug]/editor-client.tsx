@@ -6,6 +6,7 @@ import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
 import { buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
+import { collectionIds } from '../../../../lib/collection-ids';
 import { isAllowedParent } from '../../../../lib/frame';
 import { CanvasTheme, withCanvasFrame } from '../../../../lib/themed-frame';
 import styles from './editor.module.css';
@@ -21,14 +22,6 @@ interface Props {
 }
 
 const IDLE: Status = { kind: 'idle', text: '' };
-
-function collectionIds(data: Partial<Data>): string[] {
-  const ids = (data.content ?? [])
-    .filter((c) => c.type === 'ProductGrid')
-    .map((c) => String((c.props as { collectionId?: unknown }).collectionId ?? ''))
-    .filter(Boolean);
-  return [...new Set(ids)];
-}
 
 // The API validates a strict page shape; Puck's in-memory data also carries editor-only keys such as `zones`.
 function toPage(data: Data) {

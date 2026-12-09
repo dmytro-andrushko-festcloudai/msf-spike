@@ -56,6 +56,36 @@ describe('/_live page', () => {
     expect(rest).toEqual(pubRest);
   });
 
+  it('renders a published tree identically to the public site, with products for a nested grid', async () => {
+    const data = getData();
+    const store = await data.stores.get('tenant-a', 'store-a');
+    expect((await data.catalog.products(store.collectionId)).length).toBeGreaterThanOrEqual(2);
+    const cards = (s: string) => s.match(/<article\b/g)?.length ?? 0;
+    const before = cards(await html(pub.default(publicProps())));
+    const draft = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    const tree = {
+      type: 'Stack',
+      props: {
+        id: 'tree-1',
+        children: [
+          { type: 'Text', props: { id: 'tree-t', text: 'Дерево-маркер' } },
+          {
+            type: 'Stack',
+            props: { id: 'tree-2', children: [{ type: 'ProductGrid', props: { id: 'tree-g', collectionId: store.collectionId, limit: 2, columns: 3 } }] },
+          },
+        ],
+      },
+    };
+    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...draft.data, content: [...draft.data.content, tree as never] }, 'editor');
+    await data.publish.create('tenant-a', 'store-a');
+    const framed = await html(live.default(await liveProps('store-a', 'home', await liveToken())));
+    const site = await html(pub.default(publicProps()));
+    expect(main(framed)).toBe(main(site));
+    expect(main(site)).toContain('Дерево-маркер');
+    expect(cards(site)).toBe(before + 2);
+    expect(site).not.toContain('<script');
+  });
+
   it('applies the theme and SEO settings of the published snapshot, not the live store', async () => {
     const data = getData();
     await data.stores.updateTheme('tenant-a', 'store-a', { primary: '#123456' });
