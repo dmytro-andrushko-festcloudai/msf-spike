@@ -1,0 +1,77 @@
+/* Size and alignment modes selected by the parent's direction through child combinators.
+   The parent carries row|col, t-row|t-col and m-row|m-col, the child carries wFill|wHug|wFixed and
+   hFill|hHug|hFixed with the same prefixes; every rule sets the full property set of its role, so a later breakpoint
+   overrides an earlier one. Generated atoms (unlayered) must beat these, hence the layer. */
+@layer msf-layout {
+  .row { display: flex; flex-direction: row }
+  .col { display: flex; flex-direction: column }
+  .row > .wFill { flex: 1 1 0; min-width: 0 }
+  .row > .wHug { flex: 0 1 auto; min-width: auto }
+  .row > .wFixed { flex: 0 0 auto; min-width: auto }
+  .row > .hFill { align-self: stretch; min-height: auto }
+  .row > .hHug { align-self: auto; min-height: auto }
+  .row > .hFixed { align-self: auto; min-height: auto }
+  .col > .wFill { align-self: stretch; min-width: auto }
+  .col > .wHug { align-self: auto; min-width: auto }
+  .col > .wFixed { align-self: auto; min-width: auto }
+  .col > .hFill { flex: 1 1 0; min-height: 0 }
+  .col > .hHug { flex: 0 1 auto; min-height: auto }
+  .col > .hFixed { flex: 0 0 auto; min-height: auto }
+  .alignStart { justify-content: flex-start }
+  .alignCenter { justify-content: center }
+  .alignEnd { justify-content: flex-end }
+  .alignBetween { justify-content: space-between }
+  .crossStart { align-items: flex-start }
+  .crossCenter { align-items: center }
+  .crossEnd { align-items: flex-end }
+  .crossStretch { align-items: stretch }
+  .bordered { border-style: solid; border-width: 1px }
+  @media (max-width: 1024px) {
+    .t-row { flex-direction: row }
+    .t-col { flex-direction: column }
+    .t-row > .t-wFill { flex: 1 1 0; min-width: 0 }
+    .t-row > .t-wHug { flex: 0 1 auto; min-width: auto }
+    .t-row > .t-wFixed { flex: 0 0 auto; min-width: auto }
+    .t-row > .t-hFill { align-self: stretch; min-height: auto }
+    .t-row > .t-hHug { align-self: auto; min-height: auto }
+    .t-row > .t-hFixed { align-self: auto; min-height: auto }
+    .t-col > .t-wFill { align-self: stretch; min-width: auto }
+    .t-col > .t-wHug { align-self: auto; min-width: auto }
+    .t-col > .t-wFixed { align-self: auto; min-width: auto }
+    .t-col > .t-hFill { flex: 1 1 0; min-height: 0 }
+    .t-col > .t-hHug { flex: 0 1 auto; min-height: auto }
+    .t-col > .t-hFixed { flex: 0 0 auto; min-height: auto }
+    .t-alignStart { justify-content: flex-start }
+    .t-alignCenter { justify-content: center }
+    .t-alignEnd { justify-content: flex-end }
+    .t-alignBetween { justify-content: space-between }
+    .t-crossStart { align-items: flex-start }
+    .t-crossCenter { align-items: center }
+    .t-crossEnd { align-items: flex-end }
+    .t-crossStretch { align-items: stretch }
+  }
+  @media (max-width: 640px) {
+    .m-row { flex-direction: row }
+    .m-col { flex-direction: column }
+    .m-row > .m-wFill { flex: 1 1 0; min-width: 0 }
+    .m-row > .m-wHug { flex: 0 1 auto; min-width: auto }
+    .m-row > .m-wFixed { flex: 0 0 auto; min-width: auto }
+    .m-row > .m-hFill { align-self: stretch; min-height: auto }
+    .m-row > .m-hHug { align-self: auto; min-height: auto }
+    .m-row > .m-hFixed { align-self: auto; min-height: auto }
+    .m-col > .m-wFill { align-self: stretch; min-width: auto }
+    .m-col > .m-wHug { align-self: auto; min-width: auto }
+    .m-col > .m-wFixed { align-self: auto; min-width: auto }
+    .m-col > .m-hFill { flex: 1 1 0; min-height: 0 }
+    .m-col > .m-hHug { flex: 0 1 auto; min-height: auto }
+    .m-col > .m-hFixed { flex: 0 0 auto; min-height: auto }
+    .m-alignStart { justify-content: flex-start }
+    .m-alignCenter { justify-content: center }
+    .m-alignEnd { justify-content: flex-end }
+    .m-alignBetween { justify-content: space-between }
+    .m-crossStart { align-items: flex-start }
+    .m-crossCenter { align-items: center }
+    .m-crossEnd { align-items: flex-end }
+    .m-crossStretch { align-items: stretch }
+  }
+}

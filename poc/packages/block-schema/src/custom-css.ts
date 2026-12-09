@@ -413,7 +413,7 @@ export function emitCustomCss(rules: CssRule[], nodeId: string): string {
   const prefix = `.b-${nodeId}`.repeat(4);
   const byBreakpoint: Record<CssBreakpoint, string[]> = { desktop: [], tablet: [], mobile: [] };
 
-  for (const rule of rules) {
+  for (const rule of Array.isArray(rules) ? rules : []) {
     if (!rule || !SELECTORS.has(rule.selector) || !Object.hasOwn(BREAKPOINTS, rule.at)) continue;
     const declarations: string[] = [];
     for (const d of Array.isArray(rule.declarations) ? rule.declarations : []) {

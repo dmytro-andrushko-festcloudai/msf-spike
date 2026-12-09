@@ -321,6 +321,12 @@ describe('emitCustomCss re-checks its input', () => {
     expect(emitCustomCss([rule()], 'a_1-B')).toBe('.b-a_1-B.b-a_1-B.b-a_1-B.b-a_1-B{color:red}');
   });
 
+  it('returns an empty string for non-array rules instead of throwing', () => {
+    for (const rules of [undefined, null, 'x', 5, {}, { length: 1, 0: rule() }]) {
+      expect(emitCustomCss(rules as unknown as CssRule[], 'x')).toBe('');
+    }
+  });
+
   it('drops hostile hand-built rules', () => {
     const hostile = [
       rule({ selector: 'body' as never }),

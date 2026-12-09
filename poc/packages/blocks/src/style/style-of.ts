@@ -1,0 +1,299 @@
+import { z } from 'zod';
+import {
+  ADAPTIVE_LAYOUT_KEYS,
+  ADAPTIVE_OWN_KEYS,
+  AspectRatio,
+  ColorValue,
+  NodeId,
+  SizeValue,
+  SpacingValue,
+  emitCustomCss,
+  layoutFields,
+  parseCustomCss,
+  type CssRule,
+  type PrimitiveType,
+} from '@poc/block-schema';
+import { hashOf } from './hash';
+import styles from './layout.module.css';
+
+export interface StyleAtom {
+  href: string;
+  css: string;
+}
+
+export interface StyleResult {
+  className: string;
+  atoms: StyleAtom[];
+  custom?: StyleAtom;
+}
+
+export interface StyleOptions {
+  editor?: boolean;
+  parentDirection?: never;
+}
+
+type Breakpoint = 'desktop' | 'tablet' | 'mobile';
+const BREAKPOINTS: readonly Breakpoint[] = ['desktop', 'tablet', 'mobile'];
+const PREFIX: Record<Breakpoint, string> = { desktop: '', tablet: 't-', mobile: 'm-' };
+const MEDIA: Record<Breakpoint, string> = { desktop: '', tablet: '(max-width: 1024px)', mobile: '(max-width: 640px)' };
+
+type Values = Record<string, unknown>;
+
+const Direction = z.enum(['row', 'column']);
+const FIELDS: Record<string, z.ZodType> = {
+  widthMode: layoutFields.widthMode,
+  heightMode: layoutFields.heightMode,
+  width: layoutFields.width,
+  height: layoutFields.height,
+  minWidth: layoutFields.minWidth,
+  maxWidth: layoutFields.maxWidth,
+  minHeight: layoutFields.minHeight,
+  maxHeight: layoutFields.maxHeight,
+  padding: SpacingValue,
+  margin: SpacingValue,
+  horizontalAlign: layoutFields.horizontalAlign,
+  verticalAlign: layoutFields.verticalAlign,
+  hidden: layoutFields.hidden,
+  direction: Direction,
+  gap: SizeValue,
+  wrap: z.boolean(),
+  color: ColorValue,
+  align: z.enum(['start', 'center', 'end']),
+  size: z.enum(['sm', 'md', 'lg']),
+  fit: z.enum(['cover', 'contain']),
+  aspectRatio: AspectRatio,
+  bgColor: ColorValue,
+  borderColor: ColorValue,
+  borderRadius: SizeValue,
+};
+const VARIANTS: Partial<Record<PrimitiveType, z.ZodType>> = {
+  Text: z.enum(['h1', 'h2', 'h3', 'body', 'small']),
+  Button: z.enum(['primary', 'secondary', 'outline']),
+};
+
+const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
+  Stack: ['direction', 'gap', 'wrap'],
+  Text: ['variant', 'color', 'align'],
+  Button: ['variant', 'size'],
+  Input: [],
+  Image: ['fit', 'aspectRatio'],
+};
+const VISUAL_KEYS = ['bgColor', 'borderColor', 'borderRadius'] as const;
+
+// What a hidden node returns to when a later breakpoint shows it again; the block CSS must agree.
+const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
+  Stack: 'flex',
+  Text: 'block',
+  Button: 'inline-flex',
+  Input: 'block',
+  Image: 'block',
+};
+
+const RESET: Record<string, string | undefined> = {
+  width: 'auto',
+  height: 'auto',
+  opacity: '1',
+  'outline-style': 'none',
+};
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function validate(type: PrimitiveType, key: string, value: unknown): unknown {
+  const schema = key === 'variant' ? VARIANTS[type] : FIELDS[key];
+  const parsed = schema?.safeParse(value);
+  return parsed?.success ? parsed.data : undefined;
+}
+
+function parseLayer(type: PrimitiveType, raw: unknown, keys: readonly string[]): Values {
+  const out: Values = {};
+  if (!isObject(raw)) return out;
+  for (const key of keys) {
+    if (!Object.hasOwn(raw, key)) continue;
+    const value = validate(type, key, raw[key]);
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+function layers(type: PrimitiveType, props: unknown): Record<Breakpoint, Values> {
+  const raw = isObject(props) ? props : {};
+  const layoutKeys = ADAPTIVE_LAYOUT_KEYS as readonly string[];
+  const own = OWN_KEYS[type] ?? [];
+  const adaptiveKeys = [...layoutKeys, ...((ADAPTIVE_OWN_KEYS[type] as readonly string[] | undefined) ?? [])];
+  const adaptive = isObject(raw.adaptive) ? raw.adaptive : {};
+
+  const desktop = parseLayer(type, raw, [...layoutKeys, ...own, ...VISUAL_KEYS]);
+  const tablet = { ...desktop, ...parseLayer(type, adaptive.tablet, adaptiveKeys) };
+  const mobile = { ...tablet, ...parseLayer(type, adaptive.mobile, adaptiveKeys) };
+  return { desktop, tablet, mobile };
+}
+
+export function effectiveProps(type: PrimitiveType, props: unknown): Record<Breakpoint, Values> {
+  return layers(type, props);
+}
+
+function expandSpacing(value: string): [string, string, string, string] {
+  const parts = value.split(' ');
+  const [a = '0', b = a, c = a, d = b] = parts;
+  return [a, b, c, d];
+}
+
+function declarations(eff: Values, editor: boolean): Map<string, string> {
+  const out = new Map<string, string>();
+  const str = (k: string) => (typeof eff[k] === 'string' ? (eff[k] as string) : undefined);
+
+  const sizeOf = (mode: unknown, value: string | undefined) => (mode === 'fixed' ? value : undefined);
+  const width = sizeOf(eff.widthMode, str('width'));
+  const height = sizeOf(eff.heightMode, str('height'));
+  if (width) out.set('width', width);
+  if (height) out.set('height', height);
+  for (const [key, prop] of [
+    ['minWidth', 'min-width'],
+    ['maxWidth', 'max-width'],
+    ['minHeight', 'min-height'],
+    ['maxHeight', 'max-height'],
+  ] as const) {
+    const v = str(key);
+    if (v) out.set(prop, v);
+  }
+
+  for (const key of ['padding', 'margin'] as const) {
+    const v = str(key);
+    if (!v) continue;
+    const [top, right, bottom, left] = expandSpacing(v);
+    out.set(`${key}-top`, top);
+    out.set(`${key}-right`, right);
+    out.set(`${key}-bottom`, bottom);
+    out.set(`${key}-left`, left);
+  }
+
+  if (eff.hidden === true) {
+    if (editor) {
+      out.set('opacity', '.4');
+      out.set('outline-width', '1px');
+      out.set('outline-style', 'dashed');
+      out.set('outline-color', 'var(--puck-color-grey-07,#999)');
+    } else {
+      out.set('display', 'none');
+    }
+  }
+
+  const gap = str('gap');
+  if (gap) {
+    out.set('row-gap', gap);
+    out.set('column-gap', gap);
+  }
+  if (typeof eff.wrap === 'boolean') out.set('flex-wrap', eff.wrap ? 'wrap' : 'nowrap');
+  if (str('color')) out.set('color', str('color')!);
+  if (str('align')) out.set('text-align', str('align')!);
+  if (str('fit')) out.set('object-fit', str('fit')!);
+  if (str('aspectRatio')) out.set('aspect-ratio', str('aspectRatio')!);
+  if (str('bgColor')) out.set('background-color', str('bgColor')!);
+  const border = str('borderColor');
+  if (border) for (const side of ['top', 'right', 'bottom', 'left']) out.set(`border-${side}-color`, border);
+  const radius = str('borderRadius');
+  if (radius) for (const corner of ['top-left', 'top-right', 'bottom-right', 'bottom-left']) out.set(`border-${corner}-radius`, radius);
+
+  return out;
+}
+
+function atomOf(bp: Breakpoint, prop: string, value: string): StyleAtom {
+  const href = hashOf([bp, prop, value]);
+  const repeat = BREAKPOINTS.indexOf(bp) + 1;
+  const selector = `.${href}`.repeat(bp === 'desktop' ? 1 : repeat);
+  const rule = `${selector}{${prop}:${value}}`;
+  return { href, css: bp === 'desktop' ? rule : `@media ${MEDIA[bp]}{${rule}}` };
+}
+
+const MAIN: Record<string, string> = { start: 'Start', center: 'Center', end: 'End', 'space-between': 'Between', stretch: 'Start' };
+const CROSS: Record<string, string> = { start: 'Start', center: 'Center', end: 'End', stretch: 'Stretch', 'space-between': 'Start' };
+const cap = (mode: unknown) => (mode === 'fill' ? 'Fill' : mode === 'fixed' ? 'Fixed' : 'Hug');
+
+function customOf(props: unknown, editor: boolean): StyleAtom | undefined {
+  if (!isObject(props) || typeof props.customCss !== 'string') return undefined;
+  const id = props.id;
+  if (typeof id !== 'string' || !NodeId.safeParse(id).success) return undefined;
+
+  const parsed = parseCustomCss(props.customCss);
+  let rules: CssRule[] = Array.isArray(parsed.rules) ? parsed.rules : [];
+  if (editor) {
+    // Puck's overlays rely on the node's own display, position and transform.
+    rules = rules
+      .map((rule) =>
+        rule.selector === '&'
+          ? { ...rule, declarations: rule.declarations.filter((d) => !['display', 'position', 'transform'].includes(d.prop)) }
+          : rule,
+      )
+      .filter((rule) => rule.declarations.length > 0);
+  }
+  const css = emitCustomCss(rules, id);
+  if (!css) return undefined;
+  return { href: `b-${id}-${hashOf([css]).slice(2)}`, css };
+}
+
+export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions = {}): StyleResult {
+  const editor = opts.editor === true;
+  const eff = layers(type, props);
+  const classNames: string[] = [];
+  const add = (key: string) => {
+    const name = styles[key];
+    if (name) classNames.push(name);
+  };
+
+  for (const bp of BREAKPOINTS) {
+    const p = PREFIX[bp];
+    if (type === 'Stack') add(`${p}${eff[bp].direction === 'row' ? 'row' : 'col'}`);
+    add(`${p}w${cap(eff[bp].widthMode)}`);
+    add(`${p}h${cap(eff[bp].heightMode)}`);
+  }
+
+  if (type === 'Stack') {
+    let previous = '';
+    for (const bp of BREAKPOINTS) {
+      const e = eff[bp];
+      const row = e.direction === 'row';
+      const mainValue = (row ? e.horizontalAlign : e.verticalAlign) ?? 'start';
+      const crossValue = (row ? e.verticalAlign : e.horizontalAlign) ?? 'start';
+      const main = `align${MAIN[mainValue as string]}`;
+      const cross = `cross${CROSS[crossValue as string]}`;
+      const key = `${main} ${cross}`;
+      if (key !== previous) {
+        add(`${PREFIX[bp]}${main}`);
+        add(`${PREFIX[bp]}${cross}`);
+        previous = key;
+      }
+    }
+  }
+
+  const atoms: StyleAtom[] = [];
+  const seen = new Set<string>();
+  let prev: Map<string, string> | undefined;
+  for (const bp of BREAKPOINTS) {
+    const current = declarations(eff[bp], editor);
+    const emit = (prop: string, value: string) => {
+      const atom = atomOf(bp, prop, value);
+      if (seen.has(atom.href)) return;
+      seen.add(atom.href);
+      atoms.push(atom);
+      classNames.push(atom.href);
+    };
+    for (const [prop, value] of current) {
+      if (prev?.get(prop) !== value) emit(prop, value);
+    }
+    if (prev) {
+      for (const prop of prev.keys()) {
+        if (current.has(prop)) continue;
+        const reset = prop === 'display' ? NATURAL_DISPLAY[type] : RESET[prop];
+        if (reset) emit(prop, reset);
+      }
+    }
+    prev = current;
+  }
+
+  if (eff.desktop.borderColor) add('bordered');
+
+  const custom = customOf(props, editor);
+  if (custom && isObject(props)) classNames.push(`b-${props.id as string}`);
+
+  return { className: classNames.join(' '), atoms, ...(custom ? { custom } : {}) };
+}

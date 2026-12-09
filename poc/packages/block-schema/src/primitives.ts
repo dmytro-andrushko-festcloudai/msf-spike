@@ -19,6 +19,10 @@ function primitive<S extends Record<string, z.ZodType>>(type: PrimitiveType, own
   return z.strictObject({ ...shape, adaptive: adaptiveOf(shape, ADAPTIVE_OWN_KEYS[type]).optional() });
 }
 
+export const AspectRatio = z
+  .string()
+  .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Співвідношення сторін: "16/9"' });
+
 const StackSchema = primitive('Stack', {
   as: z.enum(['div', 'section', 'header', 'footer', 'nav', 'form']).default('div'),
   direction: z.enum(['row', 'column']).default('column'),
@@ -54,10 +58,7 @@ const ImageSchema = primitive('Image', {
   src: Href,
   alt: z.string().max(200),
   fit: z.enum(['cover', 'contain']).default('cover'),
-  aspectRatio: z
-    .string()
-    .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Співвідношення сторін: "16/9"' })
-    .optional(),
+  aspectRatio: AspectRatio.optional(),
 });
 
 function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): BlockDefinition {
