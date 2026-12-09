@@ -27,6 +27,13 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
+    if (body.theme !== undefined) {
+      if (body.name !== undefined || body.serveType !== undefined) throw new BadRequest('theme is changed on its own');
+      const { theme, merge } = body;
+      if (typeof theme !== 'object' || theme === null || Array.isArray(theme)) throw new BadRequest('Invalid theme');
+      if (merge !== undefined && typeof merge !== 'boolean') throw new BadRequest('Invalid merge');
+      return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as Record<string, string>, claims.sub, { merge }));
+    }
     const patch: { name?: string; serveType?: 'dynamic' } = {};
     if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');
     if (body.serveType !== undefined) {

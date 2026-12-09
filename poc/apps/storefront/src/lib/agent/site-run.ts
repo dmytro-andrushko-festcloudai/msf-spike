@@ -1,5 +1,5 @@
 import { validatePage, type PageData } from '@poc/block-schema';
-import { ConflictError, NotFoundError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { ConflictError, NotFoundError, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';
@@ -37,7 +37,10 @@ export interface SiteRunView {
   plan: SitePlan;
   storeId?: string;
   pages: SiteRunPage[];
-  /** Pages without an agent draft. A failed page does not fail the run, even `home`: the site exists with the template's page. */
+  /**
+   * Pages without an agent draft and colours that were not applied (`Colour <key> ignored: <reason>`). A failed
+   * page does not fail the run, even `home`: the site exists with the template's page. Colours never fail it.
+   */
   warnings: string[];
   error?: string;
 }
@@ -153,6 +156,7 @@ export function planSiteRun(deps: SiteRunDeps, plan: SitePlan): SiteRunView {
     steps: [
       { name: 'plan', status: 'done' },
       { name: 'create_site', status: 'pending' },
+      { name: 'apply_theme', status: 'pending' },
       ...plan.pages.map((p) => ({ name: `generate_page:${p.slug}`, status: 'pending' as const })),
       { name: 'validate', status: 'pending' },
     ],
@@ -233,6 +237,31 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   }
   create.status = 'done';
   const storeId = run.storeId!;
+
+  if (cancelled()) return;
+  const themeStep = step(run, 'apply_theme');
+  themeStep.status = 'running';
+  const colors: Record<string, string> = {};
+  for (const [key, value] of Object.entries(plan.colors ?? {})) {
+    const reason = themeEntryError(key, value);
+    if (reason) run.warnings.push(`Colour ${key} ignored: ${reason}`);
+    else colors[key] = value;
+  }
+  if (Object.keys(colors).length === 0) {
+    themeStep.status = 'skipped';
+  } else {
+    try {
+      // Merged over the template's theme: the plan names a few colours, not the whole palette.
+      await data.stores.updateTheme(tenantId, storeId, colors, actor, { merge: true });
+      themeStep.status = 'done';
+    } catch (e) {
+      console.error('[agent] theme step failed', e);
+      themeStep.status = 'failed';
+      themeStep.error = 'Не вдалося застосувати кольори';
+      run.warnings.push(themeStep.error);
+    }
+  }
+
   const generated: string[] = [];
   const previous = new Map<string, PageData>();
 

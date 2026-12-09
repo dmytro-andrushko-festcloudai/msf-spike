@@ -136,6 +136,61 @@ describe('POST /api/agent/sites', () => {
     expect(pages.filter((p) => p.slug !== 'about' && ['home', 'faq', 'contacts'].includes(p.slug)).every((p) => p.status !== 'published')).toBe(true);
   });
 
+  describe('apply_theme', () => {
+    const withColors = (colors: Record<string, string> | undefined): AgentModel => ({
+      plan: async (i) => {
+        const plan = (await mockAgentModel.plan!(i)) as Record<string, unknown>;
+        if (colors) plan.colors = colors;
+        else delete plan.colors;
+        return plan;
+      },
+      generate: mockAgentModel.generate,
+    });
+    const themeStep = (final: Record<string, any>) => final.steps.find((s: { name: string }) => s.name === 'apply_theme');
+
+    it('writes the plan colours over the template theme as a draft and writes one theme run', async () => {
+      const data = getData();
+      const { final } = await run('Сайт-візитка для кав\'ярні «Зерно»');
+      expect(themeStep(final)).toMatchObject({ status: 'done' });
+      const store = await data.stores.get('tenant-a', final.storeId);
+      expect(store.theme).toMatchObject({ primary: '#6f4e37' });
+      expect(Object.keys(store.theme).length).toBeGreaterThanOrEqual(1);
+      expect((await data.stores.summaries('tenant-a'))[final.storeId]!.themeChanged).toBe(true);
+      const runs = (await data.runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme');
+      expect(runs).toHaveLength(1);
+      expect(runs[0]!.createdBy).toBe('u-tenant-a');
+      expect(await data.publish.list('tenant-a', final.storeId)).toHaveLength(1);
+    });
+
+    it('drops an unsafe colour with a warning, keeps the rest and still ends done', async () => {
+      setAgentModelForTests(withColors({ primary: '#112233', accent: 'url(//evil)', textMuted: '#fff', muted: 'rgb(1, 2, 3)' }));
+      const { final } = await run('сайт кав\'ярні');
+      expect(final.status).toBe('done');
+      expect(themeStep(final)).toMatchObject({ status: 'done' });
+      const store = await getData().stores.get('tenant-a', final.storeId);
+      expect(store.theme).toMatchObject({ primary: '#112233', muted: 'rgb(1, 2, 3)' });
+      expect(store.theme).not.toHaveProperty('accent');
+      expect(store.theme).not.toHaveProperty('textMuted');
+      expect(final.warnings).toEqual(['Colour accent ignored: unsafe value', 'Colour textMuted ignored: invalid name']);
+    });
+
+    it('is skipped, and writes no theme run, when the plan has no colours or none is safe', async () => {
+      for (const colors of [undefined, { primary: 'red;x' }]) {
+        setAgentModelForTests(withColors(colors));
+        const { final } = await run('сайт кав\'ярні');
+        expect(final.status).toBe('done');
+        expect(themeStep(final)).toMatchObject({ status: 'skipped' });
+        expect((await getData().runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme')).toEqual([]);
+      }
+    });
+
+    it('is a planned step before the run starts', async () => {
+      const r = await create('tenant-a', 'сайт кав\'ярні');
+      const planned = await read('tenant-a', r.body.runId);
+      expect(planned.body.steps.find((s: { name: string }) => s.name === 'apply_theme')).toMatchObject({ status: 'pending' });
+    });
+  });
+
   it('uses a dynamic template for a shop and adds a page that the template lacks', async () => {
     const { final } = await run('Інтернет-магазин одягу');
     expect(final.status).toBe('done');
@@ -150,7 +205,7 @@ describe('POST /api/agent/sites', () => {
     await begin('tenant-a', r.body.runId);
     const first = await read('tenant-a', r.body.runId);
     expect(first.body.steps.map((s: { name: string }) => s.name)).toEqual([
-      'plan', 'create_site', 'generate_page:home', 'generate_page:faq', 'generate_page:contacts', 'validate',
+      'plan', 'create_site', 'apply_theme', 'generate_page:home', 'generate_page:faq', 'generate_page:contacts', 'validate',
     ]);
     expect(first.body.steps[0].status).toBe('done');
     const final = await finished('tenant-a', r.body.runId);

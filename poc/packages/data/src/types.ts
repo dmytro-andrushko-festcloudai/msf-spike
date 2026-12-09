@@ -132,16 +132,17 @@ export type DeploymentProfile = 'static-edge' | 'dynamic-shared' | 'dynamic-dedi
 export const profileOf = (store: Pick<Store, 'serveType' | 'tier'>): DeploymentProfile =>
   store.serveType === 'static' ? 'static-edge' : `dynamic-${store.tier}`;
 
-export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert' | 'restore_revision';
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert' | 'restore_revision' | 'theme';
 export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
 export type SubdomainStepName = 'assign_subdomain' | 'release_subdomain';
 export type ConvertStepName = 'convert';
 export type RestoreStepName = 'restore_revision';
-export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName;
+export type ThemeStepName = 'theme';
+export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName | ThemeStepName;
 
 /**
  * One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration,
- * a subdomain change, a static site turned dynamic or a page revision restored.
+ * a subdomain change, a static site turned dynamic, a page revision restored or the site theme changed.
  */
 export interface RunRecord {
   id: string;
@@ -201,6 +202,12 @@ export interface DataStore {
      * and appends a done `convert` run.
      */
     update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType }, actor?: string): Promise<Store>;
+    /**
+     * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
+     * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.
+     * The live version keeps its theme until a publish.
+     */
+    updateTheme(tenantId: string, storeId: string, theme: Record<string, string>, actor?: string, opts?: { merge?: boolean }): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;

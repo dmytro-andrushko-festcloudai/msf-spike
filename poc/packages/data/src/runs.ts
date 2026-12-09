@@ -23,6 +23,11 @@ export function convertRun(tenantId: string, storeId: string, createdBy: string,
   return instantRun(tenantId, storeId, 'convert', 'convert', createdBy, at, {}, id);
 }
 
+/** The site theme set; no job behind it, done at once. */
+export function themeRun(tenantId: string, storeId: string, createdBy: string, at: string): RunRecord {
+  return instantRun(tenantId, storeId, 'theme', 'theme', createdBy, at, {});
+}
+
 /** A page revision copied into a new draft revision. */
 export function restoreRun(
   tenantId: string,

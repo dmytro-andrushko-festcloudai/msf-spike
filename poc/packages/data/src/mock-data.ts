@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
-import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere } from './runs';
+import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, themeRun } from './runs';
+import { MAX_THEME_KEYS, themeEntryError } from './theme-rules';
 import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,
@@ -385,6 +386,27 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       rename: (tenantId, storeId, name, actor = SYSTEM_ACTOR) => write(() => updateStore(tenantId, storeId, { name }, actor)),
 
       update: (tenantId, storeId, patch, actor = SYSTEM_ACTOR) => write(() => updateStore(tenantId, storeId, patch, actor)),
+
+      updateTheme: (tenantId, storeId, theme, actor = SYSTEM_ACTOR, opts = {}) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const entries = typeof theme === 'object' && theme !== null && !Array.isArray(theme) ? Object.entries(theme) : undefined;
+          if (!entries) throw new ValidationError('Invalid theme');
+          if (entries.length > MAX_THEME_KEYS) throw new ValidationError(`Too many theme keys (at most ${MAX_THEME_KEYS})`);
+          for (const [key, value] of entries) {
+            const reason = themeEntryError(key, value);
+            if (reason) throw new ValidationError(`Invalid theme key "${key}": ${reason}`);
+          }
+          const next = Object.fromEntries(entries.map(([k, v]) => [k, v.trim()]));
+          if (opts.merge && Object.keys({ ...store.theme, ...next }).length > MAX_THEME_KEYS) {
+            throw new ValidationError(`Too many theme keys (at most ${MAX_THEME_KEYS})`);
+          }
+          const at = new Date().toISOString();
+          store.theme = opts.merge ? { ...store.theme, ...next } : next;
+          addRun(themeRun(tenantId, storeId, actor, at));
+          touch(store, actor, false, at);
+          return store;
+        }),
 
       remove: (tenantId, storeId) =>
         write(() => {
