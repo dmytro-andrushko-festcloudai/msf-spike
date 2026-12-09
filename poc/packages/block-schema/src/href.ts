@@ -3,16 +3,36 @@ import { z } from 'zod';
 export const MAX_HREF_LENGTH = 2000;
 
 // Browsers strip tab, CR and LF inside URLs, so "/<TAB>/host" resolves as "//host"; other invisible characters are rejected for the same class of tricks.
-const FORBIDDEN = /[\u0000-\u001f\u007f\s­᠎​-‍⁠﻿]/;
+const FORBIDDEN =
+  /[\u0000-\u001f\u007f\s\u00ad\u034f\u061c\u115f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0\u{e0001}\u{e0020}-\u{e007f}\\]/u;
 
 // Shared by the schema and by the render-time guard in @poc/blocks so the two cannot drift apart.
 export function isSafeHrefValue(href: unknown): href is string {
   if (typeof href !== 'string' || href.length === 0 || href.length > MAX_HREF_LENGTH) return false;
   if (FORBIDDEN.test(href)) return false;
-  if (href.startsWith('/')) return href[1] !== '/' && href[1] !== '\\';
+  if (href.startsWith('/')) return href[1] !== '/';
   if (!href.startsWith('https://')) return false;
   const authority = href.slice('https://'.length).split(/[/?#]/, 1)[0]!;
-  return authority.slice(authority.lastIndexOf('@') + 1).length > 0;
+  return isValidHostPort(authority.slice(authority.lastIndexOf('@') + 1));
+}
+
+function isValidHostPort(hostPort: string): boolean {
+  let host: string;
+  let port: string | undefined;
+  if (hostPort.startsWith('[')) {
+    const close = hostPort.indexOf(']');
+    if (close < 0) return false;
+    host = hostPort.slice(0, close + 1);
+    const rest = hostPort.slice(close + 1);
+    if (rest !== '' && !rest.startsWith(':')) return false;
+    if (rest !== '') port = rest.slice(1);
+  } else {
+    const colon = hostPort.indexOf(':');
+    host = colon < 0 ? hostPort : hostPort.slice(0, colon);
+    if (colon >= 0) port = hostPort.slice(colon + 1);
+  }
+  if (host.length === 0 || host === '[]') return false;
+  return port === undefined || (/^\d{1,5}$/.test(port) && Number(port) <= 65535);
 }
 
 export const Href = z
