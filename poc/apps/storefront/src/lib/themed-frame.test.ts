@@ -49,11 +49,24 @@ describe('canvas CSS and Puck slots', () => {
 
 describe('canvas CSS selectors', () => {
   const selectors = CANVAS_CSS.split('}').map((r) => r.split('{')[0]!.trim()).filter(Boolean);
+  // Every compound selector, also inside :where(), :has() and :not(), split at combinators.
+  const compounds = (selector: string) => selector.split(/[\s>+~(),]+/).map((c) => c.replace(/\)+$/, '')).filter(Boolean);
 
-  it('target Puck through data attributes only, never its hashed CSS-module class names', () => {
+  it('target Puck through data attributes only: every class is our own theme-root, never a Puck class name', () => {
     expect(selectors.length).toBeGreaterThanOrEqual(4);
-    for (const selector of selectors) expect(selector, selector).not.toMatch(/\._[A-Za-z]+[-_]/);
-    expect(selectors.filter((s) => s.includes('data-puck-'))).toHaveLength(selectors.length - 1);
+    for (const selector of selectors) {
+      for (const compound of compounds(selector)) {
+        const classes = compound.match(/\.[\w-]+/g) ?? [];
+        for (const cls of classes) expect(cls, `${compound} in ${selector}`).toBe('.theme-root');
+        expect(compound, selector).not.toMatch(/#/);
+        for (const attr of compound.match(/\[[^\]]*\]/g) ?? []) expect(attr, selector).toMatch(/^\[data-puck-[\w-]+(=[^\]]*)?\]$/);
+      }
+    }
+  });
+
+  it('keeps the footer rule off Stacks: only legacy wrappers, which have no dropzone attribute', () => {
+    const rule = selectors.find((s) => s.includes(':has(> footer)'))!;
+    expect(rule).toContain(':not([data-puck-dropzone])');
   });
 
   it('turns the root zone into the flex column the site page is, and lets a Footer reach the bottom', () => {

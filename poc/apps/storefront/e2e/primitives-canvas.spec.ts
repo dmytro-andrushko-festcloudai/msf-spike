@@ -201,6 +201,20 @@ const SHORT: TreeNode[] = [
 ];
 const SHORT_BOXES: Record<string, string> = { page: '.theme-root', shortText: ID('shortText'), footer: 'footer' };
 
+const FOOTER_STACK: TreeNode[] = [
+  node('Stack', mark({
+    id: 'fpage',
+    gap: '8px',
+    children: [
+      node('Text', mark({ id: 'fhead', text: 'Заголовок' })),
+      node('Stack', mark({ id: 'ffoot', as: 'footer', children: [node('Text', mark({ id: 'ffootText', text: 'Низ' }))] })),
+    ],
+  })),
+];
+const FOOTER_STACK_BOXES: Record<string, string> = Object.fromEntries(['fpage', 'fhead', 'ffoot'].map((id) => [id, ID(id)]));
+const THREE: TreeNode[] = ['one', 'two', 'three'].map((id) => node('Stack', mark({ id, children: [node('Text', mark({ id: `${id}T`, text: id }))] })));
+const THREE_BOXES: Record<string, string> = Object.fromEntries(['one', 'two', 'three'].map((id) => [id, ID(id)]));
+
 async function boxesOf(frame: { locator(selector: string): ReturnType<FrameLocator['locator']> }, selectors: Record<string, string>) {
   const origin = await frame.locator('.theme-root').evaluate((e) => {
     const r = e.getBoundingClientRect();
@@ -220,6 +234,8 @@ test.describe('top-level nodes lay out as on the site', () => {
   for (const [name, tree, selectors] of [
     ['margins, auto margins, hug and legacy blocks', TOP, TOP_BOXES],
     ['a short page ending with a Footer', SHORT, SHORT_BOXES],
+    ['a page Stack that contains a footer element', FOOTER_STACK, FOOTER_STACK_BOXES],
+    ['three top-level Stacks', THREE, THREE_BOXES],
   ] as const) {
     for (const target of [1280, 768, 500, 390]) {
       test(`${name}: within 1px at ${target}px`, async ({ page }) => {

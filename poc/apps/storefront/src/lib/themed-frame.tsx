@@ -15,12 +15,12 @@ const ThemeContext = createContext<Record<string, string>>({});
 // On the site the page is `main.theme-root`, a flex column whose items are the top-level nodes; on the canvas Puck puts
 // them in a block-level root zone, so margins collapse, auto margins and hug widths differ, and a Footer's
 // `margin-top: auto` (inside Puck's wrapper) cannot reach the bottom. The root zone becomes the flex column and
-// the wrapper of a Footer takes the auto margin.
+// the wrapper of a Footer takes the auto margin (a Stack, which carries the dropzone attribute, must not: it may merely contain a footer element).
 export const CANVAS_CSS = [
   '.theme-root style { display: none !important }',
   ':where([data-puck-component])[data-puck-dropzone] { width: auto; height: auto }',
   '.theme-root > [data-puck-dropzone] { display: flex; flex-direction: column; flex: 1 }',
-  '.theme-root > [data-puck-dropzone] > [data-puck-component]:has(> footer) { margin-top: auto }',
+  '.theme-root > [data-puck-dropzone] > [data-puck-component]:not([data-puck-dropzone]):has(> footer) { margin-top: auto }',
 ].join('\n');
 
 export const CanvasTheme = ThemeContext.Provider;
