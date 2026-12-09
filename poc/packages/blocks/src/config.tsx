@@ -154,5 +154,13 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     };
   }
 
-  return { components } as unknown as Config;
+  // Sections are picked from their own «Секції» tab (apps/storefront sections-plugin), so the Blocks tab hides them.
+  // Every component must be listed: Puck puts the rest into an "other" category.
+  const categories = {
+    elements: { title: 'Елементи', components: [...PRIMITIVE_TYPES] },
+    blocks: { title: 'Блоки', components: [...BLOCK_TYPES] },
+    sections: { title: 'Секції', components: [...SECTION_TYPES], visible: false },
+  };
+
+  return { components, categories } as unknown as Config;
 }

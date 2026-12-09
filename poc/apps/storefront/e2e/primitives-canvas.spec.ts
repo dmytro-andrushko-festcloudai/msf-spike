@@ -1,4 +1,5 @@
 import { expect, test, type FrameLocator } from '@playwright/test';
+import { BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions } from '@poc/block-schema';
 import { openEditor, openSite, type EditorHandle, type TreeNode } from './support/canvas-fixture';
 
 const node = (type: string, props: Record<string, unknown>): TreeNode => ({ type, props: props as TreeNode['props'] });
@@ -31,6 +32,26 @@ const TREE: TreeNode[] = [
 const root = (canvas: FrameLocator, id: string) => canvas.locator(`[data-puck-component="${id}"]`);
 const width = (el: ReturnType<typeof root>) => el.evaluate((e) => e.getBoundingClientRect().width);
 
+// Puck's drag-and-drop needs a slow pointer path with pauses to register the drop target.
+async function dragFromDrawer(editor: EditorHandle, type: string, target: ReturnType<typeof root>) {
+  const item = editor.ui.locator(`[data-testid="drawer-item:${type}"]`).first();
+  const from = (await item.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  const { page } = editor;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 40, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2 - 5, to.y + to.height / 2 - 5, { steps: 30 });
+  await page.waitForTimeout(300);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+}
+
+const rail = (editor: EditorHandle) => editor.ui.locator('[class*="Nav-list"] > li:visible');
+const openTab = (editor: EditorHandle, label: string) => rail(editor).filter({ hasText: new RegExp(`^${label}$`) }).click();
+const canvasIds = (editor: EditorHandle) => editor.canvas.locator('[data-puck-component]').evaluateAll((els) => els.map((e) => e.getAttribute('data-puck-component')!));
+
 let editor: EditorHandle;
 
 test.describe('primitives on the editor canvas', () => {
@@ -59,18 +80,7 @@ test.describe('primitives on the editor canvas', () => {
   });
 
   test('a block dragged from the drawer lands in an empty Stack', async () => {
-    const item = editor.ui.locator('[data-testid="drawer-item:Text"]').first();
-    const from = (await item.boundingBox())!;
-    const to = (await root(editor.canvas, 'empty').boundingBox())!;
-    const { page } = editor;
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(from.x + 40, from.y + 40, { steps: 5 });
-    await page.mouse.move(to.x + to.width / 2 - 5, to.y + to.height / 2 - 5, { steps: 30 });
-    await page.waitForTimeout(300);
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
-    await page.waitForTimeout(300);
-    await page.mouse.up();
+    await dragFromDrawer(editor, 'Text', root(editor.canvas, 'empty'));
     await expect(root(editor.canvas, 'empty').locator('> p')).toHaveCount(1);
   });
 
@@ -250,4 +260,79 @@ test.describe('top-level nodes lay out as on the site', () => {
       });
     }
   }
+});
+
+const SECTION_NAMES = SECTION_TYPES.map((t) => blockDefinitions[t].label);
+
+test.describe('the sections tab', () => {
+  test.beforeEach(async ({ page }) => {
+    editor = await openEditor(page, 'prim-sections', [
+      node('Stack', { id: 'e1', children: [] }),
+      node('Stack', { id: 'e2', children: [] }),
+    ]);
+  });
+
+  test('the rail shows Blocks, Секції, Outline in this order', async () => {
+    await expect(rail(editor)).toHaveText(['Blocks', 'Секції', 'Outline']);
+  });
+
+  test('the Blocks tab lists elements and blocks but no section', async () => {
+    await expect(editor.ui.locator('[data-testid^="drawer-item:"]:visible')).toHaveCount(PRIMITIVE_TYPES.length + BLOCK_TYPES.length);
+    // Hidden copies of the other tabs stay in the DOM, so only visible cards count.
+    for (const type of SECTION_TYPES) await expect(editor.ui.locator(`[data-testid="drawer-item:${type}"]:visible`)).toHaveCount(0);
+    await expect(editor.ui.locator('[data-puck-drawer-item]:visible', { hasText: SECTION_NAMES[0] })).toHaveCount(0);
+  });
+
+  test('the Секції tab lists six section cards with Ukrainian labels and no broken image', async () => {
+    await openTab(editor, 'Секції');
+    const items = editor.ui.locator('[data-testid^="drawer-item:"]:visible');
+    await expect(items).toHaveCount(6);
+    await expect(items.locator('[class*="DrawerItem-name"]')).toHaveText(SECTION_NAMES);
+    await expect(items.locator('img')).toHaveCount(0);
+  });
+
+  test('two dragged HeroSections get distinct ids and the Outline shows their tree', async () => {
+    await openTab(editor, 'Секції');
+    await dragFromDrawer(editor, 'HeroSection', root(editor.canvas, 'e1'));
+    await expect(root(editor.canvas, 'e1').locator('[data-puck-component]').first()).toBeVisible();
+    const afterOne = await canvasIds(editor);
+    await dragFromDrawer(editor, 'HeroSection', root(editor.canvas, 'e2'));
+    await expect.poll(async () => (await canvasIds(editor)).length).toBe(afterOne.length + (afterOne.length - 2));
+    const ids = await canvasIds(editor);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id))).toBe(true);
+
+    await openTab(editor, 'Outline');
+    const layers = editor.ui.locator('[data-puck-layer-tree-id]');
+    await expect(layers).toHaveCount(4);
+    const heroLayer = layers.filter({ hasText: SECTION_NAMES[0] }).first();
+    await heroLayer.locator('button[aria-label="Expand"]').first().click();
+    await expect.poll(() => layers.count()).toBeGreaterThan(4);
+    const shown = await layers.evaluateAll((els) => els.map((e) => e.getAttribute('data-puck-layer-tree-id')!));
+    expect(new Set(shown).size).toBe(shown.length);
+    for (const id of shown) expect(ids).toContain(id);
+  });
+
+  test('a section dropped onto the empty page lands at the top level', async ({ page }) => {
+    const empty = await openEditor(page, 'prim-sections-empty', []);
+    await openTab(empty, 'Секції');
+    await dragFromDrawer(empty, 'CtaSection', empty.canvas.locator('[data-puck-dropzone]').first());
+    await expect(empty.canvas.locator('[data-puck-component]').first()).toBeVisible();
+    const ids = await canvasIds(empty);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(await empty.canvas.locator('.theme-root > [data-puck-dropzone] > [data-puck-component]').count()).toBe(1);
+  });
+
+  test('a section keeps the device switch and the style panel working', async () => {
+    await openTab(editor, 'Секції');
+    await dragFromDrawer(editor, 'HeroSection', root(editor.canvas, 'e1'));
+    const hero = root(editor.canvas, 'e1').locator('[data-puck-component]').first();
+    await expect(hero).toBeVisible();
+    await hero.click({ position: { x: 4, y: 4 } });
+    await expect(editor.ui.locator('summary:visible', { hasText: 'Відступи' })).toBeVisible();
+    await editor.ui.getByTestId('device:tablet').click();
+    await expect.poll(() => editor.canvasWidth()).toBe(768);
+    await editor.ui.getByTestId('device:desktop').click();
+    await expect.poll(() => editor.canvasWidth()).toBe(1280);
+  });
 });

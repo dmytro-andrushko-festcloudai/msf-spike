@@ -61,3 +61,10 @@
   background: #fff;
   pointer-events: none;
 }
+
+.sectionsTab {
+  padding: var(--puck-drawer-space, var(--puck-space-4));
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+}

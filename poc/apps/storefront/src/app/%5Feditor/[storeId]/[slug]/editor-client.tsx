@@ -1,7 +1,7 @@
 'use client';
 
 import '@puckeditor/core/puck.css';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
 import { VIEWPORTS, buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
@@ -11,6 +11,7 @@ import { isAllowedParent } from '../../../../lib/frame';
 import { formatIssues } from '../../../../lib/format-issues';
 import { EDITOR_UI, DeviceSwitch } from '../../../../lib/device-switch';
 import { CanvasTheme, withCanvasFrame } from '../../../../lib/themed-frame';
+import { DrawerCard, EDITOR_PLUGINS } from './sections-plugin';
 import styles from './editor.module.css';
 
 type Phase = 'no-parent' | 'waiting' | 'loading' | 'ready' | 'failed';
@@ -56,15 +57,6 @@ function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onP
         Опублікувати
       </button>
     </>
-  );
-}
-
-function DrawerCard({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className={styles.card}>
-      <img className={styles.cardImage} src={`/block-previews/${name}.png`} alt="" loading="lazy" />
-      {children}
-    </div>
   );
 }
 
@@ -267,6 +259,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
         onPublish={save}
         onChange={ensureProducts}
         overrides={overrides}
+        plugins={EDITOR_PLUGINS}
         viewports={VIEWPORTS}
         ui={EDITOR_UI}
         headerTitle={`${storeId} / ${slug}`}

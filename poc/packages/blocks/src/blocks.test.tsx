@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BLOCK_TYPES, blockDefinitions } from '@poc/block-schema';
 import type { Product } from '@poc/data';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES } from '@poc/block-schema';
 import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
 import { Link } from './link';
 import layout from './style/layout.module.css';
@@ -397,5 +397,32 @@ describe('buildPuckConfig with primitives', () => {
     const text = buildPuckConfig().components.Text as unknown as { render: (p: object) => React.ReactElement };
     const el = text.render({ id: 't', text: 'x', puck: { dragRef: () => {}, metadata: {} } });
     expect(JSON.stringify(Object.keys(el.props as object))).not.toContain('puck');
+  });
+});
+
+describe('buildPuckConfig categories', () => {
+  type Cats = Record<string, { title?: string; components?: string[]; visible?: boolean }>;
+  const cats = (editor: boolean) => (buildPuckConfig({ editor }).categories ?? {}) as Cats;
+
+  it.each([false, true])('every component is in exactly one category, so nothing lands in "other" (editor: %s)', (editor) => {
+    const config = buildPuckConfig({ editor });
+    const listed = Object.values(cats(editor)).flatMap((c) => c.components ?? []);
+    expect([...listed].sort()).toEqual(Object.keys(config.components).sort());
+    expect(new Set(listed).size).toBe(listed.length);
+  });
+
+  it('hides every section from the Blocks tab and shows primitives and the legacy seven', () => {
+    const categories = Object.values(cats(true));
+    const hidden = categories.filter((c) => c.visible === false).flatMap((c) => c.components ?? []);
+    const shown = categories.filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
+    expect(hidden).toEqual([...SECTION_TYPES]);
+    expect([...shown].sort()).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES].sort());
+  });
+
+  it('titles the visible categories in Ukrainian', () => {
+    const c = cats(true);
+    expect(c.elements).toMatchObject({ title: 'Елементи', components: [...PRIMITIVE_TYPES] });
+    expect(c.blocks).toMatchObject({ title: 'Блоки', components: [...BLOCK_TYPES] });
+    expect(c.sections?.visible).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('modules that reach the editor canvas in the browser', () => {
-  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx', 'format-issues.ts'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
+  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx', 'format-issues.ts', 'block-previews.ts'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     expect(source).not.toMatch(/from '@poc\/data'/);
   });
@@ -18,6 +18,11 @@ describe('the editor client', () => {
   it('shows a failed Save with the block it belongs to', () => {
     expect(source).toMatch(/errorText\(res, toPage\(data\)\)/);
     expect(source).toMatch(/formatIssues\(body\.issues, page\)/);
+  });
+
+  it('gives Puck the plugin list (Blocks, Секції, Outline) and keeps the Blocks drawer card from the shared module', () => {
+    expect(source).toMatch(/plugins=\{EDITOR_PLUGINS\}/);
+    expect(source).toMatch(/drawerItem: DrawerCard/);
   });
 
   it('imports @poc/data as types only', () => {
@@ -51,5 +56,13 @@ describe('the editor style panel', () => {
     expect(editor).toMatch(/<DeviceSwitch \/>[\s\S]*Зберегти/);
     expect(editor).toMatch(/viewports=\{VIEWPORTS\}/);
     expect(editor).toMatch(/ui=\{EDITOR_UI\}/);
+  });
+});
+
+describe('the sections tab', () => {
+  const source = readFileSync(new URL('../app/%255Feditor/[storeId]/[slug]/sections-plugin.tsx', import.meta.url), 'utf8');
+
+  it('does not value-import @poc/data (it runs in the browser)', () => {
+    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@poc\/data'/m);
   });
 });

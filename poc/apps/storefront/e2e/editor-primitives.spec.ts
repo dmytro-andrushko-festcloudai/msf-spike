@@ -18,6 +18,7 @@ async function dragFromDrawer(editor: EditorHandle, type: string) {
 
 test('a section inserted from the drawer: fill works, and a mobile padding shows only at the mobile viewport', async ({ page }) => {
   const editor = await openEditor(page, 'prim-editor', []);
+  await editor.ui.locator('[class*="Nav-list"] > li:visible', { hasText: 'Секції' }).click();
   await dragFromDrawer(editor, 'HeroSection');
 
   const hero = editor.canvas.locator('section[data-puck-component]').first();
