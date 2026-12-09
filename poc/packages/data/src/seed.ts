@@ -1,6 +1,7 @@
 import type { PageData } from '@poc/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
 import { publishRun } from './runs';
+import { defaultSettings } from './settings-rules';
 import type { MigrateStepName, Product, PublishVersion, Revision, RunRecord, ServeType, Store, Tier } from './types';
 import { PLATFORM_TENANT } from './types';
 
@@ -364,6 +365,7 @@ export function seedState(now = Date.now()): State {
       isTemplate: f.isTemplate,
       subdomain: f.isTemplate || h?.failedAt ? '' : f.id,
       theme: { primary: f.primary },
+      settings: defaultSettings(),
       locales: [LOCALE],
       collectionId: 'col-demo',
       serveType: SERVE_TYPE[f.layout],
@@ -395,6 +397,7 @@ export function seedState(now = Date.now()): State {
       createdAt: at,
       createdBy: h!.owner,
       theme: { primary: f.primary },
+      settings: defaultSettings(),
       pages: LAYOUT_PAGES[f.layout].map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
     }));
     const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);

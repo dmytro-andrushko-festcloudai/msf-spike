@@ -191,6 +191,7 @@ describe('run history', () => {
     createdBy: 'u',
     pages: [],
     theme: {},
+    settings: { seo: { titleTemplate: '', description: '' } },
   });
   const run = (r: Partial<RunRecord>): RunRecord => ({
     id: 'r',

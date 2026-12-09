@@ -22,6 +22,10 @@ async function readOptions(req: Request): Promise<PublishOptions> {
     if (typeof body.theme !== 'boolean') throw new BadRequest('Invalid theme');
     opts.theme = body.theme;
   }
+  if (body.settings !== undefined) {
+    if (typeof body.settings !== 'boolean') throw new BadRequest('Invalid settings');
+    opts.settings = body.settings;
+  }
   return opts;
 }
 

@@ -27,6 +27,12 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
+    if (body.settings !== undefined) {
+      if (body.name !== undefined || body.serveType !== undefined || body.theme !== undefined || body.merge !== undefined) {
+        throw new BadRequest('settings are changed on their own');
+      }
+      return json(await getData().stores.updateSettings(claims.tenantId, storeId, body.settings, claims.sub));
+    }
     if (body.theme !== undefined) {
       if (body.name !== undefined || body.serveType !== undefined) throw new BadRequest('theme is changed on its own');
       const { theme, merge } = body;

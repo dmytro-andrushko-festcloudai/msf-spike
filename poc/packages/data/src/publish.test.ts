@@ -115,7 +115,7 @@ describe('selective publish', () => {
     const { d, s } = await setup(statePath);
     const before = readFileSync(statePath, 'utf8');
     await expect(d.publish.create(T, s.id, 'u', { pages: [{ slug: 'nope', locale: 'uk' }] })).rejects.toBeInstanceOf(ValidationError);
-    await expect(d.publish.create(T, s.id, 'u', { pages: [], theme: false })).rejects.toThrow('Nothing to publish');
+    await expect(d.publish.create(T, s.id, 'u', { pages: [], theme: false, settings: false })).rejects.toThrow('Nothing to publish');
     expect(readFileSync(statePath, 'utf8')).toBe(before);
     await expect(d.publish.create(T, s.id, 'u', { pages: [{ slug: 'home', locale: 'en' }] })).rejects.toBeInstanceOf(ValidationError);
   });
@@ -170,8 +170,9 @@ describe('publish.diff', () => {
         { slug: 'promo', locale: 'uk', change: 'removed' },
       ],
       theme: 'same',
+      settings: 'same',
     });
-    expect(await d.publish.diff(T, s.id, v2.id)).toEqual({ from: 2, to: 2, pages: [], theme: 'same' });
+    expect(await d.publish.diff(T, s.id, v2.id)).toEqual({ from: 2, to: 2, pages: [], theme: 'same', settings: 'same' });
     await d.publish.rollback(T, s.id, v1.id, 'user-a');
     expect((await d.publish.diff(T, s.id, v2.id)).pages.map((p) => `${p.slug}:${p.change}`)).toEqual([
       'about:removed',

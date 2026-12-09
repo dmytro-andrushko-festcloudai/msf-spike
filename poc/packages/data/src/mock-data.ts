@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@poc/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
-import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, themeRun } from './runs';
+import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
+import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from './theme-rules';
 import { pageKey, seedState, type State } from './seed';
 import {
@@ -58,6 +59,7 @@ function normalize(state: State): State {
     s.draftChangedAt ??= s.updatedAt;
     s.tier ??= 'shared';
     s.serveType ??= 'dynamic';
+    s.settings = settingsOrDefault(s.settings);
   }
   state.deletedPages ??= {};
   for (const revs of Object.values(state.pages)) {
@@ -71,6 +73,7 @@ function normalize(state: State): State {
     v.list.forEach((x, i) => {
       x.number ??= i + 1;
       x.createdBy ??= SYSTEM_ACTOR;
+      x.settings = settingsOrDefault(x.settings);
       for (const p of x.pages) {
         const revs = own(state.pages, pageKey(x.storeId, p.slug, p.locale)) ?? [];
         const rev = p.revisionId === undefined ? matchRevision(revs, x.createdAt, p.data) : revs.find((r) => r.id === p.revisionId);
@@ -259,6 +262,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       isTemplate,
       subdomain,
       theme: from ? { ...from.theme } : {},
+      settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
       collectionId: from ? from.collectionId : 'col-demo',
       serveType: from?.serveType ?? 'dynamic',
@@ -404,6 +408,19 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const at = new Date().toISOString();
           store.theme = opts.merge ? { ...store.theme, ...next } : next;
           addRun(themeRun(tenantId, storeId, actor, at));
+          touch(store, actor, false, at);
+          return store;
+        }),
+
+      updateSettings: (tenantId, storeId, patch, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const parsed = parseSettingsPatch(patch);
+          if (!parsed.ok) throw new ValidationError(parsed.error);
+          if (Object.keys(parsed.value.seo).length === 0) throw new ValidationError('Nothing to change');
+          const at = new Date().toISOString();
+          store.settings = { seo: { ...store.settings.seo, ...parsed.value.seo } };
+          addRun(settingsRun(tenantId, storeId, actor, at));
           touch(store, actor, false, at);
           return store;
         }),
@@ -581,7 +598,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const v = own(state.versions, storeId);
           const version = v?.list.find((x) => x.id === v.currentId);
           const page = version?.pages.find((p) => p.slug === slug && p.locale === locale);
-          return version && page ? { data: page.data, theme: version.theme, versionId: version.id } : null;
+          return version && page ? { data: page.data, theme: version.theme, settings: version.settings, versionId: version.id } : null;
         }),
     },
 
@@ -594,7 +611,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const heads = storePages(storeId);
           const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
           if (chosen) {
-            if (chosen.size === 0 && opts.theme === false) throw new ValidationError('Nothing to publish');
+            if (chosen.size === 0 && opts.theme === false && opts.settings === false) throw new ValidationError('Nothing to publish');
             for (const key of chosen) {
               const [, slug, locale] = key.split('\u0000');
               if (!draftRevisions(key) && !(live && pageIn(live, slug!, locale!))) {
@@ -630,6 +647,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             createdBy: actor,
             pages,
             theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
+            settings: clone(opts.settings === false && live ? live.settings : store.settings),
             ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
           };
           v.list.push(version);
@@ -677,6 +695,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             to: to.number,
             pages,
             theme: from && !isDeepStrictEqual(from.theme, to.theme) ? 'changed' : 'same',
+            settings: from && !isDeepStrictEqual(from.settings, to.settings) ? 'changed' : 'same',
           };
         }),
 

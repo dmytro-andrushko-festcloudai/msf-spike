@@ -77,7 +77,8 @@ describe('POST /api/stores/:id/publish with a selection', () => {
     ['a page lacks a locale', { pages: [{ slug: 'home' }] }],
     ['theme is not a boolean', { theme: 'no' }],
     ['a page is unknown', { pages: [{ slug: 'nope', locale: 'uk' }] }],
-    ['there is nothing to publish', { pages: [], theme: false }],
+    ['settings is not a boolean', { settings: 'no' }],
+    ['there is nothing to publish', { pages: [], theme: false, settings: false }],
   ])('is 400 when %s, writing and revalidating nothing', async (_, body) => {
     const versions = (await getData().publish.list('tenant-a', 'store-a')).length;
     expect((await post('a', body)).status).toBe(400);

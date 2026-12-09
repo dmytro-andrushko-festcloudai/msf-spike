@@ -159,9 +159,9 @@ erDiagram
 | `status` | string | ні | `storefront_publish_version_statuses` (§3) |
 | `based_on_publish_version` → `based_on_publish_version_fcp_id` | PublishVersion | так | що було живим у момент публікації (у PoC `basedOnId`; немає в першої версії й у старих файлів стану) |
 | `theme` | jsonb | ні | знімок теми з URL логотипа |
-| `settings` | jsonb | так | знімок `Website.settings` |
+| `settings` | jsonb | так | знімок `Website.settings`; у PoC `PublishVersion.settings` (`{ seo: { titleTemplate, description } }`), версія без нього читається як дефолт |
 
-Версія це повний знімок. Вибіркова публікація ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)) бере голову ревізії лише для вибраних сторінок, а решту сторінок і (без вибору теми) тему переносить із живої версії: ті самі `page_revision` і `theme`. Тому ревізія може входити в кілька версій, а `PageRevision.version` лишається першою з них; усі версії ревізії дає запит по `PublishVersionPage` (у PoC `RevisionSummary.versions`).
+Версія це повний знімок. Вибіркова публікація ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)) бере голову ревізії лише для вибраних сторінок, а решту сторінок і (без вибору теми чи налаштувань) тему й налаштування переносить із живої версії: ті самі `page_revision`, `theme` і `settings`. Відкат повертає налаштування разом із сторінками й темою. Тому ревізія може входити в кілька версій, а `PageRevision.version` лишається першою з них; усі версії ревізії дає запит по `PublishVersionPage` (у PoC `RevisionSummary.versions`).
 
 ### PublishVersionPage (`publish_version_pages`)
 
@@ -331,6 +331,7 @@ erDiagram
 | `storefront_convert_serve_type` | миттєвий запуск | WEBSITE | `convert` | Run `convert` |
 | `storefront_revision_restore` | миттєвий запуск | PAGES | `restore_revision` | новий (задача A) |
 | `storefront_theme_update` | миттєвий запуск | WEBSITE | `theme` | Run `theme` (`PATCH /api/stores/:id { theme }`, зокрема від агента) |
+| `storefront_settings_update` | миттєвий запуск | WEBSITE | `settings` | Run `settings` (`PATCH /api/stores/:id { settings }`) |
 
 Задача з одним етапом має запуски з тим самим `workflow_name`, що й задача; повтор етапу це новий запуск з `attempt + 1`.
 
@@ -396,6 +397,7 @@ erDiagram
 | `Store.name` | `Website.name` |
 | `Store.isTemplate` | `Website.is_template` |
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
+| `Store.settings` (`seo.titleTemplate`, `seo.description`; порожнє означає вбудоване) | `Website.settings` (jsonb); копіюється зі створеного з шаблону сайту |
 | `Store.theme` (`--color-*`) | `WebsiteTheme.colors` (+ `font_family`, `radius`, `logo_media_asset`) |
 | `Store.locales` | `Website.locales`, + `Website.default_locale` |
 | `Store.collectionId` | `Website.sales_channel` → `SalesChannelCatalog.product_collection` |
@@ -415,9 +417,11 @@ erDiagram
 | `PublishVersion.id/storeId/number` | `PublishVersion.fcp_id`, `website`, `revision` (+ `version` "0.0.N") |
 | `PublishVersion.pages[{slug, locale, data}]` | `PublishVersionPage{slug, locale, page_revision → content}` |
 | `PublishVersion.theme` | `PublishVersion.theme` |
+| `PublishVersion.settings` | `PublishVersion.settings` |
 | `PublishVersion.basedOnId` | `PublishVersion.based_on_publish_version` |
 | `RevisionSummary.versions` | `PublishVersionPage.page_revision` → `PublishVersion.version` усіх версій, що використали ревізію |
 | `StoreSummary.themeChanged` | обчислюється: `WebsiteTheme` ≠ `PublishVersion.theme` поточної версії |
+| `StoreSummary.settingsChanged` | обчислюється: `Website.settings` ≠ `PublishVersion.settings` поточної версії |
 | `versions[storeId].currentId` | `Website.current_publish_version` |
 | `StoreSummary.*` | обчислюється (`profile` з `serve_type` + `tier`, `migratingTo` з активної задачі `storefront_migration_tier`) |
 | `Job.id/storeId` | `WebsiteProvisioning.fcp_id`, `website` |
@@ -427,7 +431,7 @@ erDiagram
 | `Job.createdAt/finishedAt` | `start_date`/`end_date` |
 | `Job.steps` | кроки останнього запуску задачі |
 | `RunRecord.id/status/attempt/jobId` | `WebsiteProvisioningLog.fcp_id`, `status`, `attempt`, `website_provisioning` |
-| `RunRecord.kind` `provision/publish/rollback/migrate/subdomain/convert/theme` | `workflow_name` `storefront_provisioning_<етап>` (запуск на етап: website, pages, domain, publish) / `storefront_publish` / `storefront_rollback` / `storefront_migration_tier` / `storefront_domain_subdomain` / `storefront_convert_serve_type` / `storefront_theme_update`; `state` за §3 |
+| `RunRecord.kind` `provision/publish/rollback/migrate/subdomain/convert/theme/settings` | `workflow_name` `storefront_provisioning_<етап>` (запуск на етап: website, pages, domain, publish) / `storefront_publish` / `storefront_rollback` / `storefront_migration_tier` / `storefront_domain_subdomain` / `storefront_convert_serve_type` / `storefront_theme_update` / `storefront_settings_update`; `state` за §3 |
 | `RunRecord.versionId` / `fromVersionId` | `publish_version` / `based_on_publish_version` |
 | `RunRecord.tier`, `RunRecord.subdomain` | `WebsiteProvisioningLog.details` |
 | `RunRecord.createdAt/finishedAt` | `start_date`/`end_date` (+ `audit_created_by`) |

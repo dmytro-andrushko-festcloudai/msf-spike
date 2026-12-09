@@ -33,14 +33,14 @@
 
 | Сутність | Поля й правила |
 | --- | --- |
-| `Store` | `tenantId`, `name`, `isTemplate`, `subdomain` (порожній у шаблону й у магазину, чия задача впала до `assign_subdomain`), `theme` (CSS-змінні), `locales`, `collectionId`, `serveType` (`dynamic` / `static`), `tier` (`shared` / `dedicated`, статичний сайт завжди `shared`), `updatedAt`/`updatedBy`, `draftChangedAt` (остання зміна сторінок чи теми) |
+| `Store` | `tenantId`, `name`, `isTemplate`, `subdomain` (порожній у шаблону й у магазину, чия задача впала до `assign_subdomain`), `theme` (CSS-змінні), `settings` (`{ seo: { titleTemplate, description } }`, порожній рядок означає вбудоване значення; у старих файлів стану дефолт), `locales`, `collectionId`, `serveType` (`dynamic` / `static`), `tier` (`shared` / `dedicated`, статичний сайт завжди `shared`), `updatedAt`/`updatedBy`, `draftChangedAt` (остання зміна сторінок, теми чи налаштувань) |
 | Шаблон | Той самий `Store` з `isTemplate: true` під тенантом `platform` (`PLATFORM_TENANT`). Створювати й зберігати шаблони може лише роль `platform` |
 | `Revision` | Версія чернетки сторінки (`slug`, `locale`, `data` це Puck `Data`), `source`: `editor` / `agent_generated` / `template` / `restore`. Чернетка це остання ревізія; видалена сторінка (мітка `deletedPages`) для чернетки відсутня, ревізії лишаються для `restorePage`, поки сторінка жива. У списку ревізій `versions` це версії (`0.0.N`), знімок яких її використав |
 | `PublishVersion` | Незмінний знімок усіх сторінок і теми магазину; `number` іде від 1 на магазин; `basedOnId` це жива версія на момент публікації. Вибіркова публікація бере голову лише вибраних сторінок, решту переносить із живої версії ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)). Поточна версія це вказівник `currentId`; відкат лише переставляє вказівник і номера не бере |
 | `PageSummary.status` | Обчислюється порівнянням чернетки з поточною версією: `published`, `changed`, `new`, `removed` (ще в поточній версії, але видалена з чернетки). `version` це номер версії, з якої сторінка не змінювалась |
 | `RunRecord` | Запис журналу запусків ([§3](#3-журнал-запусків-і-задачі)) |
 | `Job` | Задача з кроками; живе окремо від стану ([§3](#3-журнал-запусків-і-задачі)) |
-| `StoreSummary` | Для списку сайтів: `status` (`published` / `draft`), опублікована й чернеткова версія (`0.0.N`), `serveType`, `tier`, `profile` (похідний, [§4](#4-розміщення-tier-servetype-профілі-кеш)), `migratingTo` (рівень, куди йде активне переведення), `themeChanged` (тема чернетки відрізняється від теми живої версії) |
+| `StoreSummary` | Для списку сайтів: `status` (`published` / `draft`), опублікована й чернеткова версія (`0.0.N`), `serveType`, `tier`, `profile` (похідний, [§4](#4-розміщення-tier-servetype-профілі-кеш)), `migratingTo` (рівень, куди йде активне переведення), `themeChanged` (тема чернетки відрізняється від теми живої версії), `settingsChanged` (те саме для налаштувань; чернетка відрізняється, якщо різні сторінки, тема чи налаштування) |
 
 Ізоляція: кожен метод `DataStore` приймає `tenantId` явно і перевіряє власника (`assertOwner`); чужий магазин дає `ForbiddenError` (403) без змін стану. Id від клієнта шукаються лише серед власних ключів обʼєкта (`own()` через `Object.hasOwn`), тож `__proto__` чи `constructor` не знаходять запис. Публічний сайт отримує `storeId` лише із зарезолвленого хоста, не з запиту.
 
@@ -68,6 +68,7 @@
 | `rollback` | `POST /api/stores/:id/publish/:versionId/rollback` | один миттєвий крок `publish`; запуск несе цільову версію і `fromVersionId` |
 | `convert` | `PATCH /api/stores/:id { serveType: 'dynamic' }` | один миттєвий крок `convert` |
 | `theme` | `PATCH /api/stores/:id { theme }` | один миттєвий крок `theme` |
+| `settings` | `PATCH /api/stores/:id { settings }` | один миттєвий крок `settings` |
 
 Правила:
 
@@ -107,14 +108,14 @@
 | --- | --- | --- |
 | `POST /api/dev-token` | без токена, лише поза production | Токен для `user-a` (tenant-a), `user-b` (tenant-b), `admin-platform` (platform); інакше 404 |
 | `GET /api/stores` | сесія | Магазини тенанта з `summary` |
-| `PATCH /api/stores/:id` | сесія, власник | `name` (1–100 символів) і/або `serveType: 'dynamic'` (+ запуск `convert`, інвалідація); або окремо `{ theme: { primary: '#6f4e37', … }, merge?: boolean }`: тема **чернетки** (ключі без префікса `--color-`, `^[a-z0-9][a-z0-9-]*$`; значення за правилами санітайзера; до 20 ключів). За замовчуванням **замінює** `store.theme`, з `merge: true` додає до наявної. Оновлює `updatedAt`, тож `themeChanged` стає true до публікації; пише запуск `theme`; жива версія й кеш не змінюються. 400 з назвою ключа, чужий тенант чи шаблон 403 (як в інших полях), `theme` разом з іншими полями 400 |
+| `PATCH /api/stores/:id` | сесія, власник | `name` (1–100 символів) і/або `serveType: 'dynamic'` (+ запуск `convert`, інвалідація); або окремо `{ theme: { primary: '#6f4e37', … }, merge?: boolean }`: тема **чернетки** (ключі без префікса `--color-`, `^[a-z0-9][a-z0-9-]*$`; значення за правилами санітайзера; до 20 ключів). За замовчуванням **замінює** `store.theme`, з `merge: true` додає до наявної. Оновлює `updatedAt`, тож `themeChanged` стає true до публікації; пише запуск `theme`; жива версія й кеш не змінюються. 400 з назвою ключа, чужий тенант чи шаблон 403 (як в інших полях), `theme` разом з іншими полями 400. Або окремо `{ settings: { seo: { titleTemplate?, description? } } }`: налаштування **чернетки**, поля зливаються по одному (порожній рядок очищає, непередане лишається). Рядки обрізаються; `titleTemplate` до 120 символів, може містити `%page_title%` не більше разу, інших `%…%` немає; `description` до 320; керівних символів і переносів немає; невідомі ключі відхиляються; хоча б одне поле обов'язкове (правила в `packages/data/src/settings-rules.ts`). Оновлює `updatedAt`, тож `settingsChanged` стає true до публікації; пише запуск `settings` (крок `settings`); жива версія й кеш не змінюються. 400 з назвою поля, чужий тенант чи шаблон 403, `settings` разом з `name`, `serveType`, `theme` чи `merge` 400 |
 | `DELETE /api/stores/:id` | сесія, власник | Видаляє магазин; 409, поки йде задача; інвалідація |
 | `GET` / `POST /api/stores/:id/pages` | сесія, власник | Список сторінок зі статусами; створення порожньої сторінки (`slug`, `title`, `locale`) |
 | `GET` / `PUT` / `DELETE /api/stores/:id/pages/:slug` | сесія, власник | Чернетка; збереження (`data`, `source`) з валідацією; м'яке видалення (крім `home`, ревізії лишаються). `?locale=`, за замовчуванням `uk` |
 | `POST /api/stores/:id/pages/:slug/restore` | сесія, власник | Повертає в чернетку видалену, але ще живу сторінку: 201 нова ревізія `restore` з живої. 404, якщо сторінка не видалена або вже не жива. `?locale=` |
-| `GET` / `POST /api/stores/:id/publish` | сесія, власник | Версії; публікація знімком. Без тіла чи з `{}` усе (усі чернетки й тема); `{ pages?: [{ slug, locale }], theme?: boolean }` публікує лише вибрані сторінки й/або тему, решту переносить із живої версії. 400: невалідна чи невідома сторінка, неправильна форма, `pages: []` з `theme: false` (`Nothing to publish`) |
+| `GET` / `POST /api/stores/:id/publish` | сесія, власник | Версії; публікація знімком. Без тіла чи з `{}` усе (усі чернетки, тема й налаштування); `{ pages?: [{ slug, locale }], theme?: boolean, settings?: boolean }` публікує лише вибрані сторінки й/або тему й налаштування (`false` лишає живі), решту переносить із живої версії. 400: невалідна чи невідома сторінка, неправильна форма (`Invalid settings` для не-булевого `settings`), `pages: []` з `theme: false` і `settings: false` (`Nothing to publish`) |
 | `POST /api/stores/:id/publish/:versionId/rollback` | сесія, власник | Робить версію поточною; на вже поточну 409 `Version is already live` |
-| `GET /api/stores/:id/publish/:versionId/diff` | сесія, власник | Що зміниться, якщо версія стане поточною: `{ from, to, pages: [{ slug, locale, change }], theme }` |
+| `GET /api/stores/:id/publish/:versionId/diff` | сесія, власник | Що зміниться, якщо версія стане поточною: `{ from, to, pages: [{ slug, locale, change }], theme, settings }` (`theme` і `settings`: `same` / `changed`) |
 | `GET /api/stores/:id/history` | сесія, власник | Журнал магазину і поточна версія |
 | `POST /api/stores/:id/migrate` | сесія, власник | Задача переведення `{ tier }`; 202 |
 | `POST /api/stores/:id/subdomain` | сесія, власник | Задача зміни піддомену `{ subdomain }`; старий хост перестає працювати одразу; 202 |

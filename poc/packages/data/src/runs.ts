@@ -28,6 +28,11 @@ export function themeRun(tenantId: string, storeId: string, createdBy: string, a
   return instantRun(tenantId, storeId, 'theme', 'theme', createdBy, at, {});
 }
 
+/** The site settings set; no job behind it, done at once. */
+export function settingsRun(tenantId: string, storeId: string, createdBy: string, at: string): RunRecord {
+  return instantRun(tenantId, storeId, 'settings', 'settings', createdBy, at, {});
+}
+
 /** A page revision copied into a new draft revision. */
 export function restoreRun(
   tenantId: string,

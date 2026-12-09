@@ -5,6 +5,11 @@ export type { PageData, ValidationIssue };
 
 export const PLATFORM_TENANT = 'platform';
 
+/** Empty strings mean the renderer's built-in defaults. */
+export interface SiteSettings {
+  seo: { titleTemplate: string; description: string };
+}
+
 export interface Store {
   id: string;
   tenantId: string;
@@ -12,6 +17,7 @@ export interface Store {
   isTemplate: boolean;
   subdomain: string;
   theme: Record<string, string>;
+  settings: SiteSettings;
   locales: string[];
   collectionId: string;
   serveType: ServeType;
@@ -19,7 +25,7 @@ export interface Store {
   tier: Tier;
   updatedAt: string;
   updatedBy: string;
-  /** Last change to pages or theme; the draft differs from the live version when this is newer than it. */
+  /** Last change to pages, theme or settings; the draft differs from the live version when this is newer than it. */
   draftChangedAt: string;
 }
 
@@ -82,6 +88,7 @@ export interface PublishVersion {
   /** `revisionId` is absent when a version from an older state file matched no revision. */
   pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
   theme: Record<string, string>;
+  settings: SiteSettings;
   /** The version that was live when this one was published; absent for the first and for older state files. */
   basedOnId?: string;
 }
@@ -91,6 +98,8 @@ export interface PublishOptions {
   pages?: { slug: string; locale: string }[];
   /** False keeps the live version's theme; absent means the draft theme goes live. */
   theme?: boolean;
+  /** False keeps the live version's settings; absent means the draft settings go live. */
+  settings?: boolean;
 }
 
 /** What switching from the current version to `to` would change. */
@@ -99,6 +108,7 @@ export interface VersionDiff {
   to: number;
   pages: { slug: string; locale: string; change: 'changed' | 'added' | 'removed' }[];
   theme: 'same' | 'changed';
+  settings: 'same' | 'changed';
 }
 
 export interface StoreSummary {
@@ -114,6 +124,8 @@ export interface StoreSummary {
   migratingTo: Tier | null;
   /** The draft theme differs from the live version's (true when nothing is live yet). */
   themeChanged: boolean;
+  /** The draft settings differ from the live version's (true when nothing is live yet). */
+  settingsChanged: boolean;
 }
 
 export interface Product {
@@ -132,13 +144,14 @@ export type DeploymentProfile = 'static-edge' | 'dynamic-shared' | 'dynamic-dedi
 export const profileOf = (store: Pick<Store, 'serveType' | 'tier'>): DeploymentProfile =>
   store.serveType === 'static' ? 'static-edge' : `dynamic-${store.tier}`;
 
-export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert' | 'restore_revision' | 'theme';
+export type RunKind = 'provision' | 'publish' | 'rollback' | 'migrate' | 'subdomain' | 'convert' | 'restore_revision' | 'theme' | 'settings';
 export type MigrateStepName = 'prepare_pool' | 'switch_routing' | 'release_pool';
 export type SubdomainStepName = 'assign_subdomain' | 'release_subdomain';
 export type ConvertStepName = 'convert';
 export type RestoreStepName = 'restore_revision';
 export type ThemeStepName = 'theme';
-export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName | ThemeStepName;
+export type SettingsStepName = 'settings';
+export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName | ThemeStepName | SettingsStepName;
 
 /**
  * One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration,
@@ -208,6 +221,12 @@ export interface DataStore {
      * The live version keeps its theme until a publish.
      */
     updateTheme(tenantId: string, storeId: string, theme: Record<string, string>, actor?: string, opts?: { merge?: boolean }): Promise<Store>;
+    /**
+     * Merges a partial `{ seo: { titleTemplate?, description? } }` into the draft settings per field (an empty
+     * string clears one; rules in `parseSettingsPatch`) and appends a done `settings` run. At least one field is
+     * required. The live version keeps its settings until a publish.
+     */
+    updateSettings(tenantId: string, storeId: string, patch: unknown, actor?: string): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;
     /** Store summaries for the list view, keyed by store id. */
     summaries(tenantId: string): Promise<Record<string, StoreSummary>>;
@@ -265,7 +284,7 @@ export interface DataStore {
       storeId: string,
       slug: string,
       locale: string,
-    ): Promise<{ data: PageData; theme: Record<string, string>; versionId: string } | null>;
+    ): Promise<{ data: PageData; theme: Record<string, string>; settings: SiteSettings; versionId: string } | null>;
   };
   publish: {
     /** Appends a publish run, or with `inRun` sets the version on that run instead. */
@@ -275,7 +294,7 @@ export interface DataStore {
       actor?: string,
       opts?: PublishOptions & { inRun?: string },
     ): Promise<PublishVersion>;
-    /** Pages and theme of `versionId` compared with the current version; 404 for an unknown version. */
+    /** Pages, theme and settings of `versionId` compared with the current version; 404 for an unknown version. */
     diff(tenantId: string, storeId: string, versionId: string): Promise<VersionDiff>;
     /** Switches the current version; 409 when `versionId` is already the current one. */
     rollback(tenantId: string, storeId: string, versionId: string, actor?: string): Promise<void>;
