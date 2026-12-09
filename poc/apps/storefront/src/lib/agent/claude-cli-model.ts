@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { ValidationIssue } from '@poc/block-schema';
 import type { AgentModel } from './index';
 import { pageJsonSchema } from './page-schema';
+import { PLAN_INSTRUCTION, sitePlanJsonSchema } from './site-plan';
 
 export class AgentUnavailableError extends Error {}
 
@@ -57,11 +58,11 @@ const INSTRUCTION = [
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
 
-function buildPrompt(prompt: string, schema: string, feedback?: ValidationIssue[]): string {
+function buildPrompt(instruction: string, subject: 'page' | 'plan', prompt: string, schema: string, feedback?: ValidationIssue[]): string {
   // The prompt is a positional argv value; starting with fixed text keeps a brief like "--foo" from reading as a flag.
-  const parts = [INSTRUCTION, `JSON Schema:\n${schema}`, `BRIEF START\n${prompt}\nBRIEF END`];
+  const parts = [instruction, `JSON Schema:\n${schema}`, `BRIEF START\n${prompt}\nBRIEF END`];
   if (feedback?.length) {
-    parts.push(`The previous page was rejected. Fix these issues:\n${feedback.map((i) => `- ${i.path || '(page)'}: ${i.message}`).join('\n')}`);
+    parts.push(`The previous ${subject} was rejected. Fix these issues:\n${feedback.map((i) => `- ${i.path || `(${subject})`}: ${i.message}`).join('\n')}`);
   }
   return parts.join('\n\n');
 }
@@ -116,10 +117,10 @@ function* jsonObjects(input: string): Generator<Obj> {
   }
 }
 
-function pageFromText(text: string): unknown {
+function answerFromText(text: string, key: string): unknown {
   let first: Obj | undefined;
   for (const o of jsonObjects(text)) {
-    if ('content' in o) return o;
+    if (key in o) return o;
     first ??= o;
   }
   if (first) return first;
@@ -135,14 +136,15 @@ function envelopeFrom(stdout: string): Obj | undefined {
   }
 }
 
-export function parseEnvelope(stdout: string): unknown {
+/** `key` is the property that marks the answer object when `result` is free text: `content` for a page, `pages` for a plan. */
+export function parseEnvelope(stdout: string, key = 'content'): unknown {
   const env = envelopeFrom(stdout);
   if (!env) throw new Error('Claude Code CLI printed no JSON envelope');
   const { error, structured, text } = CLI_CONTRACT.envelope;
   if (env[error] === true) throw new Error(`Claude Code CLI returned an error: ${String(env.subtype)}`);
   if (env[structured] !== undefined && env[structured] !== null) return env[structured];
   if (typeof env[text] !== 'string') throw new Error('Claude Code CLI returned no result');
-  return pageFromText(env[text] as string);
+  return answerFromText(env[text] as string, key);
 }
 
 class UnknownJsonSchemaFlag extends Error {}
@@ -229,9 +231,9 @@ function run(bin: string, args: string[], opts: RunOpts): Promise<string> {
   });
 }
 
-function parseOrWarn(stdout: string): unknown {
+function parseOrWarn(stdout: string, key: string): unknown {
   try {
-    return parseEnvelope(stdout);
+    return parseEnvelope(stdout, key);
   } catch (e) {
     const env = envelopeFrom(stdout);
     const isError = env?.[CLI_CONTRACT.envelope.error] === true;
@@ -248,42 +250,56 @@ export function claudeCliAgentModel(
   opts: { bin?: string; timeoutMs?: number; maxOutputBytes?: number; env?: NodeJS.ProcessEnv } = {},
 ): AgentModel {
   const bin = opts.bin ?? 'claude';
-  const schema = JSON.stringify(pageJsonSchema());
-  return {
-    async generate({ prompt, feedback, signal, timeoutMs }) {
-      const started = Date.now();
-      const budget = Math.min(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, timeoutMs ?? Infinity);
-      const argsFor = (withSchema: boolean) => [
-        CLI_CONTRACT.printFlag,
-        buildPrompt(prompt, schema, feedback),
-        ...CLI_CONTRACT.outputFormat,
-        ...(withSchema ? [CLI_CONTRACT.jsonSchemaFlag, schema] : []),
-        ...CLI_CONTRACT.maxTurns,
-      ];
-      // An empty working directory keeps the CLI's file tools away from the repository and its state.
-      const cwd = await mkdtemp(join(tmpdir(), 'storefront-agent-'));
+  const pageSchema = JSON.stringify(pageJsonSchema());
+  const planSchema = JSON.stringify(sitePlanJsonSchema());
+
+  async function invoke(
+    spec: { instruction: string; subject: 'page' | 'plan'; key: string; schema: string },
+    { prompt, feedback, signal, timeoutMs }: { prompt: string; feedback?: ValidationIssue[]; signal?: AbortSignal; timeoutMs?: number },
+  ): Promise<unknown> {
+    const started = Date.now();
+    const budget = Math.min(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, timeoutMs ?? Infinity);
+    const argsFor = (withSchema: boolean) => [
+      CLI_CONTRACT.printFlag,
+      buildPrompt(spec.instruction, spec.subject, prompt, spec.schema, feedback),
+      ...CLI_CONTRACT.outputFormat,
+      ...(withSchema ? [CLI_CONTRACT.jsonSchemaFlag, spec.schema] : []),
+      ...CLI_CONTRACT.maxTurns,
+    ];
+    // An empty working directory keeps the CLI's file tools away from the repository and its state.
+    const cwd = await mkdtemp(join(tmpdir(), 'storefront-agent-'));
+    try {
+      const runOnce = (withSchema: boolean) =>
+        run(bin, argsFor(withSchema), {
+          cwd,
+          env: childEnv(opts.env ?? process.env),
+          timeoutMs: Math.max(1, budget - (Date.now() - started)),
+          maxOutputBytes: opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
+          signal,
+        });
+      let stdout: string;
       try {
-        const runOnce = (withSchema: boolean) =>
-          run(bin, argsFor(withSchema), {
-            cwd,
-            env: childEnv(opts.env ?? process.env),
-            timeoutMs: Math.max(1, budget - (Date.now() - started)),
-            maxOutputBytes: opts.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
-            signal,
-          });
-        let stdout: string;
-        try {
-          stdout = await runOnce(jsonSchemaSupported);
-        } catch (e) {
-          if (!(e instanceof UnknownJsonSchemaFlag)) throw e;
-          // The schema is in the prompt too, so the CLI without structured output still gets it; remembered for the process.
-          jsonSchemaSupported = false;
-          stdout = await runOnce(false);
-        }
-        return parseOrWarn(stdout);
-      } finally {
-        await rm(cwd, { recursive: true, force: true });
+        stdout = await runOnce(jsonSchemaSupported);
+      } catch (e) {
+        if (!(e instanceof UnknownJsonSchemaFlag)) throw e;
+        // The schema is in the prompt too, so the CLI without structured output still gets it; remembered for the process.
+        jsonSchemaSupported = false;
+        stdout = await runOnce(false);
       }
+      return parseOrWarn(stdout, spec.key);
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+  }
+
+  return {
+    generate: (input) => invoke({ instruction: INSTRUCTION, subject: 'page', key: 'content', schema: pageSchema }, input),
+    plan: (input) => {
+      const templates = input.templates.map((t) => `- ${t.id} (${t.serveType}): ${t.name}`).join('\n');
+      return invoke(
+        { instruction: PLAN_INSTRUCTION, subject: 'plan', key: 'pages', schema: planSchema },
+        { ...input, prompt: `Available templates:\n${templates}\n\nUser request:\n${input.prompt}` },
+      );
     },
   };
 }

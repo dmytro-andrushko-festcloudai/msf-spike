@@ -27,7 +27,39 @@ const invalidPage = {
   root: { props: {} },
 };
 
+const has = (p: string, ...words: string[]) => words.some((w) => p.includes(w));
+
+function cannedPlan(prompt: string, templates: { id: string; serveType: string }[], feedback: boolean) {
+  const p = prompt.toLowerCase();
+  const shop = has(p, 'магазин', 'shop', 'store', 'одяг', 'fashion');
+  const landing = has(p, 'landing', 'лендінг');
+  const serveType = shop ? 'dynamic' : 'static';
+  const preferred = shop ? 'tpl-fashion' : landing ? 'tpl-landing' : 'tpl-business';
+  const templateId = templates.find((t) => t.id === preferred && t.serveType === serveType)?.id;
+  const pages = [
+    { slug: 'home', title: 'Головна', brief: 'Банер із назвою та закликом до дії' },
+    ...(shop ? [{ slug: 'catalog', title: 'Каталог', brief: 'Сітка товарів' }] : []),
+    { slug: 'faq', title: 'Запитання', brief: 'faq: відповіді на типові запитання' },
+    { slug: 'contacts', title: 'Контакти', brief: 'contacts: форма звернення' },
+  ];
+  if (has(p, 'too many')) {
+    for (let i = 0; i < 9; i++) pages.push({ slug: `extra-${i}`, title: `Додаткова ${i}`, brief: 'Текст' });
+  }
+  return {
+    name: 'Зерно',
+    subdomain: has(p, 'taken') && !feedback ? 'store-a' : has(p, 'always taken') ? 'store-a' : feedback ? 'zerno-2' : 'zerno',
+    serveType,
+    ...(templateId ? { templateId } : {}),
+    colors: { primary: '#6f4e37' },
+    pages: has(p, 'no home') ? pages.filter((x) => x.slug !== 'home') : pages,
+  };
+}
+
 export const mockAgentModel: AgentModel = {
+  async plan({ prompt, templates, feedback }) {
+    return cannedPlan(prompt, templates, Boolean(feedback));
+  },
+
   async generate({ prompt, feedback }) {
     const p = prompt.toLowerCase();
     if (p.includes('impossible')) return invalidPage;

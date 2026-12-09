@@ -12,6 +12,14 @@ export interface AgentModel {
     /** Time left in the run's budget; a model that can bound its own call should not exceed it. */
     timeoutMs?: number;
   }): Promise<unknown>;
+  /** Proposes a site (name, subdomain, template, pages) from a description; the answer is validated by `runSitePlan`. */
+  plan?(input: {
+    prompt: string;
+    templates: { id: string; name: string; serveType: string }[];
+    feedback?: ValidationIssue[];
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  }): Promise<unknown>;
 }
 
 export class AgentAbortedError extends Error {}
@@ -95,4 +103,9 @@ export function getAgentModel(): AgentModel {
   return key ? claudeAgentModel(key) : mockAgentModel;
 }
 
+export { startSiteRun, getSiteRun, cancelSiteRun } from './site-run';
+export type { SiteRunView } from './site-run';
+export { runSitePlan } from './run-site-plan';
+export type { SitePlanResult } from './run-site-plan';
+export type { SitePlan, PlanContext, PlanTemplate } from './site-plan';
 export { mockAgentModel, claudeAgentModel, claudeCliAgentModel, AgentUnavailableError };
