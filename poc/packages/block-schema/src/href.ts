@@ -4,7 +4,7 @@ export const MAX_HREF_LENGTH = 2000;
 
 // Browsers strip tab, CR and LF inside URLs, so "/<TAB>/host" resolves as "//host"; other invisible characters are rejected for the same class of tricks.
 const FORBIDDEN =
-  /[\u0000-\u001f\u007f\s\u00ad\u034f\u061c\u115f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0\u{e0001}\u{e0020}-\u{e007f}\\]/u;
+  /[\u0000-\u001f\u007f-\u009f\s\u00ad\u034f\u061c\u115f\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2065-\u2069\u206a-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0001}\u{e0020}-\u{e007f}\\]/u;
 
 // Shared by the schema and by the render-time guard in @poc/blocks so the two cannot drift apart.
 export function isSafeHrefValue(href: unknown): href is string {
