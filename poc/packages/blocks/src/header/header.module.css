@@ -28,6 +28,15 @@
   text-decoration: none;
 }
 
+.link:hover {
+  color: var(--color-primary-hover);
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--color-primary-focus);
+  outline-offset: 2px;
+}
+
 @media (max-width: 640px) {
   .header {
     flex-direction: column;

@@ -2,7 +2,7 @@
   position: relative;
   overflow: hidden;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-family: var(--font-body);
 }
 
@@ -36,10 +36,23 @@
   display: inline-block;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
-  background: #fff;
-  color: var(--color-primary);
+  background: var(--color-secondary);
+  color: var(--color-on-secondary);
   font-weight: 600;
   text-decoration: none;
+}
+
+.cta:hover {
+  background: var(--color-secondary-hover);
+}
+
+.cta:active {
+  background: var(--color-secondary-pressed);
+}
+
+.cta:focus-visible {
+  outline: 3px solid var(--color-secondary-focus);
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {

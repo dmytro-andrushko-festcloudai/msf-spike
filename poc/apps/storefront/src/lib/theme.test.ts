@@ -22,6 +22,31 @@ describe('sanitizeTheme', () => {
     expect(sanitizeTheme({ color: '#fff', '--x;y': '#fff', '--X': '#fff' })).toEqual({});
   });
   it('themeStyle prefixes keys and filters', () => {
-    expect(themeStyle({ primary: '#123456', 'a;b': '#fff', bad: 'red;x:y' })).toEqual({ '--color-primary': '#123456' });
+    expect(themeStyle({ primary: '#123456', 'a;b': '#fff', bad: 'red;x:y' })).toMatchObject({ '--color-primary': '#123456' });
+    expect(themeStyle({ 'a;b': '#fff', bad: 'red;x:y' })).not.toHaveProperty('--color-bad');
+  });
+  it('passes unknown safe keys through', () => {
+    expect(themeStyle({ accent: '#abc' })).toMatchObject({ '--color-accent': '#abc' });
+  });
+  it('emits on-colours for the effective primary and secondary', () => {
+    expect(themeStyle({ primary: '#000000', secondary: '#ffffff' })).toMatchObject({
+      '--color-on-primary': '#ffffff',
+      '--color-on-secondary': '#111111',
+    });
+    expect(themeStyle({ primary: '#fde68a' })['--color-on-primary']).toBe('#111111');
+  });
+  it('emits on-colours for the defaults when the theme has no colours', () => {
+    expect(themeStyle({})).toEqual({ '--color-on-primary': '#ffffff', '--color-on-secondary': '#111111' });
+  });
+  it('falls back to the default on-colour for an unparsable or unsafe colour', () => {
+    expect(themeStyle({ primary: 'red', secondary: 'url(x)' })).toMatchObject({
+      '--color-on-primary': '#ffffff',
+      '--color-on-secondary': '#111111',
+    });
+  });
+  it('still drops unsafe and over-long values', () => {
+    const long = '#' + 'a'.repeat(300);
+    const out = themeStyle({ a: 'url(//x)', b: 'red;x:y', c: 'a}b', d: 'var(--x)', e: long });
+    expect(Object.keys(out).sort()).toEqual(['--color-on-primary', '--color-on-secondary']);
   });
 });

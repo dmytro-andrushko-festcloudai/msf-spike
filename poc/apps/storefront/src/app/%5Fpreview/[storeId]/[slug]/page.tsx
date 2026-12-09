@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { NotFoundError } from '@poc/data';
+import { NotFoundError, settingsOrDefault } from '@poc/data';
 import { getData } from '../../../../lib/data';
 import { previewTokenMatches } from '../../../../lib/preview';
+import { buildMetadata } from '../../../../lib/seo';
 import { renderPage } from '../../../../lib/render-page';
 import { DEFAULT_LOCALE } from '../../../../lib/site';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+const ROBOTS: Metadata = { robots: { index: false, follow: false } };
 
 type Params = Promise<{ storeId: string; slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -24,6 +25,25 @@ async function loadDraft(storeId: string, slug: string) {
     if (e instanceof NotFoundError) return null;
     throw e;
   }
+}
+
+export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: SearchParams }): Promise<Metadata> {
+  await connection();
+  const { storeId, slug } = await params;
+  const { pt } = await searchParams;
+  if (!(await previewTokenMatches(storeId, slug, typeof pt === 'string' ? pt : null))) return ROBOTS;
+  const loaded = await loadDraft(storeId, slug);
+  if (!loaded) return ROBOTS;
+  const props = (loaded.draft.data.root?.props ?? {}) as Record<string, unknown>;
+  return {
+    ...ROBOTS,
+    ...buildMetadata({
+      pageTitle: typeof props.title === 'string' ? props.title : undefined,
+      pageDescription: typeof props.description === 'string' ? props.description : undefined,
+      siteName: loaded.store.name,
+      seo: settingsOrDefault(loaded.store.settings).seo,
+    }),
+  };
 }
 
 export default async function PreviewPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {

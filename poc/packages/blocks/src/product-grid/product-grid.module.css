@@ -28,7 +28,7 @@
 .price {
   margin: 0;
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--color-secondary);
 }
 
 @media (max-width: 640px) {

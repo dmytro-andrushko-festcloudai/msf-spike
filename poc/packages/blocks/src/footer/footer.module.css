@@ -18,6 +18,15 @@
   text-decoration: none;
 }
 
+.link:hover {
+  color: var(--color-primary-hover);
+}
+
+.link:focus-visible {
+  outline: 3px solid var(--color-primary-focus);
+  outline-offset: 2px;
+}
+
 .copyright {
   margin: 0;
   font-size: 0.875rem;

@@ -5,7 +5,13 @@ import { buildPuckConfig } from '@poc/blocks';
 import type { Product } from '@poc/data';
 import { themeStyle } from './theme';
 
-const PAGE_LAYOUT: CSSProperties = { display: 'flex', flexDirection: 'column', minHeight: '100vh' };
+const PAGE_LAYOUT: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: '100vh',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+};
 
 export function renderPage(
   data: PageData,
@@ -13,7 +19,7 @@ export function renderPage(
   products: (collectionId: string) => Product[],
 ) {
   return (
-    <main style={{ ...(themeStyle(theme) as CSSProperties), ...PAGE_LAYOUT }}>
+    <main className="theme-root" style={{ ...(themeStyle(theme) as CSSProperties), ...PAGE_LAYOUT }}>
       <Render config={buildPuckConfig({ products })} data={data} />
     </main>
   );
