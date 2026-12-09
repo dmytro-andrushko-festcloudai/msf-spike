@@ -7,6 +7,7 @@ import { buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
 import { isAllowedParent } from '../../../../lib/frame';
+import { ThemedFrame } from '../../../../lib/themed-frame';
 import styles from './editor.module.css';
 
 type Phase = 'no-parent' | 'waiting' | 'loading' | 'ready' | 'failed';
@@ -75,6 +76,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   const [phase, setPhase] = useState<Phase>('waiting');
   const [token, setToken] = useState<string | null>(null);
   const [draft, setDraft] = useState<Data | null>(null);
+  const [theme, setTheme] = useState<Record<string, string> | null>(null);
   const [products, setProducts] = useState<Record<string, Product[]>>({});
   const [status, setStatus] = useState<Status>(IDLE);
   const [listening, setListening] = useState(false);
@@ -82,6 +84,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   const requested = useRef(new Set<string>());
 
   const pageUrl = `/api/stores/${encodeURIComponent(storeId)}/pages/${encodeURIComponent(slug)}`;
+  const themeUrl = `/api/stores/${encodeURIComponent(storeId)}/theme`;
   const publishUrl = `/api/stores/${encodeURIComponent(storeId)}/publish`;
 
   const postToParent = useCallback(
@@ -175,7 +178,11 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
         return;
       }
       const rev = (await res.json()) as Revision;
+      // A failed theme read only costs the canvas its colours: the page itself still edits and saves.
+      const themeRes = await fetch(themeUrl, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' }).catch(() => null);
+      const themeBody = themeRes?.ok ? ((await themeRes.json().catch(() => null)) as { theme?: Record<string, string> } | null) : null;
       if (cancelled) return;
+      setTheme(themeBody?.theme ?? null);
       ensureProducts(rev.data as Data);
       setDraft(rev.data as Data);
       setPhase('ready');
@@ -187,7 +194,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [token, draft, pageUrl, ensureProducts]);
+  }, [token, draft, pageUrl, themeUrl, ensureProducts]);
 
   const save = useCallback(
     async (data: Data): Promise<boolean> => {
@@ -233,8 +240,9 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
     () => ({
       headerActions: () => <HeaderActions onSave={save} onPublish={publish} busy={busy} />,
       drawerItem: DrawerCard,
+      iframe: ({ children }) => <ThemedFrame theme={theme}>{children}</ThemedFrame>,
     }),
-    [save, publish, busy],
+    [save, publish, busy, theme],
   );
 
   if (phase === 'no-parent') {

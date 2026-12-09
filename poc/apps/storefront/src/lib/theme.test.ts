@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeTheme, themeStyle } from './theme';
+import { sanitizeTheme, themedPage, themeStyle } from './theme';
 
 describe('sanitizeTheme', () => {
   it('passes a valid theme unchanged', () => {
@@ -48,5 +48,19 @@ describe('sanitizeTheme', () => {
     const long = '#' + 'a'.repeat(300);
     const out = themeStyle({ a: 'url(//x)', b: 'red;x:y', c: 'a}b', d: 'var(--x)', e: long });
     expect(Object.keys(out).sort()).toEqual(['--color-on-primary', '--color-on-secondary']);
+  });
+});
+
+describe('themedPage', () => {
+  it('returns the theme-root class, the sanitized variables with on-colours and the page colours', () => {
+    const { className, style: css } = themedPage({ primary: '#0b5fff', secondary: '#f59e0b', bg: 'url(x)' });
+    const style = css as Record<string, string>;
+    expect(className).toBe('theme-root');
+    expect(style['--color-primary']).toBe('#0b5fff');
+    expect(style['--color-on-primary']).toBe('#ffffff');
+    expect(style['--color-on-secondary']).toBe('#111111');
+    expect(style['--color-bg']).toBeUndefined();
+    expect(style.background).toBe('var(--color-bg)');
+    expect(style.color).toBe('var(--color-text)');
   });
 });

@@ -13,10 +13,10 @@ export function isSafeThemeValue(value: string): boolean {
   return HEX.test(v) || FN_COLOR.test(v) || LENGTH.test(v) || FONTS.test(v);
 }
 
-/** Why a `Store.theme` entry (unprefixed name, e.g. `primary`) is not acceptable, or null. */
 /** The blocks' colours when a theme sets none; `packages/blocks/src/tokens.css` must declare the same (pinned by a test). */
 export const DEFAULT_THEME_COLORS = { primary: '#0b5fff', secondary: '#ce8509', text: '#1a1a1a', bg: '#ffffff' } as const;
 
+/** Why a `Store.theme` entry (unprefixed name, e.g. `primary`) is not acceptable, or null. */
 export function themeEntryError(key: string, value: unknown): string | null {
   if (!NAME.test(key)) return 'invalid name';
   if (typeof value !== 'string' || !isSafeThemeValue(value)) return 'unsafe value';

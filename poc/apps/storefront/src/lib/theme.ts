@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@poc/data';
 import { parseColor, pickOnColor } from './color';
 
@@ -23,4 +24,17 @@ export function themeStyle(theme: Record<string, string>): Record<string, string
     '--color-on-primary': pickOnColor(effective(safe['--color-primary'], DEFAULT_THEME_COLORS.primary)),
     '--color-on-secondary': pickOnColor(effective(safe['--color-secondary'], DEFAULT_THEME_COLORS.secondary)),
   };
+}
+
+const PAGE_LAYOUT = {
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: '100vh',
+  background: 'var(--color-bg)',
+  color: 'var(--color-text)',
+} as const;
+
+/** The one wrapper (class and inline style) a page is rendered in: live site, preview and the editor canvas. */
+export function themedPage(theme: Record<string, string>): { className: string; style: CSSProperties } {
+  return { className: 'theme-root', style: { ...themeStyle(theme), ...PAGE_LAYOUT } as CSSProperties };
 }
