@@ -14,14 +14,23 @@ function page(title: string, description: string, types: BlockType[]) {
 
 const line = (prompt: string, label: string) => new RegExp(`^${label}: (.+)$`, 'm').exec(prompt)?.[1]?.trim();
 
+const quoted = (prompt: string, label: string): string | undefined => {
+  const v = line(prompt, label);
+  try {
+    return v ? (JSON.parse(v) as string) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 function cannedPage(prompt: string) {
   const p = prompt.toLowerCase();
   // Site runs name the page ("Page: Title (/slug)") and give its brief; single-page edits may show the current values.
   const planned = /^Page: (.+) \(\/[^)]*\)$/m.exec(prompt)?.[1]?.trim();
   const brief = line(prompt, 'Page brief');
   const make = (title: string, description: string, types: BlockType[]) => {
-    const keepTitle = line(prompt, 'Current page title');
-    const keepDescription = line(prompt, 'Current page description');
+    const keepTitle = quoted(prompt, 'Current page title');
+    const keepDescription = quoted(prompt, 'Current page description');
     const change = has(p, 'new title', 'новий заголовок');
     return page(
       (change ? undefined : keepTitle) ?? planned ?? title,

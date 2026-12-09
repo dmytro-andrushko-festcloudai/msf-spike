@@ -20,8 +20,8 @@ export function POST(req: Request): Promise<Response> {
     const current = await data.pages.getDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE);
     const { title, description } = current.data.root.props;
     const context = [
-      title ? `Current page title: ${title}` : '',
-      description ? `Current page description: ${description}` : '',
+      title ? `Current page title: ${JSON.stringify(title)}` : '',
+      description ? `Current page description: ${JSON.stringify(description)}` : '',
     ].filter(Boolean);
 
     let result;
@@ -35,7 +35,16 @@ export function POST(req: Request): Promise<Response> {
     }
     if (!result.ok) return json({ result }, 422);
     // The model may drop the root texts of an existing page; an explicit value from the model is kept.
-    result.data.root = { props: { ...(title ? { title } : {}), ...(description ? { description } : {}), ...result.data.root.props } };
+    // A blank value from the model counts as omitted. A different non-empty one is kept: only the prompt tells the model not to change the text.
+    const given = result.data.root.props;
+    result.data.root = {
+      props: {
+        ...(title ? { title } : {}),
+        ...(description ? { description } : {}),
+        ...(given.title?.trim() ? { title: given.title } : {}),
+        ...(given.description?.trim() ? { description: given.description } : {}),
+      },
+    };
     const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated', claims.sub);
     return json({ result, revisionId: rev.id });
   });

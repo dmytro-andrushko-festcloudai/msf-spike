@@ -1,6 +1,7 @@
 import { blocksJsonSchema, validatePage, type PageData, type ValidationIssue } from '@poc/block-schema';
 import { AgentUnavailableError, claudeCliAgentModel } from './claude-cli-model';
 import { claudeAgentModel } from './claude-model';
+import { MAX_PAGE_DESCRIPTION, MAX_PAGE_TITLE } from './page-schema';
 import { mockAgentModel } from './mock-model';
 
 export interface AgentModel {
@@ -20,6 +21,26 @@ export interface AgentModel {
     signal?: AbortSignal;
     timeoutMs?: number;
   }): Promise<unknown>;
+}
+
+// Counted in code points, so a surrogate pair is never cut in half.
+const clamp = (s: string, max: number) => {
+  const chars = [...s];
+  return chars.length <= max ? s : chars.slice(0, max).join('').trim();
+};
+
+function clampRoot(data: PageData): PageData {
+  const { title, description } = data.root.props;
+  return {
+    ...data,
+    root: {
+      props: {
+        ...data.root.props,
+        ...(title !== undefined ? { title: clamp(title, MAX_PAGE_TITLE) } : {}),
+        ...(description !== undefined ? { description: clamp(description, MAX_PAGE_DESCRIPTION) } : {}),
+      },
+    },
+  };
 }
 
 export class AgentAbortedError extends Error {}
@@ -72,7 +93,7 @@ export async function runAgent(
       if (v.ok && v.data.content.length === 0) {
         issues = [{ path: 'content', message: 'Сторінка має містити хоча б один блок' }];
       } else if (v.ok) {
-        return { ok: true, data: v.data, attempts: attempt };
+        return { ok: true, data: clampRoot(v.data), attempts: attempt };
       } else {
         issues = v.issues;
       }

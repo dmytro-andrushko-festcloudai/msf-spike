@@ -1,9 +1,7 @@
-import { isSafeThemeValue } from '@poc/data';
+import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@poc/data';
 import { parseColor, pickOnColor } from './color';
 
 const KEY = /^--[a-z0-9-]+$/;
-const DEFAULT_PRIMARY = '#0b5fff';
-const DEFAULT_SECONDARY = '#ce8509';
 
 export function sanitizeTheme(theme: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -22,7 +20,7 @@ export function themeStyle(theme: Record<string, string>): Record<string, string
   const safe = sanitizeTheme(prefixed);
   return {
     ...safe,
-    '--color-on-primary': pickOnColor(effective(safe['--color-primary'], DEFAULT_PRIMARY)),
-    '--color-on-secondary': pickOnColor(effective(safe['--color-secondary'], DEFAULT_SECONDARY)),
+    '--color-on-primary': pickOnColor(effective(safe['--color-primary'], DEFAULT_THEME_COLORS.primary)),
+    '--color-on-secondary': pickOnColor(effective(safe['--color-secondary'], DEFAULT_THEME_COLORS.secondary)),
   };
 }

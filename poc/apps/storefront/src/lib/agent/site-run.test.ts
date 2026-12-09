@@ -13,6 +13,7 @@ import { POST as cancel } from '../../app/api/agent/sites/[runId]/cancel/route';
 import { POST as startRun } from '../../app/api/agent/sites/[runId]/start/route';
 import { resetCliContractForTests } from './claude-cli-model';
 import { validatePage } from '@poc/block-schema';
+import { DEFAULT_THEME_COLORS, ValidationError } from '@poc/data';
 import { AgentUnavailableError, setAgentModelForTests, type AgentModel } from './index';
 import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
@@ -686,7 +687,8 @@ describe('colours and SEO in the plan', () => {
     const { final } = await run('сайт кав\'ярні');
     expect(final.status).toBe('done');
     expect(stepOf(final, 'apply_settings').status).toBe('failed');
-    expect(final.warnings).toEqual(['SEO settings ignored: disk full']);
+    expect(final.warnings).toEqual(['SEO settings ignored: Не вдалося застосувати SEO']);
+    expect(JSON.stringify(final)).not.toContain('disk full');
     expect(final.pages.every((p: { status: string }) => p.status === 'draft')).toBe(true);
     vi.restoreAllMocks();
   });
@@ -706,6 +708,51 @@ describe('colours and SEO in the plan', () => {
       expect.stringMatching(/^Low contrast: primary on bg 1\.\d\d:1$/),
       expect.stringMatching(/^Low contrast: secondary on bg 1\.\d\d:1$/),
     ]);
+  });
+
+  it('checks text and secondary against a new bg when the plan sets only bg', async () => {
+    setAgentModelForTests(withPlan((plan) => (plan.colors = { bg: '#000000' })));
+    const { final } = await run('сайт кав\'ярні');
+    expect(final.warnings).toEqual([expect.stringMatching(/^Low contrast: text on bg 1\.\d\d:1$/)]);
+    setAgentModelForTests(withPlan((plan) => (plan.colors = { bg: '#ce8509' })));
+    const dark = await run('сайт кав\'ярні');
+    expect(dark.final.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/^Low contrast: secondary on bg 1\.00:1$/)]));
+  });
+
+  it('a failing contrast read keeps apply_theme done and adds no warning', async () => {
+    const stores = getData().stores;
+    const get = stores.get.bind(stores);
+    let after = false;
+    vi.spyOn(stores, 'updateTheme').mockImplementationOnce(async (...a) => {
+      const { updateTheme } = Object.getPrototypeOf(stores) as typeof stores;
+      after = true;
+      return updateTheme ? updateTheme.apply(stores, a) : (undefined as never);
+    });
+    vi.spyOn(stores, 'get').mockImplementation(async (...a) => {
+      if (!after) return get(...a);
+      after = false;
+      throw new Error('boom');
+    });
+    const { final } = await run('сайт кав\'ярні, low contrast');
+    vi.restoreAllMocks();
+    expect(final.status).toBe('done');
+    expect(stepOf(final, 'apply_theme').status).toBe('done');
+    expect(final.warnings).toEqual([]);
+  });
+
+  it('passes a ValidationError message of the settings write through', async () => {
+    vi.spyOn(getData().stores, 'updateSettings').mockRejectedValueOnce(new ValidationError('settings.seo.description is too long'));
+    const { final } = await run('сайт кав\'ярні');
+    vi.restoreAllMocks();
+    expect(final.warnings).toEqual(['SEO settings ignored: settings.seo.description is too long']);
+  });
+
+  it('the default colours are declared once and match tokens.css', () => {
+    const css = readFileSync(join(__dirname, '../../../../../packages/blocks/src/tokens.css'), 'utf8');
+    const root = /:root\s*{([^}]*)}/.exec(css)![1]!;
+    for (const [key, value] of Object.entries(DEFAULT_THEME_COLORS)) {
+      expect(new RegExp(`--color-${key}:\\s*${value}\\s*;`, 'i').test(root), key).toBe(true);
+    }
   });
 
   it('adds no contrast warning for readable colours or when no colour was applied', async () => {

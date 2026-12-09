@@ -23,10 +23,15 @@ export function pageJsonSchema() {
       content: { type: 'array', items: { oneOf: variants } },
       root: {
         type: 'object',
-        properties: { props: { type: 'object', properties: {
+        properties: {
+          props: {
+            type: 'object',
+            properties: {
               title: { type: 'string', maxLength: MAX_PAGE_TITLE },
               description: { type: 'string', maxLength: MAX_PAGE_DESCRIPTION },
-            }, } },
+            },
+          },
+        },
         required: ['props'],
       },
     },

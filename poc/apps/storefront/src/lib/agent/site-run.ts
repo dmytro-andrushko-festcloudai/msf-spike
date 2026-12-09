@@ -1,5 +1,5 @@
 import { validatePage, type PageData } from '@poc/block-schema';
-import { ConflictError, NotFoundError, ValidationError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { ConflictError, DEFAULT_THEME_COLORS, NotFoundError, ValidationError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
 import { contrastRatio, parseColor } from '../color';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
@@ -183,9 +183,8 @@ export function startSiteRun(tenantId: string, runId: string): SiteRunView {
   return view(run);
 }
 
-// The blocks' own values (packages/blocks tokens.css) for a theme that does not set a key.
-const DEFAULT_COLORS: Record<string, string> = { primary: '#0b5fff', secondary: '#ce8509', text: '#1a1a1a', bg: '#ffffff' };
-const CONTRAST_PAIRS: [string, string, number][] = [['text', 'bg', 4.5], ['primary', 'bg', 3], ['secondary', 'bg', 3]];
+type ColorKey = keyof typeof DEFAULT_THEME_COLORS;
+const CONTRAST_PAIRS: [ColorKey, ColorKey, number][] = [['text', 'bg', 4.5], ['primary', 'bg', 3], ['secondary', 'bg', 3]];
 
 function measure(a: string, b: string): number | undefined {
   const x = parseColor(a);
@@ -272,18 +271,25 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       // Merged over the template's theme: the plan names a few colours, not the whole palette.
       await data.stores.updateTheme(tenantId, storeId, colors, actor, { merge: true });
       themeStep.status = 'done';
-      const theme = (await data.stores.get(tenantId, storeId)).theme;
-      for (const [fg, bg, min] of CONTRAST_PAIRS) {
-        // A pair the plan did not touch is the template's own choice, not the agent's.
-        if (!(fg in colors) && !(bg in colors)) continue;
-        const ratio = measure(theme[fg] ?? DEFAULT_COLORS[fg]!, theme[bg] ?? DEFAULT_COLORS[bg]!);
-        if (ratio !== undefined && ratio < min) run.warnings.push(`Low contrast: ${fg} on ${bg} ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
-      }
     } catch (e) {
       console.error('[agent] theme step failed', e);
       themeStep.status = 'failed';
       themeStep.error = 'Не вдалося застосувати кольори';
       run.warnings.push(themeStep.error);
+    }
+    if (themeStep.status === 'done') {
+      // Only a warning: the colours are applied whatever happens here.
+      try {
+        const theme = (await data.stores.get(tenantId, storeId)).theme;
+        for (const [fg, bg, min] of CONTRAST_PAIRS) {
+          // A pair the plan did not touch is the template's own choice, not the agent's.
+          if (!(fg in colors) && !(bg in colors)) continue;
+          const ratio = measure(theme[fg] ?? DEFAULT_THEME_COLORS[fg], theme[bg] ?? DEFAULT_THEME_COLORS[bg]);
+          if (ratio !== undefined && ratio < min) run.warnings.push(`Low contrast: ${fg} on ${bg} ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
+        }
+      } catch (e) {
+        console.error('[agent] contrast check failed', e);
+      }
     }
   }
 
@@ -299,7 +305,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
     } catch (e) {
       console.error('[agent] settings step failed', e);
       settingsStep.status = 'failed';
-      settingsStep.error = e instanceof ValidationError ? e.message : e instanceof Error ? e.message : 'Не вдалося застосувати SEO';
+      settingsStep.error = e instanceof ValidationError ? e.message : 'Не вдалося застосувати SEO';
       run.warnings.push(`SEO settings ignored: ${settingsStep.error}`);
     }
   }
