@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ValidationIssue } from '@poc/block-schema';
 import type { AgentModel } from './index';
-import { pageJsonSchema } from './page-schema';
+import { PAGE_SEO_INSTRUCTION, pageJsonSchema } from './page-schema';
 import { PLAN_INSTRUCTION, sitePlanJsonSchema } from './site-plan';
 
 export class AgentUnavailableError extends Error {}
@@ -57,6 +57,7 @@ const INSTRUCTION = [
   'Do not use file, shell or web tools.',
   'Use only the block types defined in the schema; do not invent block types or props.',
   'Every block needs a unique props.id. Links must be a path starting with "/" or an https:// URL.',
+  PAGE_SEO_INSTRUCTION,
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
 

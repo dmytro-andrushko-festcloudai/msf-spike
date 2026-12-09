@@ -16,7 +16,8 @@ import { validatePage } from '@poc/block-schema';
 import { AgentUnavailableError, setAgentModelForTests, type AgentModel } from './index';
 import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
-import { PLAN_INSTRUCTION, validatePlannerAnswer, validateSitePlan, type PlanContext } from './site-plan';
+import { PLAN_INSTRUCTION, sitePlanJsonSchema, validatePlannerAnswer, validateSitePlan, type PlanContext } from './site-plan';
+import { PAGE_SEO_INSTRUCTION, pageJsonSchema } from './page-schema';
 
 const tok = (tenantId: string) => signToken({ sub: `u-${tenantId}`, tenantId, role: 'tenant' });
 
@@ -94,7 +95,8 @@ describe('validateSitePlan', () => {
       expect(await issuePaths({ colors: { [key]: '#112233' } })).toContain('colors');
     }
     expect(await issuePaths({ colors: { bg: '#fff', 'text-muted': '#111', primary: '#112233' } })).toEqual([]);
-    expect(PLAN_INSTRUCTION).toContain('colors keys are lowercase; the blocks read only bg, text and primary');
+    expect(PLAN_INSTRUCTION).toContain('colors keys are lowercase');
+    expect(PLAN_INSTRUCTION).toContain('the blocks read only primary, secondary, text and bg');
   });
 
   it('accepts a matching templateId and drops unknown fields', async () => {
@@ -222,7 +224,7 @@ describe('POST /api/agent/sites', () => {
     await begin('tenant-a', r.body.runId);
     const first = await read('tenant-a', r.body.runId);
     expect(first.body.steps.map((s: { name: string }) => s.name)).toEqual([
-      'plan', 'create_site', 'apply_theme', 'generate_page:home', 'generate_page:faq', 'generate_page:contacts', 'validate',
+      'plan', 'create_site', 'apply_theme', 'apply_settings', 'generate_page:home', 'generate_page:faq', 'generate_page:contacts', 'validate',
     ]);
     expect(first.body.steps[0].status).toBe('done');
     const final = await finished('tenant-a', r.body.runId);
@@ -557,6 +559,179 @@ describe('plan, confirmation and clarification', () => {
     expect(final.pages[0].error).toEqual(expect.any(String));
     expect(final.warnings).toEqual([expect.stringContaining('Головна лишилась зі сторінки шаблону')]);
     expect(final.steps.find((s: { name: string }) => s.name === 'generate_page:home').status).toBe('failed');
+  });
+});
+
+describe('colours and SEO in the plan', () => {
+  const issues = async (patch: Record<string, unknown>) => {
+    const r = await validateSitePlan({ ...goodPlan(), ...patch }, ctx);
+    return r.ok ? [] : r.issues;
+  };
+  const withPlan = (patch: (plan: Record<string, any>, feedback: boolean) => void): AgentModel => ({
+    plan: async (i) => {
+      const plan = (await mockAgentModel.plan!(i)) as Record<string, any>;
+      patch(plan, Boolean(i.feedback));
+      return plan;
+    },
+    generate: mockAgentModel.generate,
+  });
+  const stepOf = (final: Record<string, any>, name: string) => final.steps.find((s: { name: string }) => s.name === name);
+
+  it('tells the model to choose four readable hex colours that the user can override, and describes seo', () => {
+    expect(PLAN_INSTRUCTION).toMatch(/primary, secondary, text and bg/);
+    expect(PLAN_INSTRUCTION).toContain('#RRGGBB');
+    expect(PLAN_INSTRUCTION).toContain('4.5:1');
+    expect(PLAN_INSTRUCTION).toContain('3:1');
+    expect(PLAN_INSTRUCTION).toContain('%page_title%');
+    expect(PLAN_INSTRUCTION).toContain('120');
+    expect(PLAN_INSTRUCTION).toContain('320');
+    const seo = (sitePlanJsonSchema().properties as any).seo;
+    expect(seo.properties.titleTemplate.maxLength).toBe(120);
+    expect(seo.properties.description.maxLength).toBe(320);
+    expect(seo.additionalProperties).toBe(false);
+  });
+
+  it('keeps four colours including secondary and still accepts fewer', async () => {
+    const four = { primary: '#6f4e37', secondary: '#8a5a00', text: '#2b1d14', bg: '#fbf7f2' };
+    expect(await validateSitePlan({ ...goodPlan(), colors: four }, ctx)).toMatchObject({ ok: true, data: { colors: four } });
+    expect(await issues({ colors: { primary: '#112233' } })).toEqual([]);
+    expect(await issues({ colors: { textMuted: '#112233' } })).toHaveLength(1);
+  });
+
+  it('validates seo with the PATCH rules (valid, trimmed, empty dropped)', async () => {
+    const ok = await validateSitePlan({ ...goodPlan(), seo: { titleTemplate: '  %page_title% | Зерно ', description: 'Кава' } }, ctx);
+    expect(ok).toMatchObject({ ok: true, data: { seo: { titleTemplate: '%page_title% | Зерно', description: 'Кава' } } });
+    const partial = await validateSitePlan({ ...goodPlan(), seo: { description: 'Кава' } }, ctx);
+    expect(partial.ok && partial.data.seo).toEqual({ description: 'Кава' });
+    const none = await validateSitePlan({ ...goodPlan(), seo: { titleTemplate: '', description: ' ' } }, ctx);
+    expect(none.ok && 'seo' in none.data).toBe(false);
+    const absent = await validateSitePlan(goodPlan(), ctx);
+    expect(absent.ok && 'seo' in absent.data).toBe(false);
+  });
+
+  it('rejects an invalid seo with the same message as the PATCH', async () => {
+    const message = async (seo: unknown) => (await issues({ seo }))[0];
+    expect(await message({ titleTemplate: '%page_title% %page_title%' })).toEqual({ path: 'seo', message: expect.stringContaining('only once') });
+    expect(await message({ titleTemplate: '%x%' })).toMatchObject({ message: expect.stringContaining('unknown placeholder') });
+    expect(await message({ description: 'x'.repeat(321) })).toMatchObject({ message: expect.stringContaining('too long') });
+    expect(await message({ titleTemplate: 'x'.repeat(121) })).toMatchObject({ message: expect.stringContaining('too long') });
+    expect(await message({ keywords: 'a' })).toMatchObject({ message: expect.stringContaining('Unknown settings.seo key') });
+    expect(await message({ description: 5 })).toMatchObject({ message: expect.stringContaining('must be a string') });
+    expect(await message('text')).toMatchObject({ path: 'seo' });
+  });
+
+  it('retries once with the seo issue as feedback, then plans the site', async () => {
+    const feedbacks: unknown[] = [];
+    setAgentModelForTests({
+      ...mockAgentModel,
+      plan: async (i) => {
+        feedbacks.push(i.feedback);
+        const plan = (await mockAgentModel.plan!(i)) as Record<string, any>;
+        if (!i.feedback) plan.seo = { titleTemplate: '%page_title% | %page_title%' };
+        return plan;
+      },
+    });
+    const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect(r.status).toBe(200);
+    expect(feedbacks[0]).toBeUndefined();
+    expect(JSON.stringify(feedbacks[1])).toContain('only once');
+    expect(r.body.plan.seo.titleTemplate).toMatch(/^%page_title% \| /);
+  });
+
+  it('mock hook: an invalid seo stays invalid with 422, a low-contrast hook gives a plan', async () => {
+    expect((await create('tenant-a', 'сайт кав\'ярні, always bad seo')).status).toBe(422);
+    const first = await create('tenant-a', 'сайт кав\'ярні, bad seo');
+    expect(first.status).toBe(200);
+    expect(first.body.plan.seo.titleTemplate).toMatch(/^%page_title% \| /);
+    const low = await create('tenant-a', 'сайт кав\'ярні, low contrast');
+    expect(low.body.plan.colors).toMatchObject({ text: '#cccccc', bg: '#ffffff' });
+  });
+
+  it('the mock plan has four colours and seo derived from the name and brief', async () => {
+    const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect(Object.keys(r.body.plan.colors).sort()).toEqual(['bg', 'primary', 'secondary', 'text']);
+    expect(r.body.plan.seo.titleTemplate).toBe('%page_title% | Зерно');
+    expect(r.body.plan.seo.description).toContain('Зерно');
+  });
+
+  it('applies four colours to the site theme and seo to the draft settings, as steps', async () => {
+    const { plan, final } = await run('сайт кав\'ярні');
+    expect(final).toMatchObject({ status: 'done', warnings: [] });
+    const store = await getData().stores.get('tenant-a', final.storeId);
+    expect(store.theme).toMatchObject(plan.colors);
+    expect(store.theme.secondary).toBe(plan.colors.secondary);
+    expect(store.settings.seo).toEqual(plan.seo);
+    expect(stepOf(final, 'apply_theme').status).toBe('done');
+    expect(stepOf(final, 'apply_settings').status).toBe('done');
+    expect((await getData().runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'settings')).toHaveLength(1);
+  });
+
+  it('merges seo per field and leaves the other field as it was', async () => {
+    setAgentModelForTests(withPlan((plan) => (plan.seo = { description: 'Лише опис' })));
+    const { final } = await run('сайт кав\'ярні');
+    const store = await getData().stores.get('tenant-a', final.storeId);
+    expect(store.settings.seo).toEqual({ titleTemplate: '', description: 'Лише опис' });
+  });
+
+  it('skips apply_settings without seo and writes no settings run', async () => {
+    setAgentModelForTests(withPlan((plan) => delete plan.seo));
+    const { final } = await run('сайт кав\'ярні');
+    expect(final.status).toBe('done');
+    expect(stepOf(final, 'apply_settings').status).toBe('skipped');
+    expect((await getData().runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'settings')).toEqual([]);
+  });
+
+  it('a failing settings write is a warning, the step is failed and the run stays done', async () => {
+    vi.spyOn(getData().stores, 'updateSettings').mockRejectedValueOnce(new Error('disk full'));
+    const { final } = await run('сайт кав\'ярні');
+    expect(final.status).toBe('done');
+    expect(stepOf(final, 'apply_settings').status).toBe('failed');
+    expect(final.warnings).toEqual(['SEO settings ignored: disk full']);
+    expect(final.pages.every((p: { status: string }) => p.status === 'draft')).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('warns about low contrast but still applies the colours and ends done', async () => {
+    const { final } = await run('сайт кав\'ярні, low contrast');
+    expect(final.status).toBe('done');
+    expect(stepOf(final, 'apply_theme').status).toBe('done');
+    expect(final.warnings).toEqual([expect.stringMatching(/^Low contrast: text on bg 1\.6\d:1$/)]);
+    expect((await getData().stores.get('tenant-a', final.storeId)).theme).toMatchObject({ text: '#cccccc', bg: '#ffffff' });
+  });
+
+  it('checks primary and secondary on bg against 3:1 and merges missing keys over the template theme', async () => {
+    setAgentModelForTests(withPlan((plan) => (plan.colors = { primary: '#ffff00', secondary: '#fefefe' })));
+    const { final } = await run('сайт кав\'ярні');
+    expect(final.warnings).toEqual([
+      expect.stringMatching(/^Low contrast: primary on bg 1\.\d\d:1$/),
+      expect.stringMatching(/^Low contrast: secondary on bg 1\.\d\d:1$/),
+    ]);
+  });
+
+  it('adds no contrast warning for readable colours or when no colour was applied', async () => {
+    setAgentModelForTests(withPlan((plan) => (plan.colors = { text: '#1a1a1a' })));
+    expect((await run('сайт кав\'ярні')).final.warnings).toEqual([]);
+    setAgentModelForTests(withPlan((plan) => delete plan.colors));
+    expect((await run('сайт кав\'ярні')).final.warnings).toEqual([]);
+  });
+
+  it('every generated page has a root title (at most 60) and description (at most 160)', async () => {
+    const { final } = await run('сайт кав\'ярні');
+    for (const slug of ['home', 'faq', 'contacts']) {
+      const { data } = await getData().pages.getDraft('tenant-a', final.storeId, slug, 'uk');
+      expect(data.root.props.title?.length).toBeGreaterThan(0);
+      expect(data.root.props.title!.length).toBeLessThanOrEqual(60);
+      expect(data.root.props.description!.length).toBeGreaterThan(0);
+      expect(data.root.props.description!.length).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it('the page generator prompts ask for root title and description', () => {
+    const schema = JSON.stringify(pageJsonSchema());
+    expect(schema).toContain('"maxLength":60');
+    expect(schema).toContain('"maxLength":160');
+    expect(PAGE_SEO_INSTRUCTION).toMatch(/root\.props\.title.*60/);
+    expect(PAGE_SEO_INSTRUCTION).toMatch(/root\.props\.description.*160/);
   });
 });
 

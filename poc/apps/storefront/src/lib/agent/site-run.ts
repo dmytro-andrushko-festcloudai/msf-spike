@@ -1,5 +1,6 @@
 import { validatePage, type PageData } from '@poc/block-schema';
-import { ConflictError, NotFoundError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { ConflictError, NotFoundError, ValidationError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { contrastRatio, parseColor } from '../color';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';
@@ -38,8 +39,10 @@ export interface SiteRunView {
   storeId?: string;
   pages: SiteRunPage[];
   /**
-   * Pages without an agent draft and colours that were not applied (`Colour <key> ignored: <reason>`). A failed
-   * page does not fail the run, even `home`: the site exists with the template's page. Colours never fail it.
+   * Pages without an agent draft, colours that were not applied (`Colour <key> ignored: <reason>`), low contrast
+   * (`Low contrast: <pair> <ratio>:1`, colours still applied) and SEO that was not applied (`SEO settings ignored:
+   * <reason>`). A failed page does not fail the run, even `home`: the site exists with the template's page.
+   * Colours and SEO never fail it.
    */
   warnings: string[];
   error?: string;
@@ -157,6 +160,7 @@ export function planSiteRun(deps: SiteRunDeps, plan: SitePlan): SiteRunView {
       { name: 'plan', status: 'done' },
       { name: 'create_site', status: 'pending' },
       { name: 'apply_theme', status: 'pending' },
+      { name: 'apply_settings', status: 'pending' },
       ...plan.pages.map((p) => ({ name: `generate_page:${p.slug}`, status: 'pending' as const })),
       { name: 'validate', status: 'pending' },
     ],
@@ -177,6 +181,16 @@ export function startSiteRun(tenantId: string, runId: string): SiteRunView {
     skipPending(run);
   });
   return view(run);
+}
+
+// The blocks' own values (packages/blocks tokens.css) for a theme that does not set a key.
+const DEFAULT_COLORS: Record<string, string> = { primary: '#0b5fff', secondary: '#f59e0b', text: '#1a1a1a', bg: '#ffffff' };
+const CONTRAST_PAIRS: [string, string, number][] = [['text', 'bg', 4.5], ['primary', 'bg', 3], ['secondary', 'bg', 3]];
+
+function measure(a: string, b: string): number | undefined {
+  const x = parseColor(a);
+  const y = parseColor(b);
+  return x && y ? contrastRatio(x, y) : undefined;
 }
 
 const step = (run: SiteRun, name: string) => run.steps.find((s) => s.name === name)!;
@@ -258,11 +272,35 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       // Merged over the template's theme: the plan names a few colours, not the whole palette.
       await data.stores.updateTheme(tenantId, storeId, colors, actor, { merge: true });
       themeStep.status = 'done';
+      const theme = (await data.stores.get(tenantId, storeId)).theme;
+      for (const [fg, bg, min] of CONTRAST_PAIRS) {
+        // A pair the plan did not touch is the template's own choice, not the agent's.
+        if (!(fg in colors) && !(bg in colors)) continue;
+        const ratio = measure(theme[fg] ?? DEFAULT_COLORS[fg]!, theme[bg] ?? DEFAULT_COLORS[bg]!);
+        if (ratio !== undefined && ratio < min) run.warnings.push(`Low contrast: ${fg} on ${bg} ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
+      }
     } catch (e) {
       console.error('[agent] theme step failed', e);
       themeStep.status = 'failed';
       themeStep.error = 'Не вдалося застосувати кольори';
       run.warnings.push(themeStep.error);
+    }
+  }
+
+  if (cancelled()) return;
+  const settingsStep = step(run, 'apply_settings');
+  if (!plan.seo) {
+    settingsStep.status = 'skipped';
+  } else {
+    settingsStep.status = 'running';
+    try {
+      await data.stores.updateSettings(tenantId, storeId, { seo: plan.seo }, actor);
+      settingsStep.status = 'done';
+    } catch (e) {
+      console.error('[agent] settings step failed', e);
+      settingsStep.status = 'failed';
+      settingsStep.error = e instanceof ValidationError ? e.message : e instanceof Error ? e.message : 'Не вдалося застосувати SEO';
+      run.warnings.push(`SEO settings ignored: ${settingsStep.error}`);
     }
   }
 

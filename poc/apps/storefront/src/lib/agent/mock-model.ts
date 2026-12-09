@@ -5,21 +5,36 @@ function example(type: BlockType): Record<string, unknown> {
   return blockDefinitions[type].examples[0] as Record<string, unknown>;
 }
 
-function page(title: string, types: BlockType[]) {
+function page(title: string, description: string, types: BlockType[]) {
   return {
     content: types.map((type, i) => ({ type, props: { id: `${type.toLowerCase()}-${i + 1}`, ...example(type) } })),
-    root: { props: { title } },
+    root: { props: { title, description } },
   };
 }
 
+const line = (prompt: string, label: string) => new RegExp(`^${label}: (.+)$`, 'm').exec(prompt)?.[1]?.trim();
+
 function cannedPage(prompt: string) {
   const p = prompt.toLowerCase();
+  // Site runs name the page ("Page: Title (/slug)") and give its brief; single-page edits may show the current values.
+  const planned = /^Page: (.+) \(\/[^)]*\)$/m.exec(prompt)?.[1]?.trim();
+  const brief = line(prompt, 'Page brief');
+  const make = (title: string, description: string, types: BlockType[]) => {
+    const keepTitle = line(prompt, 'Current page title');
+    const keepDescription = line(prompt, 'Current page description');
+    const change = has(p, 'new title', 'новий заголовок');
+    return page(
+      (change ? undefined : keepTitle) ?? planned ?? title,
+      ((change ? undefined : keepDescription) ?? (brief ? brief : description)).slice(0, 160),
+      types,
+    );
+  };
   if (p.includes('landing')) {
-    return page('Лендінг', ['Header', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm', 'Footer']);
+    return make('Лендінг', 'Головна пропозиція, товари й відповіді на запитання', ['Header', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm', 'Footer']);
   }
-  if (p.includes('faq')) return page('Запитання', ['Header', 'Faq', 'Footer']);
-  if (p.includes('contacts')) return page('Контакти', ['Header', 'ContactForm', 'Footer']);
-  return page('Нова сторінка', ['Header', 'Banner', 'Footer']);
+  if (p.includes('faq')) return make('Запитання', 'Відповіді на типові запитання', ['Header', 'Faq', 'Footer']);
+  if (p.includes('contacts')) return make('Контакти', 'Форма звернення та контакти', ['Header', 'ContactForm', 'Footer']);
+  return make('Нова сторінка', 'Опис сторінки', ['Header', 'Banner', 'Footer']);
 }
 
 const invalidPage = {
@@ -83,7 +98,13 @@ function cannedPlan(prompt: string, templates: { id: string; serveType: string }
     subdomain: has(p, 'taken') && !feedback ? 'store-a' : has(p, 'always taken') ? 'store-a' : feedback ? `${base}-2` : base,
     serveType,
     ...(templateId ? { templateId } : {}),
-    colors: { primary: color ?? '#6f4e37' },
+    colors: has(p, 'low contrast')
+      ? { primary: color ?? '#6f4e37', secondary: '#8a5a00', text: '#cccccc', bg: '#ffffff' }
+      : { primary: color ?? '#6f4e37', secondary: '#8a5a00', text: '#2b1d14', bg: '#fbf7f2' },
+    seo: {
+      titleTemplate: has(p, 'always bad seo') || (has(p, 'bad seo') && !feedback) ? '%page_title% | %page_title%' : `%page_title% | ${name}`,
+      description: `Сайт «${name}»: ${pages[0]!.brief.toLowerCase()}`.slice(0, 320),
+    },
     pages: has(p, 'no home') ? pages.filter((x) => x.slug !== 'home') : pages,
   };
 }

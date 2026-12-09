@@ -17,18 +17,25 @@ export function POST(req: Request): Promise<Response> {
     const data = getData();
     // Ownership and page existence are checked before any model call is paid for.
     await data.stores.get(claims.tenantId, storeId);
-    await data.pages.getDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE);
+    const current = await data.pages.getDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE);
+    const { title, description } = current.data.root.props;
+    const context = [
+      title ? `Current page title: ${title}` : '',
+      description ? `Current page description: ${description}` : '',
+    ].filter(Boolean);
 
     let result;
     try {
       // A client that goes away aborts the run: the CLI child is killed and no draft is saved.
-      result = await runAgent(getAgentModel(), prompt, { signal: req.signal });
+      result = await runAgent(getAgentModel(), context.length > 0 ? `${prompt}\n\n${context.join('\n')}` : prompt, { signal: req.signal });
     } catch (e) {
       if (e instanceof AgentUnavailableError) return json({ error: e.message }, 503);
       if (e instanceof AgentAbortedError) return json({ error: 'Client closed request' }, 499);
       throw e;
     }
     if (!result.ok) return json({ result }, 422);
+    // The model may drop the root texts of an existing page; an explicit value from the model is kept.
+    result.data.root = { props: { ...(title ? { title } : {}), ...(description ? { description } : {}), ...result.data.root.props } };
     const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated', claims.sub);
     return json({ result, revisionId: rev.id });
   });

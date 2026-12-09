@@ -151,6 +151,24 @@ describe('POST /api/agent/generate', () => {
     expect(await getData().publish.list('tenant-a', 'store-a')).toEqual(before);
   });
 
+  it('keeps the existing root title and description unless the request changes them', async () => {
+    const data = getData();
+    const page = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...page.data, root: { props: { title: 'Моя головна', description: 'Мій опис' } } }, 'editor', 'u');
+    const seen: string[] = [];
+    setAgentModelForTests({ generate: async (i) => (seen.push(i.prompt), mockAgentModel.generate(i)) });
+    expect((await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'landing' })).status).toBe(200);
+    expect(seen[0]).toContain('Моя головна');
+    expect(seen[0]).toContain('Мій опис');
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'Моя головна', description: 'Мій опис' });
+    setAgentModelForTests({ generate: async () => validPage() });
+    await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'x' });
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'Моя головна', description: 'Мій опис' });
+    setAgentModelForTests(undefined);
+    await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'landing, new title' });
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props.title).toBe('Лендінг');
+  });
+
   it('returns 403 for another tenant store and never calls the model', async () => {
     const model = seq(validPage());
     setAgentModelForTests(model);
