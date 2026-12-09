@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CanvasFrame, CanvasTheme, withCanvasFrame } from './themed-frame';
+import { CANVAS_CSS, CanvasFrame, CanvasTheme, withCanvasFrame } from './themed-frame';
 
 const render = (theme: Record<string, string> | null) => {
   const frame = createElement(CanvasFrame, null, createElement('i', null, 'x'));
@@ -22,6 +22,13 @@ describe('CanvasFrame', () => {
     expect(out).toContain('background:var(--color-bg)');
     expect(out).not.toContain('--color-primary:');
     expect(out.replace(/style="[^"]*"/, '')).toBe(render({ primary: '#6f4e37' }).replace(/style="[^"]*"/, ''));
+  });
+});
+
+describe('canvas CSS', () => {
+  it('hides stray <style> elements inside the canvas, whatever a parent customCss does to its children', () => {
+    expect(CANVAS_CSS).toMatch(/\.theme-root style\s*\{\s*display:\s*none\s*!important/);
+    expect(render(null)).toContain(`<style>${CANVAS_CSS}</style>`);
   });
 });
 

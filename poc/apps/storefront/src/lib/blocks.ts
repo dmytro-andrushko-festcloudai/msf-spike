@@ -1,4 +1,4 @@
-import { BLOCK_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
 import { NotFoundError } from '@poc/data';
 import { getData } from './data';
 
@@ -6,7 +6,7 @@ import { getData } from './data';
 export const DEMO_COLLECTION = 'col-demo';
 
 export function asBlockType(raw: string): BlockType | null {
-  return (BLOCK_TYPES as readonly string[]).includes(raw) ? (raw as BlockType) : null;
+  return (ALL_BLOCK_TYPES as readonly string[]).includes(raw) ? (raw as BlockType) : null;
 }
 
 export function exampleCount(type: BlockType): number {

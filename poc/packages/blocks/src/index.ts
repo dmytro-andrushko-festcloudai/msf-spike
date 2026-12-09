@@ -1,4 +1,9 @@
-export { blockComponents } from './components';
+export { blockComponents, primitiveComponents } from './components';
+export { Stack } from './primitives/stack';
+export { Text } from './primitives/text';
+export { Button } from './primitives/button';
+export { Input } from './primitives/input';
+export { Image } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export { Link, isSafeHref } from './link';
 export { styleOf, effectiveProps, type StyleAtom, type StyleResult, type StyleOptions } from './style/style-of';

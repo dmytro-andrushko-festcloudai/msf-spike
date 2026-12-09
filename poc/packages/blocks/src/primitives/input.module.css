@@ -1,0 +1,39 @@
+.field {
+  box-sizing: border-box;
+  display: block;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.control {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+}
+
+.control::placeholder {
+  color: var(--color-muted);
+}
+
+.control:focus-visible {
+  border-color: var(--color-primary);
+  outline: 3px solid var(--color-primary-focus);
+  outline-offset: 1px;
+}
+
+.textarea {
+  min-height: 6rem;
+  resize: vertical;
+}

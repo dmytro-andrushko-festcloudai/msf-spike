@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { BLOCK_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
 import type { Product } from '@poc/data';
-import { blockComponents } from './components';
+import { blockComponents, primitiveComponents } from './components';
 
 export interface BlockContext {
   products: (collectionId: string) => Product[];
+  // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
+  // Left false for RSC and the public site, where no function may cross the boundary.
+  editor: boolean;
 }
 
 interface JsonSchemaNode {
@@ -16,9 +19,15 @@ interface JsonSchemaNode {
   properties?: Record<string, JsonSchemaNode>;
   items?: JsonSchemaNode;
   maxLength?: number;
+  additionalProperties?: unknown;
 }
 
-const LONG_TEXT_KEYS = new Set(['body', 'answer']);
+const LONG_TEXT_KEYS = new Set(['body', 'answer', 'text', 'customCss']);
+const RADIO_KEYS = new Set(['widthMode', 'heightMode']);
+const YES_NO = [
+  { label: 'Так', value: true },
+  { label: 'Ні', value: false },
+];
 
 function optionsOf(node: JsonSchemaNode) {
   const values = node.enum ?? node.anyOf?.map((n) => n.const);
@@ -26,9 +35,15 @@ function optionsOf(node: JsonSchemaNode) {
   return (values as (string | number)[]).map((v) => ({ label: String(v), value: v }));
 }
 
+// An array of unconstrained items can only hold nested blocks (Stack.children); arrays of records stay `array` fields.
+function isFreeFormList(node: JsonSchemaNode): boolean {
+  return node.type === 'array' && !node.items?.properties && !node.items?.type;
+}
+
 function fieldFor(key: string, node: JsonSchemaNode): Field {
   const options = optionsOf(node);
-  if (options) return { type: 'select', label: key, options };
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options };
+  if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {
     return {
@@ -42,7 +57,10 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
 
 function fieldsFor(properties: Record<string, JsonSchemaNode>): Fields {
   const fields: Record<string, Field> = {};
-  for (const [key, node] of Object.entries(properties)) fields[key] = fieldFor(key, node);
+  for (const [key, node] of Object.entries(properties)) {
+    if (key === 'adaptive') continue; // per-breakpoint overrides get their own editor UI
+    fields[key] = isFreeFormList(node) ? { type: 'slot', allow: [...ALL_BLOCK_TYPES] } : fieldFor(key, node);
+  }
   return fields as Fields;
 }
 
@@ -51,10 +69,10 @@ function fieldsOfBlock(type: BlockType): Fields {
   return fieldsFor(json.properties ?? {});
 }
 
-const noProducts: BlockContext = { products: () => [] };
+const noProducts: BlockContext = { products: () => [], editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products } = { ...noProducts, ...ctx };
+  const { products, editor } = { ...noProducts, ...ctx };
   const components: Record<string, unknown> = {};
 
   for (const type of BLOCK_TYPES) {
@@ -74,6 +92,25 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
           own.products = products(String(own.collectionId ?? ''));
         }
         return <Component {...own} />;
+      },
+    };
+  }
+
+  for (const type of PRIMITIVE_TYPES) {
+    const def = blockDefinitions[type];
+    const fields = fieldsOfBlock(type);
+    const keys = [...Object.keys(fields), 'adaptive'];
+    const Component = primitiveComponents[type];
+
+    components[type] = {
+      label: def.label,
+      fields,
+      defaultProps: def.defaults,
+      inline: true,
+      // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
+      render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
+        const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
+        return <Component {...own} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
   }

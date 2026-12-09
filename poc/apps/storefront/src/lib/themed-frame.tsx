@@ -4,6 +4,10 @@ import { themedPage } from './theme';
 
 const ThemeContext = createContext<Record<string, string>>({});
 
+// The editor emits a node's customCss as a plain <style> next to the node, so a parent's `& > * { display: block }`
+// would print the rule text on the canvas. It sits last in the wrapper, after the canvas content.
+export const CANVAS_CSS = '.theme-root style { display: none !important }';
+
 export const CanvasTheme = ThemeContext.Provider;
 
 /**
@@ -13,7 +17,12 @@ export const CanvasTheme = ThemeContext.Provider;
  * same wrapper with the default colours, so the DOM does not change shape when the theme arrives.
  */
 export function CanvasFrame({ children }: { children?: ReactNode }) {
-  return <div {...themedPage(useContext(ThemeContext))}>{children}</div>;
+  return (
+    <div {...themedPage(useContext(ThemeContext))}>
+      {children}
+      <style>{CANVAS_CSS}</style>
+    </div>
+  );
 }
 
 export function withCanvasFrame<T extends Partial<Overrides>>(overrides: T): T & { iframe: typeof CanvasFrame } {

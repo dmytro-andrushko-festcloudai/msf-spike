@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { FlatBlockType } from '@poc/block-schema';
+import type { FlatBlockType, PrimitiveType } from '@poc/block-schema';
 import { Header } from './header/header';
 import { Footer } from './footer/footer';
 import { Banner } from './banner/banner';
@@ -7,6 +7,11 @@ import { RichText } from './rich-text/rich-text';
 import { ProductGrid } from './product-grid/product-grid';
 import { Faq } from './faq/faq';
 import { ContactForm } from './contact-form/contact-form';
+import { Stack } from './primitives/stack';
+import { Text } from './primitives/text';
+import { Button } from './primitives/button';
+import { Input } from './primitives/input';
+import { Image } from './primitives/image';
 
 export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Header,
@@ -16,4 +21,12 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   ProductGrid,
   Faq,
   ContactForm,
+};
+
+export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } = {
+  Stack,
+  Text,
+  Button,
+  Input,
+  Image,
 };
