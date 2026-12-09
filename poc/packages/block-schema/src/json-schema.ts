@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from './blocks';
+import { createPageSchema, type RootLimits } from './validate';
 
 export function blocksJsonSchema(): Record<BlockType, object> {
   const out = {} as Record<BlockType, object>;
@@ -7,4 +8,10 @@ export function blocksJsonSchema(): Record<BlockType, object> {
     out[type] = z.toJSONSchema(blockDefinitions[type].schema);
   }
   return out;
+}
+
+/** One `z.toJSONSchema` call over the whole page, so `$ref`s are relative to the document root (spike ruling D). */
+export function pageJsonSchema(limits: RootLimits = {}): Record<string, unknown> {
+  const { $schema: _omit, ...schema } = z.toJSONSchema(createPageSchema(limits)) as Record<string, unknown>;
+  return schema;
 }

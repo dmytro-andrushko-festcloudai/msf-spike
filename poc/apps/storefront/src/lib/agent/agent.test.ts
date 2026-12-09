@@ -277,3 +277,38 @@ describe('POST /api/agent/generate', () => {
     err.mockRestore();
   });
 });
+
+describe('page trees in the agent', () => {
+  const tree = {
+    content: [{ type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't', text: 'Привіт' } }] } }],
+    root: { props: {} },
+  };
+
+  it('accepts a page with nested blocks', async () => {
+    const r = await runAgent(seq(tree), 'x');
+    expect(r.ok).toBe(true);
+  });
+
+  it('feeds nested paths back as feedback and retries', async () => {
+    const bad = { ...tree, content: [{ type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't', text: '' } }] } }] };
+    const seen: string[][] = [];
+    const model: AgentModel = {
+      async generate({ feedback }) {
+        seen.push((feedback ?? []).map((i) => i.path));
+        return seen.length === 1 ? bad : tree;
+      },
+    };
+    const r = await runAgent(model, 'x');
+    expect(r.ok && r.attempts).toBe(2);
+    expect(seen[1]).toContain('content.0.props.children.0.props.text');
+  });
+
+  it('builds one recursive page schema under 60 KB with the tree sentence in the prompts', async () => {
+    const { pageJsonSchema, PAGE_TREE_INSTRUCTION } = await import('./page-schema');
+    const json = JSON.stringify(pageJsonSchema());
+    expect(json.length).toBeLessThan(60_000);
+    expect(json).not.toContain('"$schema"');
+    expect(json).toContain('"$ref":"#/$defs/');
+    expect(PAGE_TREE_INSTRUCTION).toContain('props.children');
+  });
+});

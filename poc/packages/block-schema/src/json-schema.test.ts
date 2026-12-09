@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, blocksJsonSchema } from './index';
+import { describe, expect, it } from 'vitest';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, blocksJsonSchema, pageJsonSchema } from './index';
 
 it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   const schemas = blocksJsonSchema();
@@ -32,4 +32,64 @@ it('exports the Href rule as a pattern on link fields', () => {
     expect(re.test('//evil.com')).toBe(false);
     expect(re.test('/\\evil.com')).toBe(false);
   }
+});
+
+describe('pageJsonSchema', () => {
+  const schema = pageJsonSchema({ title: 60, description: 160 }) as Record<string, any>;
+  const json = JSON.stringify(schema);
+
+  const resolve = (ref: string) => {
+    expect(ref.startsWith('#')).toBe(true);
+    let node: any = schema;
+    for (const part of ref.slice(1).split('/').filter(Boolean)) node = node?.[part.replace(/~1/g, '/').replace(/~0/g, '~')];
+    return node;
+  };
+  const refs = (value: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(value)) value.forEach((v) => refs(v, out));
+    else if (value && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value)) {
+        if (k === '$ref') out.push(v as string);
+        else refs(v, out);
+      }
+    }
+    return out;
+  };
+
+  it('has no $schema key and every $ref resolves inside the document', () => {
+    expect(json).not.toContain('"$schema"');
+    const all = refs(schema);
+    expect(all.length).toBeGreaterThan(0);
+    for (const ref of all) expect(resolve(ref)).toBeDefined();
+  });
+
+  it('keeps the root contract', () => {
+    expect(schema.type).toBe('object');
+    expect(schema.required).toEqual(['content', 'root']);
+    expect(schema.properties.root.required).toEqual(['props']);
+    expect(schema.properties.root.properties.props.properties.title.maxLength).toBe(60);
+    expect(schema.properties.root.properties.props.properties.description.maxLength).toBe(160);
+  });
+
+  it('contains every block type once', () => {
+    for (const type of ALL_BLOCK_TYPES) {
+      expect(json.split(`"type":{"type":"string","const":"${type}"}`).length - 1).toBe(1);
+    }
+  });
+
+  it('describes children as a recursive reference and stays under 60 KB', () => {
+    expect(json.length).toBeLessThan(60_000);
+    expect(JSON.stringify(schema.properties.content)).toContain('$ref');
+  });
+
+  it('points Stack children back at the node definition', () => {
+    const defs = schema.$defs as Record<string, any>;
+    const stack = defs.__schema0.oneOf.find((v: any) => v.properties.type.const === 'Stack');
+    expect(stack.properties.props.properties.children.items).toEqual({ $ref: '#/$defs/__schema0' });
+    expect(stack.properties.props.required).toContain('id');
+  });
+
+  it('is the same schema for a call without limits, minus the root maxLength', () => {
+    const bare = JSON.stringify(pageJsonSchema());
+    expect(bare).not.toContain('"maxLength":60');
+  });
 });
