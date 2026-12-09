@@ -80,6 +80,17 @@ describe('section contents', () => {
     expect(nodes.filter((n) => n.type === 'Text').map((n) => n.props.variant)).toEqual(['h1', 'body']);
   });
 
+  it('HeroSection centres its text and gives the button a page-coloured fill', () => {
+    const nodes = all(sectionTree('HeroSection')).map((n) => n.node);
+    expect(nodes.filter((n) => n.type === 'Text').every((n) => n.props.align === 'center' && n.props.widthMode === 'fill')).toBe(true);
+    const inner = nodes.find((n) => n.type === 'Stack')!;
+    expect(inner.props).toMatchObject({ widthMode: 'fill', horizontalAlign: 'center' });
+    expect(inner.props.maxWidth).toBeUndefined();
+    const button = nodes.find((n) => n.type === 'Button')!;
+    expect(button.props.bgColor).toBe('var(--color-bg)');
+    expect(button.props.customCss).toBe('color: var(--color-text);');
+  });
+
   it('FeaturesSection has three cards; SplitSection goes to a column on mobile', () => {
     const f = all(sectionTree('FeaturesSection')).map((n) => n.node);
     expect(f.filter((n) => n.type === 'Image')).toHaveLength(3);
@@ -131,7 +142,7 @@ describe('inserting the same section twice', () => {
     const html = renderToString(<Render config={config} data={page(content) as never} />);
     const classes = [...html.matchAll(/b-([A-Za-z0-9_-]+)/g)].map((m) => m[1]!);
     const withCss = all(content).filter((n) => typeof n.node.props.customCss === 'string').map((n) => n.node.props.id);
-    expect(withCss).toHaveLength(2);
+    expect(withCss).toHaveLength(4);
     for (const id of withCss) expect(classes).toContain(id);
     expect(new Set(classes).size).toBeGreaterThanOrEqual(withCss.length);
     expect(html).toContain('Ласкаво просимо');
