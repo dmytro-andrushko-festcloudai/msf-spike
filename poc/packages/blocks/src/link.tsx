@@ -1,10 +1,9 @@
 import type { AnchorHTMLAttributes, Ref } from 'react';
+import { isSafeHrefValue } from '@poc/block-schema';
 
 // Defence in depth beyond schema validation: tenant and agent content must never yield a script-capable URL.
 export function isSafeHref(href: string | undefined): href is string {
-  if (!href) return false;
-  if (href.startsWith('https://')) return true;
-  return href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\');
+  return isSafeHrefValue(href);
 }
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { href?: string; ref?: Ref<HTMLElement> | null };
