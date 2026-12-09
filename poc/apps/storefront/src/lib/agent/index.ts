@@ -103,7 +103,7 @@ export function getAgentModel(): AgentModel {
   return key ? claudeAgentModel(key) : mockAgentModel;
 }
 
-export { startSiteRun, getSiteRun, cancelSiteRun } from './site-run';
+export { planSiteRun, startSiteRun, getSiteRun, cancelSiteRun, reserveSiteRunSlot, TooManyRunsError } from './site-run';
 export type { SiteRunView } from './site-run';
 export { runSitePlan } from './run-site-plan';
 export type { SitePlanResult } from './run-site-plan';

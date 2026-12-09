@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { signToken } from '../auth';
 import { getData } from '../data';
 import { POST } from '../../app/api/agent/generate/route';
-import { parseEnvelope, resetCliContractForTests } from './claude-cli-model';
+import { CLI_CONTRACT, parseEnvelope, resetCliContractForTests } from './claude-cli-model';
 import { AgentUnavailableError, claudeCliAgentModel, getAgentModel, runAgent, setAgentModelForTests } from './index';
 import { mockAgentModel } from './mock-model';
 
@@ -115,6 +115,11 @@ describe('claudeCliAgentModel', () => {
 
   it('tolerates other text on stdout before the envelope', async () => {
     expect(await model('noisy-stdout').generate(input)).toEqual(validPage);
+  });
+
+  it('finds a clarify answer in free text when the keys are the plan keys', () => {
+    const result = 'Ось: {"a":1} {"clarify":"Який сайт?"}';
+    expect(parseEnvelope(JSON.stringify({ is_error: false, result }), CLI_CONTRACT.answerKeys.plan)).toEqual({ clarify: 'Який сайт?' });
   });
 
   it('picks the object with content when result has several', () => {

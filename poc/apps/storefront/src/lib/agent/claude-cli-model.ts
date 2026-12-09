@@ -19,6 +19,8 @@ export const CLI_CONTRACT = {
   jsonSchemaFlag: '--json-schema',
   // Structured output may cost the model a tool call, so one turn can end as error_max_turns.
   maxTurns: ['--max-turns', '3'],
+  // Properties that mark the answer object when `result` is free text.
+  answerKeys: { page: ['content'], plan: ['pages', 'clarify'] },
   envelope: { error: 'is_error', structured: 'structured_output', text: 'result' },
   unknownOption: /unknown option|unrecognized option|unknown argument/i,
   // Only the CLI's own login hints: a proxy's "authentication failed" is not a missing login.
@@ -117,10 +119,10 @@ function* jsonObjects(input: string): Generator<Obj> {
   }
 }
 
-function answerFromText(text: string, key: string): unknown {
+function answerFromText(text: string, keys: readonly string[]): unknown {
   let first: Obj | undefined;
   for (const o of jsonObjects(text)) {
-    if (key in o) return o;
+    if (keys.some((k) => k in o)) return o;
     first ??= o;
   }
   if (first) return first;
@@ -136,15 +138,15 @@ function envelopeFrom(stdout: string): Obj | undefined {
   }
 }
 
-/** `key` is the property that marks the answer object when `result` is free text: `content` for a page, `pages` for a plan. */
-export function parseEnvelope(stdout: string, key = 'content'): unknown {
+/** `key` is the property (or properties) that marks the answer object when `result` is free text; see `CLI_CONTRACT.answerKeys`. */
+export function parseEnvelope(stdout: string, key: string | readonly string[] = CLI_CONTRACT.answerKeys.page): unknown {
   const env = envelopeFrom(stdout);
   if (!env) throw new Error('Claude Code CLI printed no JSON envelope');
   const { error, structured, text } = CLI_CONTRACT.envelope;
   if (env[error] === true) throw new Error(`Claude Code CLI returned an error: ${String(env.subtype)}`);
   if (env[structured] !== undefined && env[structured] !== null) return env[structured];
   if (typeof env[text] !== 'string') throw new Error('Claude Code CLI returned no result');
-  return answerFromText(env[text] as string, key);
+  return answerFromText(env[text] as string, typeof key === 'string' ? [key] : key);
 }
 
 class UnknownJsonSchemaFlag extends Error {}
@@ -231,7 +233,7 @@ function run(bin: string, args: string[], opts: RunOpts): Promise<string> {
   });
 }
 
-function parseOrWarn(stdout: string, key: string): unknown {
+function parseOrWarn(stdout: string, key: readonly string[]): unknown {
   try {
     return parseEnvelope(stdout, key);
   } catch (e) {
@@ -254,7 +256,7 @@ export function claudeCliAgentModel(
   const planSchema = JSON.stringify(sitePlanJsonSchema());
 
   async function invoke(
-    spec: { instruction: string; subject: 'page' | 'plan'; key: string; schema: string },
+    spec: { instruction: string; subject: 'page' | 'plan'; key: readonly string[]; schema: string },
     { prompt, feedback, signal, timeoutMs }: { prompt: string; feedback?: ValidationIssue[]; signal?: AbortSignal; timeoutMs?: number },
   ): Promise<unknown> {
     const started = Date.now();
@@ -293,11 +295,11 @@ export function claudeCliAgentModel(
   }
 
   return {
-    generate: (input) => invoke({ instruction: INSTRUCTION, subject: 'page', key: 'content', schema: pageSchema }, input),
+    generate: (input) => invoke({ instruction: INSTRUCTION, subject: 'page', key: CLI_CONTRACT.answerKeys.page, schema: pageSchema }, input),
     plan: (input) => {
       const templates = input.templates.map((t) => `- ${t.id} (${t.serveType}): ${t.name}`).join('\n');
       return invoke(
-        { instruction: PLAN_INSTRUCTION, subject: 'plan', key: 'pages', schema: planSchema },
+        { instruction: PLAN_INSTRUCTION, subject: 'plan', key: CLI_CONTRACT.answerKeys.plan, schema: planSchema },
         { ...input, prompt: `Available templates:\n${templates}\n\nUser request:\n${input.prompt}` },
       );
     },

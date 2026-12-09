@@ -1,9 +1,10 @@
 import type { ValidationIssue } from '@poc/block-schema';
 import { AgentAbortedError, AgentUnavailableError, type AgentModel } from './index';
-import { TAKEN_SUBDOMAIN_MESSAGE, validateSitePlan, type PlanContext, type SitePlan } from './site-plan';
+import { TAKEN_SUBDOMAIN_MESSAGE, validatePlannerAnswer, type PlanContext, type SitePlan } from './site-plan';
 
 export type SitePlanResult =
   | { ok: true; plan: SitePlan; attempts: number }
+  | { ok: true; clarify: string; attempts: number }
   | { ok: false; issues: ValidationIssue[]; attempts: number; subdomainTaken: boolean };
 
 const MAX_FEEDBACK_ISSUES = 20;
@@ -42,8 +43,8 @@ export async function runSitePlan(
     try {
       const raw = await model.plan({ prompt, templates: ctx.templates, feedback, signal, timeoutMs: remaining });
       if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
-      const v = await validateSitePlan(raw, ctx);
-      if (v.ok) return { ok: true, plan: v.data, attempts: attempt };
+      const v = await validatePlannerAnswer(raw, ctx);
+      if (v.ok) return 'clarify' in v ? { ok: true, clarify: v.clarify, attempts: attempt } : { ok: true, plan: v.data, attempts: attempt };
       issues = v.issues;
     } catch (e) {
       if (e instanceof AgentUnavailableError || e instanceof AgentAbortedError) throw e;

@@ -1,5 +1,5 @@
 import { validatePage } from '@poc/block-schema';
-import { NotFoundError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { ConflictError, NotFoundError, type DataStore, type Job, type JobsApi } from '@poc/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';
@@ -13,7 +13,8 @@ import type { SitePlan } from './site-plan';
  * the agent writes stays a draft until a person publishes through the normal route.
  */
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
-export type RunStatus = 'running' | 'done' | 'failed' | 'cancelled';
+/** `planned`: the plan is shown and nothing is created until `startSiteRun`. */
+export type RunStatus = 'planned' | 'running' | 'done' | 'failed' | 'cancelled';
 
 export interface SiteRunStep {
   name: string;
@@ -23,7 +24,9 @@ export interface SiteRunStep {
 
 export interface SiteRunPage {
   slug: string;
-  status: 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+  title: string;
+  /** `draft`: the agent wrote the draft; `failed` or `skipped`: the site has no agent draft for this page. */
+  status: 'pending' | 'running' | 'draft' | 'failed' | 'skipped';
   error?: string;
 }
 
@@ -34,43 +37,9 @@ export interface SiteRunView {
   plan: SitePlan;
   storeId?: string;
   pages: SiteRunPage[];
-  /** Pages that failed validation after retries; the run still ends `done`. */
+  /** Pages without an agent draft. A failed page does not fail the run, even `home`: the site exists with the template's page. */
   warnings: string[];
   error?: string;
-}
-
-interface SiteRun extends SiteRunView {
-  tenantId: string;
-  controller: AbortController;
-}
-
-const MAX_RUNS = 200;
-const g = globalThis as { __pocSiteRuns?: Map<string, SiteRun> };
-const registry = () => (g.__pocSiteRuns ??= new Map());
-
-const view = ({ tenantId: _t, controller: _c, ...rest }: SiteRun): SiteRunView => structuredClone(rest);
-
-function remember(run: SiteRun): void {
-  const runs = registry();
-  runs.set(run.id, run);
-  for (const [id, r] of runs) {
-    if (runs.size <= MAX_RUNS) break;
-    if (r.status !== 'running') runs.delete(id);
-  }
-}
-
-/** A run of another tenant is not found: its id says nothing. */
-export function getSiteRun(tenantId: string, runId: string): SiteRunView {
-  const run = registry().get(runId);
-  if (!run || run.tenantId !== tenantId) throw new NotFoundError('Run not found');
-  return view(run);
-}
-
-export function cancelSiteRun(tenantId: string, runId: string): SiteRunView {
-  const run = registry().get(runId);
-  if (!run || run.tenantId !== tenantId) throw new NotFoundError('Run not found');
-  if (run.status === 'running') run.controller.abort();
-  return view(run);
 }
 
 export interface SiteRunDeps {
@@ -83,14 +52,103 @@ export interface SiteRunDeps {
   onJob?(job: Job): void;
 }
 
-export function startSiteRun(deps: SiteRunDeps, plan: SitePlan): SiteRunView {
+interface SiteRun extends SiteRunView {
+  tenantId: string;
+  controller: AbortController;
+  deps: SiteRunDeps;
+  createdAt: number;
+}
+
+/** More runs than this per tenant (planned or running, plans still being made included) answer 429. */
+export const MAX_ACTIVE_RUNS = 3;
+/** A plan nobody started is dropped after this long. */
+export const PLAN_TTL_MS = 30 * 60_000;
+const MAX_RUNS = 200;
+export const TOO_MANY_RUNS = 'Забагато активних запусків: дочекайтеся завершення чи скасуйте попередні (не більше 3)';
+export const PLAN_EXPIRED = 'План застарів, складіть новий';
+
+export class TooManyRunsError extends Error {}
+
+const g = globalThis as { __pocSiteRuns?: Map<string, SiteRun>; __pocSitePlanning?: Map<string, number> };
+const registry = () => (g.__pocSiteRuns ??= new Map());
+const planning = () => (g.__pocSitePlanning ??= new Map());
+
+const view = ({ tenantId: _t, controller: _c, deps: _d, createdAt: _a, ...rest }: SiteRun): SiteRunView => structuredClone(rest);
+
+function expire(): void {
+  const now = Date.now();
+  for (const run of registry().values()) {
+    if (run.status === 'planned' && now - run.createdAt >= PLAN_TTL_MS) {
+      run.status = 'cancelled';
+      run.error = PLAN_EXPIRED;
+      skipPending(run);
+    }
+  }
+}
+
+function remember(run: SiteRun): void {
+  const runs = registry();
+  runs.set(run.id, run);
+  for (const [id, r] of runs) {
+    if (runs.size <= MAX_RUNS) break;
+    if (r.status !== 'running' && r.status !== 'planned') runs.delete(id);
+  }
+}
+
+function active(tenantId: string): number {
+  expire();
+  let n = planning().get(tenantId) ?? 0;
+  for (const r of registry().values()) if (r.tenantId === tenantId && (r.status === 'running' || r.status === 'planned')) n++;
+  return n;
+}
+
+/** Takes a slot for a plan that is being made (it takes a CLI call), so parallel requests cannot pass the cap together. Call the result when planning ends. */
+export function reserveSiteRunSlot(tenantId: string): () => void {
+  if (active(tenantId) >= MAX_ACTIVE_RUNS) throw new TooManyRunsError(TOO_MANY_RUNS);
+  planning().set(tenantId, (planning().get(tenantId) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (planning().get(tenantId) ?? 1) - 1;
+    if (left > 0) planning().set(tenantId, left);
+    else planning().delete(tenantId);
+  };
+}
+
+function owned(tenantId: string, runId: string): SiteRun {
+  expire();
+  const run = registry().get(runId);
+  if (!run || run.tenantId !== tenantId) throw new NotFoundError('Run not found');
+  return run;
+}
+
+/** A run of another tenant is not found: its id says nothing. */
+export function getSiteRun(tenantId: string, runId: string): SiteRunView {
+  return view(owned(tenantId, runId));
+}
+
+export function cancelSiteRun(tenantId: string, runId: string): SiteRunView {
+  const run = owned(tenantId, runId);
+  if (run.status === 'running') run.controller.abort();
+  else if (run.status === 'planned') {
+    run.status = 'cancelled';
+    skipPending(run);
+  }
+  return view(run);
+}
+
+/** Registers a plan for confirmation. Nothing is created and no model is called until `startSiteRun`. */
+export function planSiteRun(deps: SiteRunDeps, plan: SitePlan): SiteRunView {
   const run: SiteRun = {
     id: crypto.randomUUID(),
     tenantId: deps.tenantId,
     controller: new AbortController(),
-    status: 'running',
+    deps,
+    createdAt: Date.now(),
+    status: 'planned',
     plan,
-    pages: plan.pages.map((p) => ({ slug: p.slug, status: 'pending' })),
+    pages: plan.pages.map((p) => ({ slug: p.slug, title: p.title, status: 'pending' })),
     warnings: [],
     steps: [
       { name: 'plan', status: 'done' },
@@ -100,7 +158,15 @@ export function startSiteRun(deps: SiteRunDeps, plan: SitePlan): SiteRunView {
     ],
   };
   remember(run);
-  void execute(run, deps).catch((e) => {
+  return view(run);
+}
+
+/** Starts the background steps of a planned run; a run that already started, finished or was cancelled answers 409. */
+export function startSiteRun(tenantId: string, runId: string): SiteRunView {
+  const run = owned(tenantId, runId);
+  if (run.status !== 'planned') throw new ConflictError('Run already started or cancelled');
+  run.status = 'running';
+  void execute(run, run.deps).catch((e) => {
     console.error('[agent] site run crashed', e);
     run.status = 'failed';
     run.error = 'Internal error';
@@ -114,6 +180,11 @@ const step = (run: SiteRun, name: string) => run.steps.find((s) => s.name === na
 function skipPending(run: SiteRun): void {
   for (const s of run.steps) if (s.status === 'pending' || s.status === 'running') s.status = 'skipped';
   for (const p of run.pages) if (p.status === 'pending' || p.status === 'running') p.status = 'skipped';
+}
+
+function pageWarning(slug: string, error: string): string {
+  const tail = slug === 'home' ? ' Головна лишилась зі сторінки шаблону.' : '';
+  return `Сторінка «${slug}»: ${error}.${tail}`;
 }
 
 function issueText(issues: { path: string; message: string }[]): string {
@@ -182,7 +253,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         s.status = 'failed';
         state.status = 'failed';
         s.error = state.error = issueText(result.issues);
-        run.warnings.push(`Сторінка «${page.slug}»: ${s.error}`);
+        run.warnings.push(pageWarning(page.slug, s.error));
         continue;
       }
       await data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE).catch(async (e: unknown) => {
@@ -192,7 +263,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor);
       generated.push(page.slug);
       s.status = 'done';
-      state.status = 'done';
+      state.status = 'draft';
     } catch (e) {
       if (e instanceof AgentAbortedError) {
         cancelled();
@@ -208,6 +279,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   if (cancelled()) return;
   const check = step(run, 'validate');
   check.status = 'running';
+  const invalid: string[] = [];
   for (const slug of generated) {
     const draft = await data.pages.getDraft(tenantId, storeId, slug, DEFAULT_LOCALE);
     const v = validatePage(draft.data);
@@ -215,9 +287,14 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       const state = run.pages.find((p) => p.slug === slug)!;
       state.status = 'failed';
       state.error = issueText(v.issues);
-      run.warnings.push(`Сторінка «${slug}»: ${state.error}`);
+      const gen = step(run, `generate_page:${slug}`);
+      gen.status = 'failed';
+      gen.error = state.error;
+      run.warnings.push(pageWarning(slug, state.error));
+      invalid.push(slug);
     }
   }
-  check.status = 'done';
+  check.status = invalid.length > 0 ? 'failed' : 'done';
+  if (invalid.length > 0) check.error = `Не пройшли перевірку: ${invalid.join(', ')}`;
   run.status = 'done';
 }

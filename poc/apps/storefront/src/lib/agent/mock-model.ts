@@ -29,8 +29,41 @@ const invalidPage = {
 
 const has = (p: string, ...words: string[]) => words.some((w) => p.includes(w));
 
+const SITE_WORDS = ['сайт', 'site', 'магазин', 'shop', 'store', 'лендінг', 'landing', 'візитк', 'кав\'ярн', 'ресторан', 'блог', 'blog', 'портфоліо', 'сторін'];
+const MIN_REQUEST = 6;
+const CLARIFY = 'Який сайт створити? Опишіть, про що він і для кого.';
+
+const CYRILLIC: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm',
+  н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia',
+  ы: 'y', э: 'e', ъ: '',
+};
+
+export function transliterate(name: string): string {
+  const slug = [...name.toLowerCase().replace(/['’ʼ`]/g, '')]
+    .map((c) => CYRILLIC[c] ?? c)
+    .join('')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  return slug || 'site';
+}
+
+/** «назва: X», «називається X», else the first «X» or "X" in the text. */
+function nameFrom(prompt: string): string | undefined {
+  const named = /(?:назва|називається)\s*:?\s*(?:[«"]([^»"]+)[»"]|([^\s,.;]+(?:\s+[^\s,.;]+){0,3}))/i.exec(prompt);
+  const quoted = /[«"]([^»"]+)[»"]/.exec(prompt);
+  const name = (named?.[1] ?? named?.[2] ?? quoted?.[1])?.trim();
+  return name ? name.slice(0, 80) : undefined;
+}
+
 function cannedPlan(prompt: string, templates: { id: string; serveType: string }[], feedback: boolean) {
   const p = prompt.toLowerCase();
+  if (p.trim().length < MIN_REQUEST || !has(p, ...SITE_WORDS)) return { clarify: CLARIFY };
+  const name = nameFrom(prompt) ?? 'Зерно';
+  const base = transliterate(name);
+  const color = /#[0-9a-f]{6}\b/i.exec(prompt)?.[0];
   const shop = has(p, 'магазин', 'shop', 'store', 'одяг', 'fashion');
   const landing = has(p, 'landing', 'лендінг');
   const serveType = shop ? 'dynamic' : 'static';
@@ -46,11 +79,11 @@ function cannedPlan(prompt: string, templates: { id: string; serveType: string }
     for (let i = 0; i < 9; i++) pages.push({ slug: `extra-${i}`, title: `Додаткова ${i}`, brief: 'Текст' });
   }
   return {
-    name: 'Зерно',
-    subdomain: has(p, 'taken') && !feedback ? 'store-a' : has(p, 'always taken') ? 'store-a' : feedback ? 'zerno-2' : 'zerno',
+    name,
+    subdomain: has(p, 'taken') && !feedback ? 'store-a' : has(p, 'always taken') ? 'store-a' : feedback ? `${base}-2` : base,
     serveType,
     ...(templateId ? { templateId } : {}),
-    colors: { primary: '#6f4e37' },
+    colors: { primary: color ?? '#6f4e37' },
     pages: has(p, 'no home') ? pages.filter((x) => x.slug !== 'home') : pages,
   };
 }

@@ -10,8 +10,10 @@ import { getData } from '../data';
 import { POST as start } from '../../app/api/agent/sites/route';
 import { GET as progress } from '../../app/api/agent/sites/[runId]/route';
 import { POST as cancel } from '../../app/api/agent/sites/[runId]/cancel/route';
+import { POST as startRun } from '../../app/api/agent/sites/[runId]/start/route';
 import { resetCliContractForTests } from './claude-cli-model';
 import { setAgentModelForTests, type AgentModel } from './index';
+import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
 import { validateSitePlan, type PlanContext } from './site-plan';
 
@@ -32,10 +34,12 @@ async function call(handler: (req: Request, ctx: never) => Promise<Response>, wh
 const create = (who: string | null, prompt: unknown) => call(start, who, { body: { prompt } });
 const read = (who: string, runId: string) => call(progress, who, { runId });
 
+const begin = (who: string, runId: string) => call(startRun, who, { method: 'POST', body: {}, runId });
+
 async function finished(who: string, runId: string) {
   for (let i = 0; i < 400; i++) {
     const r = await read(who, runId);
-    if (r.body.status !== 'running') return r.body;
+    if (r.body.status !== 'running' && r.body.status !== 'planned') return r.body;
     await new Promise((res) => setTimeout(res, 10));
   }
   throw new Error('run did not finish');
@@ -43,7 +47,9 @@ async function finished(who: string, runId: string) {
 
 async function run(prompt: string, who = 'tenant-a') {
   const r = await create(who, prompt);
-  expect(r.status).toBe(202);
+  expect(r.status).toBe(200);
+  expect(r.body.status).toBe('planned');
+  expect((await begin(who, r.body.runId)).status).toBe(202);
   return { runId: r.body.runId as string, plan: r.body.plan, final: await finished(who, r.body.runId) };
 }
 
@@ -122,7 +128,7 @@ describe('POST /api/agent/sites', () => {
     for (const slug of ['home', 'faq', 'contacts']) {
       expect(await data.pages.getDraft('tenant-a', final.storeId, slug, 'uk')).toMatchObject({ source: 'agent_generated' });
     }
-    expect(final.pages.map((p: { status: string }) => p.status)).toEqual(['done', 'done', 'done']);
+    expect(final.pages.map((p: { status: string }) => p.status)).toEqual(['draft', 'draft', 'draft']);
     // Provisioning publishes the untouched template once; the agent adds no version and every page it wrote is unpublished.
     expect(await data.publish.list('tenant-a', final.storeId)).toHaveLength(1);
     const pages = await data.pages.list('tenant-a', final.storeId);
@@ -140,6 +146,7 @@ describe('POST /api/agent/sites', () => {
 
   it('reports the steps in order while it works', async () => {
     const r = await create('tenant-a', 'сайт кав\'ярні');
+    await begin('tenant-a', r.body.runId);
     const first = await read('tenant-a', r.body.runId);
     expect(first.body.steps.map((s: { name: string }) => s.name)).toEqual([
       'plan', 'create_site', 'generate_page:home', 'generate_page:faq', 'generate_page:contacts', 'validate',
@@ -166,12 +173,13 @@ describe('POST /api/agent/sites', () => {
     };
     setAgentModelForTests(model);
     const r = await create('tenant-a', 'сайт кав\'ярні');
+    await begin('tenant-a', r.body.runId);
     await second;
     expect((await call(cancel, 'tenant-a', { method: 'POST', body: {}, runId: r.body.runId })).status).toBe(202);
     const final = await finished('tenant-a', r.body.runId);
     expect(final.status).toBe('cancelled');
     expect(calls).toBe(2);
-    expect(final.pages.map((p: { status: string }) => p.status)).toEqual(['done', 'skipped', 'skipped']);
+    expect(final.pages.map((p: { status: string }) => p.status)).toEqual(['draft', 'skipped', 'skipped']);
     const draft = await getData().pages.getDraft('tenant-a', final.storeId, 'home', 'uk');
     expect(draft.source).toBe('agent_generated');
     expect((await getData().pages.list('tenant-a', final.storeId)).map((p) => p.slug)).not.toContain('faq');
@@ -189,7 +197,7 @@ describe('POST /api/agent/sites', () => {
     setAgentModelForTests(model);
     const { final } = await run('сайт кав\'ярні');
     expect(final.status).toBe('done');
-    expect(final.pages.map((p: { slug: string; status: string }) => `${p.slug}:${p.status}`)).toEqual(['home:done', 'faq:failed', 'contacts:done']);
+    expect(final.pages.map((p: { slug: string; status: string }) => `${p.slug}:${p.status}`)).toEqual(['home:draft', 'faq:failed', 'contacts:draft']);
     expect(final.warnings).toHaveLength(1);
     expect(final.steps.find((s: { name: string }) => s.name === 'generate_page:faq').status).toBe('failed');
     expect((await getData().pages.list('tenant-a', final.storeId)).map((p) => p.slug)).not.toContain('faq');
@@ -197,8 +205,11 @@ describe('POST /api/agent/sites', () => {
 
   it('hides a run from another tenant (404 on read and cancel) and keeps it going', async () => {
     const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect((await begin('tenant-b', r.body.runId)).status).toBe(404);
     expect((await read('tenant-b', r.body.runId)).status).toBe(404);
     expect((await call(cancel, 'tenant-b', { method: 'POST', body: {}, runId: r.body.runId })).status).toBe(404);
+    expect((await read('tenant-a', r.body.runId)).body.status).toBe('planned');
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(202);
     expect((await finished('tenant-a', r.body.runId)).status).toBe('done');
     expect((await read('tenant-a', 'no-such-run')).status).toBe(404);
   });
@@ -238,7 +249,7 @@ describe('POST /api/agent/sites', () => {
 
   it('answers 422 when the model proposes an invalid subdomain', async () => {
     setAgentModelForTests({ ...mockAgentModel, plan: async (i) => ({ ...((await mockAgentModel.plan!(i)) as object), subdomain: 'Bad_Name' }) });
-    expect((await create('tenant-a', 'x')).status).toBe(422);
+    expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(422);
   });
 
   it('answers 401 and 400 for bad requests', async () => {
@@ -268,6 +279,127 @@ describe('POST /api/agent/sites', () => {
   });
 });
 
+describe('plan, confirmation and clarification', () => {
+  const stores = async () => (await getData().stores.list('tenant-a')).length;
+
+  it('asks a question for a greeting and creates nothing', async () => {
+    const before = await stores();
+    const r = await create('tenant-a', 'привіт');
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ status: 'clarify', message: expect.stringMatching(/сайт/) });
+    expect(r.body.runId).toBeUndefined();
+    expect(await stores()).toBe(before);
+  });
+
+  it('only plans on POST: nothing is provisioned until start, and GET says planned', async () => {
+    const before = await stores();
+    const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect(r).toMatchObject({ status: 200, body: { status: 'planned', plan: { subdomain: 'zerno' } } });
+    expect(await stores()).toBe(before);
+    const g = await read('tenant-a', r.body.runId);
+    expect(g.body).toMatchObject({ status: 'planned' });
+    expect(g.body.storeId).toBeUndefined();
+    expect(g.body.pages.map((p: { title: string; status: string }) => `${p.title}:${p.status}`)).toEqual(['Головна:pending', 'Запитання:pending', 'Контакти:pending']);
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(202);
+    expect((await finished('tenant-a', r.body.runId)).status).toBe('done');
+    expect(await stores()).toBe(before + 1);
+  });
+
+  it('answers 409 when started twice or after cancel, and cancels a planned run', async () => {
+    const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(202);
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(409);
+    await finished('tenant-a', r.body.runId);
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(409);
+
+    const before = await stores();
+    const p = await create('tenant-a', 'сайт кав\'ярні');
+    const c = await call(cancel, 'tenant-a', { method: 'POST', body: {}, runId: p.body.runId });
+    expect(c.body.status).toBe('cancelled');
+    expect((await begin('tenant-a', p.body.runId)).status).toBe(409);
+    expect(await stores()).toBe(before);
+  });
+
+  it('answers 401 without a session and 404 for an unknown run on start', async () => {
+    expect((await begin('tenant-a', 'nope')).status).toBe(404);
+    expect((await call(startRun, null, { method: 'POST', body: {}, runId: 'x' })).status).toBe(401);
+  });
+
+  it('expires a plan nobody started', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const r = await create('tenant-a', 'сайт кав\'ярні');
+      vi.setSystemTime(Date.now() + PLAN_TTL_MS + 1000);
+      expect((await read('tenant-a', r.body.runId)).body).toMatchObject({ status: 'cancelled', error: expect.any(String) });
+      expect((await begin('tenant-a', r.body.runId)).status).toBe(409);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('caps planned and running runs per tenant at 3 with 429, other tenants unaffected, cancel frees a slot', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < MAX_ACTIVE_RUNS; i++) ids.push((await create('tenant-a', 'сайт кав\'ярні')).body.runId);
+    const over = await create('tenant-a', 'сайт кав\'ярні');
+    expect(over.status).toBe(429);
+    expect(over.body.error).toMatch(/Забагато/);
+    expect((await create('tenant-b', 'сайт кав\'ярні')).status).toBe(200);
+    await call(cancel, 'tenant-a', { method: 'POST', body: {}, runId: ids[0] });
+    expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(200);
+  });
+
+  it('counts a plan that is still being made toward the cap', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((res) => (release = res));
+    setAgentModelForTests({ ...mockAgentModel, plan: async (i) => (await gate, mockAgentModel.plan!(i)) });
+    const slow = [1, 2, 3].map(() => create('tenant-a', 'сайт кав\'ярні'));
+    await new Promise((res) => setTimeout(res, 20));
+    expect((await create('tenant-a', 'сайт кав\'ярні')).status).toBe(429);
+    release();
+    expect((await Promise.all(slow)).map((r) => r.status)).toEqual([200, 200, 200]);
+  });
+
+  it('takes the name and subdomain from the text and the colour from a hex value', async () => {
+    const a = await create('tenant-a', 'Сайт для кав\'ярні, назва «Лісова кав\'ярня», колір #112233');
+    expect(a.body.plan).toMatchObject({ name: 'Лісова кав\'ярня', subdomain: 'lisova-kaviarnia', colors: { primary: '#112233' } });
+    const b = await create('tenant-a', 'Сайт, називається Мрія');
+    expect(b.body.plan).toMatchObject({ name: 'Мрія', subdomain: 'mriia' });
+    const c = await create('tenant-a', 'Make a site called "Blue Fox"');
+    expect(c.body.plan.name).toBe('Blue Fox');
+    expect(c.body.plan.subdomain).toBe('blue-fox');
+  });
+
+  it('clarifies for very short or site-less text but not for a site request', async () => {
+    for (const prompt of ['x', 'привіт', 'як справи сьогодні?']) expect((await create('tenant-a', prompt)).body.status).toBe('clarify');
+    expect((await create('tenant-a', 'сайт візитка')).body.status).toBe('planned');
+  });
+
+  it('rejects a clarify answer that is out of bounds with 422', async () => {
+    setAgentModelForTests({ ...mockAgentModel, plan: async () => ({ clarify: 'x'.repeat(301) }) });
+    const r = await create('tenant-a', 'сайт кав\'ярні');
+    expect(r.status).toBe(422);
+    expect(JSON.stringify(r.body.issues)).toContain('clarify');
+  });
+
+  it('a failed home page leaves the run done with a warning about the template page', async () => {
+    const model: AgentModel = {
+      plan: async (i) => {
+        const plan = (await mockAgentModel.plan!(i)) as { pages: { brief: string; slug: string }[] };
+        plan.pages.find((p) => p.slug === 'home')!.brief = 'impossible';
+        return plan;
+      },
+      generate: mockAgentModel.generate,
+    };
+    setAgentModelForTests(model);
+    const { final } = await run('сайт кав\'ярні');
+    expect(final.status).toBe('done');
+    expect(final.pages.map((p: { slug: string; status: string }) => `${p.slug}:${p.status}`)).toEqual(['home:failed', 'faq:draft', 'contacts:draft']);
+    expect(final.pages[0].error).toEqual(expect.any(String));
+    expect(final.warnings).toEqual([expect.stringContaining('Головна лишилась зі сторінки шаблону')]);
+    expect(final.steps.find((s: { name: string }) => s.name === 'generate_page:home').status).toBe('failed');
+  });
+});
+
 const planFromCli = { name: 'Зерно', subdomain: 'zerno-cli', serveType: 'static', pages: [{ slug: 'home', title: 'Головна', brief: 'Банер' }, { slug: 'contacts', title: 'Контакти', brief: 'contacts' }] };
 const pageFromCli = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Зерно', links: [] } }], root: { props: { title: 'Головна' } } };
 
@@ -282,7 +414,7 @@ describe('with the Claude Code CLI (stub)', () => {
       `#!/usr/bin/env node
 const argv = process.argv.slice(2);
 const prompt = argv[argv.indexOf('-p') + 1] || '';
-const answer = prompt.startsWith('You plan a new website') ? ${JSON.stringify(planFromCli)} : ${JSON.stringify(pageFromCli)};
+const answer = prompt.startsWith('You plan a new website') ? (prompt.includes('привіт') ? { clarify: 'Який сайт створити?' } : ${JSON.stringify(planFromCli)}) : ${JSON.stringify(pageFromCli)};
 process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: '', structured_output: answer }));
 `,
     );
@@ -300,6 +432,15 @@ process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_err
     const home = await getData().pages.getDraft('tenant-a', final.storeId, 'home', 'uk');
     expect(home).toMatchObject({ source: 'agent_generated' });
     expect(home.data.content[0]!.props.logoText).toBe('Зерно');
+  });
+
+  it('passes a clarify question from the CLI through and creates nothing', async () => {
+    vi.stubEnv('USE_CLAUDE_CLI', '1');
+    vi.stubEnv('CLAUDE_CLI_BIN', bin);
+    const before = await getData().stores.list('tenant-a');
+    const r = await create('tenant-a', 'привіт');
+    expect(r.body).toEqual({ status: 'clarify', message: 'Який сайт створити?' });
+    expect(await getData().stores.list('tenant-a')).toHaveLength(before.length);
   });
 
   it('answers 503 when the CLI is missing', async () => {
