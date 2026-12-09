@@ -196,6 +196,23 @@ Spec "Редактор", "Секції" and "Дерево…" depend on four unc
 - [ ] **Step 3:** in the editor the top-level `display`, `position` and `transform` from `customCss` are not applied to the canvas (as in Meta4), only on the site; a unit test on `styleOf` with an `editor: true` option covers it.
 - [ ] **Step 4:** `npm test`/`typecheck` green; `e2e/editor-primitives.spec.ts` added (insert `HeroSection`, change `padding` on mobile and see it only at the mobile viewport, `fill` works on the canvas), run through the harness on 3101 if possible. Commit `Edit block styles per device in the editor`.
 
+### Task 9b: «Секції» tab in the editor sidebar
+
+User request 2026-12-09: the editor should get a new tab for sections next to «Blocks» and «Outline» (the left rail of the Puck editor), so sections are picked from their own catalog and not mixed with blocks. Puck 0.24.2 supports it: `plugins` (`Plugin = { name, label, icon, render }`), the exported `Drawer` / `Drawer.Item`, and `categories` with `visible: false` in the config (checked in `node_modules/@puckeditor/core/dist/index.d.ts` and `actions-*.d.ts`).
+
+**Files:**
+- Create: `poc/apps/storefront/src/app/%5Feditor/[storeId]/[slug]/sections-plugin.tsx` (+ test next to it as `src/lib/…` if vitest only collects `src/**/*.test.ts`: use `createElement`), preview images are Task 10
+- Modify: `poc/packages/blocks/src/config.tsx` (config `categories`: primitives and legacy blocks under «Блоки»/«Елементи», sections `visible: false` in the Blocks tab), `editor-client.tsx` (pass `plugins`), `editor.module.css`, `e2e/primitives-canvas.spec.ts` (extend), `docs/architecture.md` (editor section)
+
+**Interfaces:**
+- Consumes: Task 8 `SECTION_TYPES`, section components registered in `buildPuckConfig`, Task 9 `editor: true` wiring.
+- Produces: `sectionsPlugin(): Plugin` (`name: 'sections'`, `label: 'Секції'`, a rail icon, `render` returns `<Drawer>` with one `<Drawer.Item name={type} />` per section type, with the same card look as `DrawerCard`); config `categories` so the Blocks tab no longer lists sections; the plugin list order in the rail: Blocks, Секції, Outline.
+
+- [ ] **Step 1: tests first.** `buildPuckConfig` categories: every section type is in a category with `visible: false` and every primitive/legacy type is in a visible category (no component without a category: it would fall into `other`); `sectionsPlugin().render()` lists exactly `SECTION_TYPES` in order, names match the registered Puck components; the drawer card shows the Ukrainian label and, when it exists, the preview image `/block-previews/<Type>.png` with an `alt`.
+- [ ] **Step 2: implement** the plugin, the categories and the editor wiring. Check whether the default `blocksPlugin`/`outlinePlugin` still render when `plugins` is passed (Puck 0.24.2 may replace the defaults: pass `blocksPlugin()` and `outlinePlugin()` explicitly in the order above and verify in a real canvas); dragging a section from the new tab into the canvas and into an empty `Stack` works and gives fresh ids (Task 8); searching or filtering is out of scope.
+- [ ] **Step 3: real-canvas check** (Chromium via Playwright, temporary Vite page on a free port, never 3100, like the Task 6 probes): the rail shows three tabs, the Секції tab lists six cards, drag-insert of `HeroSection` twice yields two distinct sets of ids, the Blocks tab lists no sections, the Outline tab shows the section tree. Port the checks into the committed `e2e/primitives-canvas.spec.ts`.
+- [ ] **Step 4:** `npm test`/`typecheck` green, link check, docs. Commit `Add a sections tab to the editor sidebar`.
+
 ### Task 10: Catalog previews, seed examples and the capture script
 
 **Files:**
@@ -240,4 +257,4 @@ Spec "Редактор", "Секції" and "Дерево…" depend on four unc
 
 ## Order and cost
 
-Task 1 first (it can change Tasks 4, 6, 8, 9, 11). Then 2 → 3 → 4 (schema side), 5 → 6 (rendering side, needs 2 and 3), 7 (needs 4 and 6), 8 (needs 6), 9 (needs 6 and 8), 10, 11 (needs 4 and 8), 12 last. Tasks 2/3 and 5 can be split between two implementers only if the interfaces above are fixed first; run them one after another otherwise. Per-task review, then one whole-branch review on the most capable model (the security surface is `customCss`, id regeneration and the recursive validator). Expect Tasks 3, 5, 6 and 9 to be the heavy ones.
+Task 1 first (it can change Tasks 4, 6, 8, 9, 11). Then 2 → 3 → 4 (schema side), 5 → 6 (rendering side, needs 2 and 3), 7 (needs 4 and 6), 8 (needs 6), 9 (needs 6 and 8), 9b (needs 8 and 9), 10, 11 (needs 4 and 8), 12 last. Tasks 2/3 and 5 can be split between two implementers only if the interfaces above are fixed first; run them one after another otherwise. Per-task review, then one whole-branch review on the most capable model (the security surface is `customCss`, id regeneration and the recursive validator). Expect Tasks 3, 5, 6 and 9 to be the heavy ones.
