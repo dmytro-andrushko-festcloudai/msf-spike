@@ -226,7 +226,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
     [save, publishUrl, token],
   );
 
-  const config = useMemo(() => buildPuckConfig({ products: (id) => products[id] ?? [] }), [products]);
+  const config = useMemo(() => buildPuckConfig({ products: (id) => products[id] ?? [], editor: true }), [products]);
 
   const busy = status.kind === 'busy';
   const overrides = useMemo<Partial<Overrides>>(

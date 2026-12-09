@@ -7,3 +7,15 @@ describe('modules that reach the editor canvas in the browser', () => {
     expect(source).not.toMatch(/from '@poc\/data'/);
   });
 });
+
+describe('the editor client', () => {
+  const source = readFileSync(new URL('../app/%255Feditor/[storeId]/[slug]/editor-client.tsx', import.meta.url), 'utf8');
+
+  it('builds the canvas config with editor: true (drag handles on primitives, customCss that follows edits)', () => {
+    expect(source).toMatch(/buildPuckConfig\(\{[^}]*editor: true[^}]*\}\)/);
+  });
+
+  it('imports @poc/data as types only', () => {
+    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@poc\/data'/m);
+  });
+});

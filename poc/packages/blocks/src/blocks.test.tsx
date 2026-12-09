@@ -215,6 +215,32 @@ describe('primitives', () => {
     expect(html).toMatch(/^<label class="[^"]*"><textarea [^>]*name="msg"[^>]*><\/textarea><\/label>$/);
   });
 
+  it('Input puts bgColor, borderColor and borderRadius on the field and keeps the layout on the label', () => {
+    const html = renderToStaticMarkup(
+      <Input id="i" name="n" label="L" padding="4px" widthMode="fill" bgColor="#ff0000" borderColor="#00ff00" borderRadius="6px" />,
+    );
+    const label = html.match(/<label class="([^"]*)"/)![1]!.split(' ');
+    const control = html.match(/<input class="([^"]*)"/)![1]!.split(' ');
+    const rule = (prop: string) => html.match(new RegExp(`\\.(a-[a-z0-9]+)\\.\\1\\{${prop}:`))![1]!;
+    for (const prop of ['background-color', 'border-top-color', 'border-top-left-radius']) {
+      expect(control).toContain(rule(prop));
+      expect(label).not.toContain(rule(prop));
+    }
+    expect(label).toContain(rule('padding-top'));
+    expect(control).not.toContain(rule('padding-top'));
+    expect(label).toContain(layout.wFill);
+    expect(control).not.toContain(layout.wFill);
+    expect(control.some((c) => c.includes('bordered'))).toBe(true);
+    expect(label.some((c) => c.includes('bordered'))).toBe(false);
+  });
+
+  it('Input without visual props adds no atom classes to the field, and a textarea gets them too', () => {
+    const plain = renderToStaticMarkup(<Input id="i" name="n" />);
+    expect(plain.match(/<input class="([^"]*)"/)![1]).not.toMatch(/\ba-/);
+    const area = renderToStaticMarkup(<Input id="i" name="n" type="textarea" bgColor="#fff" />);
+    expect(area.match(/<textarea class="([^"]*)"/)![1]).toMatch(/\ba-/);
+  });
+
   it('Image renders src and alt with object-fit and aspect-ratio atoms', () => {
     const html = renderToStaticMarkup(<Image id="m" src="/p.png" alt="Фото" fit="contain" aspectRatio="16/9" />);
     expect(noStyle(html)).toMatch(/^<img class="[^"]*" src="\/p.png" alt="Фото"\/>$/);
