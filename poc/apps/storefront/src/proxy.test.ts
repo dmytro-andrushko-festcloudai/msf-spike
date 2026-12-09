@@ -59,6 +59,7 @@ describe('host rewrite is unchanged', () => {
       '/_editor',
       `/_blocks/Banner?pt=${blocks}`,
       '/block-previews/Banner.png',
+      '/block-assets/placeholder-square.svg',
       '/bench/mui',
       '/bench/base-ui',
       '/favicon.ico',

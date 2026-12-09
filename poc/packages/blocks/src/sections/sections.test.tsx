@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, validatePage, walkNodes, type PageNode } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@poc/block-schema';
 import { buildPuckConfig } from '../config';
 import { regenerateIds, sectionTree } from './index';
 
@@ -70,9 +72,10 @@ describe('section contents', () => {
     expect(nodes.some((n) => n.type === 'Button' && n.props.type === 'submit')).toBe(true);
   });
 
-  it('HeroSection has an Image background and a Button with a safe href', () => {
+  it('HeroSection is a coloured section with light text and a Button with a safe href', () => {
     const nodes = all(sectionTree('HeroSection')).map((n) => n.node);
-    expect(nodes.some((n) => n.type === 'Image')).toBe(true);
+    expect(nodes[0]!.props.bgColor).toBe('var(--color-primary)');
+    expect(nodes.filter((n) => n.type === 'Text').every((n) => n.props.color === 'var(--color-on-primary)')).toBe(true);
     expect(nodes.find((n) => n.type === 'Button')!.props.href).toSatisfy(isSafeHrefValue);
     expect(nodes.filter((n) => n.type === 'Text').map((n) => n.props.variant)).toEqual(['h1', 'body']);
   });
@@ -122,12 +125,13 @@ describe('regenerateIds', () => {
 describe('inserting the same section twice', () => {
   it('validates and renders with distinct b-<id> classes', () => {
     const content = [...sectionTree('HeroSection'), ...sectionTree('HeroSection')];
+    for (const n of content) n.props.customCss = '& { padding: 4px }';
     expect(validatePage(page(content)).ok).toBe(true);
     const config = buildPuckConfig({ products: () => [] });
     const html = renderToString(<Render config={config} data={page(content) as never} />);
     const classes = [...html.matchAll(/b-([A-Za-z0-9_-]+)/g)].map((m) => m[1]!);
     const withCss = all(content).filter((n) => typeof n.node.props.customCss === 'string').map((n) => n.node.props.id);
-    expect(withCss).toHaveLength(6);
+    expect(withCss).toHaveLength(2);
     for (const id of withCss) expect(classes).toContain(id);
     expect(new Set(classes).size).toBeGreaterThanOrEqual(withCss.length);
     expect(html).toContain('Ласкаво просимо');
@@ -136,5 +140,33 @@ describe('inserting the same section twice', () => {
   it('a duplicate id is still caught when sections are pasted without regeneration', () => {
     const one = sectionTree('CtaSection');
     expect(validatePage(page([...one, ...one])).ok).toBe(false);
+  });
+});
+
+describe('editor and site agree', () => {
+  it.each(SECTION_TYPES)('%s customCss has no top-level display, position or transform', (type) => {
+    for (const { node } of all(sectionTree(type))) {
+      const css = node.props.customCss;
+      if (typeof css !== 'string') continue;
+      for (const rule of parseCustomCss(css).rules) {
+        if (rule.selector !== '&') continue;
+        expect(rule.declarations.map((d) => d.prop).filter((p) => ['display', 'position', 'transform'].includes(p))).toEqual([]);
+      }
+    }
+  });
+
+  it('every internal src and href is a page path or an existing file under public/', () => {
+    const pages = new Set(['/', '/catalog', '/contacts', '/about']);
+    const publicDir = fileURLToPath(new URL('../../../../apps/storefront/public', import.meta.url));
+    for (const type of SECTION_TYPES) {
+      for (const { node } of all(sectionTree(type))) {
+        for (const key of ['src', 'href'] as const) {
+          const v = node.props[key];
+          if (typeof v !== 'string' || !v.startsWith('/')) continue;
+          const ok = key === 'href' ? pages.has(v) : existsSync(publicDir + v);
+          expect([type, key, v, ok]).toEqual([type, key, v, true]);
+        }
+      }
+    }
   });
 });
