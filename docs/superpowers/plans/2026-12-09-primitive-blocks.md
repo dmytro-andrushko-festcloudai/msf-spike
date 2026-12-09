@@ -33,6 +33,21 @@
 - Hidden nodes and per-breakpoint overrides: `hidden` at tablet, visible again at mobile; expected: the cascade gives the right result without computed inheritance in code.
 - Many identical cards: a hundred equal `padding` values yield one class and one `<style>` rule, not a hundred.
 
+
+## Consumers found by the Task 2 review (each owning task must handle them)
+
+`BLOCK_TYPES` stays the flat seven; `ALL_BLOCK_TYPES` has all twelve. Until the owning task lands, `GET /api/blocks` lists twelve blocks with five `previewUrl`s to PNGs that do not exist, and `e2e/blocks.spec.ts` (not part of the unit run) expects seven; this is accepted between tasks and closed by Tasks 6 and 10.
+
+| Consumer | Needed change | Task |
+| --- | --- | --- |
+| `app/api/blocks/route.ts`, `block-schema/src/meta.ts` | list primitives and sections with working `previewUrl` | 10 |
+| `app/%5Fblocks/page.tsx`, `lib/blocks.ts` (`asBlockType` uses `BLOCK_TYPES`) | use `ALL_BLOCK_TYPES` so `/_blocks/Stack` resolves | 6 |
+| `blocks/src/config.tsx` (palette iterates the flat seven; `fieldsOfBlock` cannot map `adaptive`/`children`) | register primitives separately (inline, `dragRef`, slot field) | 6 |
+| `block-schema/src/validate.ts` (page union and empty-optional cleanup from the flat seven) | accept primitives, recurse into `children` | 4 |
+| `agent/page-schema.ts`, `agent/index.ts` (`blocksJsonSchema()` forwarded as is) | one recursive `z.toJSONSchema` over the page | 4 and 11 |
+| `scripts/capture-previews.ts`, `e2e/blocks.spec.ts` (seven `drawer-item` images) | iterate all types | 10 |
+| `layout.ts` value schemas have no length cap on digits, `var(--color-…)` name, colour channels | add `{1,N}` caps (minor from review; do in Task 3 or 5 when touching the files) | 3 |
+
 ---
 
 ### Task 1: Verify the four assumptions (spike, no product code)
