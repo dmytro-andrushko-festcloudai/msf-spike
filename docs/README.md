@@ -13,7 +13,8 @@
 | [roadmap.md](roadmap.md) | Усі, хто планує | Фази й стан, що не збудовано, дефекти PoC, гіпотези H1–H7, відкриті питання, кандидати на розвиток |
 | [operations/local-dev.md](operations/local-dev.md) | Розробники | Запуск, порти, змінні середовища, seed, тести |
 | [decisions/](decisions/) | Ті, хто питає «чому так» | ADR, незмінний журнал рішень: [0001 редактор](decisions/0001-site-editor.md), [0002 Hasura замість Strapi](decisions/0002-content-store.md), [0003 агент](decisions/0003-agent-page-generation.md), [0004 рівні розгортання](decisions/0004-deployment-tiers.md), [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md), [0006 модель даних](decisions/0006-data-model-meta4-conventions.md), [0008 агент і публікація](decisions/0008-agent-publishes-after-confirmation.md), [0007 вибіркова публікація і відкат](decisions/0007-selective-publish-and-rollback.md) |
-| [reference/](reference/) | Ті, хто інтегрує | Довідки про Meta4, Strapi і фронт `msf_pv` |
+| [open-questions/](open-questions/) | Ті, хто приймає рішення | Відкриті питання без ухваленого рішення: [сирий JS і динаміка на сторінках](open-questions/raw-js-and-dynamics.md) |
+| [reference/](reference/) | Ті, хто інтегрує | Довідки про Meta4, Strapi і фронт `msf_pv`, нотатки про кастомний JS на платформах |
 
 ## Код
 
