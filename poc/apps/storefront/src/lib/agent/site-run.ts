@@ -184,7 +184,7 @@ export function startSiteRun(tenantId: string, runId: string): SiteRunView {
 }
 
 // The blocks' own values (packages/blocks tokens.css) for a theme that does not set a key.
-const DEFAULT_COLORS: Record<string, string> = { primary: '#0b5fff', secondary: '#f59e0b', text: '#1a1a1a', bg: '#ffffff' };
+const DEFAULT_COLORS: Record<string, string> = { primary: '#0b5fff', secondary: '#ce8509', text: '#1a1a1a', bg: '#ffffff' };
 const CONTRAST_PAIRS: [string, string, number][] = [['text', 'bg', 4.5], ['primary', 'bg', 3], ['secondary', 'bg', 3]];
 
 function measure(a: string, b: string): number | undefined {

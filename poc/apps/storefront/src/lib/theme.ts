@@ -3,7 +3,7 @@ import { parseColor, pickOnColor } from './color';
 
 const KEY = /^--[a-z0-9-]+$/;
 const DEFAULT_PRIMARY = '#0b5fff';
-const DEFAULT_SECONDARY = '#f59e0b';
+const DEFAULT_SECONDARY = '#ce8509';
 
 export function sanitizeTheme(theme: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
