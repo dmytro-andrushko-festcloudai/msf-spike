@@ -13,3 +13,7 @@
   --space-5: 40px;
   --space-6: 64px;
 }
+
+body {
+  margin: 0;
+}
