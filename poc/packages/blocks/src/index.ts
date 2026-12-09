@@ -10,3 +10,7 @@ export { SECTION_TYPES, sectionTree, regenerateIds, stripIds } from './sections'
 export { styleOf, effectiveProps, type StyleAtom, type StyleResult, type StyleOptions } from './style/style-of';
 export { hashOf } from './style/hash';
 export { NodeStyles } from './style/node-styles';
+export { writeAt, readAt, overridesAt, isAdaptiveKey, ADAPTIVE_KEYS } from './editor/write-at';
+export { DEVICES, DEVICE_LABELS, DEVICE_WIDTHS, VIEWPORTS, deviceOfWidth, type Device } from './editor/device';
+export { GROUP_TITLES, StyleGroupView, applyEdit, cssIssues, displayValue, styleGroupsOf, type StyleGroupDef, type GroupId } from './editor/style-fields';
+export { AdaptiveGroup, useDevice } from './editor/adaptive-field';

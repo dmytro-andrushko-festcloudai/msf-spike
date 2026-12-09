@@ -297,6 +297,54 @@ describe('buildPuckConfig with primitives', () => {
     expect(comp('Input').fields.required!.type).toBe('radio');
   });
 
+  it('editor mode groups the style fields into custom fields, one per section, first key as the Puck prop', () => {
+    const fields = (type: string) => (buildPuckConfig({ editor: true }).components[type] as unknown as { fields: Record<string, { type: string; label?: string }> }).fields;
+    const stack = fields('Stack');
+    expect(Object.keys(stack)).toEqual(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss', 'children']);
+    expect(stack.children!.type).toBe('slot');
+    expect(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss'].map((k) => [stack[k]!.type, stack[k]!.label])).toEqual([
+      ['custom', 'Властивості'],
+      ['custom', 'Розмір'],
+      ['custom', 'Вирівнювання'],
+      ['custom', 'Відступи'],
+      ['custom', 'Вигляд'],
+      ['custom', 'Додатково'],
+    ]);
+    expect(Object.keys(fields('Text'))).toEqual(['text', 'widthMode', 'padding', 'bgColor', 'customCss']);
+    expect(Object.keys(fields('HeroSection'))).toEqual(Object.keys(stack));
+  });
+
+  it('outside the editor the fields stay the plain per-key list', () => {
+    const f = (buildPuckConfig().components.Stack as unknown as { fields: Record<string, { type: string }> }).fields;
+    expect(f.padding!.type).toBe('text');
+    expect(f.direction!.type).toBe('select');
+    expect(Object.values(f).some((x) => x.type === 'custom')).toBe(false);
+  });
+
+  it('editor mode still hands every prop, including adaptive ones, to the component', () => {
+    const text = buildPuckConfig({ editor: true }).components.Text as unknown as { render: (p: object) => React.ReactElement };
+    const html = renderToStaticMarkup(text.render({ id: 't', text: 'x', padding: '3px', adaptive: { mobile: { padding: '9px' } } }));
+    expect(html).toContain('padding-top:3px');
+    expect(html).toContain('padding-top:9px');
+  });
+
+  it('the editor path strips top-level display, position and transform from customCss; the site keeps them', () => {
+    const css = 'display: none; position: absolute; transform: scale(2); color: red; &:hover { display: block; transform: scale(3) }';
+    const render = (editor: boolean) => {
+      const text = buildPuckConfig({ editor }).components.Text as unknown as { render: (p: object) => React.ReactElement };
+      return renderToStaticMarkup(text.render({ id: 'c', text: 'x', customCss: css }));
+    };
+    const canvas = render(true);
+    expect(canvas).toContain('color:red');
+    for (const prop of ['display:none', 'position:absolute', 'transform:scale(2)']) expect(canvas).not.toContain(prop);
+    // Nested selectors keep them: only the node's own display, position and transform carry Puck's overlays.
+    expect(canvas).toContain('display:block');
+    expect(canvas).toContain('transform:scale(3)');
+
+    const site = render(false);
+    for (const prop of ['display:none', 'position:absolute', 'transform:scale(2)', 'color:red']) expect(site).toContain(prop);
+  });
+
   it('renders a ProductGrid nested in a Stack through the RSC Render with the right products', () => {
     const data = {
       content: [

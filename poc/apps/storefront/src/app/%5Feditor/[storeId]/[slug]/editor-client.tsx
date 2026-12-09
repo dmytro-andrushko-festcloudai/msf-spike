@@ -3,11 +3,12 @@
 import '@puckeditor/core/puck.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
-import { buildPuckConfig } from '@poc/blocks';
+import { VIEWPORTS, buildPuckConfig } from '@poc/blocks';
 import type { Product, Revision } from '@poc/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
 import { collectionIds } from '../../../../lib/collection-ids';
 import { isAllowedParent } from '../../../../lib/frame';
+import { EDITOR_UI, DeviceSwitch } from '../../../../lib/device-switch';
 import { CanvasTheme, withCanvasFrame } from '../../../../lib/themed-frame';
 import styles from './editor.module.css';
 
@@ -41,6 +42,7 @@ function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onP
   const getPuck = useGetPuck();
   return (
     <>
+      <DeviceSwitch />
       <button type="button" className={styles.action} disabled={busy} onClick={() => onSave(getPuck().appState.data)}>
         Зберегти
       </button>
@@ -264,6 +266,8 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
         onPublish={save}
         onChange={ensureProducts}
         overrides={overrides}
+        viewports={VIEWPORTS}
+        ui={EDITOR_UI}
         headerTitle={`${storeId} / ${slug}`}
       />
       <p role={status.kind === 'error' ? 'alert' : 'status'} className={styles.status} data-kind={status.kind}>

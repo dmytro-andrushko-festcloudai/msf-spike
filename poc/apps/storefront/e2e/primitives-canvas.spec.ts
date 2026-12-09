@@ -55,7 +55,7 @@ test.describe('primitives on the editor canvas', () => {
 
   test('clicking a block selects it and shows its fields', async () => {
     await editor.canvas.locator('p', { hasText: 'fill one' }).click();
-    await expect(editor.ui.locator('textarea[name="text"]:visible')).toHaveValue('fill one');
+    await expect(editor.ui.locator('[data-field="text"] textarea:visible')).toHaveValue('fill one');
   });
 
   test('a block dragged from the drawer lands in an empty Stack', async () => {
@@ -88,7 +88,8 @@ test.describe('primitives on the editor canvas', () => {
     const text = editor.canvas.locator('p', { hasText: 'styled' });
     await expect(text).toHaveCSS('color', 'rgb(255, 0, 0)');
     await text.click();
-    await editor.ui.locator('textarea[name="customCss"]:visible').fill('color: rgb(0, 0, 255)');
+    await editor.ui.locator('summary:visible', { hasText: 'Додатково' }).click();
+    await editor.ui.locator('[data-field="customCss"] textarea:visible').fill('color: rgb(0, 0, 255)');
     await expect(text).toHaveCSS('color', 'rgb(0, 0, 255)');
     // Playwright's text filters skip <style> contents, so count the rules in the page itself.
     const rules = () => editor.canvas.locator('style').evaluateAll((els) => els.map((e) => e.textContent ?? '').filter((t) => t.includes('.b-tcss')));

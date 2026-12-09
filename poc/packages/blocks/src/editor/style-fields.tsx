@@ -1,0 +1,161 @@
+import type { ComponentType } from 'react';
+import {
+  MAX_CUSTOM_CSS,
+  PRIMITIVE_TYPES,
+  SECTION_TYPES,
+  blockDefinitions,
+  layoutFields,
+  parseCustomCss,
+  visualFields,
+  type BlockType,
+} from '@poc/block-schema';
+import type { z } from 'zod';
+import type { Device } from './device';
+import { isAdaptiveKey, overridesAt, readAt, writeAt } from './write-at';
+import styles from './style-fields.module.css';
+
+type Props = Record<string, unknown>;
+
+export const GROUP_TITLES = {
+  properties: 'Властивості',
+  size: 'Розмір',
+  align: 'Вирівнювання',
+  spacing: 'Відступи',
+  look: 'Вигляд',
+  extra: 'Додатково',
+} as const;
+
+export type GroupId = keyof typeof GROUP_TITLES;
+
+export interface StyleGroupDef {
+  id: GroupId;
+  title: string;
+  keys: string[];
+}
+
+const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
+const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
+const SPACING_KEYS = ['padding', 'margin'];
+const LOOK_KEYS = [...Object.keys(visualFields), 'hidden'];
+const EXTRA_KEYS = ['customCss'];
+const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
+
+const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
+const isContainer = (type: BlockType) => type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
+
+/** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
+export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
+  const own = Object.keys(shapeOf(type)).filter((k) => !SHARED.has(k));
+  const groups: [GroupId, string[]][] = [
+    ['properties', own],
+    ['size', SIZE_KEYS],
+    ['align', isContainer(type) ? ALIGN_KEYS : []],
+    ['spacing', SPACING_KEYS],
+    ['look', LOOK_KEYS],
+    ['extra', EXTRA_KEYS],
+  ];
+  return groups.filter(([, keys]) => keys.length > 0).map(([id, keys]) => ({ id, title: GROUP_TITLES[id], keys }));
+}
+
+export type EditResult = { props: Props; error?: string };
+
+/**
+ * Validates `raw` with the block's own zod field and writes it at `device`. A bad value is reported and not written;
+ * an empty one clears an optional key.
+ */
+export function applyEdit(type: BlockType, props: Props, device: Device, key: string, raw: unknown): EditResult {
+  const schema = shapeOf(type)[key];
+  if (!schema) return { props, error: `Невідоме поле ${key}` };
+
+  const empty = raw === undefined || raw === null || raw === '';
+  const optional = schema.safeParse(undefined).success;
+  if (empty && !optional) return { props, error: 'Обовʼязкове поле' };
+  if (empty) return { props: writeAt(props, device, key, undefined) };
+
+  if (key === 'customCss' && typeof raw === 'string' && raw.length > MAX_CUSTOM_CSS) {
+    return { props, error: `Не більше ${MAX_CUSTOM_CSS} символів` };
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) return { props, error: parsed.error.issues[0]?.message ?? 'Недопустиме значення' };
+
+  if (device !== 'desktop' && isAdaptiveKey(key)) {
+    // A value equal to the one the device inherits, schema default included, is not stored.
+    const inherited = readAt(props, device === 'mobile' ? 'tablet' : 'desktop', key) ?? (blockDefinitions[type].defaults as Props)[key];
+    if (parsed.data === inherited) return { props: writeAt(props, device, key, undefined) };
+  }
+  return { props: writeAt(props, device, key, parsed.data) };
+}
+
+/** One message per issue the page validation would report for this customCss. */
+export function cssIssues(text: string): string[] {
+  return parseCustomCss(text).issues.map((issue) => issue.message);
+}
+
+/** What a field is displayed with at `device`: its stored value, else the schema default. */
+export function displayValue(type: BlockType, props: Props, device: Device, key: string): unknown {
+  return readAt(props, device, key) ?? (blockDefinitions[type].defaults as Props)[key];
+}
+
+export function overriddenKeys(props: Props, device: Device, keys: readonly string[]): string[] {
+  return keys.filter((k) => overridesAt(props, device, k));
+}
+
+export interface ControlProps {
+  fieldKey: string;
+  value: unknown;
+  onChange(value: unknown): void;
+}
+
+export interface StyleGroupViewProps {
+  group: StyleGroupDef;
+  device: Device;
+  values: Props;
+  errors: Record<string, string>;
+  overridden: readonly string[];
+  // The Puck control of one field; injected so the view needs no editor to render.
+  Control: ComponentType<ControlProps>;
+  onChange(key: string, raw: unknown): void;
+  onReset(key: string): void;
+}
+
+export function StyleGroupView({ group, device, values, errors, overridden, Control, onChange, onReset }: StyleGroupViewProps) {
+  const issues = group.keys.includes('customCss') ? cssIssues(String(values.customCss ?? '')) : [];
+
+  return (
+    <details className={styles.group} data-style-group={group.id} open={group.id !== 'extra'}>
+      <summary className={styles.title}>{group.title}</summary>
+      <div className={styles.rows}>
+        {group.keys.map((key) => {
+          const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
+          const error = errors[key];
+          return (
+            <div key={key} className={styles.field} data-field={key} {...(scope ? { 'data-scope': scope } : {})}>
+              <span className={styles.label}>
+                {key}
+                {scope && <span className={styles.scope}>{scope === 'all' ? 'усі пристрої' : scope}</span>}
+                {overridden.includes(key) && (
+                  <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
+                    Скинути
+                  </button>
+                )}
+              </span>
+              <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />
+              {error && (
+                <p className={styles.error} role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
+          );
+        })}
+        {issues.length > 0 && (
+          <ul className={styles.issues} data-css-issues>
+            {issues.map((message, i) => (
+              <li key={i}>{message}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}

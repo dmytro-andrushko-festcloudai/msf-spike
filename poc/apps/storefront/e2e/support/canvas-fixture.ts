@@ -33,22 +33,30 @@ async function saveDraft(page: Page, slug: string, tree: TreeNode[]): Promise<st
   return authorization;
 }
 
-// Puck's canvas fills what the sidebars leave of the window until a device is picked.
-const CHROME_WIDTH = 560;
+const DEVICE_AT_MOST = [
+  [640, 'mobile', 390],
+  [1024, 'tablet', 768],
+] as const;
 
 /**
  * Saves `tree` as the draft of a scratch page and opens it in the real editor inside the Meta4 harness.
- * `width` asks for a canvas about that wide by sizing the window; read `canvasWidth()` for the real one.
+ * `width` picks the device switch button whose canvas is the smallest that is at least that wide
+ * (390, 768 or 1280); read `canvasWidth()` for the real width.
  */
 export async function openEditor(page: Page, slug: string, tree: TreeNode[], width?: number): Promise<EditorHandle> {
   await saveDraft(page, slug, tree);
-  if (width) await page.setViewportSize({ width: width + CHROME_WIDTH, height: 1000 });
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(`${STOREFRONT}/_editor/${STORE}/${slug}`)}`);
   await page.evaluate((t) => (window as unknown as { setToken(t: string): void }).setToken(t), await session());
   const ui = page.frameLocator('#editor');
   const canvas = ui.frameLocator('#preview-frame');
-  await expect(canvas.locator('[data-puck-component]').first()).toBeVisible();
-  return { ui, canvas, page, canvasWidth: () => canvas.locator('body').evaluate(() => innerWidth) };
+  await expect(canvas.locator(tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
+  const canvasWidth = () => canvas.locator('body').evaluate(() => innerWidth);
+  if (width) {
+    const [, device, wide] = DEVICE_AT_MOST.find(([max]) => width <= max) ?? [0, 'desktop', 1280];
+    await ui.getByTestId(`device:${device}`).click();
+    await expect.poll(canvasWidth).toBe(wide);
+  }
+  return { ui, canvas, page, canvasWidth };
 }
 
 /** The same draft as the public site renders it (the draft preview route), in its own page at `width` px. */

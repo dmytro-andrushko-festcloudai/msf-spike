@@ -1,0 +1,121 @@
+'use client';
+
+import { createContext, useCallback, useContext, useState } from 'react';
+import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
+import { blockDefinitions, type BlockType } from '@poc/block-schema';
+import { deviceOfWidth, type Device } from './device';
+import { StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
+import { writeAt } from './write-at';
+
+const usePuck = createUsePuck();
+
+/** The device the canvas currently shows. Puck's viewport is the only state, so its own viewport controls and our switch cannot disagree. */
+export const useDevice = (): Device => usePuck((s) => deviceOfWidth(s.appState.ui.viewports.current.width));
+
+interface Defs {
+  fields: Record<string, Field>;
+  // Optional enums with no schema default get a blank choice so the value can be cleared.
+  blank: ReadonlySet<string>;
+}
+
+const DefsContext = createContext<Defs>({ fields: {}, blank: new Set() });
+
+// One module-level component: a new identity per render would remount the input and lose focus on every keystroke.
+function Control({ fieldKey, value, onChange }: ControlProps) {
+  const { fields, blank } = useContext(DefsContext);
+  const def = fields[fieldKey];
+  if (!def) return null;
+  const options = 'options' in def && Array.isArray(def.options) ? def.options : undefined;
+  const field = (blank.has(fieldKey) && options ? { ...def, options: [{ label: '—', value: '' }, ...options] } : def) as Field;
+  return <AutoField field={{ ...field, label: undefined } as Field} value={value ?? ''} onChange={onChange as (v: unknown) => void} />;
+}
+
+interface Drafts {
+  scope: string;
+  items: Record<string, { raw: unknown; error: string }>;
+}
+
+/**
+ * One section of the right panel («Розмір», «Відступи»...) for the selected block. Adaptive fields are read and
+ * written at the canvas device (`adaptive.<device>` for tablet and mobile); a value the schema refuses is shown with
+ * its message and kept only in the field, never in the page.
+ */
+export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; groupId: GroupId; fields: Record<string, Field> }) {
+  const device = useDevice();
+  const item = usePuck((s) => s.selectedItem);
+  const getPuck = useGetPuck();
+  const id = typeof item?.props.id === 'string' ? item.props.id : undefined;
+  const scope = `${id}:${device}`;
+  const [drafts, setDrafts] = useState<Drafts>({ scope, items: {} });
+  const live = drafts.scope === scope ? drafts.items : {};
+
+  const commit = useCallback(
+    (update: (props: Record<string, unknown>) => Record<string, unknown>) => {
+      const { dispatch, getItemById, getSelectorForId } = getPuck();
+      const current = id ? getItemById(id) : undefined;
+      const selector = id ? getSelectorForId(id) : undefined;
+      if (!current || !selector) return;
+      dispatch({
+        type: 'replace',
+        destinationIndex: selector.index,
+        destinationZone: selector.zone,
+        data: { ...current, props: update(current.props as Record<string, unknown>) as typeof current.props },
+      });
+    },
+    [getPuck, id],
+  );
+
+  const onChange = useCallback(
+    (key: string, raw: unknown) => {
+      let error: string | undefined;
+      commit((props) => {
+        const result = applyEdit(type, props, device, key, raw);
+        error = result.error;
+        return result.props;
+      });
+      setDrafts((prev) => {
+        const items = { ...(prev.scope === scope ? prev.items : {}) };
+        if (error) items[key] = { raw, error };
+        else delete items[key];
+        return { scope, items };
+      });
+    },
+    [commit, device, scope, type],
+  );
+
+  const onReset = useCallback(
+    (key: string) => {
+      commit((props) => writeAt(props, device, key, undefined));
+      setDrafts((prev) => {
+        const items = { ...(prev.scope === scope ? prev.items : {}) };
+        delete items[key];
+        return { scope, items };
+      });
+    },
+    [commit, device, scope],
+  );
+
+  const group = styleGroupsOf(type).find((g) => g.id === groupId);
+  if (!group || !item) return null;
+
+  const props = item.props as Record<string, unknown>;
+  const values = Object.fromEntries(group.keys.map((key) => [key, live[key] ? live[key].raw : displayValue(type, props, device, key)]));
+  const errors = Object.fromEntries(Object.entries(live).map(([key, d]) => [key, d.error]));
+  const defaults = blockDefinitions[type].defaults as Record<string, unknown>;
+  const blank = new Set(group.keys.filter((key) => fields[key]?.type === 'select' && defaults[key] === undefined));
+
+  return (
+    <DefsContext.Provider value={{ fields, blank }}>
+      <StyleGroupView
+        group={group}
+        device={device}
+        values={values}
+        errors={errors}
+        overridden={overriddenKeys(props, device, group.keys)}
+        Control={Control}
+        onChange={onChange}
+        onReset={onReset}
+      />
+    </DefsContext.Provider>
+  );
+}

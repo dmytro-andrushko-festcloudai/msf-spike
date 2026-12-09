@@ -4,6 +4,8 @@ import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefi
 import type { Product } from '@poc/data';
 import { blockComponents, primitiveComponents } from './components';
 import { sectionTree, stripIds } from './sections';
+import { AdaptiveGroup } from './editor/adaptive-field';
+import { styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
   products: (collectionId: string) => Product[];
@@ -71,6 +73,21 @@ function fieldsOfBlock(type: BlockType): Fields {
   return fieldsFor(json.properties ?? {});
 }
 
+// Each right-panel section is one custom field registered under its first prop: the field renders every key of
+// the section itself (routed to the canvas device) and Puck only needs one entry per section. The slot stays a plain field.
+function groupedFields(type: BlockType, plain: Fields): Fields {
+  const fields: Record<string, Field> = {};
+  for (const group of styleGroupsOf(type)) {
+    fields[group.keys[0]!] = {
+      type: 'custom',
+      label: group.title,
+      render: () => <AdaptiveGroup type={type} groupId={group.id} fields={plain as Record<string, Field>} />,
+    };
+  }
+  for (const [key, field] of Object.entries(plain)) if ((field as Field).type === 'slot') fields[key] = field as Field;
+  return fields as Fields;
+}
+
 const noProducts: BlockContext = { products: () => [], editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
@@ -100,13 +117,13 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
   for (const type of PRIMITIVE_TYPES) {
     const def = blockDefinitions[type];
-    const fields = fieldsOfBlock(type);
-    const keys = [...Object.keys(fields), 'adaptive'];
+    const plain = fieldsOfBlock(type);
+    const keys = [...Object.keys(plain), 'adaptive'];
     const Component = primitiveComponents[type];
 
     components[type] = {
       label: def.label,
-      fields,
+      fields: editor ? groupedFields(type, plain) : plain,
       defaultProps: def.defaults,
       inline: true,
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
@@ -119,15 +136,15 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
   for (const type of SECTION_TYPES) {
     const def = blockDefinitions[type];
-    const fields = fieldsOfBlock(type);
-    const keys = [...Object.keys(fields), 'adaptive'];
+    const plain = fieldsOfBlock(type);
+    const keys = [...Object.keys(plain), 'adaptive'];
     const Component = primitiveComponents.Stack;
     // Puck gives ids to slot items that have none, so the stored tree carries no ids and every insertion gets its own.
     const { id: _id, ...rootProps } = (stripIds(sectionTree(type))[0] as { props: Record<string, unknown> }).props as Record<string, unknown>;
 
     components[type] = {
       label: def.label,
-      fields,
+      fields: editor ? groupedFields(type, plain) : plain,
       defaultProps: rootProps,
       inline: true,
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
