@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
-import { BLOCK_TYPES, blockDefinitions } from './index';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, blockDefinitions, listBlockMeta } from './index';
 
 it("every definition's defaults and examples satisfy its own schema", () => {
-  for (const type of BLOCK_TYPES) {
+  for (const type of ALL_BLOCK_TYPES) {
     const def = blockDefinitions[type];
     expect(def.type).toBe(type);
     expect(def.schema.safeParse(def.defaults).success).toBe(true);
@@ -17,4 +17,21 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('/\\evil.com')).toBe(false);
   expect(header('/x')).toBe(true);
   expect(header('https://x')).toBe(true);
+});
+
+it('ALL_BLOCK_TYPES is the seven flat blocks followed by the five primitives', () => {
+  expect(BLOCK_TYPES).toHaveLength(7);
+  expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES]);
+  expect(Object.keys(blockDefinitions)).toHaveLength(12);
+});
+
+it('listBlockMeta includes the primitives with Ukrainian descriptions', () => {
+  const meta = listBlockMeta();
+  expect(meta.map((m) => m.type)).toEqual([...ALL_BLOCK_TYPES]);
+  for (const type of PRIMITIVE_TYPES) {
+    const m = meta.find((x) => x.type === type)!;
+    expect(['layout', 'content', 'forms']).toContain(m.category);
+    expect(m.description).toMatch(/[іїєа-я]/);
+    expect(m.examples.length).toBeGreaterThan(0);
+  }
 });

@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { PRIMITIVE_TYPES, primitiveDefinitions, ADAPTIVE_OWN_KEYS } from './primitives';
+import { BLOCK_TYPES, blockDefinitions } from './blocks';
+
+const parse = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
+const valid = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => parse(type, props).success;
+
+const MIN = {
+  Stack: { children: [] },
+  Text: { text: 'Привіт' },
+  Button: { label: 'Купити' },
+  Input: { name: 'email' },
+  Image: { src: '/a.png', alt: 'Фото' },
+} as const;
+
+it('PRIMITIVE_TYPES lists the five blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Text', 'Button', 'Input', 'Image']);
+  expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
+});
+
+it('primitives are registered in blockDefinitions but not in the flat BLOCK_TYPES', () => {
+  for (const t of PRIMITIVE_TYPES) {
+    expect(blockDefinitions[t]).toBe(primitiveDefinitions[t]);
+    expect((BLOCK_TYPES as readonly string[]).includes(t)).toBe(false);
+  }
+});
+
+describe.each(PRIMITIVE_TYPES)('%s', (type) => {
+  it('accepts minimal props', () => {
+    expect(valid(type, MIN[type])).toBe(true);
+  });
+  it('rejects unknown props', () => {
+    expect(valid(type, { ...MIN[type], nope: 1 })).toBe(false);
+  });
+  it('accepts layout, visual and adaptive fields', () => {
+    expect(
+      valid(type, {
+        ...MIN[type],
+        widthMode: 'fixed',
+        width: '200px',
+        padding: '8px 16px',
+        horizontalAlign: 'center',
+        hidden: false,
+        customCss: '&:hover { opacity: .9 }',
+        bgColor: '#fff',
+        borderColor: 'var(--color-border)',
+        borderRadius: '4px',
+        adaptive: { mobile: { padding: '4px' } },
+      }),
+    ).toBe(true);
+  });
+  it('rejects bad layout values and non-adaptive adaptive keys', () => {
+    expect(valid(type, { ...MIN[type], padding: '8' })).toBe(false);
+    expect(valid(type, { ...MIN[type], bgColor: 'red' })).toBe(false);
+    expect(valid(type, { ...MIN[type], adaptive: { mobile: { bgColor: '#fff' } } })).toBe(false);
+    expect(valid(type, { ...MIN[type], adaptive: { mobile: { customCss: 'x' } } })).toBe(false);
+  });
+  it('defaults and examples satisfy the schema', () => {
+    const def = primitiveDefinitions[type];
+    expect(def.schema.safeParse(def.defaults).success).toBe(true);
+    expect(def.examples.length).toBeGreaterThan(0);
+    for (const ex of def.examples) expect(def.schema.safeParse(ex).success).toBe(true);
+  });
+});
+
+it('ADAPTIVE_OWN_KEYS per block', () => {
+  expect(ADAPTIVE_OWN_KEYS).toEqual({
+    Stack: ['direction', 'gap', 'wrap'],
+    Text: ['variant', 'align'],
+    Button: ['variant', 'size'],
+    Input: [],
+    Image: [],
+  });
+});
+
+describe('Stack', () => {
+  it('applies defaults', () => {
+    expect(parse('Stack', { children: [] }).data).toMatchObject({ as: 'div', direction: 'column' });
+  });
+  it.each(['div', 'section', 'header', 'footer', 'nav', 'form'])('accepts as=%s', (as) => {
+    expect(valid('Stack', { ...MIN.Stack, as })).toBe(true);
+  });
+  it('rejects other tags and directions', () => {
+    expect(valid('Stack', { ...MIN.Stack, as: 'script' })).toBe(false);
+    expect(valid('Stack', { ...MIN.Stack, direction: 'diagonal' })).toBe(false);
+  });
+  it('validates gap, wrap and children', () => {
+    expect(valid('Stack', { ...MIN.Stack, gap: '16px', wrap: true })).toBe(true);
+    expect(valid('Stack', { ...MIN.Stack, gap: '16' })).toBe(false);
+    expect(valid('Stack', { ...MIN.Stack, wrap: 'yes' })).toBe(false);
+    expect(valid('Stack', { ...MIN.Stack, children: 'x' })).toBe(false);
+    expect(valid('Stack', {})).toBe(false);
+  });
+  it('allows own adaptive keys', () => {
+    expect(valid('Stack', { ...MIN.Stack, adaptive: { mobile: { direction: 'row', gap: '4px', wrap: true } } })).toBe(true);
+    expect(valid('Stack', { ...MIN.Stack, adaptive: { mobile: { as: 'nav' } } })).toBe(false);
+  });
+});
+
+describe('Text', () => {
+  it('applies defaults', () => {
+    expect(parse('Text', MIN.Text).data).toMatchObject({ variant: 'body' });
+  });
+  it.each(['h1', 'h2', 'h3', 'body', 'small'])('accepts variant %s', (variant) => {
+    expect(valid('Text', { ...MIN.Text, variant })).toBe(true);
+  });
+  it('rejects bad variant, align, colour', () => {
+    expect(valid('Text', { ...MIN.Text, variant: 'h4' })).toBe(false);
+    expect(valid('Text', { ...MIN.Text, align: 'left' })).toBe(false);
+    expect(valid('Text', { ...MIN.Text, color: 'red' })).toBe(false);
+    expect(valid('Text', { ...MIN.Text, align: 'center', color: '#333' })).toBe(true);
+  });
+  it('limits text to 1..5000', () => {
+    expect(valid('Text', { text: 'a'.repeat(5000) })).toBe(true);
+    expect(valid('Text', { text: 'a'.repeat(5001) })).toBe(false);
+    expect(valid('Text', { text: '' })).toBe(false);
+  });
+  it('allows variant and align in adaptive', () => {
+    expect(valid('Text', { ...MIN.Text, adaptive: { mobile: { variant: 'h3', align: 'start' } } })).toBe(true);
+  });
+});
+
+describe('Button', () => {
+  it('applies defaults', () => {
+    expect(parse('Button', MIN.Button).data).toMatchObject({ variant: 'primary', size: 'md', type: 'link' });
+  });
+  it('rejects bad enums', () => {
+    expect(valid('Button', { ...MIN.Button, variant: 'ghost' })).toBe(false);
+    expect(valid('Button', { ...MIN.Button, size: 'xl' })).toBe(false);
+    expect(valid('Button', { ...MIN.Button, type: 'reset' })).toBe(false);
+  });
+  it('accepts every enum value', () => {
+    for (const variant of ['primary', 'secondary', 'outline']) expect(valid('Button', { ...MIN.Button, variant })).toBe(true);
+    for (const size of ['sm', 'md', 'lg']) expect(valid('Button', { ...MIN.Button, size })).toBe(true);
+    for (const type of ['link', 'submit']) expect(valid('Button', { ...MIN.Button, type })).toBe(true);
+  });
+  it('href uses the Href rule', () => {
+    expect(valid('Button', { ...MIN.Button, href: '/x' })).toBe(true);
+    expect(valid('Button', { ...MIN.Button, href: 'https://x.y' })).toBe(true);
+    for (const href of ['javascript:alert(1)', '//evil.com', '/\\evil.com', 'http://x.y']) {
+      expect(valid('Button', { ...MIN.Button, href })).toBe(false);
+    }
+  });
+  it('label is 1..120', () => {
+    expect(valid('Button', { label: 'a'.repeat(120) })).toBe(true);
+    expect(valid('Button', { label: 'a'.repeat(121) })).toBe(false);
+    expect(valid('Button', { label: '' })).toBe(false);
+  });
+});
+
+describe('Input', () => {
+  it('applies defaults', () => {
+    expect(parse('Input', MIN.Input).data).toMatchObject({ type: 'text', required: false });
+  });
+  it.each(['text', 'email', 'tel', 'textarea'])('accepts type %s', (type) => {
+    expect(valid('Input', { ...MIN.Input, type })).toBe(true);
+  });
+  it('rejects bad type', () => {
+    expect(valid('Input', { ...MIN.Input, type: 'password' })).toBe(false);
+    expect(valid('Input', { ...MIN.Input, type: 'file' })).toBe(false);
+  });
+  it('name follows ^[A-Za-z][A-Za-z0-9_-]{0,63}$', () => {
+    for (const name of ['a', 'A_b-1', 'a'.repeat(64)]) expect(valid('Input', { name })).toBe(true);
+    for (const name of ['', '1a', '_a', 'a b', 'a.b', 'a'.repeat(65), 'a"b']) expect(valid('Input', { name })).toBe(false);
+  });
+  it('label and placeholder are at most 120', () => {
+    expect(valid('Input', { ...MIN.Input, label: 'a'.repeat(120), placeholder: 'a'.repeat(120) })).toBe(true);
+    expect(valid('Input', { ...MIN.Input, label: 'a'.repeat(121) })).toBe(false);
+    expect(valid('Input', { ...MIN.Input, placeholder: 'a'.repeat(121) })).toBe(false);
+    expect(valid('Input', { ...MIN.Input, required: 'yes' })).toBe(false);
+  });
+});
+
+describe('Image', () => {
+  it('applies defaults', () => {
+    expect(parse('Image', MIN.Image).data).toMatchObject({ fit: 'cover' });
+  });
+  it('alt is required', () => {
+    expect(valid('Image', { src: '/a.png' })).toBe(false);
+    expect(valid('Image', { src: '/a.png', alt: '' })).toBe(true);
+    expect(valid('Image', { src: '/a.png', alt: 'a'.repeat(201) })).toBe(false);
+  });
+  it('src uses the Href rule', () => {
+    expect(valid('Image', { src: 'https://x.y/a.png', alt: 'a' })).toBe(true);
+    for (const src of ['javascript:alert(1)', '//evil.com/a.png', '/\\evil.com', 'data:image/png;base64,AA', '']) {
+      expect(valid('Image', { src, alt: 'a' })).toBe(false);
+    }
+    expect(valid('Image', { alt: 'a' })).toBe(false);
+  });
+  it('fit and aspectRatio', () => {
+    expect(valid('Image', { ...MIN.Image, fit: 'contain' })).toBe(true);
+    expect(valid('Image', { ...MIN.Image, fit: 'fill' })).toBe(false);
+    for (const aspectRatio of ['16/9', '1/1', '4/3']) expect(valid('Image', { ...MIN.Image, aspectRatio })).toBe(true);
+    for (const aspectRatio of ['16:9', 'auto', '0/1', '16/9;', '1 / 1', '']) expect(valid('Image', { ...MIN.Image, aspectRatio })).toBe(false);
+  });
+});

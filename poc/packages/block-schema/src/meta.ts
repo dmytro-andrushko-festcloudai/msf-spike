@@ -1,4 +1,4 @@
-import { BLOCK_TYPES, blockDefinitions, type BlockType } from './blocks';
+import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from './blocks';
 
 export interface BlockMeta {
   type: BlockType;
@@ -9,7 +9,7 @@ export interface BlockMeta {
 }
 
 export function listBlockMeta(): BlockMeta[] {
-  return BLOCK_TYPES.map((type) => {
+  return ALL_BLOCK_TYPES.map((type) => {
     const { label, category, description, examples } = blockDefinitions[type];
     return { type, label, category, description, examples };
   });

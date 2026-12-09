@@ -1,11 +1,20 @@
 import { expect, it } from 'vitest';
-import { BLOCK_TYPES, blocksJsonSchema } from './index';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, blocksJsonSchema } from './index';
 
 it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   const schemas = blocksJsonSchema();
-  for (const type of BLOCK_TYPES) {
+  for (const type of ALL_BLOCK_TYPES) {
     expect(schemas[type]).toMatchObject({ type: 'object' });
   }
+  expect(Object.keys(schemas)).toHaveLength(12);
+});
+
+it('exports the primitives with the Href pattern on src and href', () => {
+  const schemas = blocksJsonSchema() as Record<string, any>;
+  for (const type of PRIMITIVE_TYPES) expect(schemas[type]).toBeDefined();
+  expect(typeof schemas.Image.properties.src.pattern).toBe('string');
+  expect(typeof schemas.Button.properties.href.pattern).toBe('string');
+  expect(schemas.Stack.properties.as.enum).toEqual(['div', 'section', 'header', 'footer', 'nav', 'form']);
 });
 
 it('exports the Href rule as a pattern on link fields', () => {

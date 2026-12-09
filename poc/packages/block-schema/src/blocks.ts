@@ -1,8 +1,12 @@
 import { z } from 'zod';
+import { Href } from './href';
+import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 
-export type BlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'Faq' | 'ContactForm';
+export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'Faq' | 'ContactForm';
+export type BlockType = FlatBlockType | PrimitiveType;
 
-export const BLOCK_TYPES: readonly BlockType[] = [
+// The seven flat blocks that have React components and Puck fields; the primitives are added in ALL_BLOCK_TYPES.
+export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Header',
   'Footer',
   'Banner',
@@ -11,6 +15,8 @@ export const BLOCK_TYPES: readonly BlockType[] = [
   'Faq',
   'ContactForm',
 ];
+
+export const ALL_BLOCK_TYPES: readonly BlockType[] = [...BLOCK_TYPES, ...PRIMITIVE_TYPES];
 
 export interface BlockDefinition<P = unknown> {
   type: BlockType;
@@ -21,11 +27,6 @@ export interface BlockDefinition<P = unknown> {
   defaults: P;
   examples: P[];
 }
-
-const Href = z
-  .string()
-  .regex(/^(\/(?![\/\\])|https:\/\/)/, { message: 'Посилання має починатися з "/" або "https://"' })
-  .describe('Посилання: лише відносне, що починається з одного "/" (не "//" і не "/\\"), або абсолютне з "https://"');
 
 const Link = z.strictObject({ label: z.string(), href: Href });
 
@@ -72,6 +73,7 @@ function def<P>(d: BlockDefinition<P>): BlockDefinition {
 }
 
 export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
+  ...primitiveDefinitions,
   Header: def({
     type: 'Header',
     label: 'Шапка',
