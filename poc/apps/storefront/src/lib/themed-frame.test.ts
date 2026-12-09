@@ -32,6 +32,21 @@ describe('canvas CSS', () => {
   });
 });
 
+describe('canvas CSS and Puck slots', () => {
+  const rule = /:where\(\[data-puck-component\]\)\[data-puck-dropzone\]\s*\{([^}]*)\}/.exec(CANVAS_CSS)?.[1] ?? '';
+
+  it('undoes the 100% width and height Puck gives every slot root, so a hug Stack hugs as on the site', () => {
+    expect(rule).toMatch(/width:\s*auto/);
+    expect(rule).toMatch(/height:\s*auto/);
+  });
+
+  it('leaves the empty-slot minimum height and the generated atoms alone', () => {
+    expect(rule).not.toMatch(/min-height/);
+    // Zero specificity for the component part: a node's own width atom (two classes) must still win.
+    expect(CANVAS_CSS).not.toMatch(/\.theme-root\s+\[data-puck-dropzone\]/);
+  });
+});
+
 describe('withCanvasFrame', () => {
   it('keeps one iframe component identity whatever the other overrides are', () => {
     const a = withCanvasFrame({ headerActions: () => createElement('b') });

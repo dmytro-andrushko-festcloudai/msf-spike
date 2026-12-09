@@ -15,6 +15,8 @@ export interface EditorHandle {
   ui: Page | FrameLocator;
   canvas: FrameLocator;
   page: Page;
+  // The width the canvas really has, which the site page must be given to compare layouts.
+  canvasWidth(): Promise<number>;
 }
 
 const session = () => signToken({ sub: 'user-a', tenantId: 'tenant-a', role: 'tenant' });
@@ -31,15 +33,22 @@ async function saveDraft(page: Page, slug: string, tree: TreeNode[]): Promise<st
   return authorization;
 }
 
-/** Saves `tree` as the draft of a scratch page and opens it in the real editor inside the Meta4 harness. */
-export async function openEditor(page: Page, slug: string, tree: TreeNode[]): Promise<EditorHandle> {
+// Puck's canvas fills what the sidebars leave of the window until a device is picked.
+const CHROME_WIDTH = 560;
+
+/**
+ * Saves `tree` as the draft of a scratch page and opens it in the real editor inside the Meta4 harness.
+ * `width` asks for a canvas about that wide by sizing the window; read `canvasWidth()` for the real one.
+ */
+export async function openEditor(page: Page, slug: string, tree: TreeNode[], width?: number): Promise<EditorHandle> {
   await saveDraft(page, slug, tree);
+  if (width) await page.setViewportSize({ width: width + CHROME_WIDTH, height: 1000 });
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(`${STOREFRONT}/_editor/${STORE}/${slug}`)}`);
   await page.evaluate((t) => (window as unknown as { setToken(t: string): void }).setToken(t), await session());
   const ui = page.frameLocator('#editor');
   const canvas = ui.frameLocator('#preview-frame');
   await expect(canvas.locator('[data-puck-component]').first()).toBeVisible();
-  return { ui, canvas, page };
+  return { ui, canvas, page, canvasWidth: () => canvas.locator('body').evaluate(() => innerWidth) };
 }
 
 /** The same draft as the public site renders it (the draft preview route), in its own page at `width` px. */

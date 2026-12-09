@@ -6,7 +6,15 @@ const ThemeContext = createContext<Record<string, string>>({});
 
 // The editor emits a node's customCss as a plain <style> next to the node, so a parent's `& > * { display: block }`
 // would print the rule text on the canvas. It sits last in the wrapper, after the canvas content.
-export const CANVAS_CSS = '.theme-root style { display: none !important }';
+//
+// Puck's `._DropZone { width: 100%; height: 100% }` lands on every Stack, because a Stack's slot element is its root:
+// a hug Stack would fill its parent on the canvas and hug its content on the site. The slot's `min-height`
+// (minEmptyHeight, the drop target of an empty Stack) is not touched. `:where()` keeps the selector at one
+// attribute, which beats Puck's single class by coming later and loses to a node's width atom.
+export const CANVAS_CSS = [
+  '.theme-root style { display: none !important }',
+  ':where([data-puck-component])[data-puck-dropzone] { width: auto; height: auto }',
+].join('\n');
 
 export const CanvasTheme = ThemeContext.Provider;
 

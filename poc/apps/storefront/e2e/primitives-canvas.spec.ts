@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator } from '@playwright/test';
-import { openEditor, type EditorHandle, type TreeNode } from './support/canvas-fixture';
+import { openEditor, openSite, type EditorHandle, type TreeNode } from './support/canvas-fixture';
 
 const node = (type: string, props: Record<string, unknown>): TreeNode => ({ type, props: props as TreeNode['props'] });
 
@@ -101,5 +101,81 @@ test.describe('primitives on the editor canvas', () => {
     const style = editor.canvas.locator('[data-puck-component="parentcss"] > style');
     await expect(style).toHaveCount(1);
     await expect(style).toHaveCSS('display', 'none');
+  });
+});
+
+const ID = (id: string) => `.b-${id}`;
+// Every node carries a customCss so the same `.b-<id>` class finds it on the site and on the canvas.
+const mark = (props: Record<string, unknown>) => ({ ...props, customCss: 'opacity: 1' });
+
+const MEASURED: TreeNode[] = [
+  node('Stack', mark({
+    id: 'page',
+    widthMode: 'fill',
+    gap: '12px',
+    children: [
+      node('Stack', mark({ id: 'hug', children: [node('Text', mark({ id: 'hugText', text: 'Коротко' }))] })),
+      node('Stack', mark({
+        id: 'colBox',
+        widthMode: 'fill',
+        padding: '8px',
+        children: [node('Stack', mark({ id: 'hugInCol', children: [node('Text', mark({ id: 'hugInColText', text: 'Hi' }))] }))],
+      })),
+      node('Stack', mark({ id: 'auto', widthMode: 'fill', margin: '0 auto', children: [node('Text', mark({ id: 'autoText', text: 'Центр' }))] })),
+      node('Stack', mark({ id: 'fixedBox', widthMode: 'fixed', width: '200px', heightMode: 'fixed', height: '60px', children: [node('Text', mark({ id: 'fixedText', text: 'Фікс' }))] })),
+      node('Stack', mark({ id: 'fill', widthMode: 'fill', children: [node('Text', mark({ id: 'fillText', text: 'На всю ширину' }))] })),
+      node('Stack', mark({
+        id: 'nested1',
+        children: [node('Stack', mark({ id: 'nested2', children: [node('Text', mark({ id: 'nestedText', text: 'Вкладений' }))] }))],
+      })),
+      node('Stack', mark({
+        id: 'rowBox',
+        direction: 'row',
+        gap: '8px',
+        children: [
+          node('Stack', mark({ id: 'rowHug', children: [node('Text', mark({ id: 'rowHugText', text: 'hug' }))] })),
+          node('Stack', mark({ id: 'rowFill', widthMode: 'fill', children: [node('Text', mark({ id: 'rowFillText', text: 'fill' }))] })),
+        ],
+      })),
+    ],
+  })),
+];
+
+const MEASURED_IDS = ['page', 'hug', 'hugText', 'colBox', 'hugInCol', 'hugInColText', 'auto', 'autoText', 'fixedBox', 'fixedText', 'fill', 'fillText', 'nested1', 'nested2', 'nestedText', 'rowBox', 'rowHug', 'rowHugText', 'rowFill', 'rowFillText'];
+
+async function boxes(frame: { locator(selector: string): ReturnType<FrameLocator['locator']> }, ids: string[]) {
+  const out: Record<string, number[]> = {};
+  const origin = await frame.locator(ID('page')).evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return [r.x, r.y];
+  });
+  for (const id of ids) {
+    out[id] = await frame.locator(ID(id)).evaluate((e, [ox, oy]) => {
+      const r = e.getBoundingClientRect();
+      return [r.x - ox!, r.y - oy!, r.width, r.height];
+    }, origin as [number, number]);
+  }
+  return out;
+}
+
+test.describe('hug-width Stacks on the canvas and on the site', () => {
+  for (const target of [1280, 500]) {
+    test(`geometry matches within 1px at a ${target}px canvas`, async ({ page }) => {
+      const open = await openEditor(page, 'prim-measure', MEASURED, target);
+      const width = await open.canvasWidth();
+      const site = await openSite(page, 'prim-measure', MEASURED, width);
+      const onSite = await boxes(site, MEASURED_IDS);
+      const onCanvas = await boxes(open.canvas, MEASURED_IDS);
+      for (const id of MEASURED_IDS) {
+        onSite[id]!.forEach((v, i) => expect(Math.abs(v - onCanvas[id]![i]!), `${id}[${i}] site ${v} canvas ${onCanvas[id]![i]} at ${width}px`).toBeLessThanOrEqual(1));
+      }
+    });
+  }
+
+  test('an empty Stack keeps a drop target of at least 48px', async ({ page }) => {
+    const tree = [node('Stack', mark({ id: 'page', children: [node('Stack', mark({ id: 'emptyOne', children: [] }))] }))];
+    const open = await openEditor(page, 'prim-measure-empty', tree, 1280);
+    const [, , , height] = (await boxes(open.canvas, ['emptyOne'])).emptyOne!;
+    expect(height).toBeGreaterThanOrEqual(48);
   });
 });
