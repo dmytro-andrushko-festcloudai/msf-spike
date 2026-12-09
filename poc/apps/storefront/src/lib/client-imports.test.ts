@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('modules that reach the editor canvas in the browser', () => {
-  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
+  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx', 'format-issues.ts'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     expect(source).not.toMatch(/from '@poc\/data'/);
   });
@@ -13,6 +13,11 @@ describe('the editor client', () => {
 
   it('builds the canvas config with editor: true (drag handles on primitives, customCss that follows edits)', () => {
     expect(source).toMatch(/buildPuckConfig\(\{[^}]*editor: true[^}]*\}\)/);
+  });
+
+  it('shows a failed Save with the block it belongs to', () => {
+    expect(source).toMatch(/errorText\(res, toPage\(data\)\)/);
+    expect(source).toMatch(/formatIssues\(body\.issues, page\)/);
   });
 
   it('imports @poc/data as types only', () => {

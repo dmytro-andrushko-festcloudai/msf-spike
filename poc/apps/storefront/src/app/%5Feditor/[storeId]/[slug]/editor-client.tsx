@@ -8,6 +8,7 @@ import type { Product, Revision } from '@poc/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
 import { collectionIds } from '../../../../lib/collection-ids';
 import { isAllowedParent } from '../../../../lib/frame';
+import { formatIssues } from '../../../../lib/format-issues';
 import { EDITOR_UI, DeviceSwitch } from '../../../../lib/device-switch';
 import { CanvasTheme, withCanvasFrame } from '../../../../lib/themed-frame';
 import styles from './editor.module.css';
@@ -29,9 +30,9 @@ function toPage(data: Data) {
   return { content: data.content, root: { props: data.root?.props ?? {} } };
 }
 
-async function errorText(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { error?: string; issues?: { message: string }[] } | null;
-  if (res.status === 400 && body?.issues?.length) return body.issues[0]!.message;
+async function errorText(res: Response, page?: unknown): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: string; issues?: { path: string; message: string }[] } | null;
+  if (res.status === 400 && body?.issues?.length) return formatIssues(body.issues, page);
   if (res.status === 401) return 'Сесія недійсна або завершилась. Відкрийте редактор з Meta4 знову.';
   if (res.status === 403) return 'Немає доступу до цього магазину.';
   if (res.status === 404) return 'Сторінку не знайдено.';
@@ -201,7 +202,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
           body: JSON.stringify({ data: toPage(data), source: 'editor' }),
         });
         if (!res.ok) {
-          setStatus({ kind: 'error', text: await errorText(res) });
+          setStatus({ kind: 'error', text: await errorText(res, toPage(data)) });
           return false;
         }
         setStatus({ kind: 'ok', text: 'Чернетку збережено' });

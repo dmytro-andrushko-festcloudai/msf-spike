@@ -81,3 +81,35 @@ test('the style panel shows every customCss issue live, refuses a bad colour, an
 
   expect(await switchButton!.evaluate((e) => e.isConnected)).toBe(true);
 });
+
+test('a refused value reverts on blur, typing makes one undo step, and radios show their default and can be reset', async ({ page }) => {
+  const editor = await openEditor(page, 'prim-editor-history', [
+    { type: 'Stack', props: { id: 'box', padding: '16px', children: [{ type: 'Text', props: { id: 'label', text: 'hello' } }] } },
+  ]);
+  const box = editor.canvas.locator('[data-puck-component="box"]');
+  const padTop = () => box.evaluate((e) => getComputedStyle(e).paddingTop);
+  await box.click({ position: { x: 4, y: 4 } });
+
+  const padding = editor.ui.locator('[data-field="padding"] input:visible');
+  await padding.fill('12');
+  await expect(editor.ui.locator('[data-field="padding"] [role="alert"]')).toBeVisible();
+  await padding.blur();
+  await expect(padding).toHaveValue('16px');
+  await expect(editor.ui.locator('[data-field="padding"] [role="alert"]')).toHaveCount(0);
+
+  await padding.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await padding.pressSequentially('4px 8px', { delay: 20 });
+  await expect.poll(padTop).toBe('4px');
+  await padding.blur();
+  await editor.ui.getByTitle('undo', { exact: true }).click();
+  await expect.poll(padTop).toBe('16px');
+  await box.click({ position: { x: 4, y: 4 } });
+
+  const hug = editor.ui.locator('[data-field="widthMode"] input[value*="hug"]');
+  await expect(hug.first()).toBeChecked();
+  await editor.ui.locator('[data-field="widthMode"] label:visible', { hasText: 'fill' }).click();
+  await editor.ui.locator('[data-reset="widthMode"]:visible').click();
+  await expect(editor.ui.locator('[data-reset="widthMode"]:visible')).toHaveCount(0);
+  await expect(hug.first()).toBeChecked();
+});

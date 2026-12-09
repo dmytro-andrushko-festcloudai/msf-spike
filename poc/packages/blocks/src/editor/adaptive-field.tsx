@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
 import { blockDefinitions, type BlockType } from '@poc/block-schema';
 import { deviceOfWidth, type Device } from './device';
@@ -50,7 +50,7 @@ export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; grou
   const live = drafts.scope === scope ? drafts.items : {};
 
   const commit = useCallback(
-    (update: (props: Record<string, unknown>) => Record<string, unknown>) => {
+    (update: (props: Record<string, unknown>) => Record<string, unknown>, recordHistory = true) => {
       const { dispatch, getItemById, getSelectorForId } = getPuck();
       const current = id ? getItemById(id) : undefined;
       const selector = id ? getSelectorForId(id) : undefined;
@@ -59,20 +59,26 @@ export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; grou
         type: 'replace',
         destinationIndex: selector.index,
         destinationZone: selector.zone,
+        ...(recordHistory ? {} : { recordHistory: false }),
         data: { ...current, props: update(current.props as Record<string, unknown>) as typeof current.props },
       });
     },
     [getPuck, id],
   );
 
+  // Typed text previews on the canvas at once but becomes one history entry on blur or Enter, not one per keystroke.
+  const pending = useRef(new Set<string>());
+
   const onChange = useCallback(
     (key: string, raw: unknown) => {
       let error: string | undefined;
+      const typed = ['text', 'textarea'].includes(fields[key]?.type ?? '');
       commit((props) => {
         const result = applyEdit(type, props, device, key, raw);
         error = result.error;
         return result.props;
-      });
+      }, !typed);
+      if (typed && !error) pending.current.add(key);
       setDrafts((prev) => {
         const items = { ...(prev.scope === scope ? prev.items : {}) };
         if (error) items[key] = { raw, error };
@@ -80,7 +86,29 @@ export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; grou
         return { scope, items };
       });
     },
-    [commit, device, scope, type],
+    [commit, device, fields, scope, type],
+  );
+
+  const onEnter = useCallback(
+    (key: string) => {
+      if (!pending.current.delete(key)) return;
+      commit((props) => props);
+    },
+    [commit],
+  );
+
+  // A refused value is only a draft in the field: leaving the field puts the stored value back.
+  const onBlur = useCallback(
+    (key: string) => {
+      onEnter(key);
+      setDrafts((prev) => {
+        if (prev.scope !== scope || !prev.items[key]) return prev;
+        const items = { ...prev.items };
+        delete items[key];
+        return { scope, items };
+      });
+    },
+    [onEnter, scope],
   );
 
   const onReset = useCallback(
@@ -115,6 +143,8 @@ export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; grou
         Control={Control}
         onChange={onChange}
         onReset={onReset}
+        onBlur={onBlur}
+        onEnter={onEnter}
       />
     </DefsContext.Provider>
   );

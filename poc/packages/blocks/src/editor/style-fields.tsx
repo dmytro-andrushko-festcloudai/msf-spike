@@ -25,6 +25,52 @@ export const GROUP_TITLES = {
   extra: 'Додатково',
 } as const;
 
+export const FIELD_LABELS: Record<string, string> = {
+  as: 'Тег',
+  direction: 'Напрямок',
+  gap: 'Проміжок',
+  wrap: 'Перенесення',
+  text: 'Текст',
+  variant: 'Варіант',
+  color: 'Колір тексту',
+  align: 'Вирівнювання тексту',
+  label: 'Підпис',
+  href: 'Посилання',
+  size: 'Розмір',
+  type: 'Тип',
+  name: 'Назва поля',
+  placeholder: 'Підказка',
+  required: 'Обовʼязкове',
+  src: 'Адреса зображення',
+  alt: 'Альтернативний текст',
+  fit: 'Вписування',
+  aspectRatio: 'Співвідношення сторін',
+  widthMode: 'Ширина (режим)',
+  heightMode: 'Висота (режим)',
+  width: 'Ширина',
+  height: 'Висота',
+  minWidth: 'Мін. ширина',
+  maxWidth: 'Макс. ширина',
+  minHeight: 'Мін. висота',
+  maxHeight: 'Макс. висота',
+  horizontalAlign: 'По горизонталі',
+  verticalAlign: 'По вертикалі',
+  padding: 'Внутрішні відступи',
+  margin: 'Зовнішні відступи',
+  bgColor: 'Колір фону',
+  borderColor: 'Колір рамки',
+  borderRadius: 'Скруглення',
+  hidden: 'Приховати',
+  customCss: 'Власний CSS',
+};
+
+export const SCOPE_LABELS = { all: 'усі пристрої', tablet: 'планшет', mobile: 'мобільний' } as const;
+
+// What a block does when the prop is absent and the schema has no default for it (styleOf and the layout classes).
+const EFFECTIVE_DEFAULTS: Props = { widthMode: 'hug', heightMode: 'hug', wrap: false, hidden: false };
+// Radios cannot show an empty choice, so a set value needs its own way back to the default.
+const RESETTABLE_AT_DESKTOP = new Set(['widthMode', 'heightMode', 'wrap', 'hidden']);
+
 export type GroupId = keyof typeof GROUP_TITLES;
 
 export interface StyleGroupDef {
@@ -93,11 +139,13 @@ export function cssIssues(text: string): string[] {
 
 /** What a field is displayed with at `device`: its stored value, else the schema default. */
 export function displayValue(type: BlockType, props: Props, device: Device, key: string): unknown {
-  return readAt(props, device, key) ?? (blockDefinitions[type].defaults as Props)[key];
+  return readAt(props, device, key) ?? (blockDefinitions[type].defaults as Props)[key] ?? EFFECTIVE_DEFAULTS[key];
 }
 
 export function overriddenKeys(props: Props, device: Device, keys: readonly string[]): string[] {
-  return keys.filter((k) => overridesAt(props, device, k));
+  return keys.filter((k) =>
+    device === 'desktop' ? RESETTABLE_AT_DESKTOP.has(k) && Object.hasOwn(props, k) : overridesAt(props, device, k),
+  );
 }
 
 export interface ControlProps {
@@ -116,9 +164,11 @@ export interface StyleGroupViewProps {
   Control: ComponentType<ControlProps>;
   onChange(key: string, raw: unknown): void;
   onReset(key: string): void;
+  onBlur?(key: string): void;
+  onEnter?(key: string): void;
 }
 
-export function StyleGroupView({ group, device, values, errors, overridden, Control, onChange, onReset }: StyleGroupViewProps) {
+export function StyleGroupView({ group, device, values, errors, overridden, Control, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
   const issues = group.keys.includes('customCss') ? cssIssues(String(values.customCss ?? '')) : [];
 
   return (
@@ -129,10 +179,19 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
           const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
           const error = errors[key];
           return (
-            <div key={key} className={styles.field} data-field={key} {...(scope ? { 'data-scope': scope } : {})}>
+            <div
+              key={key}
+              className={styles.field}
+              data-field={key}
+              {...(scope ? { 'data-scope': scope } : {})}
+              onBlur={() => onBlur?.(key)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') onEnter?.(key);
+              }}
+            >
               <span className={styles.label}>
-                {key}
-                {scope && <span className={styles.scope}>{scope === 'all' ? 'усі пристрої' : scope}</span>}
+                {FIELD_LABELS[key] ?? key}
+                {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
                 {overridden.includes(key) && (
                   <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
                     Скинути
