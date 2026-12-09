@@ -16,7 +16,7 @@ import { validatePage } from '@poc/block-schema';
 import { AgentUnavailableError, setAgentModelForTests, type AgentModel } from './index';
 import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
-import { validatePlannerAnswer, validateSitePlan, type PlanContext } from './site-plan';
+import { PLAN_INSTRUCTION, validatePlannerAnswer, validateSitePlan, type PlanContext } from './site-plan';
 
 const tok = (tenantId: string) => signToken({ sub: `u-${tenantId}`, tenantId, role: 'tenant' });
 
@@ -87,6 +87,14 @@ describe('validateSitePlan', () => {
   it('accepts a plan, picks the first template of the serve type and keeps colors', async () => {
     const r = await validateSitePlan(goodPlan(), ctx);
     expect(r).toMatchObject({ ok: true, data: { templateId: 'tpl-site', colors: { primary: '#6f4e37' } } });
+  });
+
+  it('rejects colour keys that are not lowercase theme names and tells the model the rule', async () => {
+    for (const key of ['textMuted', '--primary', 'a_b']) {
+      expect(await issuePaths({ colors: { [key]: '#112233' } })).toContain('colors');
+    }
+    expect(await issuePaths({ colors: { bg: '#fff', 'text-muted': '#111', primary: '#112233' } })).toEqual([]);
+    expect(PLAN_INSTRUCTION).toContain('colors keys are lowercase; the blocks read only bg, text and primary');
   });
 
   it('accepts a matching templateId and drops unknown fields', async () => {
@@ -163,15 +171,14 @@ describe('POST /api/agent/sites', () => {
     });
 
     it('drops an unsafe colour with a warning, keeps the rest and still ends done', async () => {
-      setAgentModelForTests(withColors({ primary: '#112233', accent: 'url(//evil)', textMuted: '#fff', muted: 'rgb(1, 2, 3)' }));
+      setAgentModelForTests(withColors({ primary: '#112233', accent: 'url(//evil)', muted: 'rgb(1, 2, 3)' }));
       const { final } = await run('сайт кав\'ярні');
       expect(final.status).toBe('done');
       expect(themeStep(final)).toMatchObject({ status: 'done' });
       const store = await getData().stores.get('tenant-a', final.storeId);
       expect(store.theme).toMatchObject({ primary: '#112233', muted: 'rgb(1, 2, 3)' });
       expect(store.theme).not.toHaveProperty('accent');
-      expect(store.theme).not.toHaveProperty('textMuted');
-      expect(final.warnings).toEqual(['Colour accent ignored: unsafe value', 'Colour textMuted ignored: invalid name']);
+      expect(final.warnings).toEqual(['Colour accent ignored: unsafe value']);
     });
 
     it('is skipped, and writes no theme run, when the plan has no colours or none is safe', async () => {
@@ -182,6 +189,16 @@ describe('POST /api/agent/sites', () => {
         expect(themeStep(final)).toMatchObject({ status: 'skipped' });
         expect((await getData().runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme')).toEqual([]);
       }
+    });
+
+    it('warns specifically and skips when the merged theme would exceed 20 keys', async () => {
+      const data = getData();
+      await data.stores.updateTheme('platform', 'tpl-business', Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`t${i}`, '#111111'])));
+      const { final } = await run('Сайт-візитка для кав\'ярні «Зерно»');
+      expect(final.status).toBe('done');
+      expect(themeStep(final)).toMatchObject({ status: 'skipped' });
+      expect(final.warnings).toEqual(['Colours ignored: the theme would have more than 20 keys']);
+      expect((await data.runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme')).toEqual([]);
     });
 
     it('is a planned step before the run starts', async () => {

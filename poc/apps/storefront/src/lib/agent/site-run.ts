@@ -1,5 +1,5 @@
 import { validatePage, type PageData } from '@poc/block-schema';
-import { ConflictError, NotFoundError, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
+import { ConflictError, NotFoundError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@poc/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';
@@ -247,8 +247,12 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
     if (reason) run.warnings.push(`Colour ${key} ignored: ${reason}`);
     else colors[key] = value;
   }
+  const existing = Object.keys(colors).length === 0 ? {} : (await data.stores.get(tenantId, storeId)).theme;
   if (Object.keys(colors).length === 0) {
     themeStep.status = 'skipped';
+  } else if (Object.keys({ ...existing, ...colors }).length > MAX_THEME_KEYS) {
+    themeStep.status = 'skipped';
+    run.warnings.push(`Colours ignored: the theme would have more than ${MAX_THEME_KEYS} keys`);
   } else {
     try {
       // Merged over the template's theme: the plan names a few colours, not the whole palette.

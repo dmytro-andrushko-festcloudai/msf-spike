@@ -330,6 +330,7 @@ erDiagram
 | `storefront_rollback` | миттєвий запуск | PUBLISH | `publish` | Run `rollback` |
 | `storefront_convert_serve_type` | миттєвий запуск | WEBSITE | `convert` | Run `convert` |
 | `storefront_revision_restore` | миттєвий запуск | PAGES | `restore_revision` | новий (задача A) |
+| `storefront_theme_update` | миттєвий запуск | WEBSITE | `theme` | Run `theme` (`PATCH /api/stores/:id { theme }`, зокрема від агента) |
 
 Задача з одним етапом має запуски з тим самим `workflow_name`, що й задача; повтор етапу це новий запуск з `attempt + 1`.
 
@@ -426,7 +427,7 @@ erDiagram
 | `Job.createdAt/finishedAt` | `start_date`/`end_date` |
 | `Job.steps` | кроки останнього запуску задачі |
 | `RunRecord.id/status/attempt/jobId` | `WebsiteProvisioningLog.fcp_id`, `status`, `attempt`, `website_provisioning` |
-| `RunRecord.kind` `provision/publish/rollback/migrate/subdomain/convert` | `workflow_name` `storefront_provisioning_<етап>` (запуск на етап: website, pages, domain, publish) / `storefront_publish` / `storefront_rollback` / `storefront_migration_tier` / `storefront_domain_subdomain` / `storefront_convert_serve_type`; `state` за §3 |
+| `RunRecord.kind` `provision/publish/rollback/migrate/subdomain/convert/theme` | `workflow_name` `storefront_provisioning_<етап>` (запуск на етап: website, pages, domain, publish) / `storefront_publish` / `storefront_rollback` / `storefront_migration_tier` / `storefront_domain_subdomain` / `storefront_convert_serve_type` / `storefront_theme_update`; `state` за §3 |
 | `RunRecord.versionId` / `fromVersionId` | `publish_version` / `based_on_publish_version` |
 | `RunRecord.tier`, `RunRecord.subdomain` | `WebsiteProvisioningLog.details` |
 | `RunRecord.createdAt/finishedAt` | `start_date`/`end_date` (+ `audit_created_by`) |
