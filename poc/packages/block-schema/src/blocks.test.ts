@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, blockDefinitions, listBlockMeta } from './index';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, listBlockMeta } from './index';
 
 it("every definition's defaults and examples satisfy its own schema", () => {
   for (const type of ALL_BLOCK_TYPES) {
@@ -19,10 +19,10 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the seven flat blocks followed by the five primitives', () => {
+it('ALL_BLOCK_TYPES is the seven flat blocks, the five primitives and the six sections', () => {
   expect(BLOCK_TYPES).toHaveLength(7);
-  expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(12);
+  expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
+  expect(Object.keys(blockDefinitions)).toHaveLength(18);
 });
 
 it('listBlockMeta includes the primitives with Ukrainian descriptions', () => {
@@ -31,6 +31,17 @@ it('listBlockMeta includes the primitives with Ukrainian descriptions', () => {
   for (const type of PRIMITIVE_TYPES) {
     const m = meta.find((x) => x.type === type)!;
     expect(['layout', 'content', 'forms']).toContain(m.category);
+    expect(m.description).toMatch(/[іїєа-я]/);
+    expect(m.examples.length).toBeGreaterThan(0);
+  }
+});
+
+it('lists the sections in the sections category with Ukrainian text and examples', () => {
+  const meta = listBlockMeta();
+  for (const type of SECTION_TYPES) {
+    const m = meta.find((x) => x.type === type)!;
+    expect(m.category).toBe('sections');
+    expect(m.label).toMatch(/[іїєа-я]/);
     expect(m.description).toMatch(/[іїєа-я]/);
     expect(m.examples.length).toBeGreaterThan(0);
   }

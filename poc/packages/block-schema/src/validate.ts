@@ -3,8 +3,11 @@ import { BLOCK_TYPES, blockDefinitions, type BlockType } from './blocks';
 import { parseCustomCss } from './custom-css';
 import { MAX_DEPTH, MAX_NODES, NodeId } from './layout';
 import { PRIMITIVE_TYPES } from './primitives';
+import { SECTION_TYPES, SectionSchema } from './sections';
 
 export const MAX_PAGE_BYTES = 200_000;
+
+const isContainer = (type: unknown) => type === 'Stack' || (SECTION_TYPES as readonly unknown[]).includes(type);
 
 export interface PageNode {
   type: BlockType;
@@ -70,7 +73,7 @@ export function walkNodes(content: PageNode[], visit: (node: PageNode, info: Wal
       parent: frame.parent?.node,
       index: frame.index,
     });
-    if (frame.node.type !== 'Stack') continue;
+    if (!isContainer(frame.node.type)) continue;
     const children = childrenOf(frame.node);
     if (!children) continue;
     for (let i = children.length - 1; i >= 0; i--) {
@@ -104,8 +107,8 @@ function checkStructure(input: object): ValidationIssue | undefined {
   return undefined;
 }
 
-// `.min(1)` ids of the flat blocks stay as they were; the primitives use the stricter NodeId.
-const idOf = (type: BlockType) => ((PRIMITIVE_TYPES as readonly string[]).includes(type) ? NodeId : z.string().min(1));
+// `.min(1)` ids of the flat blocks stay as they were; the primitives and sections use the stricter NodeId.
+const idOf = (type: BlockType) => ((BLOCK_TYPES as readonly string[]).includes(type) ? z.string().min(1) : NodeId);
 
 function nodeVariant(type: BlockType, child: z.ZodType) {
   const props = blockDefinitions[type].schema as unknown as z.ZodObject;
@@ -114,7 +117,12 @@ function nodeVariant(type: BlockType, child: z.ZodType) {
 }
 
 const PageNodeSchema: z.ZodType<PageNode> = z.lazy(() => {
-  const variants = [...BLOCK_TYPES, ...PRIMITIVE_TYPES].map((type) => nodeVariant(type, PageNodeSchema));
+  // One props schema shared by the six section names, so the JSON Schema holds it once and references it.
+  const sectionProps = SectionSchema.extend({ id: NodeId, children: z.array(PageNodeSchema) }).meta({ id: 'SectionProps' });
+  const variants = [
+    ...[...BLOCK_TYPES, ...PRIMITIVE_TYPES].map((type) => nodeVariant(type, PageNodeSchema)),
+    ...SECTION_TYPES.map((type) => z.strictObject({ type: z.literal(type), props: sectionProps })),
+  ];
   return z.discriminatedUnion('type', variants as unknown as [(typeof variants)[number], ...typeof variants]);
 }) as unknown as z.ZodType<PageNode>;
 
@@ -162,7 +170,7 @@ function normalizeNode(node: unknown): unknown {
   if (!Object.hasOwn(blockDefinitions, b.type)) return node;
   const def = (blockDefinitions as Record<string, { schema: z.ZodType }>)[b.type]!;
   const props = dropEmptyOptional(b.props, def.schema);
-  if (b.type === 'Stack' && typeof props === 'object' && props !== null && Array.isArray((props as { children?: unknown }).children)) {
+  if (isContainer(b.type) && typeof props === 'object' && props !== null && Array.isArray((props as { children?: unknown }).children)) {
     return { ...b, props: { ...props, children: (props as { children: unknown[] }).children.map(normalizeNode) } };
   }
   return { ...b, props };

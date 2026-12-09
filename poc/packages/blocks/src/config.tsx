@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
 import type { Product } from '@poc/data';
 import { blockComponents, primitiveComponents } from './components';
+import { sectionTree, stripIds } from './sections';
 
 export interface BlockContext {
   products: (collectionId: string) => Product[];
@@ -30,6 +31,7 @@ const YES_NO = [
 ];
 
 function optionsOf(node: JsonSchemaNode) {
+  if (node.const !== undefined) return [{ label: String(node.const), value: node.const }];
   const values = node.enum ?? node.anyOf?.map((n) => n.const);
   if (!values || values.some((v) => v === undefined)) return null;
   return (values as (string | number)[]).map((v) => ({ label: String(v), value: v }));
@@ -108,6 +110,26 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       defaultProps: def.defaults,
       inline: true,
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
+      render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
+        const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
+        return <Component {...own} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
+      },
+    };
+  }
+
+  for (const type of SECTION_TYPES) {
+    const def = blockDefinitions[type];
+    const fields = fieldsOfBlock(type);
+    const keys = [...Object.keys(fields), 'adaptive'];
+    const Component = primitiveComponents.Stack;
+    // Puck gives ids to slot items that have none, so the stored tree carries no ids and every insertion gets its own.
+    const { id: _id, ...rootProps } = (stripIds(sectionTree(type))[0] as { props: Record<string, unknown> }).props as Record<string, unknown>;
+
+    components[type] = {
+      label: def.label,
+      fields,
+      defaultProps: rootProps,
+      inline: true,
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         return <Component {...own} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;

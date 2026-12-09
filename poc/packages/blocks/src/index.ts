@@ -6,6 +6,7 @@ export { Input } from './primitives/input';
 export { Image } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export { Link, isSafeHref } from './link';
+export { SECTION_TYPES, sectionTree, regenerateIds, stripIds } from './sections';
 export { styleOf, effectiveProps, type StyleAtom, type StyleResult, type StyleOptions } from './style/style-of';
 export { hashOf } from './style/hash';
 export { NodeStyles } from './style/node-styles';

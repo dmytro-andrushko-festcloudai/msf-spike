@@ -23,7 +23,7 @@ export const AspectRatio = z
   .string()
   .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Співвідношення сторін: "16/9"' });
 
-const StackSchema = primitive('Stack', {
+export const StackSchema = primitive('Stack', {
   as: z.enum(['div', 'section', 'header', 'footer', 'nav', 'form']).default('div'),
   direction: z.enum(['row', 'column']).default('column'),
   gap: SizeValue.optional(),

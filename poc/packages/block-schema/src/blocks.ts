@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { Href } from './href';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
+import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
 export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'Faq' | 'ContactForm';
-export type BlockType = FlatBlockType | PrimitiveType;
+export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 
-// The seven flat blocks that have React components and Puck fields; the primitives are added in ALL_BLOCK_TYPES.
+// The seven flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.
 export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Header',
   'Footer',
@@ -16,12 +17,12 @@ export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'ContactForm',
 ];
 
-export const ALL_BLOCK_TYPES: readonly BlockType[] = [...BLOCK_TYPES, ...PRIMITIVE_TYPES];
+export const ALL_BLOCK_TYPES: readonly BlockType[] = [...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES];
 
 export interface BlockDefinition<P = unknown> {
   type: BlockType;
   label: string;
-  category: 'layout' | 'content' | 'commerce' | 'forms';
+  category: 'layout' | 'content' | 'commerce' | 'forms' | 'sections';
   description: string;
   schema: z.ZodType<P>;
   defaults: P;
@@ -74,6 +75,7 @@ function def<P>(d: BlockDefinition<P>): BlockDefinition {
 
 export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
   ...primitiveDefinitions,
+  ...sectionDefinitions,
   Header: def({
     type: 'Header',
     label: 'Шапка',
