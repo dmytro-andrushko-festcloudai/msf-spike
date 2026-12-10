@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
 import { signToken } from '../../../../../lib/auth';
+import { getData } from '../../../../../lib/data';
 import { revalidateTag } from 'next/cache';
 import { GET as listCatalogs } from '../../../catalogs/route';
 import { POST as provision } from '../../../provision/route';
@@ -90,6 +91,21 @@ describe('admin shop API', () => {
     expect(r.body.status).toBe('done');
     const products = await call(listProducts, 'a', { params: { storeId: r.body.storeId } });
     expect(products.body.products.map((p: { id: string }) => p.id)).toEqual(['c-1', 'c-2', 'c-3', 'c-4', 'c-5', 'c-6']);
+  });
+
+  it('revalidates this site after a product edit, and every site on the same catalog after a shared edit', async () => {
+    const other = await getData().stores.create(
+      'tenant-a',
+      { name: 'Second', subdomain: 'second-a', templateId: 'tpl-fashion', catalogId: 'col-demo' },
+      'user-a',
+    );
+    vi.mocked(revalidateTag).mockClear();
+    await call(patchProduct, 'a', { params: { ...siteA, productId: 'p-1' }, method: 'PATCH', body: { override: { hidden: true } } });
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
+    expect(revalidateTag).not.toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
+    vi.mocked(revalidateTag).mockClear();
+    await call(patchProduct, 'a', { params: { ...siteA, productId: 'p-1' }, method: 'PATCH', body: { shared: { title: 'Shared' } } });
+    expect(revalidateTag).toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
   });
 
   it('turning the shop off with an empty catalogId leaves the product and order lists answering', async () => {
