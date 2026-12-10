@@ -1,10 +1,6 @@
-/*
- * Rules the canvas needs without an iframe. Puck renders the page as
- * .msf-canvas > [data-puck-preview] > [data-puck-entry] > root dropzone, and its own `._DropZone` rule
- * (`width: 100%; height: 100%`) lands on every Stack, because a Stack's slot element is its root.
- */
+/* Puck renders the page as .msf-canvas > [data-puck-preview] > [data-puck-entry] > root dropzone. */
 
-/* Cuts inheritance: a host body's font, letter-spacing and line-height would otherwise reach the blocks. The page's own inline style still applies over this. */
+/* Cuts inheritance from the host body; the page's own inline style still applies over this. */
 .msf-canvas {
   all: initial;
 }
