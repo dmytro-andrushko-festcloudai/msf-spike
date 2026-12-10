@@ -41,6 +41,7 @@ export interface JobInput {
   templateId: string;
   tier?: Tier;
   catalogId?: string;
+  serveType?: 'dynamic' | 'static';
   failAt?: StepName;
   createdBy?: string;
 }
@@ -364,7 +365,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, catalogId } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, catalogId, serveType } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
@@ -378,12 +379,12 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
       const template = (await data.stores.listTemplates()).find((t) => t.id === templateId);
       if (!template) throw new NotFoundError(`Template ${templateId} not found`);
-      if (template.serveType === 'static' && tier !== 'shared') {
+      if (serveType !== undefined && serveType !== 'dynamic' && serveType !== 'static') throw new ValidationError('Invalid serveType');
+      const effective = (serveType as 'dynamic' | 'static' | undefined) ?? template.serveType;
+      if (effective === 'static' && tier !== 'shared') {
         throw new ValidationError('A static site has no dedicated pool');
       }
-      if (catalogId && !(template.supportsShop && template.serveType === 'dynamic')) {
-        throw new ValidationError('This template has no shop');
-      }
+      if (catalogId && effective !== 'dynamic') throw new ValidationError('A static site has no shop');
       if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
 
       reload();
@@ -398,7 +399,14 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
           steps: STEPS_OF.provision.map((n) => ({ name: n, status: 'pending' })),
         },
-        input: { name, subdomain, templateId, tier: tier as Tier, ...(typeof catalogId === 'string' ? { catalogId } : {}) },
+        input: {
+          name,
+          subdomain,
+          templateId,
+          tier: tier as Tier,
+          serveType: effective,
+          ...(typeof catalogId === 'string' ? { catalogId } : {}),
+        },
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,
       };

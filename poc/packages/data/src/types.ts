@@ -260,7 +260,16 @@ export interface DataStore {
      */
     create(
       tenantId: string,
-      i: { name: string; subdomain: string; templateId: string; tier?: Tier; skipClone?: boolean; catalogId?: string },
+      i: {
+        name: string;
+        subdomain: string;
+        templateId: string;
+        tier?: Tier;
+        skipClone?: boolean;
+        catalogId?: string;
+        /** Defaults to the template's serve type; a site without a shop is made static. */
+        serveType?: ServeType;
+      },
       actor?: string,
     ): Promise<Store>;
     /** Copies template pages the store does not have yet; pages already present are left untouched. */

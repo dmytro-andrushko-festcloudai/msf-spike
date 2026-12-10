@@ -208,12 +208,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       if (store.isTemplate) throw new ValidationError('A template has no serve type to change');
       if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
     }
-    if (catalogId !== undefined && catalogId !== '' && store.serveType === 'static') {
-      throw new ValidationError('A static site has no shop');
-    }
+    const enablesShop = catalogId !== undefined && catalogId !== '' && store.serveType === 'static';
     const at = new Date().toISOString();
     if (name !== undefined) store.name = trimmed;
     if (catalogId !== undefined) store.collectionId = catalogId as string;
+    if (enablesShop) {
+      store.serveType = 'dynamic';
+      addRun(convertRun(tenantId, storeId, actor, at));
+    }
     if (serveType !== undefined) {
       store.serveType = serveType;
       addRun(convertRun(tenantId, storeId, actor, at));
@@ -395,15 +397,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!SUBDOMAIN_RE.test(i.subdomain)) throw new ValidationError('Invalid subdomain');
           const template = own(state.stores, i.templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${i.templateId} not found`);
-          assertTierFits(template.serveType, i.tier ?? 'shared');
+          const serveType = i.serveType ?? template.serveType;
+          assertTierFits(serveType, i.tier ?? 'shared');
           if (i.catalogId !== undefined && !isCatalogOrNone(i.catalogId)) throw new ValidationError('Unknown catalog');
+          if (i.catalogId && serveType !== 'dynamic') throw new ValidationError('A static site has no shop');
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const shopAllowed = template.supportsShop && template.serveType === 'dynamic';
-          if (i.catalogId && !shopAllowed) throw new ValidationError('This template has no shop');
-          const catalogId = shopAllowed ? i.catalogId : '';
+          const catalogId = serveType === 'dynamic' ? i.catalogId : '';
           const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, catalogId);
+          store.serveType = serveType;
           if (!i.skipClone) copyTemplatePages(store.id, template.id, actor);
           return store;
         }),

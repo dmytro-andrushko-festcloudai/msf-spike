@@ -122,19 +122,40 @@ describe('shop support', () => {
     ...(catalogId === undefined ? {} : { catalogId }),
   });
 
-  it('opens a shop only from a template that supports one', async () => {
+  it('opens a shop only on a server site', async () => {
     const data = createMockData();
     const shop = await data.stores.create(tenant, input('with-shop', 'tpl-fashion', 'col-coffee'), 'user-b');
     expect(shop.collectionId).toBe('col-coffee');
-    await expect(data.stores.create(tenant, input('blog-shop', 'tpl-blog', 'col-demo'), 'user-b')).rejects.toBeInstanceOf(ValidationError);
-    await expect(data.stores.create(tenant, input('static-shop', 'tpl-business', 'col-demo'), 'user-b')).rejects.toBeInstanceOf(ValidationError);
-    expect((await data.stores.create(tenant, input('plain-blog', 'tpl-blog'), 'user-b')).collectionId).toBe('');
+    expect(shop.serveType).toBe('dynamic');
+    await expect(data.stores.create(tenant, { ...input('static-shop', 'tpl-business', 'col-demo'), serveType: 'static' }, 'user-b'))
+      .rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('refuses a catalog on a static site', async () => {
+  it('a template without the Shop badge can still get a shop when the switch is on', async () => {
     const data = createMockData();
-    await expect(data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b')).rejects.toBeInstanceOf(ValidationError);
-    expect((await data.stores.get(tenant, 'site-b4')).collectionId).toBe('');
+    const blog = await data.stores.create(tenant, input('blog-shop', 'tpl-blog', 'col-demo'), 'user-b');
+    expect(blog.collectionId).toBe('col-demo');
+    expect(blog.serveType).toBe('dynamic');
+  });
+
+  it('a site made with the shop switched off is static and has no catalog', async () => {
+    const data = createMockData();
+    const off = await data.stores.create(tenant, { ...input('plain-fashion', 'tpl-fashion'), serveType: 'static' }, 'user-b');
+    expect(off.serveType).toBe('static');
+    expect(off.collectionId).toBe('');
+    const blog = await data.stores.create(tenant, { ...input('plain-blog', 'tpl-blog'), serveType: 'static' }, 'user-b');
+    expect(blog.serveType).toBe('static');
+    expect(blog.collectionId).toBe('');
+  });
+
+  it('a catalog on a static site turns it dynamic, and turning the shop off keeps it dynamic', async () => {
+    const data = createMockData();
+    const on = await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    expect(on.collectionId).toBe('col-demo');
+    expect(on.serveType).toBe('dynamic');
+    const off = await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
+    expect(off.collectionId).toBe('');
+    expect(off.serveType).toBe('dynamic');
   });
 
   it('adds the templates without a shop to a state file written before shop support', async () => {
