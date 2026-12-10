@@ -126,7 +126,7 @@
 | `GET /api/stores/:id/history` | сесія, власник | Журнал магазину і поточна версія |
 | `POST /api/stores/:id/migrate` | сесія, власник | Задача переведення `{ tier }`; 202 |
 | `POST /api/stores/:id/subdomain` | сесія, власник | Задача зміни піддомену `{ subdomain }`; старий хост перестає працювати одразу; 202 |
-| `POST /api/provision` | сесія | Задача створення `{ name, subdomain, templateId, tier?, catalogId? }`; 202. Непорожній `catalogId` дозволено лише для серверного шаблону з `supportsShop`, інакше 400 |
+| `POST /api/provision` | сесія | Задача створення `{ name, subdomain, templateId, tier?, catalogId?, serveType? }`; 202. `serveType` за замовчуванням береться з шаблону. Непорожній `catalogId` дозволено лише для `serveType: 'dynamic'`, інакше 400; `tier` поза `shared` дозволено лише для `dynamic` |
 | `GET /api/jobs`, `GET /api/jobs/:id` | сесія | Задачі тенанта |
 | `POST /api/jobs/:id/retry`, `POST /api/jobs/:id/rollback` | сесія | Повтор; відкат (лише `provision`) |
 | `GET /api/runs` | сесія | Журнал тенанта |
