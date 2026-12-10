@@ -20,6 +20,7 @@ export function POST(req: Request): Promise<Response> {
       templateId: body.templateId as string,
       tier: body.tier as Tier | undefined,
       failAt,
+      catalogId: body.catalogId as string | undefined,
       createdBy: claims.sub,
     });
     revalidateJobStore(job);

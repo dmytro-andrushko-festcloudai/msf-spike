@@ -40,6 +40,11 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
       if (merge !== undefined && typeof merge !== 'boolean') throw new BadRequest('Invalid merge');
       return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as Record<string, string>, claims.sub, { merge }));
     }
+    if (body.catalogId !== undefined) {
+      if (body.name !== undefined || body.serveType !== undefined) throw new BadRequest('catalogId is changed on its own');
+      if (typeof body.catalogId !== 'string') throw new BadRequest('Invalid catalogId');
+      return json(await getData().stores.update(claims.tenantId, storeId, { catalogId: body.catalogId }, claims.sub));
+    }
     const patch: { name?: string; serveType?: 'dynamic' } = {};
     if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');
     if (body.serveType !== undefined) {
