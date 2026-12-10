@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 // A Webpack remote without Next.js and without the data package must be able to consume both packages.
@@ -17,11 +18,30 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-const IMPORT = /(?:^|\n)\s*(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|(?:^|\n)\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|\brequire\(\s*['"]([^'"]+)['"]\s*\)/g;
+export function specifiersOf(source: string, fileName = 'file.tsx'): string[] {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, fileName.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
+      found.push(node.moduleSpecifier.text);
+    } else if (ts.isExternalModuleReference(node) && ts.isStringLiteralLike(node.expression)) {
+      found.push(node.expression.text);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      found.push(node.argument.literal.text);
+    } else if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
+      const callee = node.expression;
+      if (callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === 'require')) {
+        found.push(node.arguments[0].text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
 
 function specifiers(file: string): string[] {
-  const source = readFileSync(file, 'utf8');
-  return [...source.matchAll(IMPORT)].map((m) => (m[1] ?? m[2] ?? m[3] ?? m[4])!);
+  return specifiersOf(readFileSync(file, 'utf8'), file);
 }
 
 const allowed = (spec: string) => spec.startsWith('.') || ALLOWED.some((a) => spec === a || spec.startsWith(`${a}/`));
@@ -45,5 +65,29 @@ describe('block packages are host-agnostic', () => {
   it('detects forbidden imports', () => {
     const forbidden = ['next/link', '@poc/data', '@meta4/ui', '@mui/material', 'lodash'];
     expect(forbidden.filter(allowed)).toEqual([]);
+  });
+
+  describe('specifier extraction', () => {
+    it.each([
+      ["import a from 'react'; import b from 'next/link';", ['react', 'next/link']],
+      ["import type { P } from '@poc/data';", ['@poc/data']],
+      ["const m = await import('next/image');", ['next/image']],
+      ["const m = require('@mui/material');", ['@mui/material']],
+      ["export * from '@meta4/ui';", ['@meta4/ui']],
+      ["export { a } from 'lodash';", ['lodash']],
+      ["import x = require('next/router');", ['next/router']],
+      ["type T = import('next/image').ImageProps;", ['next/image']],
+      ["import './a.module.css'; import '@poc/blocks/src/tokens.css';", ['./a.module.css', '@poc/blocks/src/tokens.css']],
+      ["const s = \"import x from 'next/link'\"; // import y from 'next/link'", []],
+    ])('%s', (source, expected) => {
+      expect(specifiersOf(source)).toEqual(expected);
+    });
+
+    it('allows subpaths of allowed packages and relative css', () => {
+      for (const spec of ['@puckeditor/core/rsc', 'react-dom/server', '@base-ui/react/accordion', './x.module.css', '../tokens.css']) {
+        expect(allowed(spec), spec).toBe(true);
+      }
+      for (const spec of ['react-native', 'next/link', 'reactx']) expect(allowed(spec), spec).toBe(false);
+    });
   });
 });

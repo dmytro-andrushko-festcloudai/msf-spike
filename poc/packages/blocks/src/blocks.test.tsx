@@ -16,7 +16,6 @@ const render = (type: (typeof BLOCK_TYPES)[number], props: object) => {
 const products = (n: number): ProductCardData[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `p${i}`,
-    collectionId: 'featured',
     name: `Product ${i}`,
     price: 100 + i,
     imageUrl: 'https://example.com/p.jpg',
