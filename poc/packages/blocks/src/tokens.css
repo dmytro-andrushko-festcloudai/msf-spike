@@ -1,5 +1,3 @@
-@custom-media --mobile (max-width: 640px);
-
 :root {
   --color-bg: #ffffff;
   --color-text: #1a1a1a;

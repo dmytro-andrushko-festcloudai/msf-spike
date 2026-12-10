@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BREAKPOINTS } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
 import { styleOf, effectiveProps } from './style-of';
 import styles from './layout.module.css';
@@ -242,7 +245,6 @@ describe('layers beat module CSS by specificity, not by stylesheet order', () =>
   });
 
   it('keeps the static classes layered and .bordered above module border resets', async () => {
-    const { readFileSync } = await import('node:fs');
     const source = readFileSync(new URL('./layout.module.css', import.meta.url), 'utf8');
     const layer = source.slice(source.indexOf('@layer'), source.indexOf('\n}\n'));
     expect(layer).not.toContain('.bordered');
@@ -252,7 +254,6 @@ describe('layers beat module CSS by specificity, not by stylesheet order', () =>
 
 describe('layout.module.css', () => {
   it('only uses literal media queries and the spec selectors', async () => {
-    const { readFileSync } = await import('node:fs');
     const source = readFileSync(new URL('./layout.module.css', import.meta.url), 'utf8');
     expect(source).not.toMatch(/@custom-media|--mobile|--tablet/);
     for (const rule of [
@@ -469,31 +470,22 @@ describe('effectiveProps', () => {
 });
 
 describe('breakpoints', () => {
-  it('leave no @media in the blocks package, module CSS included', async () => {
-    const { readdirSync, readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const root = new URL('..', import.meta.url).pathname;
-    const walk = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? walk(join(dir, e.name)) : /\.(css|ts|tsx)$/.test(e.name) && !e.name.includes('.test.') ? [join(dir, e.name)] : [],
-      );
-    const offenders = walk(root).filter((f) => /@media\b/.test(readFileSync(f, 'utf8')));
-    expect(offenders).toEqual([]);
+  const root = new URL('..', import.meta.url).pathname;
+  const walk = (dir: string, keep: (name: string) => boolean): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), keep) : keep(e.name) ? [join(dir, e.name)] : []));
+
+  it('leave no @media in the blocks package, module CSS included', () => {
+    const files = walk(root, (n) => /\.(css|ts|tsx)$/.test(n) && !n.includes('.test.'));
+    expect(files.filter((f) => /@media\b/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
-  it('use the same widths in every module CSS file as the generated atoms', async () => {
-    const { readdirSync, readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const root = new URL('..', import.meta.url).pathname;
-    const walk = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.module.css') ? [join(dir, e.name)] : [],
-      );
-    for (const file of walk(root)) {
+  it('query the msf container at the BREAKPOINTS widths in every module CSS file', () => {
+    const widths = [`max-width: ${BREAKPOINTS.tablet}px`, `max-width: ${BREAKPOINTS.mobile}px`];
+    for (const file of walk(root, (n) => n.endsWith('.module.css'))) {
       const queries = [...readFileSync(file, 'utf8').matchAll(/@container\s+([^({]*)\(([^)]*)\)/g)];
       for (const [, name, cond] of queries) {
-        expect(name!.trim(), file).toBe('msf');
-        expect(['max-width: 1024px', 'max-width: 640px'], file).toContain(cond);
+        expect(name!.trim(), file).toBe(BREAKPOINTS.container);
+        expect(widths, file).toContain(cond);
       }
     }
   });
