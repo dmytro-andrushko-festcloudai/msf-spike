@@ -230,7 +230,7 @@ flowchart LR
 - **Площина доставки**: публічна, читає лише опубліковані дані свого магазину.
 - Сторінки редагуються як чернетки; публікація створює незмінний знімок; сайт читає знімок.
 - Задачі асинхронні, зі станом у базі й транзакціями; той самий механізм обслуговує генерацію агентом ([ADR 0003](decisions/0003-agent-page-generation.md)).
-- Cached: content pages, categories, product pages. Dynamic: cart, checkout and profile; prices and stock are client islands that are not part of the cached HTML, so a price or stock change invalidates nothing. A change to catalog content that is in the HTML (name, image, collection membership) invalidates the cache on an event. Neither the islands nor the event are built; see [the roadmap](roadmap.md#2-не-збудовано-і-наступні-кроки).
+- Cached: content pages, categories, product pages. Dynamic: cart, checkout and profile; prices are rendered on the server into the cached HTML, so search engines see them and nothing flickers; stock and the add-to-cart button are a client island, and checkout re-checks the price without the cache. A change to what is in the HTML (price, name, image, collection membership) invalidates the cache on an event; a stock change invalidates nothing. Neither the island nor the event is built; see [the roadmap](roadmap.md#2-не-збудовано-і-наступні-кроки).
 - Пули й статичний експорт: [ADR 0004](decisions/0004-deployment-tiers.md), [ADR 0005](decisions/0005-serve-type-and-profiles.md).
 
 ### Модель даних: Hasura
