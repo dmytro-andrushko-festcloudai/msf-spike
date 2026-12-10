@@ -7,19 +7,19 @@ import type { Product } from '@poc/data';
 import { renderPage } from './render-page';
 
 const products = (id: string): Product[] =>
-  id === 'featured' ? [{ id: 'p1', collectionId: 'featured', name: 'Вкладений товар', price: 10, imageUrl: 'https://e.com/p.jpg' }] : [];
+  id === 'featured' ? [{ id: 'p1', collectionId: 'featured', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }] : [];
 
 const grid = (id: string, collectionId: string) => ({ type: 'ProductGrid' as const, props: { id, collectionId, limit: 6, columns: 3 } });
 const stack = (id: string, children: unknown[]) => ({ type: 'Stack' as const, props: { id, direction: 'row', gap: '16px', children } });
 
 const mixed: PageData = {
   content: [
-    { type: 'Banner', props: { id: 'b1', title: 'Плоский банер', ctaLabel: 'Йти', ctaHref: '/catalog' } },
+    { type: 'Banner', props: { id: 'b1', title: 'Flat banner', ctaLabel: 'Go', ctaHref: '/catalog' } },
     stack('s1', [
-      { type: 'Text', props: { id: 't1', text: 'Привіт' } },
-      stack('s2', [grid('g1', 'featured'), { type: 'Text', props: { id: 't2', text: 'Привіт' } }]),
+      { type: 'Text', props: { id: 't1', text: 'Hello' } },
+      stack('s2', [grid('g1', 'featured'), { type: 'Text', props: { id: 't2', text: 'Hello' } }]),
     ]),
-    stack('s3', [{ type: 'Text', props: { id: 't3', text: 'Привіт' } }]),
+    stack('s3', [{ type: 'Text', props: { id: 't3', text: 'Hello' } }]),
     grid('g2', 'other'),
   ],
   root: { props: {} },
@@ -36,10 +36,10 @@ describe('renderPage with trees', () => {
   it('renders flat blocks and the Stack tree inside <main>, with products for the nested grid', () => {
     const html = render(mixed);
     const main = /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)![1]!;
-    expect(main).toContain('Плоский банер');
-    expect(main).toContain('Вкладений товар');
+    expect(main).toContain('Flat banner');
+    expect(main).toContain('Nested product');
     expect(main.match(/<section class="_grid_/g)).toHaveLength(2);
-    expect(main.match(/<h3[^>]*>Вкладений товар/g)).toHaveLength(1);
+    expect(main.match(/<h3[^>]*>Nested product/g)).toHaveLength(1);
   });
 
   it('hoists identical style rules once and emits no <script>', () => {

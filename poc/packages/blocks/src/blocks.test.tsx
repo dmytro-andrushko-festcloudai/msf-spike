@@ -17,7 +17,7 @@ const products = (n: number): Product[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `p${i}`,
     collectionId: 'featured',
-    name: `Товар ${i}`,
+    name: `Product ${i}`,
     price: 100 + i,
     imageUrl: 'https://example.com/p.jpg',
   }));
@@ -30,13 +30,13 @@ describe('blocks', () => {
   });
 
   it('Banner renders title and CTA as an anchor with the href', () => {
-    const html = render('Banner', { title: 'Привіт', ctaLabel: 'Каталог', ctaHref: '/catalog' });
-    expect(html).toContain('Привіт');
-    expect(html).toMatch(/<a [^>]*href="\/catalog"[^>]*>Каталог<\/a>/);
+    const html = render('Banner', { title: 'Hello', ctaLabel: 'Catalog', ctaHref: '/catalog' });
+    expect(html).toContain('Hello');
+    expect(html).toMatch(/<a [^>]*href="\/catalog"[^>]*>Catalog<\/a>/);
   });
 
   it('RichText splits body on blank lines into <p> elements and escapes "<script>"', () => {
-    const html = render('RichText', { body: 'Перший\n\nДругий <script>alert(1)</script>' });
+    const html = render('RichText', { body: 'First\n\nSecond <script>alert(1)</script>' });
     expect(html.match(/<p[ >]/g)).toHaveLength(2);
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
@@ -44,15 +44,15 @@ describe('blocks', () => {
 
   it('ProductGrid renders at most props.limit products with names', () => {
     const html = render('ProductGrid', { collectionId: 'featured', limit: 2, columns: 3, products: products(5) });
-    expect(html).toContain('Товар 0');
-    expect(html).toContain('Товар 1');
-    expect(html).not.toContain('Товар 2');
+    expect(html).toContain('Product 0');
+    expect(html).toContain('Product 1');
+    expect(html).not.toContain('Product 2');
   });
 
   it('Faq renders every question', () => {
     const items = [
-      { question: 'Перше?', answer: 'Так' },
-      { question: 'Друге?', answer: 'Ні' },
+      { question: 'First?', answer: 'Yes' },
+      { question: 'Second?', answer: 'No' },
     ];
     const html = render('Faq', { items });
     for (const i of items) expect(html).toContain(i.question);
@@ -109,8 +109,8 @@ describe('buildPuckConfig', () => {
     const config = buildPuckConfig({ products: () => products(4) });
     const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
     const html = renderToStaticMarkup(render({ id: 'x', collectionId: 'featured', limit: 3, columns: 3 }));
-    expect(html).toContain('Товар 2');
-    expect(html).not.toContain('Товар 3');
+    expect(html).toContain('Product 2');
+    expect(html).not.toContain('Product 3');
   });
 });
 
@@ -171,8 +171,8 @@ describe('primitives', () => {
     ['body', 'p'],
     ['small', 'small'],
   ])('Text variant %s renders <%s>', (variant, tag) => {
-    const html = noStyle(renderToStaticMarkup(<Text id="t" text="Привіт" variant={variant as never} />));
-    expect(html).toMatch(new RegExp(`^<${tag} class="[^"]*">Привіт</${tag}>$`));
+    const html = noStyle(renderToStaticMarkup(<Text id="t" text="Hello" variant={variant as never} />));
+    expect(html).toMatch(new RegExp(`^<${tag} class="[^"]*">Hello</${tag}>$`));
   });
 
   it('Text escapes its content and takes colour as an atom', () => {
@@ -182,8 +182,8 @@ describe('primitives', () => {
   });
 
   it('Button link renders an anchor through Link', () => {
-    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Каталог" href="/catalog" />));
-    expect(html).toMatch(/^<a href="\/catalog" class="[^"]*">Каталог<\/a>$/);
+    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Catalog" href="/catalog" />));
+    expect(html).toMatch(/^<a href="\/catalog" class="[^"]*">Catalog<\/a>$/);
   });
 
   it('Button link with an unsafe href renders an inert span', () => {
@@ -195,8 +195,8 @@ describe('primitives', () => {
   });
 
   it('Button submit renders <button type="submit">', () => {
-    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Надіслати" type="submit" />));
-    expect(html).toMatch(/^<button class="[^"]*" type="submit">Надіслати<\/button>$/);
+    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Send" type="submit" />));
+    expect(html).toMatch(/^<button class="[^"]*" type="submit">Send<\/button>$/);
   });
 
   it('Input renders a label around an input with name, required and placeholder', () => {
@@ -242,8 +242,8 @@ describe('primitives', () => {
   });
 
   it('Image renders src and alt with object-fit and aspect-ratio atoms', () => {
-    const html = renderToStaticMarkup(<Image id="m" src="/p.png" alt="Фото" fit="contain" aspectRatio="16/9" />);
-    expect(noStyle(html)).toMatch(/^<img class="[^"]*" src="\/p.png" alt="Фото"\/>$/);
+    const html = renderToStaticMarkup(<Image id="m" src="/p.png" alt="Photo" fit="contain" aspectRatio="16/9" />);
+    expect(noStyle(html)).toMatch(/^<img class="[^"]*" src="\/p.png" alt="Photo"\/>$/);
     expect(html).toContain('object-fit:contain');
     expect(html).toContain('aspect-ratio:16/9');
   });
@@ -303,12 +303,12 @@ describe('buildPuckConfig with primitives', () => {
     expect(Object.keys(stack)).toEqual(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss', 'children']);
     expect(stack.children!.type).toBe('slot');
     expect(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss'].map((k) => [stack[k]!.type, stack[k]!.label])).toEqual([
-      ['custom', 'Властивості'],
-      ['custom', 'Розмір'],
-      ['custom', 'Вирівнювання'],
-      ['custom', 'Відступи'],
-      ['custom', 'Вигляд'],
-      ['custom', 'Додатково'],
+      ['custom', 'Properties'],
+      ['custom', 'Size'],
+      ['custom', 'Alignment'],
+      ['custom', 'Spacing'],
+      ['custom', 'Look'],
+      ['custom', 'Advanced'],
     ]);
     expect(Object.keys(fields('Text'))).toEqual(['text', 'widthMode', 'padding', 'bgColor', 'customCss']);
     expect(Object.keys(fields('HeroSection'))).toEqual(Object.keys(stack));
@@ -360,9 +360,9 @@ describe('buildPuckConfig with primitives', () => {
       root: { props: {} },
     };
     const html = renderToStaticMarkup(<Render config={buildPuckConfig({ products: () => products(5) })} data={data as never} />);
-    expect(html).toContain('Товар 0');
-    expect(html).toContain('Товар 1');
-    expect(html).not.toContain('Товар 2');
+    expect(html).toContain('Product 0');
+    expect(html).toContain('Product 1');
+    expect(html).not.toContain('Product 2');
     expect(noStyle(html)).toMatch(/^<div class="[^"]*"><section/);
   });
 
@@ -421,8 +421,8 @@ describe('buildPuckConfig categories', () => {
 
   it('titles the visible categories in Ukrainian', () => {
     const c = cats(true);
-    expect(c.elements).toMatchObject({ title: 'Елементи', components: [...PRIMITIVE_TYPES] });
-    expect(c.blocks).toMatchObject({ title: 'Блоки', components: [...BLOCK_TYPES] });
+    expect(c.elements).toMatchObject({ title: 'Elements', components: [...PRIMITIVE_TYPES] });
+    expect(c.blocks).toMatchObject({ title: 'Blocks', components: [...BLOCK_TYPES] });
     expect(c.sections?.visible).toBe(false);
   });
 });

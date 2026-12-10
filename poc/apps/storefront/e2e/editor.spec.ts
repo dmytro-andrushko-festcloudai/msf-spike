@@ -46,19 +46,19 @@ test('changing the Banner title, saving and publishing shows the new title on st
   page,
   request,
 }) => {
-  const title = `Нова назва ${Date.now()}`;
+  const title = `New title ${Date.now()}`;
   const { editor, canvas } = await openEditor(page);
   await banner(canvas).click();
   const field = editor.getByRole('textbox', { name: 'title', exact: true });
   await field.fill(title);
   await expect(banner(canvas).locator('h1')).toHaveText(title);
 
-  await editor.getByRole('button', { name: 'Зберегти' }).click();
-  await expect(editor.getByRole('status').filter({ hasText: 'Чернетку збережено' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await expect(editor.getByRole('status').filter({ hasText: 'Draft saved' })).toBeVisible();
   expect(await draftBannerTitle()).toBe(title);
 
-  await editor.getByRole('button', { name: 'Опублікувати' }).click();
-  await expect(editor.getByRole('status').filter({ hasText: 'Опубліковано' })).toBeVisible();
+  await editor.getByRole('button', { name: 'Publish' }).click();
+  await expect(editor.getByRole('status').filter({ hasText: 'Published' })).toBeVisible();
 
   const html = await (
     await request.get(`${STOREFRONT}/`, { headers: { host: 'store-a.localhost:3100' } })
@@ -66,7 +66,7 @@ test('changing the Banner title, saving and publishing shows the new title on st
   expect(html).toContain(title);
 });
 
-const WAITING = 'Очікуємо авторизацію від Meta4';
+const WAITING = 'Waiting for authorisation from Meta4';
 
 // The waiting text is server-rendered; only the marker proves the message listener is attached.
 const listening = (editor: FrameLocator) => editor.locator('[data-bridge="listening"]', { hasText: WAITING });
@@ -140,7 +140,7 @@ test('a draft the API rejects shows the first validation issue and is not saved'
   const result = validatePage(draft);
   if (result.ok) throw new Error('expected the page to be invalid');
 
-  await editor.getByRole('button', { name: 'Зберегти' }).click();
+  await editor.getByRole('button', { name: 'Save' }).click();
   await expect(editor.getByRole('alert').filter({ hasText: result.issues[0]!.message })).toBeVisible();
   expect(await draftBannerTitle()).toBe(before);
   const latest = (await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data;
@@ -149,13 +149,13 @@ test('a draft the API rejects shows the first validation issue and is not saved'
 
 test('an invalid token shows an error instead of the draft', async ({ page }) => {
   const { editor } = await openEditor(page, 'not-a-token');
-  await expect(editor.getByRole('alert').filter({ hasText: 'Сесія недійсна' })).toBeVisible();
+  await expect(editor.getByRole('alert').filter({ hasText: 'The session is invalid' })).toBeVisible();
   await expect(editor.locator('#preview-frame')).toHaveCount(0);
 });
 
 test('opened outside an iframe the editor asks to be opened from Meta4', async ({ page }) => {
   await page.goto(`${STOREFRONT}${EDITOR_PATH}`);
-  await expect(page.getByText('Відкрийте редактор з Meta4')).toBeVisible();
+  await expect(page.getByText('Open the editor from Meta4')).toBeVisible();
   await expect(page.locator('#preview-frame')).toHaveCount(0);
 });
 

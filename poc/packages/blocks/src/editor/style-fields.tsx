@@ -17,54 +17,54 @@ import styles from './style-fields.module.css';
 type Props = Record<string, unknown>;
 
 export const GROUP_TITLES = {
-  properties: 'Властивості',
-  size: 'Розмір',
-  align: 'Вирівнювання',
-  spacing: 'Відступи',
-  look: 'Вигляд',
-  extra: 'Додатково',
+  properties: 'Properties',
+  size: 'Size',
+  align: 'Alignment',
+  spacing: 'Spacing',
+  look: 'Look',
+  extra: 'Advanced',
 } as const;
 
 export const FIELD_LABELS: Record<string, string> = {
-  as: 'Тег',
-  direction: 'Напрямок',
-  gap: 'Проміжок',
-  wrap: 'Перенесення',
-  text: 'Текст',
-  variant: 'Варіант',
-  color: 'Колір тексту',
-  align: 'Вирівнювання тексту',
-  label: 'Підпис',
-  href: 'Посилання',
-  size: 'Розмір',
-  type: 'Тип',
-  name: 'Назва поля',
-  placeholder: 'Підказка',
-  required: 'Обовʼязкове',
-  src: 'Адреса зображення',
-  alt: 'Альтернативний текст',
-  fit: 'Вписування',
-  aspectRatio: 'Співвідношення сторін',
-  widthMode: 'Ширина (режим)',
-  heightMode: 'Висота (режим)',
-  width: 'Ширина',
-  height: 'Висота',
-  minWidth: 'Мін. ширина',
-  maxWidth: 'Макс. ширина',
-  minHeight: 'Мін. висота',
-  maxHeight: 'Макс. висота',
-  horizontalAlign: 'По горизонталі',
-  verticalAlign: 'По вертикалі',
-  padding: 'Внутрішні відступи',
-  margin: 'Зовнішні відступи',
-  bgColor: 'Колір фону',
-  borderColor: 'Колір рамки',
-  borderRadius: 'Скруглення',
-  hidden: 'Приховати',
-  customCss: 'Власний CSS',
+  as: 'Tag',
+  direction: 'Direction',
+  gap: 'Gap',
+  wrap: 'Wrap',
+  text: 'Text',
+  variant: 'Variant',
+  color: 'Text colour',
+  align: 'Text alignment',
+  label: 'Label',
+  href: 'Link',
+  size: 'Size',
+  type: 'Type',
+  name: 'Field name',
+  placeholder: 'Placeholder',
+  required: 'Required',
+  src: 'Image address',
+  alt: 'Alternative text',
+  fit: 'Fit',
+  aspectRatio: 'Aspect ratio',
+  widthMode: 'Width (mode)',
+  heightMode: 'Height (mode)',
+  width: 'Width',
+  height: 'Height',
+  minWidth: 'Min width',
+  maxWidth: 'Max width',
+  minHeight: 'Min height',
+  maxHeight: 'Max height',
+  horizontalAlign: 'Horizontal',
+  verticalAlign: 'Vertical',
+  padding: 'Padding',
+  margin: 'Margin',
+  bgColor: 'Background colour',
+  borderColor: 'Border colour',
+  borderRadius: 'Border radius',
+  hidden: 'Hide',
+  customCss: 'Custom CSS',
 };
 
-export const SCOPE_LABELS = { all: 'усі пристрої', tablet: 'планшет', mobile: 'мобільний' } as const;
+export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
 
 // What a block does when the prop is absent and the schema has no default for it (styleOf and the layout classes).
 const EFFECTIVE_DEFAULTS: Props = { widthMode: 'hug', heightMode: 'hug', wrap: false, hidden: false };
@@ -111,18 +111,18 @@ export type EditResult = { props: Props; error?: string };
  */
 export function applyEdit(type: BlockType, props: Props, device: Device, key: string, raw: unknown): EditResult {
   const schema = shapeOf(type)[key];
-  if (!schema) return { props, error: `Невідоме поле ${key}` };
+  if (!schema) return { props, error: `Unknown field ${key}` };
 
   const empty = raw === undefined || raw === null || raw === '';
   const optional = schema.safeParse(undefined).success;
-  if (empty && !optional) return { props, error: 'Обовʼязкове поле' };
+  if (empty && !optional) return { props, error: 'Required field' };
   if (empty) return { props: writeAt(props, device, key, undefined) };
 
   if (key === 'customCss' && typeof raw === 'string' && raw.length > MAX_CUSTOM_CSS) {
-    return { props, error: `Не більше ${MAX_CUSTOM_CSS} символів` };
+    return { props, error: `At most ${MAX_CUSTOM_CSS} characters` };
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) return { props, error: parsed.error.issues[0]?.message ?? 'Недопустиме значення' };
+  if (!parsed.success) return { props, error: parsed.error.issues[0]?.message ?? 'Invalid value' };
 
   if (device !== 'desktop' && isAdaptiveKey(key)) {
     // A value equal to the one the device inherits, schema default included, is not stored.
@@ -194,7 +194,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
                 {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
                 {overridden.includes(key) && (
                   <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
-                    Скинути
+                    Reset
                   </button>
                 )}
               </span>

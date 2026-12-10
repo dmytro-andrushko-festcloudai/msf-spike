@@ -33,7 +33,7 @@ async function call(
 }
 
 const home = { storeId: 'store-a', slug: 'home' };
-const edited = { data: { content: [], root: { props: { title: 'Нове' } } } };
+const edited = { data: { content: [], root: { props: { title: 'New' } } } };
 const post = (who: 'a' | 'b' | null, revisionId: string, body?: unknown, slug = 'home') =>
   call(restore, who, { ...home, slug, revisionId }, { method: 'POST', body });
 

@@ -58,7 +58,7 @@ describe('static sites over the API', () => {
   });
 
   it('provisions a static site from a static template, and refuses it a dedicated pool', async () => {
-    const body = { name: 'Лендінг', subdomain: 'api-landing', templateId: 'tpl-landing' };
+    const body = { name: 'Landing', subdomain: 'api-landing', templateId: 'tpl-landing' };
     const r = await call(provision, 'a', {}, body);
     expect(r.status).toBe(202);
     expect(await listed('a', r.body.storeId)).toMatchObject({ serveType: 'static', tier: 'shared', summary: { profile: 'static-edge' } });
@@ -103,9 +103,9 @@ describe('PATCH /api/stores/:id { serveType }', () => {
   });
 
   it('renames in the same request', async () => {
-    const r = await upgrade('b', 'site-b4', { name: 'Студія' });
+    const r = await upgrade('b', 'site-b4', { name: 'Studio' });
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ name: 'Студія', serveType: 'dynamic' });
+    expect(r.body).toMatchObject({ name: 'Studio', serveType: 'dynamic' });
   });
 
   it('is 409 for a dynamic store, 400 for another value, 403 for another tenant, 401 without a token', async () => {

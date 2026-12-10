@@ -23,7 +23,7 @@ export function DeviceSwitch() {
   const dispatch = usePuck((s) => s.dispatch);
 
   return (
-    <div className={styles.switch} role="group" aria-label="Пристрій">
+    <div className={styles.switch} role="group" aria-label="Device">
       {DEVICES.map((d) => (
         <button
           key={d}

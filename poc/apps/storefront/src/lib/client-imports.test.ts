@@ -20,7 +20,7 @@ describe('the editor client', () => {
     expect(source).toMatch(/formatIssues\(body\.issues, page\)/);
   });
 
-  it('gives Puck the plugin list (Blocks, Секції, Outline) and keeps the Blocks drawer card from the shared module', () => {
+  it('gives Puck the plugin list (Blocks, Sections, Outline) and keeps the Blocks drawer card from the shared module', () => {
     expect(source).toMatch(/plugins=\{EDITOR_PLUGINS\}/);
     expect(source).toMatch(/drawerItem: DrawerCard/);
   });
@@ -53,7 +53,7 @@ describe('the editor style panel', () => {
   const editor = readFileSync(new URL('../app/%255Feditor/[storeId]/[slug]/editor-client.tsx', import.meta.url), 'utf8');
 
   it('shows the device switch next to Save and Publish and gives Puck the three viewports', () => {
-    expect(editor).toMatch(/<DeviceSwitch \/>[\s\S]*Зберегти/);
+    expect(editor).toMatch(/<DeviceSwitch \/>[\s\S]*Save/);
     expect(editor).toMatch(/viewports=\{VIEWPORTS\}/);
     expect(editor).toMatch(/ui=\{EDITOR_UI\}/);
   });

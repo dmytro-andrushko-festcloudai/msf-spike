@@ -7,7 +7,7 @@ vi.mock('../../../../lib/site', () => ({
 }));
 vi.mock('../../../../lib/cache', () => ({ cachedPublished: (...a: unknown[]) => published(...a) }));
 vi.mock('../../../../lib/data', () => ({
-  getData: () => ({ stores: { get: async () => ({ name: 'Кава' }) } }),
+  getData: () => ({ stores: { get: async () => ({ name: 'Coffee' }) } }),
 }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('notFound'); } }));
 vi.mock('../../../../lib/render-page', () => ({ renderPage: () => null }));
@@ -20,30 +20,30 @@ describe('public page generateMetadata', () => {
 
   it('applies the published SEO settings', async () => {
     published.mockResolvedValue({
-      data: { content: [], root: { props: { title: 'Каталог' } } },
+      data: { content: [], root: { props: { title: 'Catalog' } } },
       theme: {},
-      settings: { seo: { titleTemplate: '%page_title% — магазин', description: 'Опис сайту' } },
+      settings: { seo: { titleTemplate: '%page_title% — store', description: 'Site description' } },
     });
     const m = await call(['catalog']);
-    expect(m.title).toBe('Каталог — магазин');
-    expect(m.description).toBe('Опис сайту');
+    expect(m.title).toBe('Catalog — store');
+    expect(m.description).toBe('Site description');
   });
 
   it('uses the template and falls back to the site name for an untitled page', async () => {
     published.mockResolvedValue({
-      data: { content: [], root: { props: { description: 'Сторінка' } } },
+      data: { content: [], root: { props: { description: 'Page' } } },
       theme: {},
-      settings: { seo: { titleTemplate: '%page_title% | Моя марка', description: 'Сайт' } },
+      settings: { seo: { titleTemplate: '%page_title% | My brand', description: 'Site' } },
     });
     const m = await call();
-    expect(m.title).toBe('Кава | Моя марка');
-    expect(m.description).toBe('Сторінка');
+    expect(m.title).toBe('Coffee | My brand');
+    expect(m.description).toBe('Page');
   });
 
   it('reads a legacy version without settings as the defaults', async () => {
-    published.mockResolvedValue({ data: { content: [], root: { props: { title: 'Головна' } } }, theme: {} });
+    published.mockResolvedValue({ data: { content: [], root: { props: { title: 'Home' } } }, theme: {} });
     const m = await call();
-    expect(m.title).toBe('Головна | Кава');
+    expect(m.title).toBe('Home | Coffee');
     expect(m.description).toBeUndefined();
   });
 

@@ -28,8 +28,8 @@ interface JsonSchemaNode {
 const LONG_TEXT_KEYS = new Set(['body', 'answer', 'text', 'customCss']);
 const RADIO_KEYS = new Set(['widthMode', 'heightMode']);
 const YES_NO = [
-  { label: 'Так', value: true },
-  { label: 'Ні', value: false },
+  { label: 'Yes', value: true },
+  { label: 'No', value: false },
 ];
 
 function optionsOf(node: JsonSchemaNode) {
@@ -154,12 +154,12 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     };
   }
 
-  // Sections are picked from their own «Секції» tab (apps/storefront sections-plugin), so the Blocks tab hides them.
+  // Sections are picked from their own "Sections" tab (apps/storefront sections-plugin), so the Blocks tab hides them.
   // Every component must be listed: Puck puts the rest into an "other" category.
   const categories = {
-    elements: { title: 'Елементи', components: [...PRIMITIVE_TYPES] },
-    blocks: { title: 'Блоки', components: [...BLOCK_TYPES] },
-    sections: { title: 'Секції', components: [...SECTION_TYPES], visible: false },
+    elements: { title: 'Elements', components: [...PRIMITIVE_TYPES] },
+    blocks: { title: 'Blocks', components: [...BLOCK_TYPES] },
+    sections: { title: 'Sections', components: [...SECTION_TYPES], visible: false },
   };
 
   return { components, categories } as unknown as Config;

@@ -27,7 +27,7 @@ test('provisioning "new-shop" makes new-shop.localhost serve the template\'s hom
 
   const res = await hostGet(request, 'new-shop');
   expect(res.status()).toBe(200);
-  expect(await res.text()).toContain('Нова колекція вже тут');
+  expect(await res.text()).toContain('Нова колекція вже тут'); // uk-input: seed data
 });
 
 test('a failed job retries to done, rollback removes the host, and the subdomain is reusable', async ({ request }) => {
@@ -94,12 +94,12 @@ test('a dedicated store migrates back to shared, and a rollback is the live run 
     });
     expect(saved.status).toBe(200);
   };
-  await setBanner('Перша версія tier-shop');
+  await setBanner('First version tier-shop');
   const first = await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish`);
   expect(first.status).toBe(200);
-  await setBanner('Друга версія tier-shop');
+  await setBanner('Second version tier-shop');
   expect((await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish`)).status).toBe(200);
-  expect(await (await hostGet(request, 'tier-shop')).text()).toContain('Друга версія tier-shop');
+  expect(await (await hostGet(request, 'tier-shop')).text()).toContain('Second version tier-shop');
 
   expect((await api(request, 'tenant-a', 'post', `/api/stores/${storeId}/publish/${first.body.id}/rollback`)).status).toBe(200);
   const after = await history();
@@ -107,6 +107,6 @@ test('a dedicated store migrates back to shared, and a rollback is the live run 
   expect(after.liveVersion).toBe(first.body.version);
 
   const html = await (await hostGet(request, 'tier-shop')).text();
-  expect(html).toContain('Перша версія tier-shop');
-  expect(html).not.toContain('Друга версія tier-shop');
+  expect(html).toContain('First version tier-shop');
+  expect(html).not.toContain('Second version tier-shop');
 });

@@ -68,7 +68,7 @@ describe('/_live page', () => {
       props: {
         id: 'tree-1',
         children: [
-          { type: 'Text', props: { id: 'tree-t', text: 'Дерево-маркер' } },
+          { type: 'Text', props: { id: 'tree-t', text: 'Tree-marker' } },
           {
             type: 'Stack',
             props: { id: 'tree-2', children: [{ type: 'ProductGrid', props: { id: 'tree-g', collectionId: store.collectionId, limit: 2, columns: 3 } }] },
@@ -81,7 +81,7 @@ describe('/_live page', () => {
     const framed = await html(live.default(await liveProps('store-a', 'home', await liveToken())));
     const site = await html(pub.default(publicProps()));
     expect(main(framed)).toBe(main(site));
-    expect(main(site)).toContain('Дерево-маркер');
+    expect(main(site)).toContain('Tree-marker');
     expect(cards(site)).toBe(before + 2);
     expect(site).not.toContain('<script');
   });
@@ -101,13 +101,13 @@ describe('/_live page', () => {
   it('does not show draft changes before publish and shows them after', async () => {
     const data = getData();
     const before = await publishedBanner();
-    await editDraftTitle('Чернетка-маркер');
+    await editDraftTitle('Draft-marker');
     const props = await liveProps('store-a', 'home', await liveToken());
     const open = await html(live.default(props));
     expect(open).toContain(before);
-    expect(open).not.toContain('Чернетка-маркер');
+    expect(open).not.toContain('Draft-marker');
     await data.publish.create('tenant-a', 'store-a');
-    expect(await html(live.default(props))).toContain('Чернетка-маркер');
+    expect(await html(live.default(props))).toContain('Draft-marker');
     expect(await html(live.default(await liveProps('store-a', 'home', await liveToken())))).toBe(
       await html(live.default(props)),
     );

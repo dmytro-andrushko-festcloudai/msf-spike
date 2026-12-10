@@ -21,7 +21,7 @@ describe('sectionsPlugin', () => {
   it('is a named rail tab with a Ukrainian label and an icon', () => {
     const plugin = sectionsPlugin();
     expect(plugin.name).toBe('sections');
-    expect(plugin.label).toBe('Секції');
+    expect(plugin.label).toBe('Sections');
     expect(plugin.icon).toBeTruthy();
   });
 
@@ -34,7 +34,7 @@ describe('sectionsPlugin', () => {
     }
   });
 
-  it('puts the tabs in the order Blocks, Секції, Outline', () => {
+  it('puts the tabs in the order Blocks, Sections, Outline', () => {
     expect(EDITOR_PLUGINS.map((p) => p.name)).toEqual(['blocks', 'sections', 'outline']);
   });
 
@@ -44,20 +44,20 @@ describe('sectionsPlugin', () => {
 });
 
 describe('DrawerCard', () => {
-  const card = (name: string) => renderToStaticMarkup(createElement(DrawerCard, { name, children: createElement('b', null, 'Підпис') }));
+  const card = (name: string) => renderToStaticMarkup(createElement(DrawerCard, { name, children: createElement('b', null, 'Caption') }));
 
   it('shows the preview with an alt when the file exists', () => {
     expect(hasPreview('Banner')).toBe(true);
     const html = card('Banner');
     expect(html).toContain('src="/block-previews/Banner.png"');
     expect(html).toMatch(/alt="[^"]+"/);
-    expect(html).toContain('Підпис');
+    expect(html).toContain('Caption');
   });
 
   it('renders no image at all while the preview does not exist yet', () => {
     expect(hasPreview('HeroSection')).toBe(false);
     const html = card('HeroSection');
     expect(html).not.toContain('<img');
-    expect(html).toContain('Підпис');
+    expect(html).toContain('Caption');
   });
 });

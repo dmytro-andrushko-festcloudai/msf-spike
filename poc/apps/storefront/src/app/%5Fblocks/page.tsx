@@ -16,7 +16,7 @@ export default async function BlocksIndex({ searchParams }: { searchParams: Sear
 
   return (
     <main style={{ padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-      <h1>Блоки</h1>
+      <h1>Blocks</h1>
       <ul>
         {listBlockMeta().map((b) => (
           <li key={b.type}>
@@ -24,7 +24,7 @@ export default async function BlocksIndex({ searchParams }: { searchParams: Sear
             <ul>
               {b.examples.map((_, i) => (
                 <li key={i}>
-                  <a href={`/_blocks/${b.type}?variant=${i}&pt=${encodeURIComponent(token!)}`}>Варіант {i + 1}</a>
+                  <a href={`/_blocks/${b.type}?variant=${i}&pt=${encodeURIComponent(token!)}`}>Variant {i + 1}</a>
                 </li>
               ))}
             </ul>

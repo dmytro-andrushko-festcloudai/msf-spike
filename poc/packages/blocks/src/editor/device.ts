@@ -4,7 +4,7 @@ export type Device = 'desktop' | 'tablet' | 'mobile';
 
 export const DEVICES: readonly Device[] = ['desktop', 'tablet', 'mobile'];
 
-export const DEVICE_LABELS: Record<Device, string> = { desktop: 'Десктоп', tablet: 'Планшет', mobile: 'Телефон' };
+export const DEVICE_LABELS: Record<Device, string> = { desktop: 'Desktop', tablet: 'Tablet', mobile: 'Phone' };
 
 // Tablet sits below the 1024px breakpoint and mobile below 640px, so each viewport really triggers its media queries.
 export const DEVICE_WIDTHS: Record<Device, number> = { desktop: 1280, tablet: 768, mobile: 390 };

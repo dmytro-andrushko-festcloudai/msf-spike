@@ -145,7 +145,7 @@ describe('inserting the same section twice', () => {
     expect(withCss).toHaveLength(4);
     for (const id of withCss) expect(classes).toContain(id);
     expect(new Set(classes).size).toBeGreaterThanOrEqual(withCss.length);
-    expect(html).toContain('Ласкаво просимо');
+    expect(html).toContain('Welcome to our store');
   });
 
   it('a duplicate id is still caught when sections are pasted without regeneration', () => {

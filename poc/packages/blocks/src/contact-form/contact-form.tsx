@@ -21,11 +21,11 @@ export function ContactForm({ title, submitLabel }: ContactFormProps) {
     <section className={styles.section}>
       <h2 className={styles.title}>{title}</h2>
       {sent ? (
-        <p role="status">Дякуємо! Ми зв’яжемося з вами.</p>
+        <p role="status">Thank you! We will get in touch.</p>
       ) : (
         <form className={styles.form} onSubmit={onSubmit}>
           <Field.Root className={styles.field}>
-            <Field.Label className={styles.label}>Ім’я</Field.Label>
+            <Field.Label className={styles.label}>Name</Field.Label>
             <Field.Control className={styles.input} name="name" required />
           </Field.Root>
           <Field.Root className={styles.field}>
@@ -33,7 +33,7 @@ export function ContactForm({ title, submitLabel }: ContactFormProps) {
             <Field.Control className={styles.input} type="email" name="email" required />
           </Field.Root>
           <Field.Root className={styles.field}>
-            <Field.Label className={styles.label}>Повідомлення</Field.Label>
+            <Field.Label className={styles.label}>Message</Field.Label>
             <Field.Control
               className={styles.input}
               name="message"

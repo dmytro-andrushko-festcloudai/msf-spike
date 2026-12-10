@@ -47,7 +47,7 @@ test('publishing store-a changes store-a home but store-b1 home response is byte
   const before = await home(request, B);
   expect(await home(request, B)).toBe(before);
 
-  const title = unique('Лише для A');
+  const title = unique('Only for A');
   await setBanner(request, A, title);
   await publish(request, A);
 
@@ -59,8 +59,8 @@ test('publishing store-a changes store-a home but store-b1 home response is byte
 test('same slug "home" in two stores never returns the other store\'s content after repeated requests', async ({
   request,
 }) => {
-  const titleA = unique('Контент A');
-  const titleB = unique('Контент B');
+  const titleA = unique('Content A');
+  const titleB = unique('Content B');
   await setBanner(request, A, titleA);
   await setBanner(request, B, titleB);
   await publish(request, A);
@@ -79,8 +79,8 @@ test('same slug "home" in two stores never returns the other store\'s content af
 });
 
 test('rollback restores previous content on the public host', async ({ request }) => {
-  const first = unique('Перша версія');
-  const second = unique('Друга версія');
+  const first = unique('First version');
+  const second = unique('Second version');
   await setBanner(request, A, first);
   const firstVersion = await publish(request, A);
   await setBanner(request, A, second);

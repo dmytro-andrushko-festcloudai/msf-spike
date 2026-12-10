@@ -28,7 +28,7 @@ describe('unsafe forms never reach the DOM', () => {
   });
 
   it.each(evil)('Button renders a span, not an anchor, for %j', (href) => {
-    const html = renderToStaticMarkup(<Button id="b" label="Йти" href={href} />);
+    const html = renderToStaticMarkup(<Button id="b" label="Go" href={href} />);
     expect(html).not.toContain('<a');
     expect(html).not.toContain('href=');
     expect(html).toContain('<span');

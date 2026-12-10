@@ -18,7 +18,7 @@ async function dragFromDrawer(editor: EditorHandle, type: string) {
 
 test('a section inserted from the drawer: fill works, and a mobile padding shows only at the mobile viewport', async ({ page }) => {
   const editor = await openEditor(page, 'prim-editor', []);
-  await editor.ui.locator('[class*="Nav-list"] > li:visible', { hasText: 'Секції' }).click();
+  await editor.ui.locator('[class*="Nav-list"] > li:visible', { hasText: 'Sections' }).click();
   await dragFromDrawer(editor, 'HeroSection');
 
   const hero = editor.canvas.locator('section[data-puck-component]').first();
@@ -52,7 +52,7 @@ test('a section inserted from the drawer: fill works, and a mobile padding shows
   await editor.ui.getByTestId('device:mobile').click();
   await expect(padding).toHaveValue('8px');
   await padding.fill('12');
-  await expect(editor.ui.locator('[data-field="padding"] [role="alert"]')).toContainText('Відступ');
+  await expect(editor.ui.locator('[data-field="padding"] [role="alert"]')).toContainText('Spacing');
   expect(await padTop()).toBe('8px');
 });
 
@@ -65,7 +65,7 @@ test('the style panel shows every customCss issue live, refuses a bad colour, an
   await box.click({ position: { x: 4, y: 4 } });
   const switchButton = await editor.ui.getByTestId('device:desktop').elementHandle();
 
-  await editor.ui.locator('summary:visible', { hasText: 'Додатково' }).click();
+  await editor.ui.locator('summary:visible', { hasText: 'Advanced' }).click();
   const css = editor.ui.locator('[data-field="customCss"] textarea:visible');
   await css.fill('color:red;&:hover{width:url(x)};height:1px');
   const issues = editor.ui.locator('ul[data-css-issues]:visible li');
@@ -77,7 +77,7 @@ test('the style panel shows every customCss issue live, refuses a bad colour, an
   await bg.fill('#ff0000');
   await expect(box).toHaveCSS('background-color', 'rgb(255, 0, 0)');
   await bg.fill('red');
-  await expect(editor.ui.locator('[data-field="bgColor"] [role="alert"]')).toContainText('Колір');
+  await expect(editor.ui.locator('[data-field="bgColor"] [role="alert"]')).toContainText('Colour');
   await expect(box).toHaveCSS('background-color', 'rgb(255, 0, 0)');
 
   expect(await switchButton!.evaluate((e) => e.isConnected)).toBe(true);

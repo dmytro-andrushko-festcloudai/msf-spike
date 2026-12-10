@@ -98,7 +98,7 @@ test.describe('primitives on the editor canvas', () => {
     const text = editor.canvas.locator('p', { hasText: 'styled' });
     await expect(text).toHaveCSS('color', 'rgb(255, 0, 0)');
     await text.click();
-    await editor.ui.locator('summary:visible', { hasText: 'Додатково' }).click();
+    await editor.ui.locator('summary:visible', { hasText: 'Advanced' }).click();
     await editor.ui.locator('[data-field="customCss"] textarea:visible').fill('color: rgb(0, 0, 255)');
     await expect(text).toHaveCSS('color', 'rgb(0, 0, 255)');
     // Playwright's text filters skip <style> contents, so count the rules in the page itself.
@@ -125,19 +125,19 @@ const MEASURED: TreeNode[] = [
     widthMode: 'fill',
     gap: '12px',
     children: [
-      node('Stack', mark({ id: 'hug', children: [node('Text', mark({ id: 'hugText', text: 'Коротко' }))] })),
+      node('Stack', mark({ id: 'hug', children: [node('Text', mark({ id: 'hugText', text: 'Short' }))] })),
       node('Stack', mark({
         id: 'colBox',
         widthMode: 'fill',
         padding: '8px',
         children: [node('Stack', mark({ id: 'hugInCol', children: [node('Text', mark({ id: 'hugInColText', text: 'Hi' }))] }))],
       })),
-      node('Stack', mark({ id: 'auto', widthMode: 'fill', margin: '0 auto', children: [node('Text', mark({ id: 'autoText', text: 'Центр' }))] })),
-      node('Stack', mark({ id: 'fixedBox', widthMode: 'fixed', width: '200px', heightMode: 'fixed', height: '60px', children: [node('Text', mark({ id: 'fixedText', text: 'Фікс' }))] })),
-      node('Stack', mark({ id: 'fill', widthMode: 'fill', children: [node('Text', mark({ id: 'fillText', text: 'На всю ширину' }))] })),
+      node('Stack', mark({ id: 'auto', widthMode: 'fill', margin: '0 auto', children: [node('Text', mark({ id: 'autoText', text: 'Centre' }))] })),
+      node('Stack', mark({ id: 'fixedBox', widthMode: 'fixed', width: '200px', heightMode: 'fixed', height: '60px', children: [node('Text', mark({ id: 'fixedText', text: 'Fixed' }))] })),
+      node('Stack', mark({ id: 'fill', widthMode: 'fill', children: [node('Text', mark({ id: 'fillText', text: 'Full width' }))] })),
       node('Stack', mark({
         id: 'nested1',
-        children: [node('Stack', mark({ id: 'nested2', children: [node('Text', mark({ id: 'nestedText', text: 'Вкладений' }))] }))],
+        children: [node('Stack', mark({ id: 'nested2', children: [node('Text', mark({ id: 'nestedText', text: 'Nested' }))] }))],
       })),
       node('Stack', mark({
         id: 'rowBox',
@@ -192,13 +192,13 @@ test.describe('hug-width Stacks on the canvas and on the site', () => {
 });
 
 const TOP: TreeNode[] = [
-  node('Banner', { id: 'banner', title: 'Заголовок', ctaLabel: 'Каталог', ctaHref: '/catalog' }),
-  node('Stack', mark({ id: 'topAuto', margin: '0 auto', padding: '10px', children: [node('Button', mark({ id: 'topBtn', label: 'Кнопка', href: '/x' }))] })),
-  node('Stack', mark({ id: 'topMax', maxWidth: '400px', margin: '0 auto', children: [node('Text', mark({ id: 'topMaxText', text: 'Вузький' }))] })),
-  node('Stack', mark({ id: 'topA', margin: '20px 0', children: [node('Text', mark({ id: 'topAText', text: 'Перший' }))] })),
-  node('Stack', mark({ id: 'topB', margin: '20px 0', children: [node('Text', mark({ id: 'topBText', text: 'Другий' }))] })),
-  node('Stack', mark({ id: 'topFill', widthMode: 'fill', children: [node('Text', mark({ id: 'topFillText', text: 'Повна' }))] })),
-  node('Footer', { id: 'footer', copyright: '© Тест', links: [] }),
+  node('Banner', { id: 'banner', title: 'Heading', ctaLabel: 'Catalog', ctaHref: '/catalog' }),
+  node('Stack', mark({ id: 'topAuto', margin: '0 auto', padding: '10px', children: [node('Button', mark({ id: 'topBtn', label: 'Button', href: '/x' }))] })),
+  node('Stack', mark({ id: 'topMax', maxWidth: '400px', margin: '0 auto', children: [node('Text', mark({ id: 'topMaxText', text: 'Narrow' }))] })),
+  node('Stack', mark({ id: 'topA', margin: '20px 0', children: [node('Text', mark({ id: 'topAText', text: 'First' }))] })),
+  node('Stack', mark({ id: 'topB', margin: '20px 0', children: [node('Text', mark({ id: 'topBText', text: 'Second' }))] })),
+  node('Stack', mark({ id: 'topFill', widthMode: 'fill', children: [node('Text', mark({ id: 'topFillText', text: 'Full' }))] })),
+  node('Footer', { id: 'footer', copyright: '© Test', links: [] }),
 ];
 const TOP_BOXES: Record<string, string> = {
   banner: 'section[class*="banner"]',
@@ -206,8 +206,8 @@ const TOP_BOXES: Record<string, string> = {
   ...Object.fromEntries(['topAuto', 'topBtn', 'topMax', 'topA', 'topB', 'topFill'].map((id) => [id, ID(id)])),
 };
 const SHORT: TreeNode[] = [
-  node('Stack', mark({ id: 'shortText', children: [node('Text', mark({ id: 'shortTextT', text: 'Коротка сторінка' }))] })),
-  node('Footer', { id: 'footer', copyright: '© Тест', links: [] }),
+  node('Stack', mark({ id: 'shortText', children: [node('Text', mark({ id: 'shortTextT', text: 'Short page' }))] })),
+  node('Footer', { id: 'footer', copyright: '© Test', links: [] }),
 ];
 const SHORT_BOXES: Record<string, string> = { page: '.theme-root', shortText: ID('shortText'), footer: 'footer' };
 
@@ -216,8 +216,8 @@ const FOOTER_STACK: TreeNode[] = [
     id: 'fpage',
     gap: '8px',
     children: [
-      node('Text', mark({ id: 'fhead', text: 'Заголовок' })),
-      node('Stack', mark({ id: 'ffoot', as: 'footer', children: [node('Text', mark({ id: 'ffootText', text: 'Низ' }))] })),
+      node('Text', mark({ id: 'fhead', text: 'Heading' })),
+      node('Stack', mark({ id: 'ffoot', as: 'footer', children: [node('Text', mark({ id: 'ffootText', text: 'Bottom' }))] })),
     ],
   })),
 ];
@@ -272,8 +272,8 @@ test.describe('the sections tab', () => {
     ]);
   });
 
-  test('the rail shows Blocks, Секції, Outline in this order', async () => {
-    await expect(rail(editor)).toHaveText(['Blocks', 'Секції', 'Outline']);
+  test('the rail shows Blocks, Sections, Outline in this order', async () => {
+    await expect(rail(editor)).toHaveText(['Blocks', 'Sections', 'Outline']);
   });
 
   test('the Blocks tab lists elements and blocks but no section', async () => {
@@ -283,8 +283,8 @@ test.describe('the sections tab', () => {
     await expect(editor.ui.locator('[data-puck-drawer-item]:visible', { hasText: SECTION_NAMES[0] })).toHaveCount(0);
   });
 
-  test('the Секції tab lists six section cards with Ukrainian labels and no broken image', async () => {
-    await openTab(editor, 'Секції');
+  test('the Sections tab lists six section cards with English labels and no broken image', async () => {
+    await openTab(editor, 'Sections');
     const items = editor.ui.locator('[data-testid^="drawer-item:"]:visible');
     await expect(items).toHaveCount(6);
     await expect(items.locator('[class*="DrawerItem-name"]')).toHaveText(SECTION_NAMES);
@@ -292,7 +292,7 @@ test.describe('the sections tab', () => {
   });
 
   test('two dragged HeroSections get distinct ids and the Outline shows their tree', async () => {
-    await openTab(editor, 'Секції');
+    await openTab(editor, 'Sections');
     await dragFromDrawer(editor, 'HeroSection', root(editor.canvas, 'e1'));
     await expect(root(editor.canvas, 'e1').locator('[data-puck-component]').first()).toBeVisible();
     const afterOne = await canvasIds(editor);
@@ -315,7 +315,7 @@ test.describe('the sections tab', () => {
 
   test('a section dropped onto the empty page lands at the top level', async ({ page }) => {
     const empty = await openEditor(page, 'prim-sections-empty', []);
-    await openTab(empty, 'Секції');
+    await openTab(empty, 'Sections');
     await dragFromDrawer(empty, 'CtaSection', empty.canvas.locator('[data-puck-dropzone]').first());
     await expect(empty.canvas.locator('[data-puck-component]').first()).toBeVisible();
     const ids = await canvasIds(empty);
@@ -324,12 +324,12 @@ test.describe('the sections tab', () => {
   });
 
   test('a section keeps the device switch and the style panel working', async () => {
-    await openTab(editor, 'Секції');
+    await openTab(editor, 'Sections');
     await dragFromDrawer(editor, 'HeroSection', root(editor.canvas, 'e1'));
     const hero = root(editor.canvas, 'e1').locator('[data-puck-component]').first();
     await expect(hero).toBeVisible();
     await hero.click({ position: { x: 4, y: 4 } });
-    await expect(editor.ui.locator('summary:visible', { hasText: 'Відступи' })).toBeVisible();
+    await expect(editor.ui.locator('summary:visible', { hasText: 'Spacing' })).toBeVisible();
     await editor.ui.getByTestId('device:tablet').click();
     await expect.poll(() => editor.canvasWidth()).toBe(768);
     await editor.ui.getByTestId('device:desktop').click();

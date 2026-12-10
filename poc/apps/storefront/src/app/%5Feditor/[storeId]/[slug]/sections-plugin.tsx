@@ -25,7 +25,7 @@ const SectionsIcon = (
 
 export const sectionsPlugin = (): Plugin => ({
   name: 'sections',
-  label: 'Секції',
+  label: 'Sections',
   icon: SectionsIcon,
   render: () => (
     <div className={styles.sectionsTab}>
@@ -40,6 +40,6 @@ export const sectionsPlugin = (): Plugin => ({
   ),
 });
 
-// Puck always prepends its own Blocks and Outline and appends the given plugins, so Секції alone would come last.
+// Puck always prepends its own Blocks and Outline and appends the given plugins, so Sections alone would come last.
 // A plugin that repeats a name is moved to the end, so listing all three in the wanted order gives that order.
 export const EDITOR_PLUGINS: Plugin[] = [blocksPlugin(), sectionsPlugin(), outlinePlugin()];

@@ -8,9 +8,9 @@ type P = Record<string, unknown>;
 const TYPES: BlockType[] = [...PRIMITIVE_TYPES, ...SECTION_TYPES];
 
 describe('styleGroupsOf', () => {
-  it('has the six groups in order with their Ukrainian titles', () => {
-    expect(Object.values(GROUP_TITLES)).toEqual(['Властивості', 'Розмір', 'Вирівнювання', 'Відступи', 'Вигляд', 'Додатково']);
-    expect(styleGroupsOf('Stack').map((g) => g.title)).toEqual(['Властивості', 'Розмір', 'Вирівнювання', 'Відступи', 'Вигляд', 'Додатково']);
+  it('has the six groups in order with their English titles', () => {
+    expect(Object.values(GROUP_TITLES)).toEqual(['Properties', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
+    expect(styleGroupsOf('Stack').map((g) => g.title)).toEqual(['Properties', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
   });
 
   it('puts every offered key of the block in exactly one group (no key lost, none twice), children and adaptive excluded', () => {
@@ -28,19 +28,19 @@ describe('styleGroupsOf', () => {
 
   it('maps the Meta4 sections: own fields, size, alignment, spacing, look, extra', () => {
     const keys = (type: BlockType, title: string) => styleGroupsOf(type).find((g) => g.title === title)?.keys;
-    expect(keys('Stack', 'Властивості')).toEqual(['as', 'direction', 'gap', 'wrap']);
-    expect(keys('Stack', 'Розмір')).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
-    expect(keys('Stack', 'Вирівнювання')).toEqual(['horizontalAlign', 'verticalAlign']);
-    expect(keys('Stack', 'Відступи')).toEqual(['padding', 'margin']);
-    expect(keys('Stack', 'Вигляд')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
-    expect(keys('Stack', 'Додатково')).toEqual(['customCss']);
-    expect(keys('Text', 'Властивості')).toEqual(['text', 'variant', 'color', 'align']);
-    expect(keys('Button', 'Властивості')).toEqual(['label', 'href', 'variant', 'size', 'type']);
+    expect(keys('Stack', 'Properties')).toEqual(['as', 'direction', 'gap', 'wrap']);
+    expect(keys('Stack', 'Size')).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
+    expect(keys('Stack', 'Alignment')).toEqual(['horizontalAlign', 'verticalAlign']);
+    expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
+    expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
+    expect(keys('Stack', 'Advanced')).toEqual(['customCss']);
+    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'color', 'align']);
+    expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size', 'type']);
   });
 
   it('shows the alignment group only for containers, and sections use the Stack groups', () => {
     for (const type of ['Text', 'Button', 'Input', 'Image'] as const) {
-      expect(styleGroupsOf(type).map((g) => g.title), type).not.toContain('Вирівнювання');
+      expect(styleGroupsOf(type).map((g) => g.title), type).not.toContain('Alignment');
     }
     for (const type of SECTION_TYPES) expect(styleGroupsOf(type)).toEqual(styleGroupsOf('Stack'));
   });
@@ -89,7 +89,7 @@ describe('applyEdit', () => {
   it('removes an optional key for an empty value and refuses an empty required one', () => {
     expect(applyEdit('Stack', stack({ gap: '4px' }), 'desktop', 'gap', '')).toEqual({ props: stack() });
     const text = { id: 't', text: 'x' };
-    expect(applyEdit('Text', text, 'desktop', 'text', '').error).toBe('Обовʼязкове поле');
+    expect(applyEdit('Text', text, 'desktop', 'text', '').error).toBe('Required field');
     expect(applyEdit('Text', text, 'desktop', 'text', '').props).toBe(text);
   });
 
@@ -145,21 +145,21 @@ describe('StyleGroupView', () => {
     );
 
   it('renders the title and one row per key with a control', () => {
-    const html = view({ group: group('Stack', 'Відступи'), values: { padding: '4px' } });
-    expect(html).toContain('Відступи');
+    const html = view({ group: group('Stack', 'Spacing'), values: { padding: '4px' } });
+    expect(html).toContain('Spacing');
     expect(html).toContain('data-field="padding"');
     expect(html).toContain('data-field="margin"');
     expect(html).toContain('<i data-control="padding">4px</i>');
   });
 
   it('shows the error of a rejected value next to its field', () => {
-    const html = view({ group: group('Stack', 'Відступи'), errors: { padding: 'Відступ: від 1 до 4 розмірів через один пробіл' } });
-    expect(html).toMatch(/data-field="padding"[^]*role="alert"[^>]*>Відступ: від 1 до 4 розмірів через один пробіл</);
+    const html = view({ group: group('Stack', 'Spacing'), errors: { padding: 'Spacing: 1 to 4 sizes separated by single spaces' } });
+    expect(html).toMatch(/data-field="padding"[^]*role="alert"[^>]*>Spacing: 1 to 4 sizes separated by single spaces</);
     expect(html.match(/role="alert"/g)).toHaveLength(1);
   });
 
   it('marks fields that are written to the root at tablet as shared, and offers a reset for overridden adaptive ones', () => {
-    const html = view({ group: group('Stack', 'Вигляд'), device: 'tablet', overridden: ['hidden'] });
+    const html = view({ group: group('Stack', 'Look'), device: 'tablet', overridden: ['hidden'] });
     expect(html).toMatch(/data-field="bgColor"[^>]*data-scope="all"/);
     expect(html).toMatch(/data-field="hidden"[^>]*data-scope="tablet"/);
     expect(html.match(/data-reset="/g)).toEqual(['data-reset="']);
@@ -167,12 +167,12 @@ describe('StyleGroupView', () => {
   });
 
   it('shows no device scope at desktop', () => {
-    expect(view({ group: group('Stack', 'Вигляд') })).not.toContain('data-scope');
+    expect(view({ group: group('Stack', 'Look') })).not.toContain('data-scope');
   });
 
   it('lists every customCss issue with its message under the field', () => {
     const css = 'color:red;&:hover{width:url(x)};height:1px';
-    const html = view({ group: group('Stack', 'Додатково'), values: { customCss: css } });
+    const html = view({ group: group('Stack', 'Advanced'), values: { customCss: css } });
     const messages = cssIssues(css);
     expect(messages.length).toBeGreaterThan(0);
     for (const m of messages) expect(html).toContain(m.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'));
@@ -180,42 +180,42 @@ describe('StyleGroupView', () => {
   });
 
   it('shows no issue list for valid customCss', () => {
-    expect(view({ group: group('Stack', 'Додатково'), values: { customCss: 'color: red' } })).not.toContain('<li');
+    expect(view({ group: group('Stack', 'Advanced'), values: { customCss: 'color: red' } })).not.toContain('<li');
   });
 });
 
-describe('Ukrainian labels', () => {
+describe('English labels', () => {
   it('has a label for every key the panel renders, for every primitive and section', () => {
     for (const type of TYPES) {
       for (const key of styleGroupsOf(type).flatMap((g) => g.keys)) {
-        expect(FIELD_LABELS[key], `${type}.${key}`).toMatch(/\p{Script=Cyrillic}/u);
+        expect(FIELD_LABELS[key], `${type}.${key}`).toMatch(/^[A-Z][A-Za-z ().]+$/);
       }
     }
   });
 
   it('uses the agreed names for the common keys', () => {
     expect(FIELD_LABELS).toMatchObject({
-      widthMode: 'Ширина (режим)',
-      width: 'Ширина',
-      padding: 'Внутрішні відступи',
-      margin: 'Зовнішні відступи',
-      hidden: 'Приховати',
-      bgColor: 'Колір фону',
-      borderRadius: 'Скруглення',
-      customCss: 'Власний CSS',
+      widthMode: 'Width (mode)',
+      width: 'Width',
+      padding: 'Padding',
+      margin: 'Margin',
+      hidden: 'Hide',
+      bgColor: 'Background colour',
+      borderRadius: 'Border radius',
+      customCss: 'Custom CSS',
     });
-    expect(SCOPE_LABELS).toEqual({ all: 'усі пристрої', tablet: 'планшет', mobile: 'мобільний' });
+    expect(SCOPE_LABELS).toEqual({ all: 'all devices', tablet: 'tablet', mobile: 'mobile' });
   });
 
   it('renders the label and the scope badge instead of the prop name', () => {
     const Control = ({ fieldKey }: ControlProps) => <i data-control={fieldKey} />;
-    const g = styleGroupsOf('Stack').find((x) => x.title === 'Відступи')!;
+    const g = styleGroupsOf('Stack').find((x) => x.title === 'Spacing')!;
     const html = renderToStaticMarkup(
       <StyleGroupView group={g} device="mobile" values={{}} errors={{}} overridden={[]} Control={Control} onChange={() => {}} onReset={() => {}} />,
     );
-    expect(html).toContain('Внутрішні відступи');
-    expect(html).toContain('мобільний');
-    expect(html).toContain('Зовнішні відступи');
+    expect(html).toContain('Padding');
+    expect(html).toContain('mobile');
+    expect(html).toContain('Margin');
     expect(html).not.toMatch(/>padding</);
   });
 });

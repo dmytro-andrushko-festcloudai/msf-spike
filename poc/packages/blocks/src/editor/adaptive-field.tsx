@@ -36,7 +36,7 @@ interface Drafts {
 }
 
 /**
- * One section of the right panel («Розмір», «Відступи»...) for the selected block. Adaptive fields are read and
+ * One section of the right panel ("Size", "Spacing"...) for the selected block. Adaptive fields are read and
  * written at the canvas device (`adaptive.<device>` for tablet and mobile); a value the schema refuses is shown with
  * its message and kept only in the field, never in the page.
  */

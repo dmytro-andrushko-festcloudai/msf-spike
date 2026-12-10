@@ -36,7 +36,7 @@ async function call(
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
 
-const draft = { data: { content: [], root: { props: { title: 'Нове' } } } };
+const draft = { data: { content: [], root: { props: { title: 'New' } } } };
 type Listed = { id: string; summary: Record<string, unknown> };
 const summaryOf = async (who: 'a' | 'b', id: string) =>
   ((await call(listStores, who)).body.stores as Listed[]).find((s) => s.id === id)?.summary;

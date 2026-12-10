@@ -34,10 +34,10 @@ function toPage(data: Data) {
 async function errorText(res: Response, page?: unknown): Promise<string> {
   const body = (await res.json().catch(() => null)) as { error?: string; issues?: { path: string; message: string }[] } | null;
   if (res.status === 400 && body?.issues?.length) return formatIssues(body.issues, page);
-  if (res.status === 401) return 'Сесія недійсна або завершилась. Відкрийте редактор з Meta4 знову.';
-  if (res.status === 403) return 'Немає доступу до цього магазину.';
-  if (res.status === 404) return 'Сторінку не знайдено.';
-  return body?.error ?? `Помилка ${res.status}`;
+  if (res.status === 401) return 'The session is invalid or has expired. Open the editor from Meta4 again.';
+  if (res.status === 403) return 'No access to this store.';
+  if (res.status === 404) return 'Page not found.';
+  return body?.error ?? `Error ${res.status}`;
 }
 
 function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onPublish(d: Data): void; busy: boolean }) {
@@ -46,7 +46,7 @@ function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onP
     <>
       <DeviceSwitch />
       <button type="button" className={styles.action} disabled={busy} onClick={() => onSave(getPuck().appState.data)}>
-        Зберегти
+        Save
       </button>
       <button
         type="button"
@@ -54,7 +54,7 @@ function HeaderActions({ onSave, onPublish, busy }: { onSave(d: Data): void; onP
         disabled={busy}
         onClick={() => onPublish(getPuck().appState.data)}
       >
-        Опублікувати
+        Publish
       </button>
     </>
   );
@@ -121,7 +121,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
       setToken(body.token);
     })().catch(() => {
       if (cancelled) return;
-      setStatus({ kind: 'error', text: 'Не вдалося отримати dev-токен.' });
+      setStatus({ kind: 'error', text: 'Could not get a dev token.' });
       setPhase('failed');
     });
     return () => {
@@ -176,7 +176,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
       setPhase('ready');
     })().catch(() => {
       if (cancelled) return;
-      setStatus({ kind: 'error', text: 'Не вдалося завантажити чернетку.' });
+      setStatus({ kind: 'error', text: 'Could not load the draft.' });
       setPhase('failed');
     });
     return () => {
@@ -186,7 +186,7 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
 
   const save = useCallback(
     async (data: Data): Promise<boolean> => {
-      setStatus({ kind: 'busy', text: 'Зберігаємо…' });
+      setStatus({ kind: 'busy', text: 'Saving…' });
       try {
         const res = await fetch(pageUrl, {
           method: 'PUT',
@@ -197,10 +197,10 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
           setStatus({ kind: 'error', text: await errorText(res, toPage(data)) });
           return false;
         }
-        setStatus({ kind: 'ok', text: 'Чернетку збережено' });
+        setStatus({ kind: 'ok', text: 'Draft saved' });
         return true;
       } catch {
-        setStatus({ kind: 'error', text: 'Не вдалося зберегти чернетку.' });
+        setStatus({ kind: 'error', text: 'Could not save the draft.' });
         return false;
       }
     },
@@ -210,12 +210,12 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   const publish = useCallback(
     async (data: Data) => {
       if (!(await save(data))) return;
-      setStatus({ kind: 'busy', text: 'Публікуємо…' });
+      setStatus({ kind: 'busy', text: 'Publishing…' });
       try {
         const res = await fetch(publishUrl, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
-        setStatus(res.ok ? { kind: 'ok', text: 'Опубліковано' } : { kind: 'error', text: await errorText(res) });
+        setStatus(res.ok ? { kind: 'ok', text: 'Published' } : { kind: 'error', text: await errorText(res) });
       } catch {
-        setStatus({ kind: 'error', text: 'Не вдалося опублікувати.' });
+        setStatus({ kind: 'error', text: 'Could not publish.' });
       }
     },
     [save, publishUrl, token],
@@ -233,13 +233,13 @@ export function EditorClient({ storeId, slug, origins, devUserId }: Props) {
   );
 
   if (phase === 'no-parent') {
-    return <p className={styles.notice}>Відкрийте редактор з Meta4: ця сторінка працює лише вбудованою в Meta4.</p>;
+    return <p className={styles.notice}>Open the editor from Meta4: this page only works embedded in Meta4.</p>;
   }
   if (phase === 'waiting' || phase === 'loading') {
     return (
       // The waiting text is also in the server HTML; this marker only appears once the message listener is attached.
       <p className={styles.notice} data-bridge={listening ? 'listening' : undefined}>
-        {phase === 'waiting' ? 'Очікуємо авторизацію від Meta4…' : 'Завантажуємо чернетку…'}
+        {phase === 'waiting' ? 'Waiting for authorisation from Meta4…' : 'Loading the draft…'}
       </p>
     );
   }

@@ -5,8 +5,8 @@ import { node, section } from './node';
 export const heroSection = () =>
   section('HeroSection', { padding: '96px 24px', horizontalAlign: 'center', bgColor: 'var(--color-primary)' }, [
     node('Stack', { direction: 'column', gap: '16px', widthMode: 'fill', horizontalAlign: 'center' }, [
-      node('Text', { text: 'Ласкаво просимо до нашого магазину', variant: 'h1', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
-      node('Text', { text: 'Якісні товари з доставкою по всій Україні.', variant: 'body', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
-      node('Button', { label: 'До каталогу', href: '/catalog', variant: 'secondary', size: 'lg', type: 'link', bgColor: 'var(--color-bg)', customCss: 'color: var(--color-text);' }),
+      node('Text', { text: 'Welcome to our store', variant: 'h1', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
+      node('Text', { text: 'Quality goods delivered across the country.', variant: 'body', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
+      node('Button', { label: 'To the catalog', href: '/catalog', variant: 'secondary', size: 'lg', type: 'link', bgColor: 'var(--color-bg)', customCss: 'color: var(--color-text);' }),
     ]),
   ]);
