@@ -348,3 +348,15 @@ describe('cache policy of public pages', () => {
     expect((await run('/api/stores', 'site-b4.localhost:3100')).headers.get('cache-tag')).toBeNull();
   });
 });
+
+describe('shop order route', () => {
+  it('lets a same-origin POST through, with no origin allow-list check', async () => {
+    const res = await proxy(
+      new NextRequest('http://localhost:3100/api/shop/orders', {
+        method: 'POST',
+        headers: { host: 'store-a.localhost:3100', origin: 'http://store-a.localhost:3100' },
+      }),
+    );
+    expect(res.status).not.toBe(403);
+  });
+});
