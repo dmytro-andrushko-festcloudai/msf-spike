@@ -1,0 +1,39 @@
+.cart,
+.form {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.name,
+.total {
+  font-weight: 600;
+}
+
+.empty,
+.notice {
+  padding: var(--space-4);
+  font-family: var(--font-body);
+  color: var(--color-text);
+}
+
+.error {
+  color: var(--color-secondary);
+}

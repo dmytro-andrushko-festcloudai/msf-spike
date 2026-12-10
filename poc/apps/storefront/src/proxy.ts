@@ -11,6 +11,8 @@ const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
 const API = /^\/api(?:\/|$)/;
 const PREVIEW_PAGE = /^\/_preview\/([^/]+)\/([^/]+)$/;
+// The cart is per visitor, so no shared cache may hold it.
+const CART = /^\/cart(?:\/|$)/;
 
 function decode(segment: string): string | null {
   try {
@@ -51,7 +53,8 @@ async function route(req: NextRequest): Promise<NextResponse> {
   url.pathname = `/sites/${host}${path === '/' ? '' : path}`;
   const res = NextResponse.rewrite(url);
   // A page cannot set its own response headers, and Next keeps a Cache-Control that is already set.
-  for (const [name, value] of Object.entries((await publicCacheHeaders(host)) ?? {})) res.headers.set(name, value);
+  const headers = CART.test(path) ? { 'Cache-Control': 'no-store' } : ((await publicCacheHeaders(host)) ?? {});
+  for (const [name, value] of Object.entries(headers)) res.headers.set(name, value);
   return res;
 }
 

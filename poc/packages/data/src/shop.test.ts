@@ -104,3 +104,12 @@ describe('shop catalogs and product content', () => {
     expect(byId(products, 'p-1').sku).toBe('p-1');
   });
 });
+
+describe('reserved page slugs', () => {
+  it('refuses the slugs the shop routes own', async () => {
+    const data = createMockData();
+    for (const slug of ['cart', 'p', 'api']) {
+      await expect(data.pages.create(tenant, demoSite, { slug, locale: 'uk', title: 'X' })).rejects.toThrow(ValidationError);
+    }
+  });
+});

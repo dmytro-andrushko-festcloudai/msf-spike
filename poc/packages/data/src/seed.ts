@@ -424,7 +424,8 @@ export function seedState(now = Date.now()): State {
       theme: { primary: f.primary },
       settings: defaultSettings(),
       locales: [LOCALE],
-      collectionId: 'col-demo',
+      // Only the shop layouts sell; a brochure site has no catalog.
+      collectionId: f.layout === 'shop' ? 'col-demo' : '',
       serveType: SERVE_TYPE[f.layout],
       tier: h?.migration?.to ?? 'shared',
       updatedAt,

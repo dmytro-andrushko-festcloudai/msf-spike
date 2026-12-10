@@ -14,6 +14,17 @@ const run = (path: string, host = 'store-a.localhost:3100') =>
 const ALLOWED = 'frame-ancestors http://127.0.0.1:3101 https://meta4.example';
 const NONE = "frame-ancestors 'none'";
 
+describe('cart', () => {
+  it('is never cached by the CDN, even for a shop site', async () => {
+    expect((await run('/cart')).headers.get('cache-control')).toBe('no-store');
+    expect((await run('/cart/')).headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('a product page gets the site cache headers', async () => {
+    expect((await run('/p/p-1')).headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300');
+  });
+});
+
 describe('frame-ancestors', () => {
   it('lets Meta4 frame /_preview and /_blocks', async () => {
     const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });

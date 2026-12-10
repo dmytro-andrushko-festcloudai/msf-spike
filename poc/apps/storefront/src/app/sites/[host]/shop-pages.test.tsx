@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const published = vi.fn();
+vi.mock('../../../lib/cache', () => ({ cachedPublished: (...a: unknown[]) => published(...a) }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('notFound');
+  },
+}));
+
+import { renderToStaticMarkup } from 'react-dom/server';
+import { getData } from '../../../lib/data';
+import ProductPage from './p/[productId]/page';
+import CartPage from './cart/page';
+
+const host = 'store-a.localhost';
+const homePage = { data: { content: [], root: { props: {} } }, theme: {}, settings: {} };
+const page = (params: object) => Promise.resolve(params as never);
+
+beforeEach(() => {
+  delete (globalThis as { __pocData?: unknown }).__pocData;
+  published.mockReset();
+  published.mockResolvedValue(homePage);
+});
+
+describe('product page', () => {
+  it('shows a visible product with its price and an add to cart button', async () => {
+    const element = await ProductPage({ params: page({ host, productId: 'p-1' }) });
+    const html = renderToStaticMarkup(element);
+    const product = (await getData().shop.products('tenant-a', 'store-a')).find((p) => p.id === 'p-1')!;
+    expect(html).toContain(product.name);
+    expect(html).toContain(product.price.toFixed(2));
+    expect(html).toContain('Add to cart');
+  });
+
+  it('answers 404 for a hidden product', async () => {
+    await getData().shop.updateProduct('tenant-a', 'store-a', 'p-1', { override: { hidden: true } });
+    await expect(ProductPage({ params: page({ host, productId: 'p-1' }) })).rejects.toThrow('notFound');
+  });
+
+  it('answers 404 for a product outside the site catalog', async () => {
+    await expect(ProductPage({ params: page({ host, productId: 'c-1' }) })).rejects.toThrow('notFound');
+  });
+
+  it('answers 404 for a site without a catalog', async () => {
+    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
+    await expect(ProductPage({ params: page({ host, productId: 'p-1' }) })).rejects.toThrow('notFound');
+  });
+});
+
+describe('cart page', () => {
+  it('shows an empty cart for a shop site', async () => {
+    const element = await CartPage({ params: page({ host }) });
+    expect(renderToStaticMarkup(element)).toContain('Your cart is empty');
+  });
+
+  it('answers 404 for a site without a catalog', async () => {
+    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
+    await expect(CartPage({ params: page({ host }) })).rejects.toThrow('notFound');
+  });
+});

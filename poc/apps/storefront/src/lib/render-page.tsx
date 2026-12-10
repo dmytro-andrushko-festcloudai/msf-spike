@@ -1,7 +1,7 @@
 import { themedPage } from '@msf/block-schema';
 import { Render } from '@puckeditor/core/rsc';
 import type { PageData } from '@msf/block-schema';
-import { buildPuckConfig, type ProductCardData } from '@msf/blocks';
+import { buildPuckConfig, CartLink, type ProductCardData } from '@msf/blocks';
 
 /** What a page shows of its site's catalog: the visible products, and whether the site sells (has a catalog). */
 export interface SiteShop {
@@ -13,8 +13,11 @@ export const NO_SHOP: SiteShop = { products: [], shop: false };
 
 export function renderPage(data: PageData, theme: Record<string, string>, site: SiteShop = NO_SHOP) {
   return (
-    <main {...themedPage(theme)}>
-      <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop })} data={data} />
-    </main>
+    <>
+      <main {...themedPage(theme)}>
+        <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop })} data={data} />
+      </main>
+      {site.shop && <CartLink />}
+    </>
   );
 }

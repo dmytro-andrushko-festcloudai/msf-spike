@@ -7,6 +7,8 @@ export { Image } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export type { ProductCardData } from './product-grid/product-grid';
 export * from './shop/cart';
+export { AddToCart } from './shop/add-to-cart';
+export { CartLink } from './shop/cart-link';
 export { Link, isSafeHref } from './link';
 export { SECTION_TYPES, sectionTree, regenerateIds, stripIds } from './sections';
 export { styleOf, effectiveProps, type StyleAtom, type StyleResult, type StyleOptions } from './style/style-of';

@@ -29,6 +29,8 @@ import {
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
+// Routes of the storefront that a page slug must not shadow.
+const RESERVED_SLUGS: ReadonlySet<string> = new Set(['api', 'cart', 'p']);
 const DEFAULT_LOCALE = 'uk';
 const MAX_STORE_NAME = 100;
 const STATIC_ON_EDGE = 'A static site runs on the static edge';
@@ -505,7 +507,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       create: (tenantId, storeId, i, actor = SYSTEM_ACTOR) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          if (!SLUG_RE.test(i.slug) || i.slug.length > 60 || i.slug === 'api') {
+          if (!SLUG_RE.test(i.slug) || i.slug.length > 60 || RESERVED_SLUGS.has(i.slug)) {
             throw new ValidationError(`Invalid slug "${i.slug}"`);
           }
           const key = pageKey(storeId, i.slug, i.locale);
