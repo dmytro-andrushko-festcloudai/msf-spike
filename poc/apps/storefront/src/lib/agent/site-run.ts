@@ -1,6 +1,5 @@
-import { validatePage, type PageData } from '@msf/block-schema';
+import { validatePage, type PageData, contrastRatio, parseColor } from '@msf/block-schema';
 import { ConflictError, DEFAULT_THEME_COLORS, NotFoundError, ValidationError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@msf/data';
-import { contrastRatio, parseColor } from '../color';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';

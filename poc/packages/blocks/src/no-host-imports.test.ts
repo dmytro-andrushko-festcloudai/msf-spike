@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -59,6 +59,19 @@ describe('block packages are host-agnostic', () => {
         .filter((spec) => !allowed(spec))
         .map((spec) => `${relative(packagesDir, file)} imports ${spec}`),
     );
+    expect(offenders).toEqual([]);
+  });
+
+  it('no package reaches into an app, the e2e harness included', () => {
+    const offenders = readdirSync(packagesDir)
+      .flatMap((name) => ['src', 'e2e'].map((dir) => join(packagesDir, name, dir)))
+      .filter((dir) => existsSync(dir))
+      .flatMap(sourceFiles)
+      .flatMap((file) =>
+        specifiers(file)
+          .filter((spec) => spec.startsWith('.') && relative(packagesDir, join(dirname(file), spec)).startsWith('..'))
+          .map((spec) => `${relative(packagesDir, file)} imports ${spec}`),
+      );
     expect(offenders).toEqual([]);
   });
 

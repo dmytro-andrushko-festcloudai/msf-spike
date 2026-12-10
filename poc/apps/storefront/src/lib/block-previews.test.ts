@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BLOCK_PREVIEWS, hasPreview, previewUrl } from './block-previews';
+import { BLOCK_PREVIEWS, hasPreview, previewUrl } from '@msf/blocks';
 
 describe('block previews', () => {
   it('lists exactly the PNG files in public/block-previews (Task 10 updates both)', () => {

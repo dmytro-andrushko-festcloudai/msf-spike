@@ -6,7 +6,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { formatVersion, summarizeStore } from './history';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
-import { MAX_THEME_KEYS, themeEntryError } from './theme-rules';
+import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
 import { pageKey, seedState, type State } from './seed';
 import {
   PLATFORM_TENANT,

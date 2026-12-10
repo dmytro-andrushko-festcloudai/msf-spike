@@ -1,7 +1,6 @@
-import type { CSSProperties } from 'react';
-import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@msf/data/theme-rules';
-import { BREAKPOINTS } from '@msf/block-schema';
 import { parseColor, pickOnColor } from './color';
+import { BREAKPOINTS } from './custom-css';
+import { DEFAULT_THEME_COLORS, isSafeThemeValue } from './theme-rules';
 
 const KEY = /^--[a-z0-9-]+$/;
 
@@ -38,6 +37,6 @@ const PAGE_LAYOUT = {
 } as const;
 
 /** The one wrapper (class and inline style) a page is rendered in: live site, preview and the editor canvas. */
-export function themedPage(theme: Record<string, string>): { className: string; style: CSSProperties } {
-  return { className: 'theme-root', style: { ...themeStyle(theme), ...PAGE_LAYOUT } as CSSProperties };
+export function themedPage(theme: Record<string, string>): { className: string; style: Record<string, string> } {
+  return { className: 'theme-root', style: { ...themeStyle(theme), ...PAGE_LAYOUT } };
 }

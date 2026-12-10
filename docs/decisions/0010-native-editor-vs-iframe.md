@@ -50,8 +50,7 @@ Overall: no criterion failed; criteria 1 (shell part), 2 (shell layout part) and
 | Hack | Where | Production answer |
 | --- | --- | --- |
 | Absolute spike paths and the `MSF_SPIKE_DIR` gate (webpack `NormalModuleReplacementPlugin`, jest `moduleNameMapper`, `@msf/*` aliases, a committed stub `native-editor-entry.ts`) | Meta4 `apps/storefront-cms/spike-resolve.ts`, `spike-paths.js`, `src/spike/`, `tsconfig.spike.json` | Real workspace packages, no alias, no stub; delete the gate |
-| `@msf/storefront-lib` alias reaching into the storefront app's `lib` | `theme.ts`, `color.ts`, `block-previews.ts`, `collection-ids.ts`, `format-issues.ts` | Move into `@msf/blocks` or a small `@msf/page` package, so packages never import from an app |
-| Lib imports from the storefront app into the remote | same files | Same as above |
+| Shared modules in the storefront app’s `lib` | done on 2026-12-10 | Theme, colour, issue and collection helpers are in `@msf/block-schema`, the preview list is in `@msf/blocks`; the `@msf/storefront-lib` alias is gone and packages never import from an app |
 | `rootDir: "/"` and `lib: es2022` in `tsconfig.app.json` and `tsconfig.spec.json` | Meta4 `apps/storefront-cms` | Not needed once the packages are inside the workspace |
 | `resolve.modules` prepends Meta4's `node_modules` so spike packages get Puck 0.23.0 and one React | `spike-resolve.ts` | Peer dependencies on `react`, `react-dom` and `@puckeditor/core` in the packages plus exact pins in both apps |
 | `@base-ui/react` and `zod` added to the root `package.json` without a lockfile update; `@base-ui/react` not in the shared singletons (the only list, `SINGLETON_PACKAGES` in `tools/mf-config`, is workspace-wide and holds only `@meta4/ui`) | Meta4 root | Run `npm install` online and commit the lockfile; add `@base-ui/react` to the singletons if the shell or another remote starts using it |

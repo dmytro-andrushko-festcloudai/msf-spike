@@ -10,7 +10,6 @@
     "@msf/block-schema": "*"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./theme-rules": "./src/theme-rules.ts"
+    ".": "./src/index.ts"
   }
 }

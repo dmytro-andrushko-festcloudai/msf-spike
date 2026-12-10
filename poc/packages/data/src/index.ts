@@ -1,6 +1,6 @@
 export * from './errors';export * from './types';export * from './mock-data';
 export * from './jobs';
 export * from './history';
-export * from './theme-rules';
+export { DEFAULT_THEME_COLORS, MAX_THEME_KEYS, isSafeThemeValue, themeEntryError } from '@msf/block-schema';
 export { seedJobs, seedState, type SeedJob } from './seed';
 export * from './settings-rules';

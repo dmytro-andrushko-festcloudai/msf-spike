@@ -8,7 +8,7 @@ import { PuckEditorShell } from '@msf/editor';
 import { blockDefinitions } from '../../../block-schema/src/index';
 import { SECTION_TYPES, buildPuckConfig, sectionTree } from '../../../blocks/src/index';
 import { DeviceSwitch } from './device-switch';
-import { themedPage } from '../../../../apps/storefront/src/lib/theme';
+import { themedPage } from '@msf/block-schema';
 import { DrawerCard, EDITOR_PLUGINS } from './sections-plugin';
 
 const q = new URLSearchParams(location.search);
