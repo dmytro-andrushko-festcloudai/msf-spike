@@ -51,7 +51,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 ## Стан і seed
 
 - `npm run dev:reset` (в `apps/storefront`) видаляє `poc/.data/state.json` і файл задач (тека `poc/.data` git-ignored).
-- Seed: `store-a` (tenant-a, 3 версії); у tenant-b `store-b1` (переведений на `dedicated`, чернетка змінена після публікації), `store-b2` (відкочений на версію 1), `store-b3` (створення впало на `assign_subdomain`, без піддомену й версій), `site-b4` (статичний сайт); шаблони `tpl-fashion`, `tpl-grocery` (динамічні), `tpl-business`, `tpl-landing`, `tpl-empty` (статичні); 24 товари колекції `col-demo`.
+- Seed: `store-a` (tenant-a, 3 версії); у tenant-b `store-b1` (переведений на `dedicated`, чернетка змінена після публікації), `store-b2` (відкочений на версію 1), `store-b3` (створення впало на `assign_subdomain`, без піддомену й версій), `site-b4` (статичний сайт, без каталогу); шаблони `tpl-fashion`, `tpl-grocery` (динамічні), `tpl-business`, `tpl-landing`, `tpl-empty` (статичні); каталог `col-demo` (24 товари, у магазинів `shop`) і `col-coffee` (6 товарів, жоден seed-магазин його не має; `e2e` створює `coffee-shop` з ним).
 - Production-режим: `npm run build`, потім `DATA_STATE_PATH=… POC_JWT_SECRET=… npm start`; `/api/dev-token` і `?user=` там вимкнені.
 
 ## Превʼю-картинки блоків і виміри H4
@@ -66,7 +66,7 @@ npm test             # Vitest по всіх пакетах
 npm run typecheck
 cd apps/storefront
 npx playwright install chromium   # один раз
-npm run e2e          # playwright test
+npm run e2e          # playwright test; порт 3100 має бути вільний
 ```
 
 `npm run e2e` сам робить `next build` і піднімає сервери на 3100–3103 з тимчасовим `DATA_STATE_PATH`, `POC_JWT_SECRET=test-secret` і `POC_ALLOW_FAIL_AT=1`. Порти мають бути вільні: якщо на 3100 працює `next dev`, запускати на копії застосунку зі зсунутими портами.
