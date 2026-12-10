@@ -94,18 +94,3 @@ test('bad type or variant is a 404, never a crash', async ({ request }) => {
     expect(await res.text(), theme).not.toContain('--color-primary');
   }
 });
-
-test("each block's editor drawer card shows its preview image", async ({ page }) => {
-  await page.goto(`${HARNESS}/?src=${encodeURIComponent(`${STOREFRONT}/_editor/store-a/home`)}`);
-  await page.evaluate((t) => (window as unknown as { setToken(t: string): void }).setToken(t), await tenant());
-  const editor = page.frameLocator('#editor');
-  // Puck also renders a non-interactive copy of each item behind it; only the draggable one carries the testid.
-  const imgs = editor.locator('[data-testid^="drawer-item:"] img[src^="/block-previews/"]');
-  await expect(imgs).toHaveCount(7);
-  for (const type of BLOCK_TYPES) {
-    await expect(editor.locator(`[data-testid="drawer-item:${type}"] img[src="/block-previews/${type}.png"]`)).toHaveCount(1);
-  }
-  await expect
-    .poll(() => imgs.evaluateAll((els) => els.every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)))
-    .toBe(true);
-});

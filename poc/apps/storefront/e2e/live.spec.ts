@@ -76,5 +76,5 @@ test('/_live of a slug without a published version is a not-found page', async (
 
 test('Meta4 can embed the published version in an iframe', async ({ page, request }) => {
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + (await link(request, 'live')))}`);
-  await expect(page.frameLocator('#editor').locator('main h1').first()).toHaveText(await publishedBanner());
+  await expect(page.frameLocator('#frame').locator('main h1').first()).toHaveText(await publishedBanner());
 });

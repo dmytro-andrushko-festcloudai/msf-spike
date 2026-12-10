@@ -73,9 +73,6 @@ test("response of /_preview has frame-ancestors with the Meta4 origin, response 
   expect(preview.headers()['cache-control']).toContain('no-store');
   expect(await preview.text()).toMatch(/<meta name="robots" content="noindex, nofollow"/);
 
-  const editor = await request.get(`${STOREFRONT}/_editor/store-a/home`);
-  expect(editor.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}`);
-
   const others = [
     request.get(`${STOREFRONT}/`, { headers: { host: 'store-a.localhost:3100' } }),
     request.get(`${STOREFRONT}/sitemap.xml`, { headers: { host: 'store-a.localhost:3100' } }),
@@ -91,7 +88,7 @@ test("response of /_preview has frame-ancestors with the Meta4 origin, response 
 
 test('Meta4 can embed the preview in an iframe', async ({ page, request }) => {
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + (await previewUrl(request)))}`);
-  await expect(page.frameLocator('#editor').locator('main h1').first()).toHaveText(
+  await expect(page.frameLocator('#frame').locator('main h1').first()).toHaveText(
     await bannerTitle('store-a', 'tenant-a'),
   );
 });

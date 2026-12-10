@@ -1,0 +1,29 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cardImage {
+.cardImage {
+  display: block;
+  display: block;
+  width: 100%;
+  width: 100%;
+  height: auto;
+  height: auto;
+  border-radius: 4px;
+  border-radius: 4px;
+  border: 1px solid #e5e7eb;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  background: #fff;
+  pointer-events: none;
+  pointer-events: none;
+}
+}
+.sectionsTab {
+  padding: var(--puck-drawer-space, var(--puck-space-4));
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+}

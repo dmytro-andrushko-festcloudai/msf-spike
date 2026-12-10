@@ -9,45 +9,11 @@
     </style>
   </head>
   <body>
-    <iframe id="editor"></iframe>
+    <!-- Stands for a Meta4 page on an allowed origin: frames a /_preview or /_live link and calls the API cross-origin. -->
+    <iframe id="frame"></iframe>
     <script>
       const src = new URLSearchParams(location.search).get('src');
-      const frame = document.getElementById('editor');
-      const target = new URL(src).origin;
-      let token = null;
-      let ready = false;
-      window.received = [];
-
-      const sendAuth = () => {
-        if (token && ready) frame.contentWindow.postMessage({ type: 'storefront:auth', token }, target);
-      };
-
-      window.addEventListener('message', (e) => {
-        if (e.origin !== target || e.source !== frame.contentWindow) return;
-        window.received.push(e.data);
-        if (e.data && e.data.type === 'storefront:ready') {
-          ready = true;
-          sendAuth();
-        }
-      });
-
-      window.setToken = (t) => {
-        token = t;
-        sendAuth();
-      };
-
-      // Skips the ready handshake: an embedder on an unlisted origin never receives `ready` but may still post.
-      window.sendAuthNow = (t) => frame.contentWindow.postMessage({ type: 'storefront:auth', token: t }, target);
-
-      // A same-origin window that is not the editor's parent: the editor must ignore it even though its origin is allowed.
-      window.sendFromSibling = (t) => {
-        const sibling = document.createElement('iframe');
-        sibling.srcdoc = '<script>parent.document.getElementById("editor").contentWindow.postMessage(' +
-          JSON.stringify({ type: 'storefront:auth', token: t }) + ', ' + JSON.stringify(target) + ');<\/script>';
-        document.body.append(sibling);
-      };
-
-      frame.src = src;
+      if (src) document.getElementById('frame').src = src;
     </script>
   </body>
 </html>

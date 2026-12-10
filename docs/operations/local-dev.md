@@ -27,7 +27,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | Порт | Що |
 | --- | --- |
 | 3100 | storefront: `npm run dev` / `npm start`, e2e |
-| 3101, 3102 | e2e-харнес (`e2e/harness/server.mjs`): дозволений origin і чужий origin |
+| 3101, 3102 | e2e harness (`e2e/harness/server.mjs`): a page on an allowed and on a foreign origin that frames a `/_preview` or `/_live` link |
 | 3103 | e2e: другий `next start` з `POC_BENCH=1` |
 | 3104 | `scripts/measure.mjs` (виміри H4) |
 | 4209 | remote `storefront-cms` (`nx serve`, хост `ui.internal-dev.festcloud.ai`) |
@@ -74,7 +74,6 @@ npm run e2e          # playwright test
 | Spec (`apps/storefront/e2e`) | Що доводить |
 | --- | --- |
 | `multitenancy` | Один білд віддає різні магазини за `Host`; невідомий хост, невідома сторінка й прямий `/sites/...` дають 404; sitemap лише свого магазину; контент без JS |
-| `editor` | Редактор рендерить ту саму розмітку Banner, що й публічна сторінка; правка → збереження → публікація; чужий origin і недійсний токен не відкривають чернетку; `?user=` не працює під `next start` |
 | `preview` | `/_preview` показує чернетку; 403 без токена, з токеном іншого магазину і простроченим; після публікації HTML превʼю дорівнює публічному; `frame-ancestors` |
 | `live` | `/_live` лише з live-токеном цього магазину й slug (403 для інших scope, магазину, slug, простроченого); показує опубліковану версію як публічний сайт, чернетка невидима; 404 без публікації; `frame-ancestors` лише для Meta4 |
 | `blocks` | Каталог блоків, PNG-превʼю, `/_blocks` лише з blocks-токеном платформи |
@@ -83,3 +82,5 @@ npm run e2e          # playwright test
 | `provision` | Новий магазин працює без перебілда; збій → повтор → відкат; 403/409/404; видалення; переведення `dedicated` → `shared` і відкат у історії |
 | `agent` | Агент пише лише чернетку; чужий тенант 403 |
 | `bench` | Сторінки бенчмарку Base UI і MUI працюють однаково; без `POC_BENCH` 404 |
+
+The editor is tested in `packages/editor/e2e` against its own Vite harness (`packages/editor/e2e/harness/README.md`, port 3114): native shell, canvas isolation, zoom and site-against-canvas geometry.

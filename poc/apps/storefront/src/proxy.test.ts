@@ -15,29 +15,29 @@ const ALLOWED = 'frame-ancestors http://127.0.0.1:3101 https://meta4.example';
 const NONE = "frame-ancestors 'none'";
 
 describe('frame-ancestors', () => {
-  it('lets Meta4 frame /_editor, /_preview and /_blocks', async () => {
+  it('lets Meta4 frame /_preview and /_blocks', async () => {
     const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
-    for (const path of ['/_editor/store-a/home', `/_preview/store-a/home?pt=${pt}`, '/_blocks', '/_blocks/Banner']) {
+    for (const path of [`/_preview/store-a/home?pt=${pt}`, '/_blocks', '/_blocks/Banner']) {
       expect((await run(path)).headers.get('content-security-policy'), path).toBe(ALLOWED);
     }
   });
 
   it('reads META4_ORIGIN per request', async () => {
     vi.stubEnv('META4_ORIGIN', 'https://other.example');
-    expect((await run('/_editor/store-a/home')).headers.get('content-security-policy')).toBe(
+    expect((await run('/_blocks')).headers.get('content-security-policy')).toBe(
       'frame-ancestors https://other.example',
     );
   });
 
   it('forbids framing everything else, unknown hosts included', async () => {
-    for (const path of ['/', '/catalog', '/sitemap.xml', '/robots.txt', '/api/stores', '/_next/static/x.js', '/_editorx']) {
+    for (const path of ['/', '/catalog', '/sitemap.xml', '/robots.txt', '/api/stores', '/_next/static/x.js', '/_previewx', '/_editor/store-a/home']) {
       expect((await run(path)).headers.get('content-security-policy'), path).toBe(NONE);
     }
     expect((await run('/', 'bad_host')).headers.get('content-security-policy')).toBe(NONE);
   });
 
   it('adds nosniff and no-referrer to every response', async () => {
-    for (const path of ['/', '/api/stores', '/_editor/store-a/home', '/_preview/store-a/home']) {
+    for (const path of ['/', '/api/stores', '/_blocks', '/_preview/store-a/home']) {
       const res = await run(path);
       expect(res.headers.get('x-content-type-options'), path).toBe('nosniff');
       expect(res.headers.get('referrer-policy'), path).toBe('no-referrer');
@@ -55,8 +55,6 @@ describe('host rewrite is unchanged', () => {
     for (const path of [
       '/api/stores',
       '/_next/static/x.js',
-      '/_editor/store-a/home',
-      '/_editor',
       `/_blocks/Banner?pt=${blocks}`,
       '/block-previews/Banner.png',
       '/block-assets/placeholder-square.svg',
@@ -191,8 +189,10 @@ describe('/_blocks gate', () => {
     }
   });
 
-  it('does not host-rewrite bare /_editor and /_preview', async () => {
-    expect((await run('/_editor')).headers.get('x-middleware-rewrite')).toBeNull();
+  it('host-rewrites /_editor, which is no longer a reserved path', async () => {
+    expect((await run('/_editor/store-a/home')).headers.get('x-middleware-rewrite')).toBe(
+      'http://localhost:3100/sites/store-a.localhost/_editor/store-a/home',
+    );
   });
 
   it('returns a bare 403 for missing, invalid, expired or wrong-scope tokens', async () => {
@@ -267,7 +267,7 @@ describe('CORS on /api', () => {
   });
 
   it('adds no CORS headers outside /api', async () => {
-    for (const path of ['/', '/catalog', '/_editor/store-a/home', '/_blocks', '/apix', '/_next/static/x.js']) {
+    for (const path of ['/', '/catalog', '/_blocks', '/apix', '/_next/static/x.js']) {
       const res = await api(path, { origin: ORIGIN });
       expect(corsHeaders(res), path).toEqual([]);
       expect(res.headers.get('vary'), path).toBeNull();
@@ -366,10 +366,10 @@ describe('cache policy of public pages', () => {
     expect(res.headers.get('cache-tag')).toBeNull();
   });
 
-  it('keeps no-store and no tag on editor, preview, blocks and API paths of a site host', async () => {
+  it('keeps no-store and no tag on preview, blocks and API paths of a site host', async () => {
     const pt = await signPreviewToken({ storeId: 'site-b4', slug: 'home', scope: 'preview' });
     const blocks = await signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' });
-    for (const path of ['/_editor/site-b4/home', `/_preview/site-b4/home?pt=${pt}`, `/_blocks?pt=${blocks}`, '/_preview/site-b4/home']) {
+    for (const path of [`/_preview/site-b4/home?pt=${pt}`, `/_blocks?pt=${blocks}`, '/_preview/site-b4/home']) {
       const res = await run(path, 'site-b4.localhost:3100');
       expect(res.headers.get('cache-control'), path).toBe('no-store');
       expect(res.headers.get('cache-tag'), path).toBeNull();

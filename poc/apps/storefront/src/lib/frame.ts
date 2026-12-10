@@ -7,8 +7,3 @@ export function allowedOrigins(): string[] {
     .filter((o) => o && o !== '*');
   return list.length ? list : [DEFAULT_META4_ORIGIN];
 }
-
-// Client code must pass `allowed` from the server: META4_ORIGIN is not exposed to the browser bundle.
-export function isAllowedParent(origin: string, allowed: readonly string[] = allowedOrigins()): boolean {
-  return origin !== '' && origin !== 'null' && origin !== '*' && allowed.includes(origin);
-}

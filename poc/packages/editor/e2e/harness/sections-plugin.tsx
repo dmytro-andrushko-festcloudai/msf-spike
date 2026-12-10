@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Drawer, blocksPlugin, outlinePlugin, type Plugin } from '@puckeditor/core';
 import { SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
-import { hasPreview, previewUrl } from '../../../../lib/block-previews';
-import styles from './editor.module.css';
+import { hasPreview, previewUrl } from '../../../../apps/storefront/src/lib/block-previews';
+import styles from './sections-plugin.module.css';
 
 export function DrawerCard({ name, children }: { name: string; children: ReactNode }) {
   return (
