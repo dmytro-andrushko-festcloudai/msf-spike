@@ -134,3 +134,49 @@
 ## Як повторити
 
 Див. `.superpowers/sdd/2026-12-10-variant-d-native-editor/task-1b-report.md`: команди встановлення 0.23.0, запуску обох harness-ів, SSR-скрипта і `tsc`.
+
+## Task 3: Puck without an iframe (`iframe: { enabled: false }`)
+
+Verified against the installed source of 0.23.0 (`dist/chunk-55V3NZVF.mjs`) and 0.24.2 (`dist/chunk-EZWWOJVC.mjs`); the code paths are the same in both. Then exercised by `PuckEditorShell` (`poc/packages/editor`) in a plain React 19 Vite page with MUI 7.3.7 `CssBaseline` loaded: 18 Playwright tests, 18 passed on 0.23.0 and 18 passed on 0.24.2.
+
+### What Puck does without an iframe
+
+| Area | Behaviour |
+| --- | --- |
+| Preview DOM | `Preview` renders `div#puck-preview[data-puck-preview] > div#preview-frame[data-puck-entry]` with the page content inside. There is no `AutoFrame`. |
+| `overrides.iframe` | Ignored: `Frame` is only used in the iframe branch. The canvas wrapper has to come from `overrides.preview`, which wraps the whole `Preview` inside `#puck-canvas-root`. |
+| Host styles | `syncHostStyles`, the style mirroring (`data-puck-style-*`) and `waitForStyles` are iframe-only. Status becomes `READY` immediately. The host's stylesheets and inherited text styles apply to the canvas directly, and `puck.css` is global. |
+| Canvas size | `#puck-canvas-root` gets `width: 100%` and `overflow: auto`; `viewports.current.width`, `transform: scale(zoom)` and the width transition apply only with an iframe. The viewport controls bar is not rendered (`controlsVisible && iframe.enabled`). |
+| Viewports state | `ui.viewports.current` is still stored and `setUi` still works (so our `DeviceSwitch` and `useDevice` keep working), but the "snap to the closest viewport on mount" effect runs only with an iframe: the initial viewport must come from the `ui` prop. |
+| Overlays | The overlay portal target is `closest('[data-puck-preview]')` instead of the iframe body. Positions are the element rect minus the portal container rect plus scroll, so overlays follow a scrolling canvas and a resized wrapper (tested across a device switch). |
+| Drag and drop | Same `@dnd-kit` setup in the host document; `dragRef`, drawer items (`data-testid="drawer-item:<Type>"`) and slot drop zones behave as in the iframe. Drag from the drawer into an empty Stack and between two Stacks both work with the same pointer path as the iframe tests. |
+| Hotkeys and events | `monitorHotkeys(frameDoc)` and `useBubbleIframeEvents` are iframe-only and need nothing in the document case. |
+| Selection | A click on the canvas selects; a click outside any `[data-puck-component]` or dropzone deselects (same handler on `#puck-preview`). |
+
+Verdict: not broken. Drag and drop, selection, overlays and the viewport switch all work; no patching of Puck was needed.
+
+### What had to be rebuilt in our code
+
+- The viewport width: `overrides.preview` renders the page wrapper (`themedPage` class and style, so the `msf` inline-size container) with `width` taken from `ui.viewports.current.width`. A viewport wider than the canvas scrolls horizontally instead of shrinking, so the container (and the container queries) see the real device width.
+- `CANVAS_CSS` rules of the iframe version, in `poc/packages/editor/src/canvas.css`. Each rule was removed on its own to check it is still needed:
+
+| Rule | Still needed | Evidence when removed |
+| --- | --- | --- |
+| hide `.msf-canvas style` | yes | the stray `<style>` test fails |
+| neutralise `._DropZone { width: 100%; height: 100% }` on Stacks (hug width) | yes | the three geometry tests fail |
+| root dropzone as a flex column | yes | the three geometry tests and the footer test fail |
+| `[data-puck-preview]` and `[data-puck-entry]` as flex columns | new (the iframe had no such wrappers) | the footer test fails |
+| `margin-top: auto` on the footer's wrapper | yes | the footer test fails |
+| `all: initial` on the wrapper | new, only without an iframe | font, line-height and letter-spacing of Text and Button differ from the site (CssBaseline's `body` letter-spacing leaks through inheritance) |
+
+- Also new: `puck.css` is imported by the shell, so it loads before `canvas.css` and the hug-width rule wins by order.
+
+### Caveats
+
+- Host CSS that targets elements rather than inheriting (a `* { box-sizing }`, `a { color }`, `p { margin }` in the host) is not stopped by `all: initial` on the wrapper; it applies to the blocks in the canvas. MUI 7 `CssBaseline` only set inherited properties and `box-sizing: inherit`, which the layout tests tolerate. Meta4's own global rules are a Task 5 check.
+- Because the canvas shares the document, the editor's `<style>` for `customCss` and the block CSS become part of the host page while the editor is open.
+- Puck's own chrome and the canvas now share one stacking and scrolling context: `position: fixed` content inside blocks is positioned against the viewport, not the canvas.
+
+### How to rerun
+
+`cd /private/tmp/claude-501/s/755351464300/scratchpad/puck-native && ./run.sh` (0.23.0, port 3114) and `PUCK=024 PORT=3115 ./run.sh` (0.24.2). `run.sh` copies `poc/packages/editor/e2e` and the editor's sections plugin into the harness and runs poc's Playwright.

@@ -1,0 +1,40 @@
+/*
+ * Rules the canvas needs without an iframe. Puck renders the page as
+ * .msf-canvas > [data-puck-preview] > [data-puck-entry] > root dropzone, and its own `._DropZone` rule
+ * (`width: 100%; height: 100%`) lands on every Stack, because a Stack's slot element is its root.
+ */
+
+/* The host page's inherited text styles (a CssBaseline body sets font, letter-spacing, line-height) would reach the blocks, which the site never sees. The page's own inline style (layout, colours, container) still applies over this. */
+.msf-canvas {
+  all: initial;
+}
+
+/* The editor emits a node's customCss as a <style> next to the node: a parent's `& > * { display: block }` would print it. */
+.msf-canvas style {
+  display: none !important;
+}
+
+/* A hug Stack would fill its parent on the canvas and hug its content on the site. `:where()` keeps one attribute of specificity, so a node's width atom still wins. */
+:where(.msf-canvas) :where([data-puck-component])[data-puck-dropzone] {
+  width: auto;
+  height: auto;
+}
+
+/* On the site the page is a flex column whose items are the top-level nodes; Puck's wrappers sit between the page and its nodes. */
+.msf-canvas > [data-puck-preview],
+.msf-canvas [data-puck-entry] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.msf-canvas [data-puck-entry] > [data-puck-dropzone] {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Not a Stack (it carries the dropzone attribute): that one may merely contain a footer element. */
+.msf-canvas [data-puck-entry] > [data-puck-dropzone] > [data-puck-component]:not([data-puck-dropzone]):has(> footer) {
+  margin-top: auto;
+}
