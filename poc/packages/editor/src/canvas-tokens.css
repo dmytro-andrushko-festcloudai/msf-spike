@@ -1,6 +1,7 @@
 /*
  * The design tokens of packages/blocks/src/tokens.css, scoped to the canvas: that file declares them on `:root`, which would
  * leak into a host application (other apps read `--color-text`, for example) and sets `body { margin: 0 }`.
+ * The derived tokens are also declared on `.theme-root`, as in tokens.css: the page element recomputes them from its own `--color-primary` override.
  * canvas-tokens.test.ts keeps the two files in step.
  */
 .msf-canvas {
@@ -16,6 +17,10 @@
   --space-4: 24px;
   --space-5: 40px;
   --space-6: 64px;
+}
+
+.msf-canvas,
+.theme-root {
   --color-on-primary: #fff;
   --color-on-secondary: #111;
   --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, black);

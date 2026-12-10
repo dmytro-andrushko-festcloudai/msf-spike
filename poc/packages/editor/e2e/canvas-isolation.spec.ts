@@ -40,9 +40,9 @@ function diff(site: Snapshot[], canvas: Snapshot[]): string[] {
   return out;
 }
 
-async function compare(page: Page, opts: { beforeSnapshot?: (page: Page) => Promise<void>; query?: string } = {}) {
+async function compare(page: Page, opts: { beforeSnapshot?: (page: Page) => Promise<void>; query?: string; siteQuery?: string } = {}) {
   const editor = await openEditor(page, 'all', opts.query);
-  const site = await openSite(page, 'all', 1280);
+  const site = await openSite(page, 'all', 1280, 900, opts.siteQuery);
   await site.waitForSelector('main *');
   const siteShot = await site.evaluate(collect, { root: 'main', props: PROPS });
   await opts.beforeSnapshot?.(editor.page);
@@ -62,15 +62,13 @@ const dropStylesheet = (id: string) => (page: Page) =>
 test.describe('canvas isolation from the host application', () => {
   test('every block element has the computed style it has on the public site, inside a CssBaseline and Meta4-style host', async ({ page }) => {
     const { compared, differences } = await compare(page);
-    console.log(`isolated: ${compared} elements, ${differences.length} differences`);
     expect(compared).toBeGreaterThan(100);
-    if (process.env.ISOLATION_DUMP) console.log(differences.map((d) => d.replace(/\._[^ ]*? /, ' ')).join('\n'));
+    if (process.env.ISOLATION_DUMP) console.log(differences.join('\n'));
     expect(differences).toEqual([]);
   });
 
   test('without the reset the host styles leak (the comparison can fail)', async ({ page }) => {
-    const { compared, differences } = await compare(page, { beforeSnapshot: dropStylesheet('canvas-reset.css') });
-    console.log(`without reset: ${compared} elements, ${differences.length} differences`);
+    const { differences } = await compare(page, { beforeSnapshot: dropStylesheet('canvas-reset.css') });
     expect(differences.length).toBeGreaterThan(0);
   });
 
@@ -82,16 +80,46 @@ test.describe('canvas isolation from the host application', () => {
       });
     };
     const { differences } = await compare(page, { beforeSnapshot: layered });
-    console.log(`layered reset: ${differences.length} differences`);
     expect(differences.length).toBeGreaterThan(0);
+  });
+
+  test('with a themed primary colour and no :root tokens, only canvas-tokens.css supplies the tokens and the canvas still matches the site', async ({ page }) => {
+    const query = '&primary=%23d81b60';
+    const { compared, differences } = await compare(page, { query: `?tokens=scoped${query}`, siteQuery: query });
+    expect(compared).toBeGreaterThan(100);
+    expect(differences).toEqual([]);
+  });
+
+  test('the harness really leaves the :root tokens out in that mode', async ({ page }) => {
+    const { page: editorPage } = await openEditor(page, 'all', '?tokens=scoped');
+    expect(await editorPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary'))).toBe('');
+    expect(await editorPage.evaluate(() => getComputedStyle(document.querySelector('.msf-canvas')!).getPropertyValue('--color-primary'))).toBe('#0b5fff');
   });
 
   // The harness adds host rules the reset cannot beat; the counts are measured limits, recorded in the findings document.
   for (const host of ['scoped', 'important']) {
     test(`a host rule with ${host === 'scoped' ? 'a class in its selector' : '!important'} still reaches the canvas (known limit)`, async ({ page }) => {
       const { differences } = await compare(page, { query: `?host=${host}` });
-      console.log(`${host} host rule: ${differences.length} differences`);
       expect(differences.length).toBeGreaterThan(0);
     });
   }
+
+  test('a host :hover or :disabled rule (specificity >= (0,1,0)) beats the reset (known limit)', async ({ page }) => {
+    const editor = await openEditor(page, 'all', '?host=pseudo');
+    const site = await openSite(page, 'all', 1280);
+    const probe = async (p: Page, root: string) => {
+      const submit = p.locator(`${root} button[type=submit]`).first();
+      await submit.evaluate((b) => ((b as HTMLButtonElement).disabled = true));
+      const link = p.locator(`${root} a[href="/x"]`).first();
+      await link.hover();
+      return {
+        disabledBackground: await submit.evaluate((b) => getComputedStyle(b).backgroundColor),
+        hoverColor: await link.evaluate((a) => getComputedStyle(a).color),
+      };
+    };
+    const onSite = await probe(site, 'main');
+    const onCanvas = await probe(editor.page, '.msf-canvas');
+    expect(onCanvas.disabledBackground).not.toBe(onSite.disabledBackground);
+    expect(onCanvas.hoverColor).not.toBe(onSite.hoverColor);
+  });
 });

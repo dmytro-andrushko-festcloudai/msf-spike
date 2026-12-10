@@ -179,7 +179,7 @@ Verdict: not broken. Drag and drop, selection, overlays and the viewport switch 
 
 ### How to rerun
 
-`cd /private/tmp/claude-501/s/755351464300/scratchpad/puck-native && ./run.sh` (0.23.0, port 3114) and `PUCK=024 PORT=3115 ./run.sh` (0.24.2). `run.sh` copies `poc/packages/editor/e2e` and the editor's sections plugin into the harness and runs poc's Playwright.
+`cd poc/packages/editor/e2e/harness && ./run.sh` (0.23.0, port 3114) and `PUCK=024 ./run.sh` (0.24.2). The harness (Vite page, MUI host, Playwright config) is committed in that folder; see its README.md. `provision.sh` installs Puck 0.23.0 into a gitignored folder.
 
 ## Task 4: isolating the canvas from host styles
 
@@ -198,7 +198,7 @@ The canvas shares the document with the host application, so host rules that tar
 | `body` font, line-height, letter-spacing, colour (CssBaseline, theme `body1`) | inherited into every block | `all: initial` on `.msf-canvas` (Task 3); the page's own inline style and `themedPage` then set what the site has |
 | `*, *::before, *::after { letter-spacing; word-spacing }` | applies to every element directly, not inherited | the scoped reset below |
 | `h1..h6` (family, size, weight, margin, case), `p` (margin, align, line-height), `small` | typography and margins on Text | scoped reset |
-| `a` (colour, underline, weight), `a:hover` | Button links, Header, Footer, Banner CTA | scoped reset |
+| `a` (colour, underline, weight); `a:hover` is not neutralised (see Limits) | Button links, Header, Footer, Banner CTA | scoped reset |
 | `ul, ol, li` | padding, list style | scoped reset |
 | `button` (background, border, radius, padding, case), `input, textarea` (border, padding, width, background), `label` | Button submit, Input | scoped reset |
 | `section, header, footer, form, div, span` (padding, margin, line-height), `img` | Stack, legacy blocks, Image | scoped reset |
@@ -211,7 +211,8 @@ The scoped reset (`poc/packages/editor/src/canvas-reset.css`):
 }
 ```
 
-- It is unlayered, and wins against host type selectors by specificity: the tag list repeated four times is (0,0,4), above `ul ul li a`, below every block rule (a single class, (0,1,0)). `@scope` adds no specificity but wins a tie against a rule outside the scope, so plain `h1 { }` (0,0,1) loses even without the repetition.
+- It is unlayered, and wins against host type selectors by specificity: the tag list repeated four times is (0,0,4), above `ul ul li a`. `@scope` adds no specificity but wins a tie against a rule outside the scope, so plain `h1 { }` (0,0,1) loses even without the repetition.
+- Block rules: unlayered ones (CSS modules such as `.button`) beat the reset by specificity, so they must not use `:where()` (`poc/packages/blocks/src/unlayered-css.test.ts` guards this). Layered ones (`@layer msf-layout`) lose to the reset, but `all: revert-layer` returns the element to that layer, so they still apply.
 - `revert-layer`, not `revert`: the blocks' layout classes (`display`, flex, alignment) are in `@layer msf-layout`; `all: revert` made 164 differences by wiping them (Stacks became block, Buttons inline-flex). `revert-layer` rolls back to that layer, then to the UA styles, which is what the site has.
 - Puck's chrome is outside the reset: the scope is `.msf-canvas`, and Puck's panels, header and drawer are siblings of it. Puck's overlay elements sit inside it, but their rules are single-class selectors and win over the reset; all 23 e2e tests (selection, overlays, drag) pass on 0.23.0 and 0.24.2.
 
@@ -219,6 +220,7 @@ The scoped reset (`poc/packages/editor/src/canvas-reset.css`):
 
 - `button.module.css` reset the UA border with `:where(.button) { border: 0 }` (zero specificity). The scoped reset beats a zero-specificity rule, so a button got the UA outset border. It is now a plain `.button { border: 0 }`; the `.bordered.bordered` atom (two classes) still wins.
 - Puck wraps each legacy block in a `div` the site does not have, so a block with `margin: auto` filled the wrapper instead of hugging its content (`margin-inline` differed by 100 to 250px on RichText, Faq and ContactForm). The wrapper is now a flex column in `canvas.css`, as the page is on the site.
+- `canvas-tokens.css` declares the derived tokens (`--color-primary-hover` and the rest) on `.msf-canvas, .theme-root`, like `tokens.css`. `canvas-tokens.test.ts` compares the selector groups, and an e2e test opens the editor without `tokens.css` at `:root` and with a non-default primary colour: 0 differences from the site.
 - `cursor` is not compared: Puck sets `cursor: grab` on draggable nodes in the editor by design.
 
 ### Cascade layer ordering risk (measured)
@@ -229,11 +231,12 @@ Unlayered host CSS beats layered CSS regardless of specificity and order. The sa
 
 | Host rule | Differences | Why |
 | --- | --- | --- |
-| `.app-shell p { color }` (class in the selector, host wrapped in `.app-shell`) | 113 | (0,1,1) beats the reset (0,0,4) and ties or beats the block rule (0,1,0) |
+| `.app-shell p { color }` (class in the selector, host wrapped in `.app-shell`) | 113 | (0,1,1) beats the reset (0,0,4) |
+| `button:disabled { background }`, `a:hover { color }` (pseudo-class) | leaks (the disabled button and the hovered link differ from the site) | (0,1,1) beats the reset (0,0,4) |
 | `p, h1 { color: ... !important }` | 110 | an important host declaration beats any normal one |
 
-A complete fix for those two needs a Shadow DOM canvas or an iframe, which Task 3 removed on purpose. Check Meta4's global CSS for class- or id-scoped element rules and `!important` before Task 5.
+The limit is therefore any host selector with a specificity of (0,1,0) or more: a class, an attribute (`input[type=text]`, `[class*=Mui]`), an id or a pseudo-class (`a:hover`, `input:focus`, `button:disabled`), plus `!important`. Plain `a`, `h1`, `button`, `input` (the rows in the table above) are neutralised only in their resting state; their `:hover`, `:focus` and `:disabled` variants are not. A complete fix for these needs a Shadow DOM canvas or an iframe, which Task 3 removed on purpose. Check Meta4's global CSS for class- or id-scoped element rules and `!important` before Task 5.
 
 ### How to rerun
 
-`cd /private/tmp/claude-501/s/755351464300/scratchpad/puck-native && ./run.sh canvas-isolation` (add `PUCK=024 PORT=3115` for 0.24.2). The harness page (`main.tsx`, `host.tsx`) builds the `'all'` tree itself and adds the host; `ISOLATION_DUMP=1` prints every difference. The committed spec is `poc/packages/editor/e2e/canvas-isolation.spec.ts`.
+`cd poc/packages/editor/e2e/harness && ./run.sh canvas-isolation` (add `PUCK=024` for 0.24.2). The harness page (`main.tsx`, `host.tsx`) builds the `'all'` tree itself and adds the host; `ISOLATION_DUMP=1` prints every difference. The committed spec is `poc/packages/editor/e2e/canvas-isolation.spec.ts`.

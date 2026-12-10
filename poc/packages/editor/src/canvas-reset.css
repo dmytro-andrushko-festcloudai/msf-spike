@@ -3,16 +3,42 @@
  * target elements directly (`h1 { ... }`, `button { ... }`, a CssBaseline `p`, global emotion styles).
  *
  * Host rules are unlayered, so a reset inside `@layer` would lose to them whatever the specificity. The reset is therefore
- * unlayered too, and gets its place in the cascade from specificity: a type selector counted four times (0,0,4) beats a host
- * type selector, even `ul ul li a`, and still loses to every block rule, which is a single class (0,1,0). `@scope` adds no
- * specificity but wins a tie against a rule outside the scope, so (0,0,1) host rules lose to it as well.
- * `revert-layer`, not `revert`: the blocks' layout classes (display, flex, alignment) live in `@layer msf-layout`, and
- * an unlayered `revert` would wipe them along with the host rules; `revert-layer` rolls back to that layer, then to the UA styles.
- * What it does not beat: host rules with a class, an id or `!important` that reach the canvas (see the findings document).
+ * unlayered too, and gets its place in the cascade from specificity: the tag list repeated four times is (0,0,4), which beats a
+ * host type selector, even `ul ul li a`. `@scope` adds no specificity but wins a tie against a rule outside the scope, so
+ * (0,0,1) host rules lose to it as well. Unlayered block rules (CSS modules such as `.button`) beat the reset by specificity, so
+ * they must not be written with `:where()` (blocks/src/unlayered-css.test.ts). Layered block rules (`@layer msf-layout`)
+ * lose to the reset, but `all: revert-layer` rolls the element back to that layer, so they apply anyway; `revert` would wipe
+ * them together with the host rules (164 differences measured).
+ * What it does not beat: any host selector with a specificity of (0,1,0) or more (a class, attribute, id or pseudo-class such as
+ * `a:hover`, `input:focus`, `button:disabled`) and `!important` (see the findings document).
  */
 
 @scope (.msf-canvas) {
-  :is(a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,video):is(a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,video):is(a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,video):is(a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,video) {
+  :is(
+    a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,
+    dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,
+    img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,
+    select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,
+    video
+  ):is(
+    a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,
+    dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,
+    img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,
+    select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,
+    video
+  ):is(
+    a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,
+    dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,
+    img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,
+    select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,
+    video
+  ):is(
+    a,abbr,address,article,aside,audio,b,bdi,bdo,blockquote,br,button,canvas,caption,cite,code,col,colgroup,data,
+    dd,del,details,dfn,div,dl,dt,em,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hgroup,hr,i,
+    img,input,ins,kbd,label,legend,li,main,mark,menu,nav,ol,optgroup,option,output,p,picture,pre,q,s,samp,section,
+    select,small,span,strong,sub,summary,sup,svg,g,path,table,tbody,td,textarea,tfoot,th,thead,time,tr,u,ul,var,
+    video
+  ) {
     all: revert-layer;
   }
 }
