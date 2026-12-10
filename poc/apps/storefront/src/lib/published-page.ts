@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { renderPage } from './render-page';
+import { siteShopOf } from './shop-products';
 import { buildMetadata } from './seo';
 import { DEFAULT_LOCALE } from './site';
 
@@ -36,6 +37,5 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
 }
 
 export async function renderPublished({ store, published }: PublishedPage) {
-  const products = await getData().catalog.products(store.collectionId);
-  return renderPage(published.data, published.theme, (id) => (id === store.collectionId ? products : []));
+  return renderPage(published.data, published.theme, await siteShopOf(store));
 }

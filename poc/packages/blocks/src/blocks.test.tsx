@@ -100,8 +100,24 @@ describe('buildPuckConfig', () => {
     const f = buildPuckConfig().components.ProductGrid!.fields as Record<string, { type: string }>;
     expect(f.limit!.type).toBe('number');
     expect(f.columns!.type).toBe('select');
-    expect(f.collectionId!.type).toBe('text');
+    expect(f.collectionId).toBeUndefined();
     expect((buildPuckConfig().components.Faq!.fields as Record<string, { type: string }>).items!.type).toBe('array');
+  });
+
+  it('ProductGrid on a shop site links each card and enables add to cart', () => {
+    const config = buildPuckConfig({ products: () => products(2), shop: true });
+    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
+    const html = renderToStaticMarkup(render({ id: 'x', collectionId: '', limit: 3, columns: 3 }));
+    expect(html).toContain('href="/p/p0"');
+    expect(html).not.toMatch(/<button[^>]*disabled/);
+  });
+
+  it('ProductGrid off a shop site has no product link and a disabled add to cart', () => {
+    const config = buildPuckConfig({ products: () => products(2) });
+    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
+    const html = renderToStaticMarkup(render({ id: 'x', collectionId: '', limit: 3, columns: 3 }));
+    expect(html).not.toContain('href="/p/');
+    expect(html).toMatch(/<button[^>]*disabled/);
   });
 
   it('resolves products through the context', () => {

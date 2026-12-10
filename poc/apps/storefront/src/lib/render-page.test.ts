@@ -3,11 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PageData } from '@msf/block-schema';
 import { validatePage } from '@msf/block-schema';
-import type { Product } from '@msf/data';
 import { renderPage } from './render-page';
 
-const products = (id: string): Product[] =>
-  id === 'featured' ? [{ id: 'p1', collectionId: 'featured', sku: 'P1', name: 'Nested product', description: '', price: 10, imageUrl: 'https://e.com/p.jpg' }] : [];
+const site = { products: [{ id: 'p1', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }], shop: false };
 
 const grid = (id: string, collectionId: string) => ({ type: 'ProductGrid' as const, props: { id, collectionId, limit: 6, columns: 3 } });
 const stack = (id: string, children: unknown[]) => ({ type: 'Stack' as const, props: { id, direction: 'row', gap: '16px', children } });
@@ -25,7 +23,7 @@ const mixed: PageData = {
   root: { props: {} },
 } as PageData;
 
-const render = (data: PageData) => renderToStaticMarkup(createElement('div', null, renderPage(data, {}, products)));
+const render = (data: PageData) => renderToStaticMarkup(createElement('div', null, renderPage(data, {}, site)));
 
 describe('renderPage with trees', () => {
   it('the mixed page is valid', () => {
@@ -39,7 +37,7 @@ describe('renderPage with trees', () => {
     expect(main).toContain('Flat banner');
     expect(main).toContain('Nested product');
     expect(main.match(/<section class="_grid_/g)).toHaveLength(2);
-    expect(main.match(/<h3[^>]*>Nested product/g)).toHaveLength(1);
+    expect(main.match(/<h3[^>]*>Nested product/g)).toHaveLength(2);
   });
 
   it('hoists identical style rules once and emits no <script>', () => {

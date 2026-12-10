@@ -6,6 +6,7 @@ import { getData } from '../../../../lib/data';
 import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';
 import { renderPage } from '../../../../lib/render-page';
+import { siteShopOf } from '../../../../lib/shop-products';
 import { DEFAULT_LOCALE } from '../../../../lib/site';
 
 const ROBOTS: Metadata = { robots: { index: false, follow: false } };
@@ -20,7 +21,7 @@ async function loadDraft(storeId: string, slug: string) {
     const tenantId = await data.stores.ownerOf(storeId);
     const store = await data.stores.get(tenantId, storeId);
     const draft = await data.pages.getDraft(tenantId, storeId, slug, DEFAULT_LOCALE);
-    return { store, draft, products: await data.catalog.products(store.collectionId) };
+    return { store, draft, shop: await siteShopOf(store) };
   } catch (e) {
     if (e instanceof NotFoundError) return null;
     throw e;
@@ -55,6 +56,6 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
 
   const loaded = await loadDraft(storeId, slug);
   if (!loaded) notFound();
-  const { store, draft, products } = loaded;
-  return renderPage(draft.data, store.theme, (id) => (id === store.collectionId ? products : []));
+  const { store, draft, shop } = loaded;
+  return renderPage(draft.data, store.theme, shop);
 }

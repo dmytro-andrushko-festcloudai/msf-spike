@@ -143,7 +143,7 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
     type: 'ProductGrid',
     label: 'Product grid',
     category: 'commerce',
-    description: 'Grid of products from the chosen collection: number of products and number of columns.',
+    description: "Grid of the site's products: number of products and number of columns.",
     schema: ProductGridSchema,
     defaults: { collectionId: '', limit: 8, columns: 4 },
     examples: [{ collectionId: 'featured', limit: 8, columns: 4 }],

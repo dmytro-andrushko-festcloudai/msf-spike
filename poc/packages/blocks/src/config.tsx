@@ -8,7 +8,10 @@ import { AdaptiveGroup } from './editor/adaptive-field';
 import { styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
-  products: (collectionId: string) => ProductCardData[];
+  /** The site's visible products; the grid shows them in the host's order. */
+  products: () => ProductCardData[];
+  /** A site with a catalog: product cards link to their page and can be added to the cart. */
+  shop?: boolean;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
   // Left false for RSC and the public site, where no function may cross the boundary.
   editor: boolean;
@@ -70,7 +73,10 @@ function fieldsFor(properties: Record<string, JsonSchemaNode>): Fields {
 
 function fieldsOfBlock(type: BlockType): Fields {
   const json = z.toJSONSchema(blockDefinitions[type].schema) as JsonSchemaNode;
-  return fieldsFor(json.properties ?? {});
+  const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
+  // The grid shows the site's own products, so no collection is chosen in the panel.
+  if (type === 'ProductGrid') delete fields.collectionId;
+  return fields as Fields;
 }
 
 // Each right-panel section is one custom field registered under its first prop: the field renders every key of
@@ -88,10 +94,10 @@ function groupedFields(type: BlockType, plain: Fields): Fields {
   return fields as Fields;
 }
 
-const noProducts: BlockContext = { products: () => [], editor: false };
+const noProducts: BlockContext = { products: () => [], shop: false, editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, editor } = { ...noProducts, ...ctx };
+  const { products, shop, editor } = { ...noProducts, ...ctx };
   const components: Record<string, unknown> = {};
 
   for (const type of BLOCK_TYPES) {
@@ -108,7 +114,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
         if (type === 'ProductGrid') {
-          own.products = products(String(own.collectionId ?? ''));
+          own.products = products();
+          own.shop = shop;
         }
         return <Component {...own} />;
       },

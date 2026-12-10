@@ -7,7 +7,7 @@ import { renderPage } from './render-page';
 const tokens = readFileSync(new URL('../../../../packages/blocks/src/tokens.css', import.meta.url), 'utf8');
 const page = { content: [], root: { props: {} } };
 const html = (theme: Record<string, string>) =>
-  renderToStaticMarkup(createElement('div', null, renderPage(page, theme, () => [])));
+  renderToStaticMarkup(createElement('div', null, renderPage(page, theme)));
 
 describe('renderPage', () => {
   it('puts the theme variables inline on <main> with the theme-root class and the page colours', () => {

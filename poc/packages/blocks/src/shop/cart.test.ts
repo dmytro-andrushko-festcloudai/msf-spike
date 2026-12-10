@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { addLine, cartTotal, parseCart, setQuantity, type CartLine } from './cart';
+
+const line = (productId: string, price = 10, quantity = 1): CartLine => ({ productId, name: productId, price, quantity });
+
+describe('parseCart', () => {
+  it('returns no lines for missing or broken storage', () => {
+    expect(parseCart(null)).toEqual([]);
+    expect(parseCart('{')).toEqual([]);
+    expect(parseCart('{"a":1}')).toEqual([]);
+  });
+
+  it('drops lines without an id or with a quantity that is not a whole number from 1 to 99', () => {
+    const raw = JSON.stringify([
+      line('ok'),
+      { ...line('noid'), productId: '' },
+      { ...line('neg'), quantity: -1 },
+      { ...line('frac'), quantity: 1.5 },
+      { ...line('big'), quantity: 100 },
+    ]);
+    expect(parseCart(raw).map((l) => l.productId)).toEqual(['ok']);
+  });
+});
+
+describe('addLine', () => {
+  it('adds a new line with quantity 1 and increments it on repeat, stopping at 99', () => {
+    const once = addLine([], { productId: 'p', name: 'P', price: 5 });
+    expect(once).toEqual([{ productId: 'p', name: 'P', price: 5, quantity: 1 }]);
+    const twice = addLine(once, { productId: 'p', name: 'P', price: 5 });
+    expect(twice[0]!.quantity).toBe(2);
+    const full = Array.from({ length: 200 }).reduce<CartLine[]>((acc) => addLine(acc, { productId: 'p', name: 'P', price: 5 }), []);
+    expect(full[0]!.quantity).toBe(99);
+  });
+});
+
+describe('setQuantity', () => {
+  it('sets the quantity and removes the line at 0', () => {
+    const lines = [line('a'), line('b')];
+    expect(setQuantity(lines, 'a', 4).find((l) => l.productId === 'a')!.quantity).toBe(4);
+    expect(setQuantity(lines, 'a', 0).map((l) => l.productId)).toEqual(['b']);
+  });
+});
+
+describe('cartTotal', () => {
+  it('rounds to two decimals', () => {
+    expect(cartTotal([line('a', 0.1, 3)])).toBe(0.3);
+    expect(cartTotal([])).toBe(0);
+  });
+});
