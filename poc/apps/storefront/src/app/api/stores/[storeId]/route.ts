@@ -27,6 +27,8 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
+    const others = [body.name, body.serveType, body.theme, body.merge, body.settings];
+    if (body.catalogId !== undefined && others.some((v) => v !== undefined)) throw new BadRequest('catalogId is changed on its own');
     if (body.settings !== undefined) {
       if (body.name !== undefined || body.serveType !== undefined || body.theme !== undefined || body.merge !== undefined) {
         throw new BadRequest('settings are changed on their own');
@@ -41,7 +43,6 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
       return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as Record<string, string>, claims.sub, { merge }));
     }
     if (body.catalogId !== undefined) {
-      if (body.name !== undefined || body.serveType !== undefined) throw new BadRequest('catalogId is changed on its own');
       if (typeof body.catalogId !== 'string') throw new BadRequest('Invalid catalogId');
       return json(await getData().stores.update(claims.tenantId, storeId, { catalogId: body.catalogId }, claims.sub));
     }

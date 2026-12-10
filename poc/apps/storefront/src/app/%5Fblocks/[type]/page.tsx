@@ -26,7 +26,8 @@ export default async function BlockPage({ params, searchParams }: { params: Para
   if (!type || variant === null) notFound();
 
   const example = blockDefinitions[type].examples[variant] as Record<string, unknown>;
-  const products = type === 'ProductGrid' ? (await getData().catalog.products(DEMO_COLLECTION)).map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl })) : [];
+  const catalog = type === 'ProductGrid' ? await getData().catalog.products(DEMO_COLLECTION) : [];
+  const products = catalog.map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl }));
   const theme = await themeOfStore(one(q.theme));
   const data = { content: [{ type, props: { id: `${type}-${variant}`, ...example } }], root: { props: {} } };
   return renderPage(data, theme, { products, shop: false });

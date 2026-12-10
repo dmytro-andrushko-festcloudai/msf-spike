@@ -22,6 +22,13 @@ describe('parseCart', () => {
   });
 });
 
+describe('parseCart duplicates', () => {
+  it('keeps one line per product, so checkout does not refuse the cart', () => {
+    const raw = JSON.stringify([line('a', 10, 2), line('a', 10, 5), line('b')]);
+    expect(parseCart(raw).map((l) => [l.productId, l.quantity])).toEqual([['a', 2], ['b', 1]]);
+  });
+});
+
 describe('addLine', () => {
   it('adds a new line with quantity 1 and increments it on repeat, stopping at 99', () => {
     const once = addLine([], { productId: 'p', name: 'P', price: 5 });

@@ -98,6 +98,15 @@ describe('admin shop API', () => {
     expect((await call(listOrders, 'a', { params: siteA })).body.orders).toEqual([]);
   });
 
+  it('refuses catalogId together with settings or theme instead of ignoring it', async () => {
+    for (const extra of [{ theme: { primary: '#000000' } }, { settings: {} }]) {
+      const r = await call(patchStore, 'a', { params: siteA, method: 'PATCH', body: { catalogId: '', ...extra } });
+      expect(r.status).toBe(400);
+      expect(r.body.error).toMatch(/catalogId|on its own/);
+    }
+    expect((await call(listProducts, 'a', { params: siteA })).body.products.length).toBeGreaterThan(0);
+  });
+
   it('rejects an unknown catalogId with 400', async () => {
     const r = await call(patchStore, 'a', { params: siteA, method: 'PATCH', body: { catalogId: 'nope' } });
     expect(r.status).toBe(400);

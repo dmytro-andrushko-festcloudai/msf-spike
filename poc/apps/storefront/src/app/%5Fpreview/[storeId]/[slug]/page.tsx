@@ -21,7 +21,8 @@ async function loadDraft(storeId: string, slug: string) {
     const tenantId = await data.stores.ownerOf(storeId);
     const store = await data.stores.get(tenantId, storeId);
     const draft = await data.pages.getDraft(tenantId, storeId, slug, DEFAULT_LOCALE);
-    return { store, draft, shop: await siteShopOf(store) };
+    // A preview has no product pages or cart of its own: the grid shows the products without links or buying.
+    return { store, draft, site: { ...(await siteShopOf(store)), shop: false } };
   } catch (e) {
     if (e instanceof NotFoundError) return null;
     throw e;
@@ -56,6 +57,6 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
 
   const loaded = await loadDraft(storeId, slug);
   if (!loaded) notFound();
-  const { store, draft, shop } = loaded;
-  return renderPage(draft.data, store.theme, shop);
+  const { store, draft, site } = loaded;
+  return renderPage(draft.data, store.theme, site);
 }

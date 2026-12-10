@@ -120,6 +120,14 @@ describe('buildPuckConfig', () => {
     expect(html).toMatch(/<button[^>]*disabled/);
   });
 
+  it('ProductGrid hands the stored collectionId to the host, which may ignore it', () => {
+    const asked: string[] = [];
+    const config = buildPuckConfig({ products: (id) => (asked.push(id), []) });
+    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
+    renderToStaticMarkup(render({ id: 'x', collectionId: 'col-demo', limit: 3, columns: 3 }));
+    expect(asked).toEqual(['col-demo']);
+  });
+
   it('resolves products through the context', () => {
     const config = buildPuckConfig({ products: () => products(4) });
     const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;

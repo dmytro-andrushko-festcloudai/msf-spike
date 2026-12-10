@@ -32,7 +32,10 @@ export function parseCart(raw: string | null): CartLine[] {
   } catch {
     return [];
   }
-  return Array.isArray(parsed) ? parsed.filter(isLine) : [];
+  if (!Array.isArray(parsed)) return [];
+  const seen = new Set<string>();
+  // An order with a repeated product is refused, so a tampered cart must not carry one.
+  return parsed.filter(isLine).filter((l) => !seen.has(l.productId) && seen.add(l.productId));
 }
 
 export function addLine(lines: CartLine[], item: Omit<CartLine, 'quantity'>): CartLine[] {

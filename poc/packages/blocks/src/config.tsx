@@ -8,8 +8,11 @@ import { AdaptiveGroup } from './editor/adaptive-field';
 import { styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
-  /** The site's visible products; the grid shows them in the host's order. */
-  products: () => ProductCardData[];
+  /**
+   * The products a grid shows, in the host's order. `collectionId` is what the page stored; a host that knows its
+   * site ignores it.
+   */
+  products: (collectionId: string) => ProductCardData[];
   /** A site with a catalog: product cards link to their page and can be added to the cart. */
   shop?: boolean;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
@@ -114,7 +117,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
         if (type === 'ProductGrid') {
-          own.products = products();
+          own.products = products(String(props.collectionId ?? ''));
           own.shop = shop;
         }
         return <Component {...own} />;
