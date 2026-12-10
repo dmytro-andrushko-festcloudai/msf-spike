@@ -1,13 +1,20 @@
 import type { CSSProperties } from 'react';
-import type { Product } from '@poc/data';
 import { isSafeHref } from '../link';
 import styles from './product-grid.module.css';
+
+/** The fields a product card shows; the host's product type only has to be assignable to it. */
+export interface ProductCardData {
+  id: string;
+  name: string;
+  price: number;
+  imageUrl?: string;
+}
 
 export interface ProductGridProps {
   collectionId: string;
   limit: number;
   columns: 2 | 3 | 4;
-  products?: Product[];
+  products?: ProductCardData[];
 }
 
 export function ProductGrid({ limit, columns, products = [] }: ProductGridProps) {

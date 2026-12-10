@@ -12,5 +12,6 @@
   },
   "devDependencies": {
     "@types/stylis": "~4.2.0"
-  }
+  },
+  "sideEffects": false
 }

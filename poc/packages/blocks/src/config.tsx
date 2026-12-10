@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import type { Config, Field, Fields } from '@puckeditor/core';
 import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
-import type { Product } from '@poc/data';
+import type { ProductCardData } from './product-grid/product-grid';
 import { blockComponents, primitiveComponents } from './components';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
 import { styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
-  products: (collectionId: string) => Product[];
+  products: (collectionId: string) => ProductCardData[];
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
   // Left false for RSC and the public site, where no function may cross the boundary.
   editor: boolean;

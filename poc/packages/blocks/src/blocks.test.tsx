@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BLOCK_TYPES, blockDefinitions } from '@poc/block-schema';
-import type { Product } from '@poc/data';
+import type { ProductCardData } from './product-grid/product-grid';
 import { Render } from '@puckeditor/core/rsc';
 import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES } from '@poc/block-schema';
 import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
@@ -13,7 +13,7 @@ const render = (type: (typeof BLOCK_TYPES)[number], props: object) => {
   return renderToStaticMarkup(<C {...props} />);
 };
 
-const products = (n: number): Product[] =>
+const products = (n: number): ProductCardData[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `p${i}`,
     collectionId: 'featured',
