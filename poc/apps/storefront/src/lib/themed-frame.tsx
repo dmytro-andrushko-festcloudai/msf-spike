@@ -30,10 +30,11 @@ export const CanvasTheme = ThemeContext.Provider;
  * this one never changes and takes the theme from context (a portal keeps context inside the iframe).
  * It runs in the canvas iframe only, so the editor chrome keeps its own look. An unloaded theme renders the
  * same wrapper with the default colours, so the DOM does not change shape when the theme arrives.
+ * `translate="no"` stands in for the `notranslate` class that Puck 0.24 puts on the iframe body and 0.23.0 lacks.
  */
 export function CanvasFrame({ children }: { children?: ReactNode }) {
   return (
-    <div {...themedPage(useContext(ThemeContext))}>
+    <div translate="no" {...themedPage(useContext(ThemeContext))}>
       {children}
       <style>{CANVAS_CSS}</style>
     </div>

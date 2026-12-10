@@ -42,7 +42,7 @@ function CanvasPreview({ children }: { children?: ReactNode }) {
   const page = useContext(PageContext)!;
   const width = usePuck((s) => s.appState.ui.viewports.current.width);
   return (
-    <div className={`${page.className} msf-canvas`} style={canvasPageStyle(page, width)}>
+    <div translate="no" className={`${page.className} msf-canvas`} style={canvasPageStyle(page, width)}>
       {children}
     </div>
   );

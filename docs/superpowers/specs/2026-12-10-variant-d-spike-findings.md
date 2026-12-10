@@ -1,5 +1,7 @@
 # Варіант D: знахідки спайка (Puck 0.23.0 проти 0.24.2)
 
+> Note (2026-12-10): the spike now pins `@puckeditor/core` to exactly 0.23.0, the same as Meta4. The 0.24.2 comparison below is kept as it was recorded; the canvas wrappers carry `translate="no"`, and the e2e harness runs on the workspace install (`PUCK=024` provisions 0.24.2 for comparison).
+
 Статус: Task 1b виконано, 2026-12-10. Документ накопичує знахідки спайка `spike/native-editor-variant-d`; зараз у ньому лише розділ про сумісність з Puck 0.23.0 (версія, яку має Meta4). Наступні задачі додають свої розділи.
 
 ## Вердикт

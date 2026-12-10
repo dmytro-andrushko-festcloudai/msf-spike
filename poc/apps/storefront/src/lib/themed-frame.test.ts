@@ -11,14 +11,14 @@ const render = (theme: Record<string, string> | null) => {
 describe('CanvasFrame', () => {
   it('wraps the canvas in the same theme-root wrapper renderPage uses', () => {
     const out = render({ primary: '#6f4e37' });
-    expect(out).toMatch(/^<div class="theme-root" style="[^"]*--color-primary:#6f4e37/);
+    expect(out).toMatch(/^<div translate="no" class="theme-root" style="[^"]*--color-primary:#6f4e37/);
     expect(out).toContain('background:var(--color-bg)');
     expect(out).toContain('--color-on-primary:#ffffff');
     expect(out).toContain('<i>x</i>');
   });
   it('renders the same wrapper with default colours before the theme is loaded', () => {
     const out = render(null);
-    expect(out).toMatch(/^<div class="theme-root" style="[^"]*min-height:100vh/);
+    expect(out).toMatch(/^<div translate="no" class="theme-root" style="[^"]*min-height:100vh/);
     expect(out).toContain('background:var(--color-bg)');
     expect(out).not.toContain('--color-primary:');
     expect(out.replace(/style="[^"]*"/, '')).toBe(render({ primary: '#6f4e37' }).replace(/style="[^"]*"/, ''));

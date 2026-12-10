@@ -15,7 +15,7 @@
     "@msf/block-schema": "*",
     "@msf/blocks": "*",
     "@msf/data": "*",
-    "@puckeditor/core": "0.24.2",
+    "@puckeditor/core": "0.23.0",
     "jose": "6.3.0",
     "next": "16.5.0",
     "react": "19.3.1",
