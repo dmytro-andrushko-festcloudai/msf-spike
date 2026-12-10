@@ -9,7 +9,7 @@
 | 0. Spike | Runtime резолвить магазини за `Host` з Hasura; 5–7 блоків у Puck з серверним рендером; міст автентифікації; агент збирає сторінку за схемою | Два домени, дві сторінки, крос-читання неможливе; агентський результат валідний | На мок-даних: `Host` → магазин, 7 блоків, `postMessage` на харнесі, ізоляція в шарі даних і токені. Лишилося: Hasura, JWT Meta4, живий міст, справжня модель агента |
 | 1. Реєстр і оркестратор | Реєстр звʼязків, задачі, створення магазину з шаблону, піддомен | Тенант отримує магазин без розробника | Задачі `provision`, `migrate`, `subdomain` з кроками, повтором, відкатом і журналом в одному процесі. Додати: асинхронність, стан у базі, реєстр |
 | 2. Редактор і публікація | Адмінка, чернетки, публікація, відкат, кеш з тегами | Член тенанта створює й публікує сайт | Low-code сторінки в shell, `/_editor`, `/_preview`, публікація, відкат, `Cache-Control` і `Cache-Tag` за профілем. Додати: JWT Meta4, оновлення токена, тему в канвасі, спільний кеш для кількох екземплярів |
-| 3. Каталог | Колекція → каталог, блоки каталогу | Товари на сайті, зміна ціни оновлює кеш | Лише мок-товари для ProductGrid |
+| 3. Catalog | Collection → catalog, catalog blocks | Products on the site; a change to catalog content updates the page, prices and stock are read by client islands | Only mock products for ProductGrid |
 | 4. Замовлення | Кошик, checkout, платіж тенанта, OMS | Наскрізне замовлення в тестовому режимі | Не почато |
 | 5. Домени й масштаб | Власні домени + TLS, пули, спільний кеш, навантажувальний тест | Власний домен за хвилини | Рівень і профіль у даних; пулів і доменів немає |
 | 6. Агент і розширення | Агент у продакшені, ліміти, локалізація, доставка, знижки | Окремо планується | Шов `AgentModel` і цикл валідації з мок-моделлю |
@@ -24,6 +24,12 @@
 - **Адмінка**: домени й SEO; перенести на low-code сторінки каталог блоків і сторінку агента з remote `storefront-cms`.
 - **Пули** ([ADR 0004](decisions/0004-deployment-tiers.md)): маршрутизація й обмеження магазинів на інстанс, реєстр із `Store.tier`, інвалідація між інстансами.
 - **Спільний `cacheHandler`** (Redis чи GCS), щойно runtime працює більш ніж на одному екземплярі.
+- **Catalog cache granularity** (phase 3, not needed yet: no catalog event exists). Today only the published page tree is cached; products are read on every render, and publish, rollback, delete, `convert` and jobs drop `store:<id>`. When the OMS catalog arrives:
+  - cache the catalog read itself, tagged `collection:<id>`, since the id is known before the read;
+  - for the CDN, work out the page's tags in `proxy.ts` or store them at publish (`collectionIds()` in `@msf/block-schema`): a page cannot set `Cache-Tag` while it renders;
+  - add `product:<id>` only with a product page or card block, because grids would put many tags into one length-limited header;
+  - move prices and stock into client islands (the PoC renders prices into the HTML);
+  - settle static sites separately: with `s-maxage` of a year and no CDN purge, a `ProductGrid` there keeps old data until the CDN is purged, so use a shorter TTL, a purge on the event, or islands only.
 - **Статичний експорт** для `static-edge` у бакет за CDN ([ADR 0005](decisions/0005-serve-type-and-profiles.md)).
 - **Асинхронні задачі** зі станом у базі; **справжня модель агента** на тих самих тестах (`agent.test.ts`), вхід із Figma чи зображення, `./AgentPanel` Meta4.
 - **Реєстр звʼязків** тенант → магазини → `mplId` в OMS → колекція → домени (Q9); зворотний шлях: тенант пішов, домен звільнений, дані вивантажені.
