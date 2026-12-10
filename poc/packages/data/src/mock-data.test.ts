@@ -249,9 +249,9 @@ describe('mock data', () => {
 
   it('pages.create adds an empty draft that appears in pages.list but not in getPublished', async () => {
     const d = createMockData();
-    const rev = await d.pages.create('tenant-a', 'store-a', { slug: 'delivery', locale: 'uk', title: 'Доставка' });
+    const rev = await d.pages.create('tenant-a', 'store-a', { slug: 'delivery', locale: 'uk', title: 'Delivery' });
     expect(rev.source).toBe('editor');
-    expect(rev.data).toEqual({ content: [], root: { props: { title: 'Доставка' } } });
+    expect(rev.data).toEqual({ content: [], root: { props: { title: 'Delivery' } } });
     expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).toContain('delivery');
     expect(await d.pages.getPublished('store-a', 'delivery', 'uk')).toBeNull();
   });
@@ -455,7 +455,7 @@ describe('page status and version', () => {
     await d.publish.create('tenant-a', s.id, 'user-a');
     expect(await statuses(d, s.id)).toMatchObject({ home: 'published:2', about: 'published:1' });
 
-    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'Доставка' }, 'user-c');
+    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'Delivery' }, 'user-c');
     await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
     const list = await d.pages.list('tenant-a', s.id);
     expect(list.map((p) => [p.slug, p.status])).toEqual([
@@ -479,7 +479,7 @@ describe('page status and version', () => {
     await d.publish.create('tenant-a', s.id, 'user-a');
 
     await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
-    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'Про нас' }, 'user-b');
+    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'About us' }, 'user-b');
     let about = (await d.pages.list('tenant-a', s.id)).filter((p) => p.slug === 'about');
     expect(about).toHaveLength(1);
     expect(about[0]).toMatchObject({ status: 'changed', version: 1, updatedBy: 'user-b' });
@@ -488,7 +488,7 @@ describe('page status and version', () => {
     await d.publish.create('tenant-a', s.id, 'user-a');
     expect((await d.pages.list('tenant-a', s.id)).map((p) => p.slug)).not.toContain('about');
 
-    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'Про нас' }, 'user-b');
+    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'About us' }, 'user-b');
     expect(await statuses(d, s.id)).toMatchObject({ about: 'new:null', home: 'published:1' });
     await d.publish.create('tenant-a', s.id, 'user-a');
     expect(await statuses(d, s.id)).toMatchObject({ about: 'published:3', home: 'published:1' });

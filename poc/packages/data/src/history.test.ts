@@ -83,7 +83,7 @@ describe('versions and authors', () => {
     const b3 = await historyOf(d, 'tenant-b', 'store-b3');
     expect(b3).toMatchObject({ liveVersion: null, runs: [{ kind: 'provision', status: 'failed', version: null, live: false }] });
     expect(b3.runs[0]!.steps.map((step) => step.status)).toEqual(['done', 'done', 'failed', 'pending']);
-    expect(b3.runs[0]!.steps[2]!.error).toBe('DNS не відповів вчасно');
+    expect(b3.runs[0]!.steps[2]!.error).toBe('DNS не відповів вчасно'); // uk-input: seed data
     expect(await createJobs(d, { seed: seedJobs() }).list('tenant-a')).toHaveLength(1);
   });
 

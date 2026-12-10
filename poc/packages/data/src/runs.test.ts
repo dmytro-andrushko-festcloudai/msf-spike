@@ -35,7 +35,7 @@ describe('run journal', () => {
     expect(runs[0]!.versionId).toBeUndefined();
     expect(runs[0]!.steps.find((s) => s.status === 'failed')).toMatchObject({
       name: 'assign_subdomain',
-      error: 'DNS не відповів вчасно',
+      error: 'DNS не відповів вчасно', // uk-input: seed data
     });
   });
 

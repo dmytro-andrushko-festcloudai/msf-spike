@@ -53,11 +53,11 @@ describe('seeded sites', () => {
     const d = createMockData();
     const templates = Object.fromEntries((await d.stores.listTemplates()).map((t) => [t.id, t]));
     expect(Object.fromEntries(Object.values(templates).map((t) => [t.id, [t.name, t.serveType]]))).toEqual({
-      'tpl-fashion': ['Мода', 'dynamic'],
-      'tpl-grocery': ['Бакалія', 'dynamic'],
-      'tpl-business': ['Бізнес та послуги', 'static'],
-      'tpl-landing': ['Лендінг', 'static'],
-      'tpl-empty': ['Порожній сайт', 'static'],
+      'tpl-fashion': ['Мода', 'dynamic'], // uk-input: seed name
+      'tpl-grocery': ['Бакалія', 'dynamic'], // uk-input: seed name
+      'tpl-business': ['Бізнес та послуги', 'static'], // uk-input: seed name
+      'tpl-landing': ['Лендінг', 'static'], // uk-input: seed name
+      'tpl-empty': ['Порожній сайт', 'static'], // uk-input: seed name
     });
     for (const id of ['tpl-business', 'tpl-landing', 'tpl-empty']) {
       const pages = await d.pages.list('platform', id);
@@ -77,7 +77,7 @@ describe('seeded sites', () => {
     const d = createMockData();
     for (const id of ['store-b1', 'store-b2', 'store-b3']) expect((await d.stores.get('tenant-b', id)).serveType).toBe('dynamic');
     const site = await d.stores.get('tenant-b', 'site-b4');
-    expect(site).toMatchObject({ name: 'Сайт-візитка', serveType: 'static', tier: 'shared', subdomain: 'site-b4' });
+    expect(site).toMatchObject({ name: 'Сайт-візитка', serveType: 'static', tier: 'shared', subdomain: 'site-b4' }); // uk-input: seed name
     expect(await d.domains.resolve('site-b4.localhost')).toEqual({ storeId: 'site-b4', tenantId: 'tenant-b' });
     expect((await d.pages.list('tenant-b', 'site-b4')).map((p) => p.slug)).toEqual(['home', 'services', 'contact']);
     expect(await d.pages.getPublished('site-b4', 'services', 'uk')).not.toBeNull();
@@ -126,8 +126,8 @@ describe('static sites', () => {
 
   it('upgrades to dynamic once, with one done convert run', async () => {
     const d = createMockData();
-    const store = await d.stores.update('tenant-b', 'site-b4', { serveType: 'dynamic', name: ' Студія ' }, 'user-b');
-    expect(store).toMatchObject({ serveType: 'dynamic', tier: 'shared', name: 'Студія', updatedBy: 'user-b' });
+    const store = await d.stores.update('tenant-b', 'site-b4', { serveType: 'dynamic', name: ' Studio ' }, 'user-b');
+    expect(store).toMatchObject({ serveType: 'dynamic', tier: 'shared', name: 'Studio', updatedBy: 'user-b' });
     expect((await d.stores.summaries('tenant-b'))['site-b4']).toMatchObject({ profile: 'dynamic-shared' });
 
     const [newest, ...rest] = (await historyOf(d, 'tenant-b', 'site-b4')).runs;
@@ -151,7 +151,7 @@ describe('static sites', () => {
     await expect(d.stores.update('platform', 'tpl-business', { serveType: 'dynamic' })).rejects.toThrow(ValidationError);
     await expect(d.stores.update('tenant-b', 'store-b2', { serveType: 'dynamic', name: 'X' })).rejects.toThrow(ConflictError);
     expect(await d.stores.get('tenant-b', 'site-b4')).toEqual(before);
-    expect((await d.stores.get('tenant-b', 'store-b2')).name).toBe('Магазин B2');
+    expect((await d.stores.get('tenant-b', 'store-b2')).name).toBe('Магазин B2'); // uk-input: seed name
     expect((await d.runs.list('tenant-b')).filter((r) => r.kind === 'convert')).toEqual([]);
   });
 });

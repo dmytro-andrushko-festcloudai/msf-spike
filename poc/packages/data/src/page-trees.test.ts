@@ -5,7 +5,7 @@ const T = 'tenant-a';
 
 const tree = (deepText: string, order: 'a' | 'b' = 'a') => ({
   content: [
-    { type: 'RichText', props: { id: 'flat', body: 'Плоский' } },
+    { type: 'RichText', props: { id: 'flat', body: 'Flat' } },
     {
       type: 'Stack',
       props: {
@@ -14,7 +14,7 @@ const tree = (deepText: string, order: 'a' | 'b' = 'a') => ({
       },
     },
   ],
-  root: { props: { title: 'Дерево' } },
+  root: { props: { title: 'Tree' } },
 });
 
 async function setup() {
@@ -29,12 +29,12 @@ const status = async (d: Awaited<ReturnType<typeof setup>>['d'], id: string) =>
 describe('page trees in draft summaries, diffs and revisions', () => {
   it('counts a page as changed only when a nested node differs', async () => {
     const { d, s, v1 } = await setup();
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('один'), 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('one'), 'editor', 'user-a');
     expect(await status(d, s.id)).toBe('changed');
     const v2 = await d.publish.create(T, s.id, 'user-a');
     expect(await status(d, s.id)).toBe('published');
 
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('два'), 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('two'), 'editor', 'user-a');
     expect(await status(d, s.id)).toBe('changed');
     expect((await d.publish.diff(T, s.id, v2.id)).pages).toEqual([]);
 
@@ -46,18 +46,18 @@ describe('page trees in draft summaries, diffs and revisions', () => {
 
   it('treats a tree that only differs in key order as unchanged, and keeps the tree through restore', async () => {
     const { d, s } = await setup();
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('один'), 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('one'), 'editor', 'user-a');
     await d.publish.create(T, s.id, 'user-a');
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('один', 'b'), 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('one', 'b'), 'editor', 'user-a');
     expect(await status(d, s.id)).toBe('published');
 
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('два'), 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', tree('two'), 'editor', 'user-a');
     const revs = await d.pages.listRevisions(T, s.id, 'home', 'uk');
     let first;
-    for (const r of revs) if (JSON.stringify((await d.pages.getRevision(T, s.id, r.id)).data).includes('один')) first = r;
+    for (const r of revs) if (JSON.stringify((await d.pages.getRevision(T, s.id, r.id)).data).includes('one')) first = r;
     await d.pages.restoreRevision(T, s.id, first!.id, 'user-a', { page: { slug: 'home', locale: 'uk' } });
     const draft = await d.pages.getDraft(T, s.id, 'home', 'uk');
-    expect(JSON.stringify(draft.data.content)).toContain('один');
+    expect(JSON.stringify(draft.data.content)).toContain('one');
     expect(await status(d, s.id)).toBe('published');
   });
 });
