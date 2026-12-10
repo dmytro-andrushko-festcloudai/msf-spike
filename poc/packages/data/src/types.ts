@@ -177,6 +177,24 @@ export interface ProductPatch {
   override?: ProductOverride;
 }
 
+export interface OrderLine {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
+export interface Order {
+  id: string;
+  number: number;
+  tenantId: string;
+  storeId: string;
+  createdAt: string;
+  customer: { name: string; phone: string };
+  lines: OrderLine[];
+  total: number;
+}
+
 export type Tier = 'shared' | 'dedicated';
 export const TIERS: readonly Tier[] = ['shared', 'dedicated'];
 export type ServeType = 'dynamic' | 'static';
@@ -367,5 +385,12 @@ export interface DataStore {
      * An empty string clears a field. 404 for a product outside the site's catalog.
      */
     updateProduct(tenantId: string, storeId: string, productId: string, patch: unknown): Promise<AdminProduct>;
+    /**
+     * `input` is `{ name, phone, lines: { productId, quantity }[] }`; any price in it is ignored. Every line is checked
+     * before the order is written. A hidden product is refused with its name.
+     */
+    placeOrder(tenantId: string, storeId: string, input: unknown): Promise<Order>;
+    /** Newest first. */
+    orders(tenantId: string, storeId: string): Promise<Order[]>;
   };
 }

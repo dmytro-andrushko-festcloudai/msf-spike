@@ -73,3 +73,30 @@ export function resolveProduct(p: Product, shared: ProductContent = {}, override
 export function adminProduct(p: Product, shared: ProductContent = {}, override: ProductOverride = {}): AdminProduct {
   return { ...resolveProduct(p, shared, override), shared: { ...shared }, override: { ...override } };
 }
+
+const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
+
+export interface OrderInput {
+  customer: { name: string; phone: string };
+  lines: { productId: string; quantity: number }[];
+}
+
+export function parseOrderInput(raw: unknown): OrderInput {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ValidationError('Invalid order');
+  const { name, phone, lines } = raw as Record<string, unknown>;
+  if (typeof name !== 'string' || name.trim().length < 1 || name.trim().length > 100) throw new ValidationError('Invalid name');
+  if (typeof phone !== 'string' || !PHONE_RE.test(phone.trim())) throw new ValidationError('Invalid phone');
+  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 50) throw new ValidationError('Invalid lines');
+  const seen = new Set<string>();
+  const parsed = lines.map((line) => {
+    const { productId, quantity } = (typeof line === 'object' && line !== null ? line : {}) as Record<string, unknown>;
+    if (typeof productId !== 'string' || productId === '') throw new ValidationError('Invalid productId');
+    if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
+      throw new ValidationError('Invalid quantity');
+    }
+    if (seen.has(productId)) throw new ValidationError(`Duplicate product ${productId}`);
+    seen.add(productId);
+    return { productId, quantity };
+  });
+  return { customer: { name: name.trim(), phone: phone.trim() }, lines: parsed };
+}

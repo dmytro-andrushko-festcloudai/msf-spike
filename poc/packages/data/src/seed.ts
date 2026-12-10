@@ -7,6 +7,7 @@ import type {
   MigrateStepName,
   Product,
   ProductContent,
+  Order,
   ProductOverride,
   PublishVersion,
   Revision,
@@ -27,6 +28,7 @@ export interface State {
   catalogs: Catalog[];
   content: Record<string, ProductContent>;
   overrides: Record<string, ProductOverride>;
+  orders: Order[];
   runs: Record<string, RunRecord>;
 }
 
@@ -403,6 +405,7 @@ export function seedState(now = Date.now()): State {
     catalogs: SEED_CATALOGS.map((c) => ({ ...c })),
     content: {},
     overrides: {},
+    orders: [],
     runs: {},
   };
   for (const f of FLAVORS) {

@@ -8,12 +8,13 @@ import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settings
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
 import { pageKey, seedCoffee, SEED_CATALOGS, seedState, type State } from './seed';
-import { adminProduct, contentKey, mergeFields, overrideKey, parseProductPatch } from './shop';
+import { adminProduct, contentKey, mergeFields, overrideKey, parseOrderInput, parseProductPatch, resolveProduct } from './shop';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
   TIERS,
   type DataStore,
+  type Order,
   type PageSummary,
   type PublishOptions,
   type PublishVersion,
@@ -87,6 +88,7 @@ function normalize(state: State): State {
   state.catalogs ??= SEED_CATALOGS.map((c) => ({ ...c }));
   state.content ??= {};
   state.overrides ??= {};
+  state.orders ??= [];
   for (const p of state.products) {
     p.sku ??= p.id;
     p.description ??= '';
@@ -782,6 +784,40 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           state.content[cKey] = mergeFields(own(state.content, cKey), changes.shared);
           state.overrides[oKey] = mergeFields(own(state.overrides, oKey), changes.override);
           return adminProduct(product, state.content[cKey], state.overrides[oKey]);
+        }),
+
+      placeOrder: (tenantId, storeId, input) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const { customer, lines } = parseOrderInput(input);
+          const products = catalogProducts(store.collectionId);
+          const priced = lines.map((line) => {
+            const p = products.find((x) => x.id === line.productId);
+            if (!p) throw new ValidationError(`Unknown product ${line.productId}`);
+            const shown = resolveProduct(p, own(state.content, contentKey(tenantId, p.id)), own(state.overrides, overrideKey(storeId, p.id)));
+            if (!shown.visible) throw new ValidationError(`${shown.name} is not available`);
+            return { productId: p.id, name: shown.name, price: p.price, quantity: line.quantity };
+          });
+          const sum = priced.reduce((acc, l) => acc + l.price * l.quantity, 0);
+          const number = 1 + Math.max(0, ...state.orders.filter((o) => o.storeId === storeId).map((o) => o.number));
+          const order: Order = {
+            id: crypto.randomUUID(),
+            number,
+            tenantId,
+            storeId,
+            createdAt: new Date().toISOString(),
+            customer,
+            lines: priced,
+            total: Math.round(sum * 100) / 100,
+          };
+          state.orders.push(order);
+          return order;
+        }),
+
+      orders: (tenantId, storeId) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return state.orders.filter((o) => o.storeId === storeId).reverse();
         }),
     },
   };
