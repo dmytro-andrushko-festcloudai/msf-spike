@@ -1,6 +1,7 @@
 'use client';
 
 import '@puckeditor/core/puck.css';
+import './canvas-tokens.css';
 import './canvas-reset.css';
 import './canvas.css';
 import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from 'react';

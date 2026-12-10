@@ -1,0 +1,30 @@
+/*
+ * The design tokens of packages/blocks/src/tokens.css, scoped to the canvas: that file declares them on `:root`, which would
+ * leak into a host application (other apps read `--color-text`, for example) and sets `body { margin: 0 }`.
+ * canvas-tokens.test.ts keeps the two files in step.
+ */
+.msf-canvas {
+  --color-bg: #ffffff;
+  --color-text: #1a1a1a;
+  --color-primary: #0b5fff;
+  --color-secondary: #ce8509;
+  --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 40px;
+  --space-6: 64px;
+  --color-on-primary: #fff;
+  --color-on-secondary: #111;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, black);
+  --color-primary-pressed: color-mix(in srgb, var(--color-primary) 78%, black);
+  --color-primary-disabled: color-mix(in srgb, var(--color-primary) 60%, var(--color-bg));
+  --color-primary-focus: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  --color-secondary-hover: color-mix(in srgb, var(--color-secondary) 88%, black);
+  --color-secondary-pressed: color-mix(in srgb, var(--color-secondary) 78%, black);
+  --color-secondary-disabled: color-mix(in srgb, var(--color-secondary) 60%, var(--color-bg));
+  --color-secondary-focus: color-mix(in srgb, var(--color-secondary) 40%, transparent);
+  --color-muted: color-mix(in srgb, var(--color-text) 65%, var(--color-bg));
+}
