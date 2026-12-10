@@ -418,3 +418,13 @@ describe('ALLOWED_PROPERTIES', () => {
     expect(ALLOWED_PROPERTIES.size).toBe(70);
   });
 });
+
+describe('issue messages', () => {
+  it('are English', () => {
+    expect(messages('color: expression(1)')).toEqual(['"expression" is not allowed in the value of "color"']);
+    expect(messages('foo: red')).toEqual(['Property "foo" is not allowed']);
+    expect(messages('color: red; }')).toEqual(['Extra "}" without a matching "{"']);
+    expect(messages('& { color: red;')).toEqual(['Unclosed "{": missing "}"']);
+    expect(messages('@import url(x)')[0]).toBe('At-rule "@import url(x)" is not supported');
+  });
+});

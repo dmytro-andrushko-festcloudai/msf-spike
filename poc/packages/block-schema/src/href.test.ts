@@ -7,7 +7,7 @@ const ACCEPT = [
   '/a/b?x=1&y=2#frag',
   '/%09/evil.com',
   '/a%20b',
-  '/шлях',
+  '/шлях', // uk-input
   'https://example.com',
   'https://example.com/a?b=c',
   'https://evil.com@good.com',

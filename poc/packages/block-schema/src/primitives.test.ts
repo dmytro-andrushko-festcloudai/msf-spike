@@ -7,10 +7,10 @@ const valid = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => parse(
 
 const MIN = {
   Stack: { children: [] },
-  Text: { text: 'Привіт' },
-  Button: { label: 'Купити' },
+  Text: { text: 'Hello' },
+  Button: { label: 'Buy' },
   Input: { name: 'email' },
-  Image: { src: '/a.png', alt: 'Фото' },
+  Image: { src: '/a.png', alt: 'Photo' },
 } as const;
 
 it('PRIMITIVE_TYPES lists the five blocks', () => {

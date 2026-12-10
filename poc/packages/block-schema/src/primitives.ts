@@ -21,7 +21,7 @@ function primitive<S extends Record<string, z.ZodType>>(type: PrimitiveType, own
 
 export const AspectRatio = z
   .string()
-  .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Співвідношення сторін: "16/9"' });
+  .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Aspect ratio: "16/9"' });
 
 export const StackSchema = primitive('Stack', {
   as: z.enum(['div', 'section', 'header', 'footer', 'nav', 'form']).default('div'),
@@ -47,7 +47,7 @@ const ButtonSchema = primitive('Button', {
 });
 
 const InputSchema = primitive('Input', {
-  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, { message: 'name: літера, далі літери, цифри, "_" або "-", до 64 символів' }),
+  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, { message: 'name: a letter, then letters, digits, "_" or "-", up to 64 characters' }),
   label: z.string().max(120).optional(),
   type: z.enum(['text', 'email', 'tel', 'textarea']).default('text'),
   placeholder: z.string().max(120).optional(),
@@ -68,48 +68,48 @@ function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): 
 export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
   Stack: def({
     type: 'Stack',
-    label: 'Контейнер',
+    label: 'Container',
     category: 'layout',
     description:
-      'Flex-контейнер для інших блоків: напрямок (рядок або колонка), проміжок, переніс, відступи, розміри та вирівнювання. Тег: div, section, header, footer, nav або form.',
+      'Flex container for other blocks: direction (row or column), gap, wrap, spacing, sizes and alignment. Tag: div, section, header, footer, nav or form.',
     schema: StackSchema,
     defaults: { as: 'div', direction: 'column', children: [] },
     examples: [{ as: 'section', direction: 'row', gap: '16px', padding: '24px', adaptive: { mobile: { direction: 'column' } }, children: [] }],
   }),
   Text: def({
     type: 'Text',
-    label: 'Текст',
+    label: 'Text',
     category: 'content',
-    description: 'Заголовок (h1–h3), абзац або дрібний текст. Звичайний текст без HTML; необов’язкові колір і вирівнювання.',
+    description: 'Heading (h1–h3), paragraph or small text. Plain text without HTML; optional colour and alignment.',
     schema: TextSchema,
-    defaults: { text: 'Додайте свій текст.', variant: 'body' },
-    examples: [{ text: 'Ласкаво просимо', variant: 'h2', align: 'center', color: 'var(--color-text)' }],
+    defaults: { text: 'Add your text.', variant: 'body' },
+    examples: [{ text: 'Welcome', variant: 'h2', align: 'center', color: 'var(--color-text)' }],
   }),
   Button: def({
     type: 'Button',
-    label: 'Кнопка',
+    label: 'Button',
     category: 'content',
-    description: 'Кнопка-посилання (type "link" з href) або кнопка надсилання форми (type "submit"). Варіанти primary, secondary, outline; розміри sm, md, lg.',
+    description: 'Link button (type "link" with href) or form submit button (type "submit"). Variants primary, secondary, outline; sizes sm, md, lg.',
     schema: ButtonSchema,
-    defaults: { label: 'Натисніть', href: '/', variant: 'primary', size: 'md', type: 'link' },
-    examples: [{ label: 'До каталогу', href: '/catalog', variant: 'primary', size: 'lg', type: 'link' }],
+    defaults: { label: 'Click here', href: '/', variant: 'primary', size: 'md', type: 'link' },
+    examples: [{ label: 'To the catalog', href: '/catalog', variant: 'primary', size: 'lg', type: 'link' }],
   }),
   Input: def({
     type: 'Input',
-    label: 'Поле вводу',
+    label: 'Input field',
     category: 'forms',
-    description: 'Поле форми з підписом: text, email, tel або багаторядкове textarea. Поле name — ім’я в латиниці.',
+    description: 'Form field with a label: text, email, tel or multi-line textarea. The name field is the field name in Latin letters.',
     schema: InputSchema,
     defaults: { name: 'field', type: 'text', required: false },
-    examples: [{ name: 'email', label: 'Ваш email', type: 'email', placeholder: 'name@example.com', required: true }],
+    examples: [{ name: 'email', label: 'Your email', type: 'email', placeholder: 'name@example.com', required: true }],
   }),
   Image: def({
     type: 'Image',
-    label: 'Зображення',
+    label: 'Image',
     category: 'content',
-    description: 'Зображення за посиланням (відносним або https) з обов’язковим альтернативним текстом; вписування cover чи contain і співвідношення сторін.',
+    description: 'Image from a link (relative or https) with required alternative text; cover or contain fit and aspect ratio.',
     schema: ImageSchema,
-    defaults: { src: '/placeholder.png', alt: 'Зображення', fit: 'cover' },
-    examples: [{ src: 'https://example.com/photo.jpg', alt: 'Фото товару', fit: 'cover', aspectRatio: '16/9' }],
+    defaults: { src: '/placeholder.png', alt: 'Image', fit: 'cover' },
+    examples: [{ src: 'https://example.com/photo.jpg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
   }),
 };

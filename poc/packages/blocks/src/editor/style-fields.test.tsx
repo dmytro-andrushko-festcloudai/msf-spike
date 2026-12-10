@@ -60,13 +60,13 @@ describe('applyEdit', () => {
   });
 
   it.each([
-    ['padding', '12', 'Відступ'],
-    ['padding', '1px 2px 3px 4px 5px', 'Відступ'],
-    ['width', '1e3px', 'Розмір'],
-    ['gap', 'calc(1px)', 'Розмір'],
-    ['bgColor', 'red', 'Колір'],
-    ['borderColor', 'url(x)', 'Колір'],
-    ['borderRadius', '4', 'Розмір'],
+    ['padding', '12', 'Spacing'],
+    ['padding', '1px 2px 3px 4px 5px', 'Spacing'],
+    ['width', '1e3px', 'Size'],
+    ['gap', 'calc(1px)', 'Size'],
+    ['bgColor', 'red', 'Colour'],
+    ['borderColor', 'url(x)', 'Colour'],
+    ['borderRadius', '4', 'Size'],
   ])('refuses %s = %j with the schema message and writes nothing', (key, raw, start) => {
     const props = stack();
     const result = applyEdit('Stack', props, 'tablet', key, raw);
@@ -76,7 +76,7 @@ describe('applyEdit', () => {
 
   it('shows the message of the Task 2 schema, not a generic one', () => {
     expect(applyEdit('Stack', stack(), 'desktop', 'bgColor', 'red').error).toBe(
-      'Колір: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() з числами або var(--color-<name>)',
+      'Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)',
     );
   });
 

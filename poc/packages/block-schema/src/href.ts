@@ -37,7 +37,7 @@ function isValidHostPort(hostPort: string): boolean {
 
 export const Href = z
   .string()
-  .max(MAX_HREF_LENGTH, { message: `Посилання довше за ${MAX_HREF_LENGTH} символів` })
-  .regex(/^(\/(?![\/\\])|https:\/\/)/, { message: 'Посилання має починатися з "/" або "https://"' })
-  .refine(isSafeHrefValue, { message: 'Посилання містить пробіли, керівні символи або порожній хост' })
-  .describe('Посилання: лише відносне, що починається з одного "/" (не "//" і не "/\\"), або абсолютне з "https://"; без пробілів і керівних символів');
+  .max(MAX_HREF_LENGTH, { message: `Link is longer than ${MAX_HREF_LENGTH} characters` })
+  .regex(/^(\/(?![\/\\])|https:\/\/)/, { message: 'Link must start with "/" or "https://"' })
+  .refine(isSafeHrefValue, { message: 'Link contains spaces, control characters or an empty host' })
+  .describe('Link: either relative, starting with a single "/" (not "//" and not "/\\"), or absolute with "https://"; no spaces or control characters');

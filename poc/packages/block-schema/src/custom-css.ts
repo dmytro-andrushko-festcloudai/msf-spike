@@ -146,21 +146,21 @@ function isGradient(segment: string): boolean {
 }
 
 function checkValue(prop: string, raw: unknown): Checked {
-  if (typeof raw !== 'string') return { error: `Значення "${prop}" не рядок` };
+  if (typeof raw !== 'string') return { error: `Value of "${prop}" is not a string` };
   const v = raw.replace(/\s+/g, ' ').trim().toLowerCase();
-  if (!v) return { error: `Порожнє значення "${prop}"` };
-  if (v.length > MAX_VALUE) return { error: `Значення "${prop}" довше за ${MAX_VALUE} символів` };
+  if (!v) return { error: `Empty value for "${prop}"` };
+  if (v.length > MAX_VALUE) return { error: `Value of "${prop}" is longer than ${MAX_VALUE} characters` };
   for (const [name, re] of BLOCKED_TOKENS) {
-    if (re.test(v)) return { error: `Заборонено "${name}" у значенні "${prop}"` };
+    if (re.test(v)) return { error: `"${name}" is not allowed in the value of "${prop}"` };
   }
   const bad = [...v].find((c) => !VALUE_CHARS.test(c));
-  if (bad !== undefined) return { error: `Недозволений символ "${bad}" у значенні "${prop}"` };
-  if (v.includes('import')) return { error: `Заборонено "import" у значенні "${prop}"` };
+  if (bad !== undefined) return { error: `Character "${bad}" is not allowed in the value of "${prop}"` };
+  if (v.includes('import')) return { error: `"import" is not allowed in the value of "${prop}"` };
   for (const m of v.matchAll(/([a-z][a-z0-9-]*)\s*\(/g)) {
-    if (!FUNCTIONS.has(m[1]!)) return { error: `Функція "${m[1]}(" не дозволена у "${prop}"` };
+    if (!FUNCTIONS.has(m[1]!)) return { error: `Function "${m[1]}(" is not allowed in "${prop}"` };
   }
   if (v.replace(VALID_VAR, '').includes('var(')) {
-    return { error: `Дозволено лише var(--color-<name>), знайдено "${snip(v)}" у "${prop}"` };
+    return { error: `Only var(--color-<name>) is allowed, found "${snip(v)}" in "${prop}"` };
   }
   let depth = 0;
   let maxDepth = 0;
@@ -168,9 +168,9 @@ function checkValue(prop: string, raw: unknown): Checked {
     if (c === '(') maxDepth = Math.max(maxDepth, ++depth);
     else if (c === ')' && --depth < 0) break;
   }
-  if (depth !== 0 || maxDepth > 4) return { error: `Дужки "(" ")" у значенні "${prop}" не збалансовані або надто вкладені` };
+  if (depth !== 0 || maxDepth > 4) return { error: `Parentheses in the value of "${prop}" are unbalanced or nested too deeply` };
 
-  const reject = { error: `Значення "${snip(v)}" не дозволено для "${prop}"` };
+  const reject = { error: `Value "${snip(v)}" is not allowed for "${prop}"` };
   const keywords = KEYWORDS[prop];
   if (keywords) return keywords.includes(v) ? { value: v } : reject;
   const pattern = PATTERNS[prop];
@@ -196,7 +196,7 @@ function stripComments(text: string): { spaced: string; joined: string } | { err
       break;
     }
     const close = text.indexOf('*/', open + 2);
-    if (close === -1) return { error: 'Незакритий коментар "/*"' };
+    if (close === -1) return { error: 'Unclosed comment "/*"' };
     spaced += `${text.slice(i, open)} `;
     joined += text.slice(i, open);
     i = close + 2;
@@ -214,11 +214,11 @@ function lexicalIssues(spaced: string): string[] {
   };
   for (const c of spaced) {
     const code = c.codePointAt(0)!;
-    if (c === '\\') report(c, 'Зворотна скісна риска "\\" не дозволена');
-    else if (c === '<') report(c, 'Символ "<" не дозволений');
-    else if (c === '"' || c === "'") report(c, `Лапки ${c} не дозволені`);
+    if (c === '\\') report(c, 'Backslash "\\" is not allowed');
+    else if (c === '<') report(c, 'Character "<" is not allowed');
+    else if (c === '"' || c === "'") report(c, `Quote ${c} is not allowed`);
     else if (c !== '\t' && c !== '\n' && c !== '\r' && (code < 0x20 || code > 0x7e)) {
-      report(c, `Недозволений символ ${hex(code)}`);
+      report(c, `Character ${hex(code)} is not allowed`);
     }
   }
   return issues;
@@ -244,8 +244,8 @@ function scanStructure(text: string): Structure {
     const s = seg.trim();
     seg = '';
     if (!s) return;
-    if (s.includes('@')) fail(`@-правило "${snip(s)}" не підтримується`);
-    else if (!/^-{0,2}[a-zA-Z][a-zA-Z0-9-]*\s*:\s*\S/.test(s)) out.issues.push(`Некоректна декларація "${snip(s)}"`);
+    if (s.includes('@')) fail(`At-rule "${snip(s)}" is not supported`);
+    else if (!/^-{0,2}[a-zA-Z][a-zA-Z0-9-]*\s*:\s*\S/.test(s)) out.issues.push(`Invalid declaration "${snip(s)}"`);
     else out.decls++;
   };
 
@@ -256,21 +256,21 @@ function scanStructure(text: string): Structure {
       seg = '';
       const isAt = prelude.startsWith('@');
       if (prelude.includes('@') && prelude !== '@tablet' && prelude !== '@mobile') {
-        fail(`@-правило "${snip(prelude)}" не підтримується, дозволені лише @tablet і @mobile`);
+        fail(`At-rule "${snip(prelude)}" is not supported, only @tablet and @mobile are allowed`);
       } else if (isAt && stack.length > 0) {
-        fail(`Вкладене "${prelude}" не підтримується`);
+        fail(`Nested "${prelude}" is not supported`);
       } else if (!isAt && stack[stack.length - 1] === 'rule') {
-        fail(`Вкладене правило "${snip(prelude)}" не підтримується`);
+        fail(`Nested rule "${snip(prelude)}" is not supported`);
       } else if (!prelude) {
-        fail('Правило без селектора "{"');
+        fail('Rule without a selector before "{"');
       } else if (stack.length >= MAX_BLOCK_DEPTH) {
-        fail('Забагато вкладених блоків "{"');
+        fail('Too many nested "{" blocks');
       } else {
         stack.push(isAt ? 'at' : 'rule');
         out.blocks++;
       }
     } else if (ch === '}') {
-      if (stack.length === 0) fail('Зайва "}" без відповідної "{"');
+      if (stack.length === 0) fail('Extra "}" without a matching "{"');
       else {
         flush();
         stack.pop();
@@ -279,7 +279,7 @@ function scanStructure(text: string): Structure {
     else seg += ch;
   }
   if (!out.fatal) {
-    if (stack.length > 0) fail('Незакрита "{": бракує "}"');
+    if (stack.length > 0) fail('Unclosed "{": missing "}"');
     else flush();
   }
   return out;
@@ -308,8 +308,8 @@ function normaliseSelector(value: string): string {
 
 function selectorIssue(selector: string): string {
   return selector.includes(',')
-    ? `Список селекторів через кому не дозволений: "${snip(selector)}"`
-    : `Селектор "${snip(selector)}" не дозволений`;
+    ? `Comma-separated selector lists are not allowed: "${snip(selector)}"`
+    : `Selector "${snip(selector)}" is not allowed`;
 }
 
 export function parseCustomCss(text: string): ParsedCustomCss {
@@ -319,7 +319,7 @@ export function parseCustomCss(text: string): ParsedCustomCss {
     issues: messages.map((message) => ({ message })),
   });
 
-  if (text.length > MAX_CUSTOM_CSS) return rejected(`customCss довший за ${MAX_CUSTOM_CSS} символів`);
+  if (text.length > MAX_CUSTOM_CSS) return rejected(`customCss is longer than ${MAX_CUSTOM_CSS} characters`);
 
   const stripped = stripComments(text);
   if ('error' in stripped) return rejected(stripped.error);
@@ -331,7 +331,7 @@ export function parseCustomCss(text: string): ParsedCustomCss {
   const lowerSpaced = spaced.toLowerCase();
   const lowerJoined = joined.toLowerCase();
   for (const [name, re] of SPLIT_CHECKS) {
-    if (re.test(lowerJoined) && !re.test(lowerSpaced)) return rejected(`Заборонено "${name}" (розділене коментарем)`);
+    if (re.test(lowerJoined) && !re.test(lowerSpaced)) return rejected(`"${name}" is not allowed (split by a comment)`);
   }
 
   const structure = scanStructure(spaced);
@@ -342,11 +342,11 @@ export function parseCustomCss(text: string): ParsedCustomCss {
   try {
     ast = compile(spaced.replace(/@(tablet|mobile)(?=\s*\{)/g, '@media $1'));
   } catch {
-    return rejected('Не вдалося розібрати CSS');
+    return rejected('Could not parse the CSS');
   }
   const counted = countNodes(ast);
   if (counted.unknown > 0 || counted.decls !== structure.decls || counted.blocks !== structure.blocks) {
-    return rejected('Не вдалося розібрати CSS повністю: перевірте дужки, двокрапки й крапки з комою');
+    return rejected('Could not parse the CSS completely: check the braces, colons and semicolons');
   }
 
   const rules = new Map<string, { selector: CssSelector; at: CssBreakpoint; declarations: Map<string, string> }>();
@@ -360,7 +360,7 @@ export function parseCustomCss(text: string): ParsedCustomCss {
   const addDecl = (node: Element, into: Map<string, string>) => {
     const prop = String(node.props).trim().toLowerCase();
     if (!ALLOWED_PROPERTIES.has(prop)) {
-      issues.push(`Властивість "${snip(prop)}" не дозволена`);
+      issues.push(`Property "${snip(prop)}" is not allowed`);
       return false;
     }
     const checked = checkValue(prop, node.children);
@@ -381,7 +381,7 @@ export function parseCustomCss(text: string): ParsedCustomCss {
         const selector = normaliseSelector(node.value).replace(/^&>\*$/, '& > *');
         const children = Array.isArray(node.children) ? node.children : [];
         if (!SELECTORS.has(selector)) issues.push(selectorIssue(selector));
-        else if (children.length === 0) issues.push(`Порожнє правило "${selector}"`);
+        else if (children.length === 0) issues.push(`Empty rule "${selector}"`);
         else {
           const into = target(at, selector as CssSelector);
           for (const child of children) if (child.type === 'decl') addDecl(child, into);
@@ -390,8 +390,8 @@ export function parseCustomCss(text: string): ParsedCustomCss {
       } else if (node.type === '@media') {
         const name = String(node.props);
         const children = Array.isArray(node.children) ? node.children : [];
-        if ((name !== 'tablet' && name !== 'mobile') || at !== 'desktop') issues.push(`@-правило "@media ${snip(name)}" не підтримується`);
-        else if (children.length === 0) issues.push(`Порожній блок "@${name}"`);
+        if ((name !== 'tablet' && name !== 'mobile') || at !== 'desktop') issues.push(`At-rule "@media ${snip(name)}" is not supported`);
+        else if (children.length === 0) issues.push(`Empty block "@${name}"`);
         else walk(children, name as CssBreakpoint);
       }
     }

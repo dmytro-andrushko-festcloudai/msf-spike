@@ -8,13 +8,13 @@ const SIZE = String.raw`(?:0|auto|\d{1,6}(?:\.\d{1,4})?(?:px|rem|em|%|vw|vh))`;
 
 export const SizeValue = z
   .string()
-  .regex(new RegExp(`^${SIZE}$`), { message: 'Розмір: 0, auto або число з px, rem, em, %, vw, vh' })
-  .describe('Розмір: 0, auto або число з одиницею px, rem, em, %, vw чи vh');
+  .regex(new RegExp(`^${SIZE}$`), { message: 'Size: 0, auto or a number with px, rem, em, %, vw, vh' })
+  .describe('Size: 0, auto or a number with the unit px, rem, em, %, vw or vh');
 
 export const SpacingValue = z
   .string()
-  .regex(new RegExp(`^${SIZE}(?: ${SIZE}){0,3}$`), { message: 'Відступ: від 1 до 4 розмірів через один пробіл' })
-  .describe('Відступ: від 1 до 4 розмірів через один пробіл');
+  .regex(new RegExp(`^${SIZE}(?: ${SIZE}){0,3}$`), { message: 'Spacing: 1 to 4 sizes separated by single spaces' })
+  .describe('Spacing: 1 to 4 sizes separated by single spaces');
 
 const CHANNEL = String.raw`\d{1,3}(?:\.\d{1,4})?`;
 const ALPHA = String.raw`(?:0|1|0?\.\d{1,4}|1\.0{1,4})`;
@@ -27,14 +27,14 @@ const COLOR = [
 export const ColorValue = z
   .string()
   .regex(new RegExp(`^(?:${COLOR})$`), {
-    message: 'Колір: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() з числами або var(--color-<name>)',
+    message: 'Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)',
   })
-  .describe('Колір: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() з числами або var(--color-<name>)');
+  .describe('Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)');
 
 export const NodeId = z
   .string()
-  .regex(/^[A-Za-z0-9_-]{1,64}$/, { message: 'id: 1–64 символи з A-Z, a-z, 0-9, "_" і "-"' })
-  .describe('Ідентифікатор вузла: 1–64 символи A-Z a-z 0-9 _ -, унікальний у межах сторінки');
+  .regex(/^[A-Za-z0-9_-]{1,64}$/, { message: 'id: 1–64 characters from A-Z, a-z, 0-9, "_" and "-"' })
+  .describe('Node identifier: 1–64 characters A-Z a-z 0-9 _ -, unique within the page');
 
 const Align = z.enum(['start', 'center', 'end', 'space-between', 'stretch']);
 const SizeMode = z.enum(['fill', 'hug', 'fixed']);

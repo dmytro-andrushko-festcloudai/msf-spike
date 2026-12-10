@@ -25,24 +25,25 @@ it('ALL_BLOCK_TYPES is the seven flat blocks, the five primitives and the six se
   expect(Object.keys(blockDefinitions)).toHaveLength(18);
 });
 
-it('listBlockMeta includes the primitives with Ukrainian descriptions', () => {
+it('listBlockMeta includes the primitives with English descriptions', () => {
   const meta = listBlockMeta();
   expect(meta.map((m) => m.type)).toEqual([...ALL_BLOCK_TYPES]);
   for (const type of PRIMITIVE_TYPES) {
     const m = meta.find((x) => x.type === type)!;
     expect(['layout', 'content', 'forms']).toContain(m.category);
-    expect(m.description).toMatch(/[іїєа-я]/);
+    expect(m.description).not.toMatch(/[\u0400-\u04FF]/);
+    expect(m.description.length).toBeGreaterThan(0);
     expect(m.examples.length).toBeGreaterThan(0);
   }
 });
 
-it('lists the sections in the sections category with Ukrainian text and examples', () => {
+it('lists the sections in the sections category with English text and examples', () => {
   const meta = listBlockMeta();
   for (const type of SECTION_TYPES) {
     const m = meta.find((x) => x.type === type)!;
     expect(m.category).toBe('sections');
-    expect(m.label).toMatch(/[іїєа-я]/);
-    expect(m.description).toMatch(/[іїєа-я]/);
+    expect(m.label).toMatch(/ section$/);
+    expect(m.description).not.toMatch(/[\u0400-\u04FF]/);
     expect(m.examples.length).toBeGreaterThan(0);
   }
 });

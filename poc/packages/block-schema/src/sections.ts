@@ -15,7 +15,7 @@ function section(type: SectionType, label: string, description: string): BlockDe
     type,
     label,
     category: 'sections',
-    description: `${description} Дерево з базових блоків: вузол має ті самі властивості, що й Stack з as="section", а вкладені блоки редагуються окремо.`,
+    description: `${description} A tree of primitive blocks: the node has the same properties as a Stack with as="section", and nested blocks are edited separately.`,
     schema: SectionSchema,
     defaults: { as: 'section', direction: 'column', children: [] },
     examples: [EXAMPLE],
@@ -23,10 +23,10 @@ function section(type: SectionType, label: string, description: string): BlockDe
 }
 
 export const sectionDefinitions: Record<SectionType, BlockDefinition> = {
-  HeroSection: section('HeroSection', 'Секція «Герой»', 'Велика вступна секція: фонове зображення, заголовок, текст і кнопка.'),
-  FeaturesSection: section('FeaturesSection', 'Секція «Переваги»', 'Заголовок і три картки з зображенням, підзаголовком і текстом.'),
-  SplitSection: section('SplitSection', 'Секція «Зображення і текст»', 'Зображення поруч із заголовком, текстом і кнопкою; на мобільному колонкою.'),
-  CtaSection: section('CtaSection', 'Секція «Заклик до дії»', 'Кольоровий блок із заголовком і кнопкою.'),
-  TextSection: section('TextSection', 'Секція «Текст»', 'Заголовок і абзац тексту обмеженої ширини.'),
-  FormSection: section('FormSection', 'Секція «Форма»', 'Форма із заголовком, трьома полями вводу та кнопкою надсилання.'),
+  HeroSection: section('HeroSection', 'Hero section', 'Large introductory section: background image, heading, text and button.'),
+  FeaturesSection: section('FeaturesSection', 'Features section', 'Heading and three cards with an image, subheading and text.'),
+  SplitSection: section('SplitSection', 'Image and text section', 'Image next to a heading, text and button; stacked in a column on mobile.'),
+  CtaSection: section('CtaSection', 'Call to action section', 'Coloured block with a heading and a button.'),
+  TextSection: section('TextSection', 'Text section', 'Heading and a paragraph of text with a limited width.'),
+  FormSection: section('FormSection', 'Form section', 'Form with a heading, three input fields and a submit button.'),
 };

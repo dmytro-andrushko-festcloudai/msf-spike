@@ -82,7 +82,7 @@ export function walkNodes(content: PageNode[], visit: (node: PageNode, info: Wal
   }
 }
 
-const NOT_SERIALISABLE: ValidationIssue = { path: '', message: 'Сторінку не можна серіалізувати' };
+const NOT_SERIALISABLE: ValidationIssue = { path: '', message: 'The page cannot be serialised' };
 
 // Runs on the raw input before zod: depth and node count are bounded by the limits, so hostile
 // input is refused after at most MAX_NODES + 1 frames. A cycle through children is reported like
@@ -95,8 +95,8 @@ function checkStructure(input: object): ValidationIssue | undefined {
   let count = 0;
   while (stack.length > 0) {
     const frame = stack.pop()!;
-    if (++count > MAX_NODES) return { path: '', message: `Дерево більше за ${MAX_NODES} вузлів` };
-    if (frame.depth > MAX_DEPTH) return { path: '', message: `Дерево глибше за ${MAX_DEPTH} рівнів` };
+    if (++count > MAX_NODES) return { path: '', message: `Tree larger than ${MAX_NODES} nodes` };
+    if (frame.depth > MAX_DEPTH) return { path: '', message: `Tree deeper than ${MAX_DEPTH} levels` };
     for (let f = frame.parent; f; f = f.parent) if (f.node === frame.node) return NOT_SERIALISABLE;
     const children = childrenOf(frame.node);
     if (!children) continue;
@@ -184,7 +184,7 @@ function normalizePage(input: object): unknown {
 
 export function validatePage(input: unknown): ValidationResult {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { ok: false, issues: [{ path: '', message: 'Сторінка має бути об’єктом' }] };
+    return { ok: false, issues: [{ path: '', message: 'The page must be an object' }] };
   }
 
   const structure = checkStructure(input);
@@ -197,7 +197,7 @@ export function validatePage(input: unknown): ValidationResult {
     return { ok: false, issues: [NOT_SERIALISABLE] };
   }
   if (size > MAX_PAGE_BYTES) {
-    return { ok: false, issues: [{ path: '', message: `Сторінка завелика (понад ${MAX_PAGE_BYTES} байт)` }] };
+    return { ok: false, issues: [{ path: '', message: `The page is too large (over ${MAX_PAGE_BYTES} bytes)` }] };
   }
 
   const parsed = PageSchema.safeParse(normalizePage(input));
@@ -213,7 +213,7 @@ export function validatePage(input: unknown): ValidationResult {
   const issues: ValidationIssue[] = [];
   walkNodes(data.content, (node, info) => {
     const id = node.props.id;
-    if (seen.has(id)) issues.push({ path: `${info.path}.props.id`, message: `Дублікат id "${id}"` });
+    if (seen.has(id)) issues.push({ path: `${info.path}.props.id`, message: `Duplicate id "${id}"` });
     seen.add(id);
     const css = node.props.customCss;
     if (typeof css === 'string') {

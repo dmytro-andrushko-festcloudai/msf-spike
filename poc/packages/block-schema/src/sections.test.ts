@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SECTION_TYPES, pageJsonSchema, validatePage } from './index';
 
-const leaf = (id: string) => ({ type: 'Text', props: { id, text: 'Привіт' } });
+const leaf = (id: string) => ({ type: 'Text', props: { id, text: 'Hello' } });
 const section = (type: string, id: string, children: unknown[] = [], extra: object = {}) => ({
   type,
   props: { id, as: 'section', children, ...extra },

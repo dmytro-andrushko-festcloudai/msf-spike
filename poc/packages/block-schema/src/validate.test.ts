@@ -158,7 +158,7 @@ describe('trees of blocks', () => {
   it('rejects a duplicate id in a grandchild at its path', () => {
     const result = validatePage(page(text('a'), stack('s', [stack('s2', [text('a')])])));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.issues).toEqual([{ path: 'content.1.props.children.0.props.children.0.props.id', message: 'Дублікат id "a"' }]);
+    if (!result.ok) expect(result.issues).toEqual([{ path: 'content.1.props.children.0.props.children.0.props.id', message: 'Duplicate id "a"' }]);
   });
 
   it('rejects an unknown type inside children with its path', () => {
@@ -178,7 +178,7 @@ describe('trees of blocks', () => {
     expect(validatePage(page(chain(12))).ok).toBe(true);
     const r = validatePage(page(chain(13)));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.issues).toEqual([{ path: '', message: 'Дерево глибше за 12 рівнів' }]);
+    if (!r.ok) expect(r.issues).toEqual([{ path: '', message: 'Tree deeper than 12 levels' }]);
   });
 
   it('allows 600 nodes and rejects 601', () => {
@@ -186,7 +186,7 @@ describe('trees of blocks', () => {
     expect(validatePage(page(stack('s', leaves(599)))).ok).toBe(true);
     const r = validatePage(page(stack('s', leaves(600))));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.issues[0]!.message).toBe('Дерево більше за 600 вузлів');
+    if (!r.ok) expect(r.issues[0]!.message).toBe('Tree larger than 600 nodes');
   });
 
   it('rejects a depth-5000 chain quickly without overflowing the stack', () => {
@@ -196,7 +196,7 @@ describe('trees of blocks', () => {
     const r = validatePage(page(node));
     expect(performance.now() - start).toBeLessThan(200);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.issues[0]!.message).toBe('Дерево глибше за 12 рівнів');
+    if (!r.ok) expect(r.issues[0]!.message).toBe('Tree deeper than 12 levels');
   });
 
   it('keeps the serialisation message for a cycle', () => {
@@ -204,7 +204,7 @@ describe('trees of blocks', () => {
     s.props.children.push(s);
     const r = validatePage(page(s));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.issues).toEqual([{ path: '', message: 'Сторінку не можна серіалізувати' }]);
+    if (!r.ok) expect(r.issues).toEqual([{ path: '', message: 'The page cannot be serialised' }]);
   });
 
   it('refuses an oversized tree before recursing', () => {
