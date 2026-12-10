@@ -20,7 +20,7 @@
 Що PoC не доводить і що треба зробити, щоб дійти до [цільової архітектури](architecture.md#9-цільова-архітектура-не-збудовано):
 
 - **Hasura** замість мок-шару: інтерфейс `DataStore` як контракт, напрям мапінгу в [«MSF: структура даних»](https://claude.ai/artifact/A6KAyeXNfarLZ2o4suV2zh); права на рівні рядків і негативні тести на підміну `store_id` до першого магазину.
-- **JWT Meta4** замість HS256 dev-токенів; міст `postMessage` у живому shell; оновлення токена в iframe.
+- **Meta4 JWT** instead of the HS256 dev tokens, for the native editor and preview blocks (the `postMessage` bridge was removed on 2026-12-10, see ADR 0010).
 - **Адмінка**: домени й SEO; перенести на low-code сторінки каталог блоків і сторінку агента з remote `storefront-cms`.
 - **Пули** ([ADR 0004](decisions/0004-deployment-tiers.md)): маршрутизація й обмеження магазинів на інстанс, реєстр із `Store.tier`, інвалідація між інстансами.
 - **Спільний `cacheHandler`** (Redis чи GCS), щойно runtime працює більш ніж на одному екземплярі.
@@ -48,7 +48,7 @@
 | --- | --- | --- | --- |
 | H1 | Один білд обслуговує кілька магазинів за `Host` | підтверджено | Лише `*.localhost`, локаль `uk`, односегментні slug |
 | H2 | Puck-редактор і серверний рендер на тих самих блоках | підтверджено | У новому застосунку Next 16, не в `msf_pv` |
-| H3 | Редактор в iframe автентифікується токеном через `postMessage`, чужий магазин недоступний | підтверджено на харнесі | Живого мосту з JWT Meta4 немає; у shell редактор працює з dev-токеном через `?user=` |
+| H3 | The editor in an iframe authenticates with a token sent through `postMessage`; another tenant's store is not reachable | confirmed on the harness | Superseded: the iframe editor was removed on 2026-12-10; the native editor uses the remote's storefront client (dev token), ADR 0010 |
 | H4 | Base UI + CSS Modules дають менший JS і кращий LCP, ніж MUI | частково | JS на 5,8% менший (198 419 проти 210 740 Б), LCP 913 проти 909 мс, TBT 54 проти 55 мс; одна машина, 3 прогони ([measurements.json](poc/measurements.json)) |
 | H5 | Публікація створює знімок, інвалідація `store:<id>` не зачіпає інших | підтверджено | Один процес; між інстансами не доведено |
 | H6 | Агент збирає валідну сторінку з наявних блоків | частково | Конвеєр валідації з мок-моделлю; справжня модель не запускалась |

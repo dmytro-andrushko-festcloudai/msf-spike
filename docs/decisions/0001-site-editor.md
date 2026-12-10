@@ -2,6 +2,8 @@
 
 Статус: **варіант C підтверджено PoC** на мок-даних у межах, описаних у [Результатах PoC](#результати-poc). Оновлено 2026-12-08: редактор `/_editor` відкривається всередині справжнього shell Meta4 з low-code сторінки в блоці `Iframe`, але з dev-токеном, який редактор бере сам через `?user=`, а не через `postMessage` ([архітектура §7](../architecture.md#7-адмінка-low-code-сторінки-meta4)). Не перевірені: живий міст `postMessage` з JWT Meta4 і вбудовування в `msf_pv`. Попередня версія (до 2026-12-07) рекомендувала окремий remote на Puck без урахування фронту `msf_pv` і відмови від Strapi.
 
+Update, 2026-12-10: the editor is no longer embedded through an iframe. See [ADR 0010](0010-native-editor-vs-iframe.md).
+
 ## Питання
 
 Як користувач (і агент, [ADR 0003](0003-agent-page-generation.md)) редагує сторінки магазину: розширювати lowcode-редактор Meta4 блоками сайту, робити окремий Puck-редактор у Meta4 чи вбудувати Puck у Next.js-фронт.
