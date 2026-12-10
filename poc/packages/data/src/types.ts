@@ -131,9 +131,50 @@ export interface StoreSummary {
 export interface Product {
   id: string;
   collectionId: string;
+  sku: string;
   name: string;
+  description: string;
   price: number;
   imageUrl: string;
+}
+
+export interface Catalog {
+  id: string;
+  name: string;
+}
+
+/** Shared by all sites of a tenant; a site shows it unless its override sets the field. */
+export interface ProductContent {
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+}
+
+/** One site's changes to a product. */
+export interface ProductOverride {
+  title?: string;
+  description?: string;
+  hidden?: boolean;
+}
+
+export interface ShopProduct {
+  id: string;
+  sku: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  price: number;
+  visible: boolean;
+}
+
+export interface AdminProduct extends ShopProduct {
+  shared: ProductContent;
+  override: ProductOverride;
+}
+
+export interface ProductPatch {
+  shared?: ProductContent;
+  override?: ProductOverride;
 }
 
 export type Tier = 'shared' | 'dedicated';
@@ -199,7 +240,7 @@ export interface DataStore {
      */
     create(
       tenantId: string,
-      i: { name: string; subdomain: string; templateId: string; tier?: Tier; skipClone?: boolean },
+      i: { name: string; subdomain: string; templateId: string; tier?: Tier; skipClone?: boolean; catalogId?: string },
       actor?: string,
     ): Promise<Store>;
     /** Copies template pages the store does not have yet; pages already present are left untouched. */
@@ -214,7 +255,7 @@ export interface DataStore {
      * Validates the whole patch before changing anything. `serveType` only goes from 'static' to 'dynamic'
      * and appends a done `convert` run.
      */
-    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType }, actor?: string): Promise<Store>;
+    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; catalogId?: string }, actor?: string): Promise<Store>;
     /**
      * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
      * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.
@@ -314,5 +355,17 @@ export interface DataStore {
     /** Newest first; without `storeId`, every run of the tenant. */
     list(tenantId: string, storeId?: string): Promise<RunRecord[]>;
   };
-  catalog: { products(collectionId: string): Promise<Product[]> };
+  catalog: {
+    list(): Promise<Catalog[]>;
+    products(collectionId: string): Promise<Product[]>;
+  };
+  shop: {
+    /** Every product of the store's catalog, hidden ones included; empty for a site without a catalog. */
+    products(tenantId: string, storeId: string): Promise<AdminProduct[]>;
+    /**
+     * Validates the whole patch before changing anything: `shared` is the tenant's content, `override` is this site's.
+     * An empty string clears a field. 404 for a product outside the site's catalog.
+     */
+    updateProduct(tenantId: string, storeId: string, productId: string, patch: unknown): Promise<AdminProduct>;
+  };
 }

@@ -7,7 +7,8 @@ import { formatVersion, summarizeStore } from './history';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
-import { pageKey, seedState, type State } from './seed';
+import { pageKey, seedCoffee, SEED_CATALOGS, seedState, type State } from './seed';
+import { adminProduct, contentKey, mergeFields, overrideKey, parseProductPatch } from './shop';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -83,6 +84,14 @@ function normalize(state: State): State {
       }
     });
   }
+  state.catalogs ??= SEED_CATALOGS.map((c) => ({ ...c }));
+  state.content ??= {};
+  state.overrides ??= {};
+  for (const p of state.products) {
+    p.sku ??= p.id;
+    p.description ??= '';
+  }
+  if (!state.products.some((p) => p.collectionId === 'col-coffee')) state.products.push(...seedCoffee());
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -159,10 +168,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     if (draft) store.draftChangedAt = at;
   };
 
-  const updateStore = (tenantId: string, storeId: string, patch: { name?: unknown; serveType?: unknown }, actor: string) => {
+  const updateStore = (
+    tenantId: string,
+    storeId: string,
+    patch: { name?: unknown; serveType?: unknown; catalogId?: unknown },
+    actor: string,
+  ) => {
     const store = assertOwner(tenantId, storeId);
-    const { name, serveType } = patch;
-    if (name === undefined && serveType === undefined) throw new ValidationError('Nothing to change');
+    const { name, serveType, catalogId } = patch;
+    if (name === undefined && serveType === undefined && catalogId === undefined) throw new ValidationError('Nothing to change');
+    if (catalogId !== undefined && !isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
       throw new ValidationError('Invalid name');
@@ -174,6 +189,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     }
     const at = new Date().toISOString();
     if (name !== undefined) store.name = trimmed;
+    if (catalogId !== undefined) store.collectionId = catalogId as string;
     if (serveType !== undefined) {
       store.serveType = serveType;
       addRun(convertRun(tenantId, storeId, actor, at));
@@ -181,6 +197,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     touch(store, actor, false, at);
     return store;
   };
+
+  const isCatalogOrNone = (id: unknown) => id === '' || (typeof id === 'string' && state.catalogs.some((c) => c.id === id));
+
+  const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
 
   const assertPlatform = (tenantId: string) => {
     if (tenantId !== PLATFORM_TENANT) throw new ForbiddenError('Only the platform tenant can manage templates');
@@ -253,6 +273,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     actor: string,
     from?: Store,
     tier: Tier = 'shared',
+    catalogId?: string,
   ): Store => {
     const now = new Date().toISOString();
     const store: Store = {
@@ -264,7 +285,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       theme: from ? { ...from.theme } : {},
       settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
-      collectionId: from ? from.collectionId : 'col-demo',
+      collectionId: catalogId ?? (from ? from.collectionId : 'col-demo'),
       serveType: from?.serveType ?? 'dynamic',
       tier,
       updatedAt: now,
@@ -350,10 +371,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const template = own(state.stores, i.templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${i.templateId} not found`);
           assertTierFits(template.serveType, i.tier ?? 'shared');
+          if (i.catalogId !== undefined && !isCatalogOrNone(i.catalogId)) throw new ValidationError('Unknown catalog');
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier);
+          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, i.catalogId);
           if (!i.skipClone) copyTemplatePages(store.id, template.id, actor);
           return store;
         }),
@@ -736,7 +758,31 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     },
 
     catalog: {
-      products: (collectionId) => read(() => state.products.filter((p) => p.collectionId === collectionId)),
+      list: () => read(() => state.catalogs),
+      products: (collectionId) => read(() => catalogProducts(collectionId)),
+    },
+
+    shop: {
+      products: (tenantId, storeId) =>
+        read(() => {
+          const store = assertOwner(tenantId, storeId);
+          return catalogProducts(store.collectionId).map((p) =>
+            adminProduct(p, own(state.content, contentKey(tenantId, p.id)), own(state.overrides, overrideKey(storeId, p.id))),
+          );
+        }),
+
+      updateProduct: (tenantId, storeId, productId, patch) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const product = catalogProducts(store.collectionId).find((p) => p.id === productId);
+          if (!product) throw new NotFoundError(`Product ${productId} not found`);
+          const changes = parseProductPatch(patch);
+          const cKey = contentKey(tenantId, productId);
+          const oKey = overrideKey(storeId, productId);
+          state.content[cKey] = mergeFields(own(state.content, cKey), changes.shared);
+          state.overrides[oKey] = mergeFields(own(state.overrides, oKey), changes.override);
+          return adminProduct(product, state.content[cKey], state.overrides[oKey]);
+        }),
     },
   };
 }

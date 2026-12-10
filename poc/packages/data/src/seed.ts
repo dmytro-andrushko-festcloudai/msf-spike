@@ -2,7 +2,19 @@ import type { PageData } from '@msf/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
-import type { MigrateStepName, Product, PublishVersion, Revision, RunRecord, ServeType, Store, Tier } from './types';
+import type {
+  Catalog,
+  MigrateStepName,
+  Product,
+  ProductContent,
+  ProductOverride,
+  PublishVersion,
+  Revision,
+  RunRecord,
+  ServeType,
+  Store,
+  Tier,
+} from './types';
 import { PLATFORM_TENANT } from './types';
 
 export interface State {
@@ -12,10 +24,42 @@ export interface State {
   deletedPages: Record<string, true>;
   versions: Record<string, { list: PublishVersion[]; currentId: string | null }>;
   products: Product[];
+  catalogs: Catalog[];
+  content: Record<string, ProductContent>;
+  overrides: Record<string, ProductOverride>;
   runs: Record<string, RunRecord>;
 }
 
 export const pageKey = (storeId: string, slug: string, locale: string) => `${storeId}\u0000${slug}\u0000${locale}`;
+
+export const SEED_CATALOGS: readonly Catalog[] = [
+  { id: 'col-demo', name: 'Demo catalog' },
+  { id: 'col-coffee', name: 'Coffee' },
+];
+
+const COFFEE: readonly [name: string, price: number][] = [
+  ['Еспресо', 70],
+  ['Лунго', 75],
+  ['Капучино', 95],
+  ['Флет вайт', 95],
+  ['Раф', 110],
+  ['Лате', 100],
+];
+
+export function seedCoffee(): Product[] {
+  return COFFEE.map(([name, price], i) => {
+    const n = i + 1;
+    return {
+      id: `c-${n}`,
+      collectionId: 'col-coffee',
+      sku: `COFFEE-${n}`,
+      name,
+      description: `${name}, свіжо обсмажена кава.`,
+      price,
+      imageUrl: `https://picsum.photos/seed/c${n}/400/400`,
+    };
+  });
+}
 
 const LOCALE = 'uk';
 export const SEED_ACTOR = 'seed';
@@ -350,7 +394,17 @@ function contactPage(f: Flavor): PageData {
 }
 
 export function seedState(now = Date.now()): State {
-  const state: State = { stores: {}, pages: {}, deletedPages: {}, versions: {}, products: [], runs: {} };
+  const state: State = {
+    stores: {},
+    pages: {},
+    deletedPages: {},
+    versions: {},
+    products: [],
+    catalogs: SEED_CATALOGS.map((c) => ({ ...c })),
+    content: {},
+    overrides: {},
+    runs: {},
+  };
   for (const f of FLAVORS) {
     const h = HISTORY[f.id];
     const createdAt = h ? iso(now, h.provisionedAgo) : iso(now, 30 * DAY);
@@ -408,11 +462,14 @@ export function seedState(now = Date.now()): State {
     state.products.push({
       id: `p-${i}`,
       collectionId: 'col-demo',
+      sku: `DEMO-${i}`,
       name: `Товар ${i}`,
+      description: `Опис товару ${i}.`,
       price: 100 + i * 25,
       imageUrl: `https://picsum.photos/seed/p${i}/400/400`,
     });
   }
+  state.products.push(...seedCoffee());
   return state;
 }
 

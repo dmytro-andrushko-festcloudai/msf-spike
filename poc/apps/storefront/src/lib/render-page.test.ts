@@ -7,7 +7,7 @@ import type { Product } from '@msf/data';
 import { renderPage } from './render-page';
 
 const products = (id: string): Product[] =>
-  id === 'featured' ? [{ id: 'p1', collectionId: 'featured', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }] : [];
+  id === 'featured' ? [{ id: 'p1', collectionId: 'featured', sku: 'P1', name: 'Nested product', description: '', price: 10, imageUrl: 'https://e.com/p.jpg' }] : [];
 
 const grid = (id: string, collectionId: string) => ({ type: 'ProductGrid' as const, props: { id, collectionId, limit: 6, columns: 3 } });
 const stack = (id: string, children: unknown[]) => ({ type: 'Stack' as const, props: { id, direction: 'row', gap: '16px', children } });

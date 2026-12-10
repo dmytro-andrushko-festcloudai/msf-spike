@@ -40,6 +40,7 @@ export interface JobInput {
   subdomain: string;
   templateId: string;
   tier?: Tier;
+  catalogId?: string;
   failAt?: StepName;
   createdBy?: string;
 }
@@ -363,13 +364,17 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, catalogId } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
       if (typeof subdomain !== 'string' || !SUBDOMAIN_RE.test(subdomain)) throw new ValidationError('Invalid subdomain');
       if (typeof templateId !== 'string') throw new ValidationError('Invalid templateId');
       if (!TIERS.includes(tier as Tier)) throw new ValidationError('Invalid tier');
+      if (catalogId !== undefined && typeof catalogId !== 'string') throw new ValidationError('Invalid catalogId');
+      if (typeof catalogId === 'string' && catalogId !== '' && !(await data.catalog.list()).some((c) => c.id === catalogId)) {
+        throw new ValidationError('Unknown catalog');
+      }
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
       const template = (await data.stores.listTemplates()).find((t) => t.id === templateId);
       if (!template) throw new NotFoundError(`Template ${templateId} not found`);
@@ -390,7 +395,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           createdBy: typeof createdBy === 'string' && createdBy ? createdBy : SYSTEM_ACTOR,
           steps: STEPS_OF.provision.map((n) => ({ name: n, status: 'pending' })),
         },
-        input: { name, subdomain, templateId, tier: tier as Tier },
+        input: { name, subdomain, templateId, tier: tier as Tier, ...(typeof catalogId === 'string' ? { catalogId } : {}) },
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,
       };
