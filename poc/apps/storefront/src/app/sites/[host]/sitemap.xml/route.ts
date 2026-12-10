@@ -1,4 +1,5 @@
 import { getData } from '../../../../lib/data';
+import { siteShopOf } from '../../../../lib/shop-products';
 import { DEFAULT_LOCALE, originOf, resolveSite } from '../../../../lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +15,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
     if (p.locale !== DEFAULT_LOCALE || p.status === 'removed') continue;
     if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
   }
-  const urls = published
-    .map((slug) => `<url><loc>${originOf(req, decodeURIComponent(host))}${slug === 'home' ? '/' : `/${slug}`}</loc></url>`)
-    .join('');
+  const shop = await siteShopOf(store);
+  const paths = [
+    ...published.map((slug) => (slug === 'home' ? '/' : `/${slug}`)),
+    ...shop.products.map((p) => `/p/${encodeURIComponent(p.id)}`),
+  ];
+  const origin = originOf(req, decodeURIComponent(host));
+  const urls = paths.map((path) => `<url><loc>${origin}${path}</loc></url>`).join('');
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
     { headers: { 'content-type': 'application/xml' } },
