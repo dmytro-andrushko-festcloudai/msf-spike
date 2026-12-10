@@ -27,7 +27,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | Порт | Що |
 | --- | --- |
 | 3100 | storefront: `npm run dev` / `npm start`, e2e |
-| 3101, 3102 | e2e harness (`e2e/harness/server.mjs`): a page on an allowed and on a foreign origin that frames a `/_preview` or `/_live` link |
+| 3101, 3102 | e2e harness (`e2e/harness/server.mjs`): a page on an allowed and on a foreign origin that frames a `/_preview` link |
 | 3103 | e2e: другий `next start` з `POC_BENCH=1` |
 | 3104 | `scripts/measure.mjs` (виміри H4) |
 | 4209 | remote `storefront-cms` (`nx serve`, хост `ui.internal-dev.festcloud.ai`) |
@@ -75,7 +75,6 @@ npm run e2e          # playwright test
 | --- | --- |
 | `multitenancy` | Один білд віддає різні магазини за `Host`; невідомий хост, невідома сторінка й прямий `/sites/...` дають 404; sitemap лише свого магазину; контент без JS |
 | `preview` | `/_preview` показує чернетку; 403 без токена, з токеном іншого магазину і простроченим; після публікації HTML превʼю дорівнює публічному; `frame-ancestors` |
-| `live` | `/_live` лише з live-токеном цього магазину й slug (403 для інших scope, магазину, slug, простроченого); показує опубліковану версію як публічний сайт, чернетка невидима; 404 без публікації; `frame-ancestors` лише для Meta4 |
 | `blocks` | Каталог блоків, PNG-превʼю, `/_blocks` лише з blocks-токеном платформи |
 | `cache` | Публікація одного магазину не змінює HTML іншого; відкат повертає попередній контент |
 | `cors` | CORS лише для дозволеного origin, preflight включно |

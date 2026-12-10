@@ -14,7 +14,6 @@ export interface PublishedPage {
   published: Published;
 }
 
-// Shared by the public site and the framed /_live route, so the two render the published version identically.
 export async function loadPublishedPage(
   tenantId: string,
   storeId: string,

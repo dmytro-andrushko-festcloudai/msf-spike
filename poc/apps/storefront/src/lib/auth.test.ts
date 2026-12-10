@@ -180,22 +180,17 @@ describe('POST /api/dev-token', () => {
   });
 });
 
-describe('live tokens and the scope matrix', () => {
+describe('preview token scopes', () => {
   const ids = { storeId: 'store-a', slug: 'home' };
   const mk = async () => ({
     preview: await signPreviewToken({ ...ids, scope: 'preview' }),
-    live: await signPreviewToken({ ...ids, scope: 'live' }),
     blocks: await signPreviewToken({ ...ids, scope: 'blocks' }),
-  });
-
-  it('round-trips a live token bound to the store and slug', async () => {
-    expect(await verifyPreviewToken((await mk()).live, 'live')).toEqual(ids);
   });
 
   it('accepts each token only for its own scope', async () => {
     const t = await mk();
     for (const [issued, tok] of Object.entries(t)) {
-      for (const scope of ['preview', 'live', 'blocks'] as const) {
+      for (const scope of ['preview', 'blocks'] as const) {
         const check = verifyPreviewToken(tok, scope);
         if (issued === scope) await expect(check).resolves.toBeDefined();
         else await expect(check).rejects.toBeInstanceOf(AuthError);
@@ -204,17 +199,17 @@ describe('live tokens and the scope matrix', () => {
   });
 
   it('puts the scope into the signed payload', async () => {
-    const payload = JSON.parse(Buffer.from((await mk()).live.split('.')[1]!, 'base64url').toString());
-    expect(payload).toMatchObject({ ...ids, scope: 'live', aud: 'live' });
+    const payload = JSON.parse(Buffer.from((await mk()).preview.split('.')[1]!, 'base64url').toString());
+    expect(payload).toMatchObject({ ...ids, scope: 'preview', aud: 'preview' });
   });
 
-  it('rejects a live token whose payload scope does not match its audience', async () => {
+  it('rejects a token whose payload scope does not match its audience', async () => {
     const forged = await new SignJWT({ ...ids, scope: 'preview' })
       .setProtectedHeader({ alg: 'HS256' })
-      .setAudience('live')
+      .setAudience('blocks')
       .setExpirationTime('5m')
       .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
-    await expect(verifyPreviewToken(forged, 'live')).rejects.toBeInstanceOf(AuthError);
+    await expect(verifyPreviewToken(forged, 'blocks')).rejects.toBeInstanceOf(AuthError);
   });
 
   it('still accepts a legacy preview token without a scope claim, for preview only', async () => {
@@ -224,20 +219,15 @@ describe('live tokens and the scope matrix', () => {
       .setExpirationTime('5m')
       .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
     expect(await verifyPreviewToken(legacy, 'preview')).toEqual(ids);
-    await expect(verifyPreviewToken(legacy, 'live')).rejects.toBeInstanceOf(AuthError);
+    await expect(verifyPreviewToken(legacy, 'blocks')).rejects.toBeInstanceOf(AuthError);
   });
 
-  it('rejects a live token without a scope claim', async () => {
+  it('rejects a blocks token without a scope claim', async () => {
     const bare = await new SignJWT(ids)
       .setProtectedHeader({ alg: 'HS256' })
-      .setAudience('live')
+      .setAudience('blocks')
       .setExpirationTime('5m')
       .sign(new TextEncoder().encode('poc-dev-secret-not-for-production'));
-    await expect(verifyPreviewToken(bare, 'live')).rejects.toBeInstanceOf(AuthError);
-  });
-
-  it('expires after five minutes by default', async () => {
-    const payload = JSON.parse(Buffer.from((await mk()).live.split('.')[1]!, 'base64url').toString());
-    expect(payload.exp - payload.iat).toBe(300);
+    await expect(verifyPreviewToken(bare, 'blocks')).rejects.toBeInstanceOf(AuthError);
   });
 });

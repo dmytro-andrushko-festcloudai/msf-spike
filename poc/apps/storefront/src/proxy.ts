@@ -2,17 +2,15 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { publicCacheHeaders } from './lib/cache-policy';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
-import { blocksTokenValid, liveTokenMatches, previewTokenMatches } from './lib/preview';
+import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
-const RESERVED = '_(?:blocks|preview|live)(?:\\/|$)';
+const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
 const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
-const LIVE = /^\/_live(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
 const API = /^\/api(?:\/|$)/;
 const PREVIEW_PAGE = /^\/_preview\/([^/]+)\/([^/]+)$/;
-const LIVE_PAGE = /^\/_live\/([^/]+)\/([^/]+)$/;
 
 function decode(segment: string): string | null {
   try {
@@ -38,11 +36,6 @@ async function route(req: NextRequest): Promise<NextResponse> {
   const path = req.nextUrl.pathname;
   if (PREVIEW.test(path)) {
     return (await pageAllowed(req, PREVIEW_PAGE, previewTokenMatches))
-      ? NextResponse.next()
-      : new NextResponse('Forbidden', { status: 403 });
-  }
-  if (LIVE.test(path)) {
-    return (await pageAllowed(req, LIVE_PAGE, liveTokenMatches))
       ? NextResponse.next()
       : new NextResponse('Forbidden', { status: 403 });
   }

@@ -20,7 +20,7 @@ export class AuthError extends Error {
   }
 }
 
-type Scope = 'preview' | 'live' | 'blocks';
+type Scope = 'preview' | 'blocks';
 type Audience = 'session' | Scope;
 
 const DEV_SECRET = 'poc-dev-secret-not-for-production';

@@ -117,47 +117,7 @@ describe('/_preview gate', () => {
   });
 });
 
-describe('/_live gate', () => {
-  const live = (storeId: string, slug: string, ttl?: number) => signPreviewToken({ storeId, slug, scope: 'live' }, ttl);
-
-  it('passes a valid token for the same store and slug, framed by Meta4 only, with the service headers', async () => {
-    const res = await run(`/_live/store-a/home?pt=${await live('store-a', 'home')}`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get('x-middleware-next')).toBe('1');
-    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
-    expect(res.headers.get('content-security-policy')).toBe(ALLOWED);
-    expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(res.headers.get('x-robots-tag')).toBe('noindex');
-    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
-    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-  });
-
-  it('returns a bare 403 for missing, invalid, expired, other-scope, wrong-store or wrong-slug tokens', async () => {
-    const preview = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
-    const blocks = await signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' });
-    const cases = [
-      '/_live/store-a/home',
-      '/_live/store-a/home?pt=garbage',
-      `/_live/store-a/home?pt=${await live('store-a', 'home', -10)}`,
-      `/_live/store-a/home?pt=${preview}`,
-      `/_live/store-a/home?pt=${blocks}`,
-      `/_live/store-b1/home?pt=${await live('store-a', 'home')}`,
-      `/_live/store-a/about?pt=${await live('store-a', 'home')}`,
-      `/_live/store-a/home/x?pt=${await live('store-a', 'home')}`,
-      '/_live',
-    ];
-    for (const path of cases) {
-      const res = await run(path);
-      expect(res.status, path).toBe(403);
-      expect(await res.text(), path).toBe('Forbidden');
-      expect(res.headers.get('cache-control'), path).toBe('no-store');
-    }
-  });
-
-  it('keeps a live token out of /_preview and a preview token out of /_live', async () => {
-    expect((await run(`/_preview/store-a/home?pt=${await live('store-a', 'home')}`)).status).toBe(403);
-  });
-
+describe('/_preview compatibility and public paths', () => {
   it('still opens /_preview with a legacy token that has no scope claim', async () => {
     const legacy = await new SignJWT({ storeId: 'store-a', slug: 'home' })
       .setProtectedHeader({ alg: 'HS256' })
@@ -167,8 +127,8 @@ describe('/_live gate', () => {
     expect((await run(`/_preview/store-a/home?pt=${legacy}`)).status).toBe(200);
   });
 
-  it("keeps public site paths unframeable, even ones that look like /_live", async () => {
-    for (const path of ['/', '/home', '/_livex/store-a/home', '/live/store-a/home']) {
+  it("keeps public site paths unframeable, even ones that look like service routes", async () => {
+    for (const path of ['/', '/home', '/_previewx/store-a/home', '/preview/store-a/home', '/_live/store-a/home']) {
       expect((await run(path)).headers.get('content-security-policy'), path).toBe(NONE);
     }
   });
