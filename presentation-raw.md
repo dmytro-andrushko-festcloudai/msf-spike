@@ -1,173 +1,238 @@
-Нижче наведено структурований текст для **13 слайдів** презентації у форматі **«Заголовок слайду + структуровані блоки/списки»** — його можна одразу переносити у Figma, Google Slides, Notion або згенерувати з нього слайди.
+Slide text for the deck: each slide is a title plus structured bullets, ready to move into Figma, Google Slides or Notion. **PoC** marks what the spike has built and measured; **target** marks what is designed but not built.
 
 ---
 
-### Слайд 1. Титульний слайд
+### Slide 1. Title
 
-**Заголовок:** Multi-Storefront Meta4: від ізольованих проєктів до єдиної платформи вітрин
+**Title:** Multi-Storefront Meta4: from one-off projects to one storefront platform
 
-* **Підзаголовок:** Архітектура швидкого запуску лендінгів та інтернет-магазинів для тенантів Meta4
-* **Ключові стовпи:** Єдиний Next.js runtime · 3 профілі сервінгу · Візуальний конструктор + AI-агент · Безпечний реліз і відкат
-
----
-
-### Слайд 2. Поточний стан (Як є зараз): ізольовані проєкти
-
-**Заголовок:** Як є зараз: кожен сайт — це окремий ручний проєкт розробників
-
-* **Ізольоване середовище:** під кожен сайт піднімається окремий фронтенд-репозиторій, окремий інстанс CMS та власна конфігурація інфраструктури.
-* **Strapi під капотом:** для кожного проєкту розгортається і підтримується окремий Strapi для зберігання контенту, що ускладнює оновлення та синхронізацію схем.
-* **Довгий та дорогий запуск:** вихід нового сайту вимагає участі розробників і DevOps (налаштування доменів, білдів, деплою).
-* **Складність масштабування:** будь-яке оновлення базового блоку чи фікс бага потрібно вручну розкочувати по десятках окремих проєктів.
+* **Subtitle:** How Meta4 tenants launch landing pages and online stores quickly.
+* **Pillars:** one Next.js runtime · 3 serving profiles · a visual editor inside Meta4 plus an AI agent · safe release and rollback.
 
 ---
 
-### Слайд 3. Потреби клієнта (Що потрібно бізнесу)
+### Slide 2. Today: every site is a separate project
 
-**Заголовок:** Чого очікує тенант Meta4 від платформи
+**Title:** Today, every site is a manual project for developers
 
-* **Швидкий запуск без розробників:** створити і запустити сайт самостійно за лічені хвилини в межах одного потоку реєстрації.
-* **Гнучкість форматів:** запускати як легкі сайти-візитівки чи промо-лендінги (`static`), так і повноцінні інтернет-магазини з кошиком і товарами (`dynamic`).
-* **Керування контентом та дизайном:** редагувати сторінки візуально, налаштовувати брендинг, власний домен і SEO без знання коду.
-* **Автоматизація через AI:** генерувати структуру сайту та окремі сторінки за текстовим описом, а не збирати кожен блок вручну.
-* **Безпека публікації:** тестувати зміни в чернетці та миттєво відкочувати невдалий реліз у один клік.
-
----
-
-### Слайд 4. Як цього досягнути: цільова концепція платформи
-
-**Заголовок:** Рішення: єдина мульти-тенантна платформа замість зоопарку проєктів
-
-* **Єдиний Docker-образ рендеру:** один додаток обслуговує всі сайти платформи, визначаючи конфігурацію тенанта за доменом (`Host`).
-* **Розділення площин (Control vs Delivery):** керування сайтами й правами живе в Meta4, а публічний рендеринг та кешування — в ізольованому рушії `storefront`.
-* **Типізоване дерево блоків:** сторінка зберігається як декларативний JSON-граф компонентів за суворою Zod-схемою (`@msf/block-schema`).
-* **Адаптивний сервінг під навантаження:** вибір режиму хостингу залежно від типу сайту та трафіку клієнта без зміни коду вітрини.
+* **Separate stack per site:** its own frontend repository, CMS instance and infrastructure configuration.
+* **One Strapi per project:** each site deploys and maintains its own Strapi, so updates and schema changes have to be repeated per site.
+* **Slow and expensive launch:** a new site needs developers and DevOps for domains, builds and deployment.
+* **Hard to scale:** a fix to a shared block has to be rolled out by hand to every project.
 
 ---
 
-### Слайд 5. Спосіб доставки та створення контенту (Next.js + Puck)
+### Slide 3. What the business needs
 
-**Заголовок:** Стек доставки та редагування: Next.js App Router + Puck Editor
+**Title:** What a Meta4 tenant expects from the platform
 
-* **SSR / React Server Components (RSC):** публічні сторінки рендеряться на сервері в чистий HTML — миттєвий перший показ (LCP) та 100% індексація для SEO.
-* **Інтерактивні «острівці» (`'use client'`):** клієнтський JS завантажується лише для динамічних зон (кошик, форми, акордеони, модальні вікна).
-* **Візуальний редактор Puck:** вбудоване полотно редагування (`/_editor`), яке працює з тими самими React-блоками, що й публічна вітрина (повний WYSIWYG).
-* **Роль Strapi у новій моделі:** Strapi залишається опційним джерелом редакційного контенту (блоги, статті), тоді як структура сторінок живе в Hasura/Postgres, а товари й замовлення — в OMS Meta4.
-
----
-
-### Слайд 6. UI-бібліотеки компонентів та переваги підходу
-
-**Заголовок:** Компонентна база: Headless Base UI + `@msf/blocks`
-
-* **Чому не важкі UI-фреймворки (MUI / AntD):** вони тягнуть великий JS-бандл, погано працюють у RSC і нав’язують власні стилі, які заважають брендингу тенанта.
-* **Чому не клієнтський рушій адмінки Meta4:** він побудований на браузерних сигналах і скриптах, що не підходить для публічного SEO та несе ризики XSS при коді тенанта.
-* **Наш вибір — Base UI + дизайн-токени (`tokens.css`):**
-* **0 КБ зайвого JS** для контентних та сіткових блоків (`Stack`, `HeroBanner`, `RichText`, `FeaturesGrid`, `Footer`).
-* **Доступність (a11y) з коробки** для інтерактивних елементів (`Header`, `Faq`, `ModalDrawer`, `ContactForm`).
-* **Єдині спільні пакети** (`@msf/block-schema`, `@msf/blocks`) у монорепозиторії без форків між редактором і вітриною.
-
-
+* **Launch without developers:** create and publish a site in minutes, in one flow.
+* **Different formats:** light business-card sites and promo landings (`static`) as well as full stores with a catalog and a cart (`dynamic`).
+* **Content and design control:** edit pages visually, set branding, domain and SEO without code.
+* **AI help:** generate a site structure or a single page from a text description.
+* **Safe publishing:** test changes in a draft, and roll a bad release back in one click.
 
 ---
 
-### Слайд 7. Три види сервінгу (Огляд профілів розміщення)
+### Slide 4. The target platform
 
-**Заголовок:** Три профілі сервінгу під різні бізнес-задачі клієнта
+**Title:** One multi-tenant platform instead of a zoo of projects
 
-* **1. `static-edge` (Статичний сайт на CDN):** для сайтів-візитівок, лендінгів та промо-сторінок без кошика і живих залишків.
-* **2. `dynamic-shared` (Спільний мульти-тенантний пул):** для стандартних інтернет-магазинів із каталогом, кошиком та частим оновленням цін.
-* **3. `dynamic-dedicated` (Виділений / ізольований сервер):** для великих магазинів із високим трафіком, піковими розпродажами або жорсткими вимогами ізоляції.
-* **Безшовний перехід:** тенант може почати зі статичного лендінгу (`static-edge`) і одним перемикачем увімкнути функції магазину (`dynamic`), без міграції даних.
-
----
-
-### Слайд 8. Технічний рівень: як працюють 3 види сервінгу та ізоляція БД
-
-**Заголовок:** Під капотом сервінгу: маршрутизація, кеш та ізоляція бази даних
-
-* **`static-edge`:** при публікації генерується незмінний бандл HTML/CSS у бакет (`/sites/<site_id>/<version_id>/`) за CDN (`Cache-Control: immutable`). Нульове навантаження на Node.js.
-* **`dynamic-shared`:** Edge-роутер визначає сайт за `Host` і спрямовує запит у спільний пул воркерів Next.js; кешування керується тегами (`Cache-Tag`) з миттєвою інвалідацією при зміні товарів чи публікації.
-* **`dynamic-dedicated`:** той самий Docker-образ Next.js запускається як окремий pod (`1 pod = 1 магазин` або VIP-група) із власними лімітами CPU/RAM та ізольованим кешем (захист від «noisy neighbor»).
-* **Ізоляція бази даних (Postgres / Hasura):**
-* **Базовий рівень:** спільна база з жорстким **Row-Level Security (RLS)** за `tenant_id` / `store_id` (дозволяє переносити магазин між пулом і виділеним сервером лише зміною роутингу).
-* **Enterprise-рівень (опційно):** фізично окрема БД/схема для конкретного виділеного пода.
-
-
+* **One render image:** one app serves every site and picks the tenant by the domain (`Host`).
+* **Two planes:** Meta4 is the control plane (sites, rights, editor); the `storefront` runtime is the delivery plane (public render and cache).
+* **Typed block tree:** a page is a JSON tree of blocks validated by one Zod schema (`@msf/block-schema`).
+* **Serving per need:** the hosting mode follows the site type and traffic, with no change to the storefront code.
 
 ---
 
-### Слайд 9. Зона відповідальності `storefront` та взаємодія з Meta4 і БД
+### Slide 5. Delivery and editing stack
 
-**Заголовок:** Межі відповідальності: `storefront` vs Meta4 vs OMS
+**Title:** Next.js App Router for delivery, Puck for editing, one block set for both
 
-* **За що відповідає `storefront` (Delivery & Rendering Plane):**
-* Резолвінг домену/піддомену та вибір активної версії (`PublishVersion` або чернетки для `/_preview`).
-* Отримання дерева сторінок із Hasura/БД та товарів/цін із **OMS Meta4**.
-* Серверний рендеринг HTML + атомарного CSS, керування кешем та рендер полотна редактора `/_editor`.
-
-
-* **Як взаємодіє з Meta4 (Control Plane):**
-* Керування списком сайтів, доменами, темою, правами та історією версій живе в **low-code сторінках Meta4**.
-* Редактор Puck підключається в адмінку Meta4 через **ізольований `iframe` + `postMessage**` із авторизацією через короткоживучий JWT (`security-service`) — без конфлікту стилів адмінки і вітрини. *Паралельно досліджується нативний режим без `iframe` усередині remote `storefront-cms` (спільна сесія, нативні діалоги Meta4); рішення ще не прийняте.*
-
-
-* **Чого `storefront` не робить:** не зберігає замовлення й залишки (це зона **OMS Meta4**) і не керує акаунтами користувачів платформи.
+* **Server rendering:** public pages render on the server to plain HTML (`Render` from `@puckeditor/core/rsc`): fast first paint and full indexing.
+* **Interactive islands (`'use client'`):** client JS loads only for interactive blocks (FAQ, forms).
+* **Puck editor inside Meta4:** the editor runs natively in the Meta4 `storefront-cms` remote with the same React blocks as the public site (WYSIWYG). **PoC.**
+* **Where content lives:** page trees in Hasura/Postgres (**target**; the PoC uses a JSON mock store), products and orders in the Meta4 OMS; Strapi is optional for editorial content such as a blog.
 
 ---
 
-### Слайд 10. Організація інтерактивності: декларативні тригери замість інлайнового JS
+### Slide 6. Component base
 
-**Заголовок:** Інтерактивність без XSS: Event $\rightarrow$ Action Graph замість сирого JS
+**Title:** Headless Base UI plus `@msf/blocks`
 
-* **Чому забороняємо довільний JS тенантів:** ризик XSS (викрадення сесій покупців, підміна чекауту), поломка SSR та неможливість безпечної генерації AI-агентом.
-* **Як працює декларативна модель:**
-* У JSON-пропсах блока прив’язуємо **Тригер** (`onClick`, `onSubmit`) до типізованої **Дії** із закритого списку: `navigate`, `scrollTo`, `openModal`, `submitForm`, `addToCart`, `contactExternal`, `trackEvent`.
-* На сервері рендериться чистий HTML (SEO бачить посилання й кнопки), а на клієнті легкий диспетчер виконує дозволені дії без `eval()`.
-
-
-* **Сторонні інтеграції:** аналітика (GA4, GTM, Meta Pixel) підключається за ID у налаштуваннях сайту, а зовнішні віджети (карти, відео) — через ізольований блок `MediaEmbed` (`iframe` із білим списком доменів).
-
----
-
-### Слайд 11. Організація стилів для дерева блоків і секцій
-
-**Заголовок:** Атомарний CSS у React 19: контроль специфічності без роздування HTML
-
-* **Структура дерева:** секції будуються як рекурсивні дерева на базі контейнера `Stack` зі слотами, де кожен вузол має `layoutFields`, `visualFields`, `adaptive` та опційний `customCss`.
-* **Дедуплікація через атомарні класи:** кожна пара «довга CSS-властивість + значення + брейкпоінт» стає окремим класом (`.a-3f2c { padding-top: 16px }`). Сто карток із однаковими відступами використовують один клас.
-* **Гарантований порядок пріоритетів без залежності від порядку тегів:** React 19 (`<style href precedence="msf">`) дедуплікує теги й виносить їх у `<head>`. Пріоритет задає не порядок у файлі, а специфічність селекторів (клас атома повторюється N разів):
-1. Базові (десктопні) атоми `.a-x` — специфічність ×2
-2. Планшет — `@container msf (max-width: 1024px)`, ×3
-3. Мобільний — `@container msf (max-width: 640px)`, ×4
-4. `customCss` вузла — ізольоване правило `.b-<id>` після білого списку санітайзера, ×5
-* **Брейкпоінти через container queries, а не `@media`:** сторінка обгорнута контейнером `msf` (`container-type: inline-size`), тож блоки реагують на ширину контейнера, а не вікна браузера: однаково на публічному сайті, в `iframe`-полотні редактора і в нативному полотні без `iframe`. Базова розкладка блоків живе в `@layer msf-layout`.
-* **Кешування релізу (заплановано):** для опублікованої версії зібраний CSS виноситься у статичний файл `/_css/<publishVersionId>.css` (`immutable`), що дозволяє тримати сувору CSP (`style-src 'self'`).
+* **Why not MUI or AntD on public sites:** large JS bundles, weak fit with server components, and their own styles that fight tenant branding.
+* **Our choice: Base UI and design tokens (`tokens.css`):**
+  * **No JS** for content and layout blocks: the primitives `Stack`, `Text`, `Button`, `Input`, `Image`, the six sections (`HeroSection`, `FeaturesSection`, `SplitSection`, `CtaSection`, `TextSection`, `FormSection`), and `Header`, `Footer`, `Banner`, `RichText`, `ProductGrid`.
+  * **Accessible interactive blocks** on Base UI: `Faq`, `ContactForm`.
+  * **Shared packages** (`@msf/block-schema`, `@msf/blocks`, `@msf/editor`) used by the site and the editor, with no forks.
+* **Why not the Meta4 low-code runtime for sites:** see slide 14. It can render on the server, but it pays for that with tenant JS on the server, one HTML per device and a full runtime to hydrate.
 
 ---
 
-### Слайд 12. Контроль версій, публікація та безпечний AI-агент
+### Slide 7. Three serving profiles
 
-**Заголовок:** Фінальний стовп надійності: чернетки, релізи та AI-агент під контролем
+**Title:** Three serving profiles for different business needs
 
-* **Дворівневе версіонування:**
-* **Рівень сторінки (`PageRevision`):** кожна зміна в редакторі або генерація агентом створює нову чернетку, не зачіпаючи живий сайт.
-* **Рівень сайту (`PublishVersion`):** кнопка «Опублікувати» створює незмінний зліпок обраних сторінок, теми та CSS. Миттєвий відкат (`Rollback`) — це просте перемикання вказівника версії.
-
-
-* **AI-агент у контурі безпеки:**
-* Працює у правій контекстній панелі (`Copilot Drawer`), вміє оновлювати окрему сторінку або розгортати новий сайт із шаблону й теми.
-* Генерує JSON за тією самою рекурсивною схемою `@msf/block-schema` (використовуючи локальний Claude Code CLI без витрат на API-токени під час розробки/демо).
-* **Правило Zero Auto-Publish:** агент пише **виключно в чернетку** (`source: 'agent_generated'`) і пропонує реліз, але публікація відбувається лише після явного кліку користувача.
-
-
+* **1. `static-edge`:** business cards, landings and promo pages without a cart or live stock.
+* **2. `dynamic-shared`:** standard stores with a catalog, a cart and frequent price changes, on a shared multi-tenant pool.
+* **3. `dynamic-dedicated`:** large stores with high traffic, sales peaks or strict isolation needs, on their own instance.
+* **Seamless upgrade:** a tenant can start with a static landing and switch store features on later, without moving data. **PoC:** the switch and the move between pools run as jobs.
 
 ---
 
-### Слайд 13. Підсумок: що отримує платформа в результаті
+### Slide 8. Under the hood of serving
 
-**Заголовок:** Підсумок архітектурної трансформації
+**Title:** Routing, cache and database isolation
 
-* **Для бізнесу та клієнтів:** запуск сайту чи магазину за хвилини замість тижнів, візуальний редактор та AI-генерація без страху зламати продакшн.
-* **Для інфраструктури:** економія ресурсів завдяки `static-edge` та спільному пулу, із можливістю безшовно виділити окремий сервер під великий магазин.
-* **Для розробки та безпеки:** єдиний React/Next.js стек, 100% SSR для SEO, відсутність інлайнового JS тенантів та передбачуваний атомарний CSS.
+* **`static-edge` (target):** publishing writes an immutable HTML/CSS bundle to a bucket (`/sites/<site_id>/<version_id>/`) behind a CDN (`Cache-Control: immutable`), with no load on Node.js. **PoC:** the profile and its CDN headers only.
+* **`dynamic-shared`:** an edge router finds the site by `Host` and sends the request to a shared Next.js pool; the cache is tagged (`Cache-Tag: store:<id>`) and invalidated on publish. **PoC:** `Host` routing and the tag headers.
+* **`dynamic-dedicated`:** the same Next.js image runs as its own pod (one store or a VIP group) with its own CPU, memory and cache limits.
+* **Database isolation (target):** a shared database with Row-Level Security by `tenant_id` and `store_id`, so a store moves between pools by routing only; optionally a separate database for an enterprise pod.
+
+---
+
+### Slide 9. Responsibilities: `storefront`, Meta4, OMS
+
+**Title:** Who owns what
+
+* **`storefront` (delivery and rendering plane):**
+  * Resolves the domain or subdomain and picks the live version (`PublishVersion`), or the draft for `/_preview`.
+  * Reads page trees and themes from its store, products and prices from the Meta4 OMS (**target**).
+  * Renders HTML and atomic CSS, manages the cache, and serves the REST API the editor and admin use.
+* **Meta4 (control plane):**
+  * Sites, domains, theme, rights and version history live in **Meta4 low-code pages**.
+  * The page editor and the page preview are **Meta4 remote blocks** on those low-code pages; they run in the Meta4 document, with no iframe (slides 10–12).
+* **What `storefront` does not do:** it keeps no orders or stock (the OMS does) and does not manage platform user accounts.
+
+---
+
+### Slide 10. Editor option 1: Puck in an iframe (where we started)
+
+**Title:** The iframe editor: isolated, but a second app inside Meta4
+
+* **How it worked:** the Next.js storefront served the editor at `/_editor`; Meta4 framed it and handed it a token through `postMessage` (`storefront:ready` → `storefront:auth`); Puck drew its canvas in a second, nested iframe.
+* **Pros:**
+  * Full style isolation from Meta4 for free.
+  * The editor ships with the storefront, so the canvas always matches the site's block version.
+* **Cons:**
+  * A token passed between windows, no shared session, `frame-ancestors` and CORS plumbing.
+  * No native Meta4 dialogs, toasts or navigation inside the frame; two nested iframes.
+  * A low-code `Iframe` block cannot `postMessage`, so the PoC needed a dev-token workaround.
+* **Status:** removed from the code on 2026-12-10, replaced by option 2.
+
+---
+
+### Slide 11. Editor option 2: native editor from the `@msf` packages
+
+**Title:** The native editor: the same blocks, inside the Meta4 page
+
+* **How it works:** the `storefront-cms` remote bundles `@msf/block-schema`, `@msf/blocks` and `@msf/editor` and renders `<Puck iframe={{ enabled: false }}>` in the Meta4 document. Two remote blocks, `page-editor` and `page-preview`, drop it into the low-code pages.
+* **What made it possible:**
+  * Breakpoints are **container queries** (`@container msf`), so the blocks react to the canvas width, not the window.
+  * The canvas is isolated by our own CSS: an unlayered `@scope (.msf-canvas)` reset, tokens on `.msf-canvas` instead of `:root`.
+  * Puck pinned to 0.23.0, the same version as Meta4 low-code: no upgrade needed.
+* **Measured (PoC):** canvas against site within 1 px at 1280, 768 and 390 px; 0 style differences under MUI `CssBaseline`; one React copy; +1.0 MB of lazy code (382 KB gzip), loaded only when the editor opens.
+* **Limits:**
+  * Host CSS with a class, id or attribute selector, or with `!important`, can still reach the blocks. We already hit one case: a global low-code rule narrowed the canvas, and a one-line fix solved it.
+  * `position: fixed` inside a block is placed against the browser window.
+  * Fallback: Puck's own iframe for the canvas only (hybrid).
+* **Status:** works in the real Meta4 shell (opened by the team); the real Meta4 token, shell dialogs and the first-load time are still to check.
+
+---
+
+### Slide 12. Production: how Meta4 gets the `@msf` packages
+
+**Title:** Three ways to ship the blocks and the editor to Meta4
+
+* **A. Private npm packages:** the storefront repo builds and publishes `@msf/*` with exact versions; Meta4 depends on them.
+  * Pros: an ordinary dependency, a clear boundary.
+  * Cons: every block change is a release plus a Meta4 PR; Meta4 can lag, so the canvas may show an older block than the site.
+* **B. Packages in the Meta4 monorepo** (`shared/`), consumed by the Next.js app.
+  * Pros: one PR, one lockfile.
+  * Cons: the storefront follows Meta4's release cycle; Meta4's single root `package.json` also pins Puck for low-code.
+* **C. A Meta4 remote built from the storefront repo:** the editor and preview blocks become their own Module Federation remote, deployed together with the site.
+  * Pros: canvas and site always on the same block version; no Meta4 rebuild for a block change.
+  * Cons: needs `@meta4/contracts` and `@meta4/sdk` published, and must respect the shell's shared singletons (React, `@meta4/ui`, Puck).
+* **Recommendation:** C for lockstep between editor and site. A is the simpler first step if the Meta4 contracts cannot be published yet. Not for production: the spike's path aliases to a checkout.
+
+---
+
+### Slide 13. Version and dependency rules for any option
+
+**Title:** What must stay pinned
+
+* `@puckeditor/core` exactly the same version in the storefront and Meta4 (0.23.0 today), with a CI check; a Puck upgrade is a joint change because Meta4 low-code uses Puck too.
+* `react` and `react-dom` as peer dependencies of the packages; one copy at runtime (module federation singletons).
+* Packages never import an app: the theme helpers that the spike still reads from the Next.js app move into a package.
+* Real Meta4 session tokens instead of the PoC's dev tokens.
+
+---
+
+### Slide 14. Option 3 (PoC): Meta4 low-code pages as public sites
+
+**Title:** Could tenants build sites in the Meta4 low-code editor, rendered on the server?
+
+* **The idea:** one editor and one block set for admin and sites; the public page is the low-code page JSON rendered on the server with events turned off.
+* **What the PoC showed:**
+  * A low-code page **does render in Node** (`renderToString`), once the device is fixed: the viewer reads `window.matchMedia` while rendering.
+  * Script and query bindings are **empty** unless the server starts the engine and awaits the page-load queries before rendering; then they fill.
+  * "Events off" means **a static page**: no handler is in the HTML, so buttons and forms need the whole low-code runtime hydrated.
+  * Size: 25 KB HTML for 12 product cards, a third of it inline CSS in 11 `<style>` tags.
+* **Production costs:**
+  * One HTML per device (adaptive values are resolved in JS, not CSS).
+  * Tenant scripts running on the shared server need an isolate.
+  * A server-side host and tokens are needed for queries.
+  * The full runtime has to load for any click.
+  * Storefront sections, SEO and theme tokens would have to be rebuilt as low-code blocks.
+* **Verdict:** possible for mostly static snapshots; for storefronts the `@msf` blocks stay the better choice.
+
+---
+
+### Slide 15. Interactivity without raw JS
+
+**Title:** Declarative triggers instead of tenant JavaScript (target)
+
+* **Why no raw tenant JS:** XSS (stolen buyer sessions, a hijacked checkout), broken server rendering, and no safe way for the AI agent to generate it.
+* **The model (target, not built):** a block prop binds a **trigger** (`onClick`, `onSubmit`) to an **action** from a closed list: `navigate`, `scrollTo`, `openModal`, `submitForm`, `addToCart`, `contactExternal`, `trackEvent`. The server renders plain HTML; a small client dispatcher runs only allowed actions, with no `eval()`.
+* **Third parties (target):** analytics (GA4, GTM, Meta Pixel) by ID in the site settings; embeds (maps, video) through a `MediaEmbed` block with a domain allow-list.
+
+---
+
+### Slide 16. Styles for the block tree
+
+**Title:** Atomic CSS in React 19: predictable priority without bloated HTML
+
+* **Tree:** sections are trees of `Stack` containers with slots; every node has layout and visual fields, `adaptive` overrides and an optional `customCss`.
+* **Atomic classes:** each property, value and breakpoint becomes one class (`.a-3f2c { padding-top: 16px }`), shared by every node that uses it.
+* **Priority by specificity, not by order:** React 19 hoists and deduplicates `<style href precedence="msf">`; the class is repeated to set the level:
+  1. Base atoms: ×2.
+  2. Tablet, `@container msf (max-width: 1024px)`: ×3.
+  3. Mobile, `@container msf (max-width: 640px)`: ×4.
+  4. A node's sanitised `customCss` (`.b-<id>`): ×5.
+* **Container queries instead of `@media`:** the page is the `msf` container, so the blocks look the same on the site, in the native editor canvas and in the page preview. Base block layout lives in `@layer msf-layout`.
+* **Release CSS (target):** the CSS of a published version goes to a static `/_css/<publishVersionId>.css` (`immutable`), allowing a strict CSP (`style-src 'self'`).
+
+---
+
+### Slide 17. Versions, publishing and the AI agent
+
+**Title:** Drafts, releases and an agent under control
+
+* **Two levels of versions:**
+  * **Page (`PageRevision`):** every editor save or agent run is a new draft revision; the live site does not change.
+  * **Site (`PublishVersion`):** Publish makes an immutable snapshot of the chosen pages, theme and settings. Rollback moves a pointer to an older version. **PoC.**
+* **AI agent:**
+  * A collapsible panel on the right; it updates a page or creates a new site from a template and a theme. **PoC.**
+  * It writes JSON in the same `@msf/block-schema`. During development it runs on the local Claude Code CLI, with no API token costs.
+  * **No auto-publish:** the agent writes only drafts (`source: 'agent_generated'`) and proposes a release; only the user's click publishes.
+
+---
+
+### Slide 18. Summary
+
+**Title:** What the platform gains
+
+* **Business and tenants:** a site or store in minutes instead of weeks, a visual editor inside Meta4 and AI generation, without fear of breaking production.
+* **Infrastructure:** savings from `static-edge` and the shared pool, with a dedicated server when a store grows.
+* **Engineering and security:** one React/Next.js block set for the site, the editor and the preview; server rendering for SEO; no tenant JavaScript; predictable atomic CSS.
+* **Next decisions:** how to ship the packages to Meta4 (slide 12), the remaining real-shell checks of the native editor, and the Meta4 token.
