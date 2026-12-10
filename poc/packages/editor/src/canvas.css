@@ -24,9 +24,11 @@
   flex: 1;
 }
 
+/* `align-items` is not the default to Meta4: low-code sets `flex-start` on every Puck root zone of the page. */
 .msf-canvas [data-puck-entry] > [data-puck-dropzone] {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   flex: 1;
 }
 

@@ -234,6 +234,18 @@ test.describe('top-level nodes lay out as on the site', () => {
     expect(footer).toBeGreaterThan(500);
   });
 
+  // Meta4 low-code styles every Puck root zone on the page, the nested canvas included (app-theme-provider.tsx)
+  test('a host rule for Puck root zones does not shrink the blocks to their content', async ({ page }) => {
+    const open = await openEditor(page, MEASURED);
+    await page.addStyleTag({ content: '[class*="DropZone--isRootZone"] { align-items: flex-start; display: flex; flex-direction: column; }' });
+    const site = await openSite(page, MEASURED, 1280);
+    const onSite = await boxes(site, MEASURED_IDS);
+    const onCanvas = await boxes(open.canvas, MEASURED_IDS);
+    for (const id of MEASURED_IDS) expect(Math.abs(onSite[id]![2]! - onCanvas[id]![2]!), `${id} width`).toBeLessThanOrEqual(1);
+    const footer = await open.canvas.locator('footer').evaluate((e) => e.getBoundingClientRect().width);
+    expect(footer).toBe(1280);
+  });
+
   test('text and buttons keep the site typography under the host CssBaseline', async ({ page }) => {
     const tree = [node('Stack', { id: 'typo', children: [node('Text', { id: 'ttext', text: 'Typography', variant: 'h2' }), node('Button', { id: 'tbtn', label: 'Press', href: '/x' })] })];
     const open = await openEditor(page, tree);
