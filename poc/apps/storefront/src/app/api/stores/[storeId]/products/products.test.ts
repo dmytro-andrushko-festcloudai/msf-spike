@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
 import { signToken } from '../../../../../lib/auth';
+import { revalidateTag } from 'next/cache';
 import { GET as listCatalogs } from '../../../catalogs/route';
 import { POST as provision } from '../../../provision/route';
 import { PATCH as patchStore } from '../route';
@@ -91,9 +92,11 @@ describe('admin shop API', () => {
   });
 
   it('turning the shop off with an empty catalogId leaves the product and order lists answering', async () => {
+    vi.mocked(revalidateTag).mockClear();
     const off = await call(patchStore, 'a', { params: siteA, method: 'PATCH', body: { catalogId: '' } });
     expect(off.status).toBe(200);
     expect(off.body.collectionId).toBe('');
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
     expect((await call(listProducts, 'a', { params: siteA })).body.products).toEqual([]);
     expect((await call(listOrders, 'a', { params: siteA })).body.orders).toEqual([]);
   });

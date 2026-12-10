@@ -44,7 +44,9 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     }
     if (body.catalogId !== undefined) {
       if (typeof body.catalogId !== 'string') throw new BadRequest('Invalid catalogId');
-      return json(await getData().stores.update(claims.tenantId, storeId, { catalogId: body.catalogId }, claims.sub));
+      const store = await getData().stores.update(claims.tenantId, storeId, { catalogId: body.catalogId }, claims.sub);
+      revalidateTag(`store:${storeId}`, { expire: 0 });
+      return json(store);
     }
     const patch: { name?: string; serveType?: 'dynamic' } = {};
     if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');
