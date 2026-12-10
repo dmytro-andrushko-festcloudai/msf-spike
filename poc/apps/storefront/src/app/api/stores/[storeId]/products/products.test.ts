@@ -58,6 +58,7 @@ describe('admin shop API', () => {
     expect(r.status).toBe(200);
     expect(r.cache).toBe('no-store');
     expect(r.body.catalogs.map((c: { id: string }) => c.id)).toEqual(['col-demo', 'col-coffee']);
+    expect(r.body.catalogs.map((c: { productCount: number }) => c.productCount)).toEqual([24, 6]);
   });
 
   it('returns 403 for another tenant\'s site', async () => {
