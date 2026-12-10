@@ -12,10 +12,7 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-}
-
-/* Zero specificity: only resets the UA border of <button>, a borderColor atom with .bordered still wins. */
-:where(.button) {
+  /* Resets the UA border of <button>; a borderColor atom with .bordered (two classes) still wins. */
   border: 0;
 }
 

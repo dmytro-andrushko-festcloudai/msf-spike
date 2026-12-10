@@ -173,10 +173,67 @@ Verdict: not broken. Drag and drop, selection, overlays and the viewport switch 
 
 ### Caveats
 
-- Host CSS that targets elements rather than inheriting (a `* { box-sizing }`, `a { color }`, `p { margin }` in the host) is not stopped by `all: initial` on the wrapper; it applies to the blocks in the canvas. MUI 7 `CssBaseline` only set inherited properties and `box-sizing: inherit`, which the layout tests tolerate. Meta4's own global rules are a Task 5 check.
+- Host CSS that targets elements rather than inheriting (a `* { box-sizing }`, `a { color }`, `p { margin }` in the host) is not stopped by `all: initial` on the wrapper; it applies to the blocks in the canvas. MUI 7 `CssBaseline` only set inherited properties and `box-sizing: inherit`, which the layout tests tolerate. Task 4 closes this for type-selector rules (next section); Meta4's own global rules are still a Task 5 check.
 - Because the canvas shares the document, the editor's `<style>` for `customCss` and the block CSS become part of the host page while the editor is open.
 - Puck's own chrome and the canvas now share one stacking and scrolling context: `position: fixed` content inside blocks is positioned against the viewport, not the canvas.
 
 ### How to rerun
 
 `cd /private/tmp/claude-501/s/755351464300/scratchpad/puck-native && ./run.sh` (0.23.0, port 3114) and `PUCK=024 PORT=3115 ./run.sh` (0.24.2). `run.sh` copies `poc/packages/editor/e2e` and the editor's sections plugin into the harness and runs poc's Playwright.
+
+## Task 4: isolating the canvas from host styles
+
+The canvas shares the document with the host application, so host rules that target elements reach the blocks. Measured in the harness with MUI 7.3.7 `CssBaseline` plus a Meta4-style host (`ThemeProvider` typography, emotion `GlobalStyles`): 135 block elements (all six sections, every Text/Button variant and size, Input types, Image, every Stack `as`, all seven legacy blocks) are compared with the public-site render (no host) on 40 computed properties (font, line-height, letter-spacing, margin, padding, colour, background, border, radius, box-sizing, display, text-align/transform/decoration, list-style, opacity).
+
+| State | Differences |
+| --- | --- |
+| Task 3 (`all: initial` on the wrapper only) | 665 |
+| Reset inside `@layer` | 665 (the layer has no effect) |
+| `canvas-reset.css` | 0 |
+
+### Host rules that leaked and how each is neutralised
+
+| Host rule | Effect on the canvas | Neutralised by |
+| --- | --- | --- |
+| `body` font, line-height, letter-spacing, colour (CssBaseline, theme `body1`) | inherited into every block | `all: initial` on `.msf-canvas` (Task 3); the page's own inline style and `themedPage` then set what the site has |
+| `*, *::before, *::after { letter-spacing; word-spacing }` | applies to every element directly, not inherited | the scoped reset below |
+| `h1..h6` (family, size, weight, margin, case), `p` (margin, align, line-height), `small` | typography and margins on Text | scoped reset |
+| `a` (colour, underline, weight), `a:hover` | Button links, Header, Footer, Banner CTA | scoped reset |
+| `ul, ol, li` | padding, list style | scoped reset |
+| `button` (background, border, radius, padding, case), `input, textarea` (border, padding, width, background), `label` | Button submit, Input | scoped reset |
+| `section, header, footer, form, div, span` (padding, margin, line-height), `img` | Stack, legacy blocks, Image | scoped reset |
+
+The scoped reset (`poc/packages/editor/src/canvas-reset.css`):
+
+```css
+@scope (.msf-canvas) {
+  :is(a, abbr, ..., ul, var, video):is(...):is(...):is(...) { all: revert-layer; }
+}
+```
+
+- It is unlayered, and wins against host type selectors by specificity: the tag list repeated four times is (0,0,4), above `ul ul li a`, below every block rule (a single class, (0,1,0)). `@scope` adds no specificity but wins a tie against a rule outside the scope, so plain `h1 { }` (0,0,1) loses even without the repetition.
+- `revert-layer`, not `revert`: the blocks' layout classes (`display`, flex, alignment) are in `@layer msf-layout`; `all: revert` made 164 differences by wiping them (Stacks became block, Buttons inline-flex). `revert-layer` rolls back to that layer, then to the UA styles, which is what the site has.
+- Puck's chrome is outside the reset: the scope is `.msf-canvas`, and Puck's panels, header and drawer are siblings of it. Puck's overlay elements sit inside it, but their rules are single-class selectors and win over the reset; all 23 e2e tests (selection, overlays, drag) pass on 0.23.0 and 0.24.2.
+
+### Other changes the comparison forced
+
+- `button.module.css` reset the UA border with `:where(.button) { border: 0 }` (zero specificity). The scoped reset beats a zero-specificity rule, so a button got the UA outset border. It is now a plain `.button { border: 0 }`; the `.bordered.bordered` atom (two classes) still wins.
+- Puck wraps each legacy block in a `div` the site does not have, so a block with `margin: auto` filled the wrapper instead of hugging its content (`margin-inline` differed by 100 to 250px on RichText, Faq and ContactForm). The wrapper is now a flex column in `canvas.css`, as the page is on the site.
+- `cursor` is not compared: Puck sets `cursor: grab` on draggable nodes in the editor by design.
+
+### Cascade layer ordering risk (measured)
+
+Unlayered host CSS beats layered CSS regardless of specificity and order. The same reset wrapped in `@layer msf-reset { ... }` leaves all 665 differences: emotion's global styles are unlayered, so they win. The reset therefore has to stay unlayered, and what it can beat is bounded by specificity. The same applies the other way round: a host that puts its own styles in layers (MUI `enableCssLayer`, Tailwind `@layer base`) loses to the unlayered reset, but `revert-layer` then rolls back to the highest layer below, which is the host's layer, not the UA. That case is not covered by the tests.
+
+### Limits (measured, tests mark them as known)
+
+| Host rule | Differences | Why |
+| --- | --- | --- |
+| `.app-shell p { color }` (class in the selector, host wrapped in `.app-shell`) | 113 | (0,1,1) beats the reset (0,0,4) and ties or beats the block rule (0,1,0) |
+| `p, h1 { color: ... !important }` | 110 | an important host declaration beats any normal one |
+
+A complete fix for those two needs a Shadow DOM canvas or an iframe, which Task 3 removed on purpose. Check Meta4's global CSS for class- or id-scoped element rules and `!important` before Task 5.
+
+### How to rerun
+
+`cd /private/tmp/claude-501/s/755351464300/scratchpad/puck-native && ./run.sh canvas-isolation` (add `PUCK=024 PORT=3115` for 0.24.2). The harness page (`main.tsx`, `host.tsx`) builds the `'all'` tree itself and adds the host; `ISOLATION_DUMP=1` prints every difference. The committed spec is `poc/packages/editor/e2e/canvas-isolation.spec.ts`.

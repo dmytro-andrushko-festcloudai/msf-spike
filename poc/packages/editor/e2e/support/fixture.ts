@@ -15,16 +15,20 @@ export interface Editor {
   canvasWidth(): Promise<number>;
 }
 
-export async function openEditor(page: Page, tree: TreeNode[]): Promise<Editor> {
+/** `'all'` makes the harness build every section, primitive variant and legacy block itself. */
+export type Tree = TreeNode[] | 'all';
+
+/** `query` is passed to the harness page, for example `?host=scoped`. */
+export async function openEditor(page: Page, tree: Tree, query = ''): Promise<Editor> {
   await page.setViewportSize({ width: 1700, height: 1000 });
   await page.addInitScript((t) => ((window as unknown as { __tree: unknown }).__tree = t), tree);
-  await page.goto(BASE);
+  await page.goto(`${BASE}${query}`);
   const canvas = page.locator('.msf-canvas');
-  await expect(canvas.locator(tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
+  await expect(canvas.locator(tree === 'all' || tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
   return { page, canvas, canvasWidth: () => canvas.evaluate((e) => e.getBoundingClientRect().width) };
 }
 
-export async function openSite(page: Page, tree: TreeNode[], width: number, height = 900): Promise<Page> {
+export async function openSite(page: Page, tree: Tree, width: number, height = 900): Promise<Page> {
   const site = await page.context().newPage();
   await site.setViewportSize({ width, height });
   await site.addInitScript((t) => ((window as unknown as { __tree: unknown }).__tree = t), tree);

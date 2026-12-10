@@ -4,7 +4,7 @@
  * (`width: 100%; height: 100%`) lands on every Stack, because a Stack's slot element is its root.
  */
 
-/* The host page's inherited text styles (a CssBaseline body sets font, letter-spacing, line-height) would reach the blocks, which the site never sees. The page's own inline style (layout, colours, container) still applies over this. */
+/* Cuts inheritance: a host body's font, letter-spacing and line-height would otherwise reach the blocks. The page's own inline style still applies over this. */
 .msf-canvas {
   all: initial;
 }
@@ -37,4 +37,10 @@
 /* Not a Stack (it carries the dropzone attribute): that one may merely contain a footer element. */
 .msf-canvas [data-puck-entry] > [data-puck-dropzone] > [data-puck-component]:not([data-puck-dropzone]):has(> footer) {
   margin-top: auto;
+}
+
+/* Puck wraps a legacy block (Header, Banner, Faq...) in a div that the site does not have. As a flex column it lays the block out as the page does: a block with auto margins hugs its content instead of filling the wrapper. Primitives are not wrapped: only a Stack is a div, and it carries the dropzone attribute. */
+.msf-canvas div[data-puck-component]:not([data-puck-dropzone]) {
+  display: flex;
+  flex-direction: column;
 }
