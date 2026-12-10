@@ -26,7 +26,7 @@
 - **Спільний `cacheHandler`** (Redis чи GCS), щойно runtime працює більш ніж на одному екземплярі.
 - **Catalog cache granularity** (phase 3, not needed yet: no catalog event exists). Today only the published page tree is cached; products are read on every render, and publish, rollback, delete, `convert` and jobs drop `store:<id>`. When the OMS catalog arrives:
   - cache the catalog read itself, tagged `collection:<id>`, since the id is known before the read;
-  - for the CDN, work out the page's tags in `proxy.ts` or store them at publish (`collectionIds()` in `@msf/block-schema`): a page cannot set `Cache-Tag` while it renders;
+  - for the CDN, work out the page's tags in `proxy.ts` or store them at publish (the products a page's grid blocks show): a page cannot set `Cache-Tag` while it renders;
   - add `product:<id>` only with a product page or card block, because grids would put many tags into one length-limited header;
   - keep prices rendered on the server (as the PoC does now) and drop them from the cache by `product:<id>` or `collection:<id>`; only stock and the add-to-cart button become a client island;
   - settle static sites separately: with `s-maxage` of a year and no CDN purge, a `ProductGrid` there keeps old data until the CDN is purged, so use a shorter TTL or a purge on the event.
