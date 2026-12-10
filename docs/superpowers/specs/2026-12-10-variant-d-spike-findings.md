@@ -242,3 +242,34 @@ The limit is therefore any host selector with a specificity of (0,1,0) or more: 
 ### How to rerun
 
 `cd poc/packages/editor/e2e/harness && ./run.sh canvas-isolation` (add `PUCK=024` for 0.24.2). The harness page (`main.tsx`, `host.tsx`) builds the `'all'` tree itself and adds the host; `ISOLATION_DUMP=1` prints every difference. The committed spec is `poc/packages/editor/e2e/canvas-isolation.spec.ts`.
+
+## Canvas zoom (native shell)
+
+Checked in the installed Puck 0.23.0 (`dist/chunk-55V3NZVF.mjs`, `dist/chunk-K2LNXU54.mjs`) and then in `PuckEditorShell` with Playwright (`e2e/canvas-zoom.spec.ts`, 14 tests; the whole editor suite is 40 tests).
+
+### What Puck offers without an iframe
+
+| Piece | Without an iframe |
+| --- | --- |
+| `ViewportControls` (zoom -/+, "56% (Auto)") | Not rendered: `controlsVisible && iframe.enabled`. Cannot be reused. |
+| `ui.viewports.current.zoom` | Stored by `onViewportChange` only; nothing reads it. It does not scale anything. |
+| `transform: scale(zoom)` on `#puck-canvas-root` | Applied only with an iframe. |
+| Auto zoom computation (`getZoomConfig`, `useResetAutoZoom`) | Still runs on mount, resize, sidebar and viewport changes and writes `zoomConfig`, but there is no public way to read or set it. It has two side effects: `#puck-canvas-root` gets `height = frameHeight / zoom` (taller than the panel, so its bottom and scrollbar were cut off before this change), and the selected block's action bar is counter-scaled by `1 / zoom` (about 36% too large at Desktop in a 944px panel). |
+| Overlays (selection, hover) | Positioned from `getBoundingClientRect()` minus the portal container's rect, inside `[data-puck-preview]`. They are correct for a scaled element as long as the overlay container itself is not scaled. |
+| dnd-kit drag and drop | Uses `getBoundingClientRect()` too and works on a scaled canvas (drawer to an empty Stack and between Stacks, tested at 50% and at the auto scale). |
+
+### What the shell does
+
+- `.msf-canvas` keeps its layout width (the device width) and is the `msf` container, so container queries are unchanged. Only `[data-puck-entry]` inside it gets `transform: scale(var(--msf-zoom)); transform-origin: top left` (not the non-standard CSS `zoom`, and not the container itself: the overlay portal lives in `[data-puck-preview]`, and a scaled portal would apply the scale to the overlay positions a second time).
+- An outer box (`data-testid="canvas-zoom"`, `data-scale`) is sized to `deviceWidth * scale` by `layoutHeight * scale`, centred, with `overflow: clip` so the unscaled layout box does not create a horizontal scrollbar.
+- Auto scale = `min(1, panelClientWidth / deviceWidth)` (rounded down), recomputed by a `ResizeObserver` on the panel (`#puck-canvas-root`) and on the page. A device switch resets to Auto (as Puck does). A manual scale survives a panel resize.
+- The zoom control (-, percentage, +, Auto) is a small shell component added to the header actions next to the host's own. Steps: 25, 33, 50, 67, 75, 80, 90, 100, 125, 150, 200%.
+- CSS overrides in `canvas.css`: `#puck-canvas-root { height: auto !important; scrollbar-gutter: stable }` (the stable gutter keeps the fit from oscillating when a vertical scrollbar appears) and the action bar's transform and offsets are reset to Puck's zoom-1 values (`top: 52px` and `-44px`, from `space * 6.5` in the Puck source).
+
+### Behaviour that differs at zoom
+
+- `position: fixed` content inside blocks is positioned against the scaled entry, not the viewport (a transformed ancestor), as already noted for the canvas.
+- The action bar of a block at the very top of the page is clipped by the panel's top edge (as before; Puck only shifts it when the block is above the window).
+- The action bar offsets depend on two constants copied from Puck 0.23.0; a Puck upgrade needs the CSS rechecked (the selection test at 50% compares overlay and element boxes within 2px, but does not look at the bar).
+- `100vh` in the page's `min-height` is the real window height, so at 50% a short page is half as tall as the visible area.
+- Manual zoom above 100% (up to 200%) is allowed and scrolls horizontally.

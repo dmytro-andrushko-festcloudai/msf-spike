@@ -1,0 +1,42 @@
+.msf-zoom-control {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.5rem;
+  border: 1px solid var(--puck-color-grey-09, #d4d4d8);
+  border-radius: 6px;
+  overflow: hidden;
+  font: 500 14px/1.2 system-ui, sans-serif;
+  background: #fff;
+}
+
+.msf-zoom-control button {
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-right: 1px solid var(--puck-color-grey-09, #d4d4d8);
+  background: #fff;
+  color: #18181b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.msf-zoom-control button:last-child {
+  border-right: 0;
+}
+
+.msf-zoom-control button:disabled {
+  color: #a1a1aa;
+  cursor: default;
+}
+
+.msf-zoom-control button[aria-pressed='true'] {
+  background: #2563eb;
+  color: #fff;
+}
+
+.msf-zoom-control__label {
+  min-width: 3.25rem;
+  padding: 0 0.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #18181b;
+}

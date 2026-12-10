@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 const here = import.meta.dirname;
 const poc = join(here, '../../../..');
 const puck = process.env.PUCK === '024' ? '0.24.2' : '0.23.0';
-const puckRoot = puck === '0.23.0' ? join(poc, 'packages/editor/node_modules') : join(here, '.puck-0.24.2/node_modules');
+const puckRoot = puck === '0.23.0' ? join(poc, 'node_modules') : join(here, '.puck-0.24.2/node_modules');
 if (!existsSync(join(puckRoot, '@puckeditor/core'))) throw new Error(`@puckeditor/core ${puck} is not installed: run ./provision.sh`);
 const dist = join(puckRoot, '@puckeditor/core/dist');
 

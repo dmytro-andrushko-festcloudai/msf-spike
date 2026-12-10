@@ -4,9 +4,11 @@ import '@puckeditor/core/puck.css';
 import './canvas-tokens.css';
 import './canvas-reset.css';
 import './canvas.css';
-import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from 'react';
+import './zoom-control.css';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Puck, createUsePuck, type Config, type Data, type Overrides, type Plugin, type UiState, type Viewports } from '@puckeditor/core';
 import { VIEWPORTS } from '@msf/blocks';
+import { fitScale, stepZoom, ZOOM_STEPS } from './canvas-zoom';
 
 const usePuck = createUsePuck();
 
@@ -31,19 +33,90 @@ export interface PuckEditorShellProps {
   overrides?: Partial<Overrides>;
 }
 
-/** Puck does not size the canvas without an iframe, so the wrapper takes the current viewport width itself. A viewport wider than the editor's canvas area scrolls horizontally, by design. */
+/** Puck does not size the canvas without an iframe, so the wrapper takes the current viewport width itself: a device wider than the panel keeps that layout width (the container queries see it) and is scaled down as a picture. */
 export function canvasPageStyle(page: CanvasPage, width: number | string | undefined): CSSProperties {
   return { ...page.style, width: typeof width === 'number' ? width : '100%', marginInline: 'auto' };
 }
 
 const PageContext = createContext<CanvasPage | null>(null);
 
+interface ZoomState {
+  /** `'auto'` fits the panel; a number is a manual scale. */
+  mode: 'auto' | number;
+  setMode: (mode: 'auto' | number) => void;
+  /** The scale in effect. */
+  scale: number;
+  setFit: (fit: number) => void;
+}
+
+const ZoomContext = createContext<ZoomState | null>(null);
+
+function useZoomState(): ZoomState {
+  const [mode, setMode] = useState<'auto' | number>('auto');
+  const [fit, setFit] = useState(1);
+  return useMemo(() => ({ mode, setMode, scale: mode === 'auto' ? fit : mode, setFit }), [mode, fit]);
+}
+
 function CanvasPreview({ children }: { children?: ReactNode }) {
   const page = useContext(PageContext)!;
+  const zoom = useContext(ZoomContext)!;
   const width = usePuck((s) => s.appState.ui.viewports.current.width);
+  const outer = useRef<HTMLDivElement>(null);
+  const [layoutHeight, setLayoutHeight] = useState(0);
+  const { setMode, setFit } = zoom;
+  const deviceWidth = typeof width === 'number' ? width : undefined;
+
+  // Puck also resets its own zoom to auto when the viewport changes.
+  useLayoutEffect(() => setMode('auto'), [width, setMode]);
+
+  useLayoutEffect(() => {
+    const el = outer.current;
+    const panel = el?.parentElement;
+    if (!el || !panel) return;
+    const page = el.firstElementChild as HTMLElement;
+    const measure = () => {
+      setFit(fitScale(panel.clientWidth, deviceWidth));
+      setLayoutHeight(page.offsetHeight);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [deviceWidth, setFit]);
+
+  const scale = zoom.scale;
   return (
-    <div translate="no" className={`${page.className} msf-canvas`} style={canvasPageStyle(page, width)}>
-      {children}
+    <div
+      ref={outer}
+      className="msf-zoom"
+      data-testid="canvas-zoom"
+      data-scale={scale}
+      style={{ width: deviceWidth === undefined ? '100%' : deviceWidth * scale, height: layoutHeight ? layoutHeight * scale : undefined }}
+    >
+      <div translate="no" className={`${page.className} msf-canvas`} style={{ ...canvasPageStyle(page, width), '--msf-zoom': scale } as CSSProperties}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ZoomControl() {
+  const { mode, setMode, scale } = useContext(ZoomContext)!;
+  return (
+    <div className="msf-zoom-control" role="group" aria-label="Canvas zoom">
+      <button type="button" data-testid="zoom:out" aria-label="Zoom out" disabled={scale <= ZOOM_STEPS[0]} onClick={() => setMode(stepZoom(scale, -1))}>
+        {'\u2212'}
+      </button>
+      <span data-testid="zoom:label" className="msf-zoom-control__label">
+        {Math.round(scale * 100)}%
+      </span>
+      <button type="button" data-testid="zoom:in" aria-label="Zoom in" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onClick={() => setMode(stepZoom(scale, 1))}>
+        +
+      </button>
+      <button type="button" data-testid="zoom:auto" aria-pressed={mode === 'auto'} onClick={() => setMode('auto')}>
+        Auto
+      </button>
     </div>
   );
 }
@@ -62,9 +135,23 @@ export function PuckEditorShell({
   plugins,
   overrides,
 }: PuckEditorShellProps) {
+  const zoom = useZoomState();
+  const actions = useMemo<Overrides['headerActions']>(
+    () =>
+      function HeaderActions(props) {
+        const Host = headerActions;
+        return (
+          <>
+            <ZoomControl />
+            {Host ? <Host {...props} /> : props.children}
+          </>
+        );
+      },
+    [headerActions],
+  );
   const merged = useMemo<Partial<Overrides>>(
-    () => ({ ...overrides, preview: CanvasPreview, ...(headerActions ? { headerActions } : {}) }),
-    [overrides, headerActions],
+    () => ({ ...overrides, preview: CanvasPreview, headerActions: actions }),
+    [overrides, actions],
   );
   // Puck would otherwise pick the viewport closest to the window width.
   const ui = useMemo<Partial<UiState>>(() => {
@@ -74,18 +161,20 @@ export function PuckEditorShell({
 
   return (
     <PageContext value={theme}>
-      <Puck
-        config={config}
-        data={data}
-        onChange={onChange}
-        onPublish={onPublish}
-        overrides={merged}
-        plugins={plugins}
-        viewports={viewports}
-        ui={ui}
-        iframe={IFRAME}
-        headerTitle={headerTitle}
-      />
+      <ZoomContext value={zoom}>
+        <Puck
+          config={config}
+          data={data}
+          onChange={onChange}
+          onPublish={onPublish}
+          overrides={merged}
+          plugins={plugins}
+          viewports={viewports}
+          ui={ui}
+          iframe={IFRAME}
+          headerTitle={headerTitle}
+        />
+      </ZoomContext>
     </PageContext>
   );
 }

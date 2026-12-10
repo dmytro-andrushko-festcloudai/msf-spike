@@ -18,13 +18,21 @@ export interface Editor {
 /** `'all'` makes the harness build every section, primitive variant and legacy block itself. */
 export type Tree = TreeNode[] | 'all';
 
-/** `query` is passed to the harness page, for example `?host=scoped`. */
-export async function openEditor(page: Page, tree: Tree, query = ''): Promise<Editor> {
+/**
+ * `query` is passed to the harness page, for example `?host=scoped`.
+ * `zoom: 'actual'` (the default) sets the canvas zoom to 100%, so rects equal layout pixels; `'auto'` keeps the fit-to-panel zoom.
+ */
+export async function openEditor(page: Page, tree: Tree, query = '', zoom: 'actual' | 'auto' = 'actual'): Promise<Editor> {
   await page.setViewportSize({ width: 1700, height: 1000 });
   await page.addInitScript((t) => ((window as unknown as { __tree: unknown }).__tree = t), tree);
   await page.goto(`${BASE}${query}`);
   const canvas = page.locator('.msf-canvas');
   await expect(canvas.locator(tree === 'all' || tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
+  if (zoom === 'actual') {
+    const label = page.getByTestId('zoom:label');
+    for (let i = 0; i < 12 && (await label.textContent()) !== '100%'; i++) await page.getByTestId('zoom:in').click();
+    await expect(label).toHaveText('100%');
+  }
   return { page, canvas, canvasWidth: () => canvas.evaluate((e) => e.getBoundingClientRect().width) };
 }
 

@@ -40,3 +40,30 @@
   display: flex;
   flex-direction: column;
 }
+
+/* The page keeps its device width and is scaled as a picture, so container queries see the device width. Only the entry is scaled: Puck positions its overlays from the elements' scaled rects, inside the unscaled preview. */
+.msf-zoom {
+  margin-inline: auto;
+  overflow: clip;
+}
+
+.msf-canvas > [data-puck-preview] > [data-puck-entry] {
+  transform: scale(var(--msf-zoom, 1));
+  transform-origin: top left;
+}
+
+/* Puck sizes this root for its iframe zoom; here it is simply the scroll area of the panel. */
+#puck-canvas-root {
+  height: auto !important;
+  scrollbar-gutter: stable;
+}
+
+/* Puck counter-scales the action bar by its own zoom, which it computes for an iframe it does not have here. The overlay is not scaled, so the bar keeps its natural size and offsets (52px and -44px are Puck's `space * 6.5` and `-(space * 6.5 - 8)` at zoom 1). */
+[data-puck-preview] [class*='DraggableComponent-actionsOverlay'] {
+  top: 52px !important;
+}
+
+[data-puck-preview] [class*='DraggableComponent-actions_'] {
+  transform: none !important;
+  top: -44px !important;
+}
