@@ -28,10 +28,10 @@ export async function openEditor(page: Page, tree: Tree, query = ''): Promise<Ed
   return { page, canvas, canvasWidth: () => canvas.evaluate((e) => e.getBoundingClientRect().width) };
 }
 
-export async function openSite(page: Page, tree: Tree, width: number, height = 900): Promise<Page> {
+export async function openSite(page: Page, tree: Tree, width: number, height = 900, query = ''): Promise<Page> {
   const site = await page.context().newPage();
   await site.setViewportSize({ width, height });
   await site.addInitScript((t) => ((window as unknown as { __tree: unknown }).__tree = t), tree);
-  await site.goto(`${BASE}?mode=site`);
+  await site.goto(`${BASE}?mode=site${query}`);
   return site;
 }
