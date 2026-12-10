@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ValidationIssue } from '@poc/block-schema';
 import type { AgentModel } from './index';
-import { LANGUAGE_RULE, PAGE_LANGUAGE_INSTRUCTION, PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
+import { PAGE_LANGUAGE_INSTRUCTION, PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
 import { PLAN_INSTRUCTION, sitePlanJsonSchema } from './site-plan';
 
 export class AgentUnavailableError extends Error {}
@@ -60,7 +60,6 @@ const INSTRUCTION = [
   PAGE_TREE_INSTRUCTION,
   PAGE_SEO_INSTRUCTION,
   PAGE_LANGUAGE_INSTRUCTION,
-  LANGUAGE_RULE,
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
 

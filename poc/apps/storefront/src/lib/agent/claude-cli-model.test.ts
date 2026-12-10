@@ -8,7 +8,7 @@ import { POST } from '../../app/api/agent/generate/route';
 import { CLI_CONTRACT, parseEnvelope, resetCliContractForTests } from './claude-cli-model';
 import { AgentUnavailableError, claudeCliAgentModel, getAgentModel, runAgent, setAgentModelForTests } from './index';
 import { mockAgentModel } from './mock-model';
-import { LANGUAGE_RULE, PAGE_LANGUAGE_INSTRUCTION } from './page-schema';
+import { PAGE_LANGUAGE_INSTRUCTION } from './page-schema';
 
 const validPage = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Grain', links: [] } }], root: { props: { title: 'Home' } } };
 const invalidPage = { content: [{ type: 'Evil', props: { id: 'e1' } }], root: { props: {} } };
@@ -105,7 +105,6 @@ describe('claudeCliAgentModel', () => {
     expect(schema.required).toEqual(['content', 'root']);
     expect(prompts()[0]).toContain("Сайт кав'ярні"); // uk-input
     expect(prompts()[0]).toContain(PAGE_LANGUAGE_INSTRUCTION);
-    expect(prompts()[0]).toContain(LANGUAGE_RULE);
   });
 
   it('parses a fenced JSON page from result when structured_output is absent', async () => {
@@ -182,7 +181,7 @@ describe('claudeCliAgentModel', () => {
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).toContain('TAIL-MARKER');
     expect(logged.length).toBeLessThan(2000);
-    expect(logged).not.toContain("Сайт кав'ярні"); // uk-input // uk-input
+    expect(logged).not.toContain("Сайт кав'ярні"); // uk-input
     expect(logged).not.toContain('You build one storefront page');
   });
 

@@ -151,11 +151,61 @@ describe('English agent output', () => {
     }
   });
 
-  it('uses an English default name, step labels and warnings for a Ukrainian request without a name', async () => {
-    const { plan, final } = await run(CAFE);
+  it('uses an English default name for a Ukrainian request without one', async () => {
+    const { plan } = await run(CAFE);
     expect(plan.name).toBe('Grain');
-    expect(JSON.stringify(final.steps)).not.toMatch(CYRILLIC);
-    expect(JSON.stringify(final.warnings)).not.toMatch(CYRILLIC);
+  });
+
+  it('reports a theme failure in English', async () => {
+    vi.spyOn(getData().stores, 'updateTheme').mockRejectedValueOnce(new Error('disk full'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { final } = await run(CAFE);
+    vi.restoreAllMocks();
+    expect(final.warnings).toEqual(['Could not apply the colours']);
+    expect(final.steps.find((s: { name: string }) => s.name === 'apply_theme').error).toBe('Could not apply the colours');
+    expect(JSON.stringify([final.steps, final.warnings])).not.toMatch(CYRILLIC);
+  });
+
+  it('reports a page that could not be created in English', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const data = getData();
+    const save = data.pages.saveDraft.bind(data.pages);
+    vi.spyOn(data.pages, 'saveDraft').mockImplementation(async (...args) => {
+      if (args[2] === 'faq' && args[5] === 'agent_generated') throw new Error('disk full');
+      return save(...args);
+    });
+    const { final } = await run(CAFE);
+    vi.restoreAllMocks();
+    const step = final.steps.find((s: { name: string }) => s.name === 'generate_page:faq');
+    expect(step).toMatchObject({ status: 'failed', error: 'Could not create the page' });
+    expect(JSON.stringify([final.steps, final.warnings])).not.toMatch(CYRILLIC);
+  });
+
+  it('reports a draft that fails validation in English', async () => {
+    const data = getData();
+    const original = data.pages.getDraft.bind(data.pages);
+    const bad = { content: [{ type: 'Banner', props: { id: 'b', title: 'x', ctaLabel: 'Go', ctaHref: 'javascript:alert(1)' } }], root: { props: {} } };
+    const spy = vi.spyOn(data.pages, 'getDraft').mockImplementation(async (...args) => {
+      const d = await original(...args);
+      return args[2] === 'faq' && d.source === 'agent_generated' ? { ...d, data: bad as never } : d;
+    });
+    const { final } = await run(CAFE);
+    spy.mockRestore();
+    expect(final.steps.find((s: { name: string }) => s.name === 'validate')).toMatchObject({ status: 'failed', error: 'Failed validation: faq' });
+    expect(JSON.stringify([final.steps, final.warnings])).not.toMatch(CYRILLIC);
+  });
+
+  it('says in English that a plan expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const r = await create('tenant-a', CAFE);
+      vi.setSystemTime(Date.now() + PLAN_TTL_MS + 1000);
+      const { error } = (await read('tenant-a', r.body.runId)).body;
+      expect(error).toBe('The plan has expired, make a new one');
+      expect(error).not.toMatch(CYRILLIC);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers a clarifying question in English from the mock', async () => {
