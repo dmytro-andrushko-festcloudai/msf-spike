@@ -113,3 +113,43 @@ describe('reserved page slugs', () => {
     }
   });
 });
+
+describe('shop support', () => {
+  const input = (subdomain: string, templateId: string, catalogId?: string) => ({
+    name: subdomain,
+    subdomain,
+    templateId,
+    ...(catalogId === undefined ? {} : { catalogId }),
+  });
+
+  it('opens a shop only from a template that supports one', async () => {
+    const data = createMockData();
+    const shop = await data.stores.create(tenant, input('with-shop', 'tpl-fashion', 'col-coffee'), 'user-b');
+    expect(shop.collectionId).toBe('col-coffee');
+    await expect(data.stores.create(tenant, input('blog-shop', 'tpl-blog', 'col-demo'), 'user-b')).rejects.toBeInstanceOf(ValidationError);
+    await expect(data.stores.create(tenant, input('static-shop', 'tpl-business', 'col-demo'), 'user-b')).rejects.toBeInstanceOf(ValidationError);
+    expect((await data.stores.create(tenant, input('plain-blog', 'tpl-blog'), 'user-b')).collectionId).toBe('');
+  });
+
+  it('refuses a catalog on a static site', async () => {
+    const data = createMockData();
+    await expect(data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b')).rejects.toBeInstanceOf(ValidationError);
+    expect((await data.stores.get(tenant, 'site-b4')).collectionId).toBe('');
+  });
+
+  it('adds the templates without a shop to a state file written before shop support', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-data-')), 'state.json');
+    const old = seedState();
+    for (const id of ['tpl-blog', 'tpl-event']) {
+      delete old.stores[id];
+      delete old.versions[id];
+    }
+    for (const store of Object.values(old.stores)) delete (store as { supportsShop?: boolean }).supportsShop;
+    writeFileSync(statePath, JSON.stringify(old));
+    const data = createMockData({ statePath });
+    const templates = await data.stores.listTemplates();
+    expect(templates.filter((t) => t.supportsShop).map((t) => t.id).sort()).toEqual(['tpl-fashion', 'tpl-grocery']);
+    expect(templates.map((t) => t.id)).toContain('tpl-event');
+    expect((await data.pages.list('platform', 'tpl-event')).map((p) => p.slug).sort()).toEqual(['contact', 'home']);
+  });
+});

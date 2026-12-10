@@ -193,7 +193,7 @@ describe('mock data', () => {
     await d.pages.saveDraft(PLATFORM_TENANT, 'tpl-fashion', 'home', 'uk', valid('t'), 'editor');
     expect((await d.pages.getDraft(PLATFORM_TENANT, 'tpl-fashion', 'home', 'uk')).data.root.props.title).toBe('t');
     await expect(d.pages.getDraft('tenant-a', 'tpl-fashion', 'home', 'uk')).rejects.toBeInstanceOf(ForbiddenError);
-    expect((await d.stores.listTemplates()).map((s) => s.id).sort()).toEqual(['tpl-business', 'tpl-empty', 'tpl-fashion', 'tpl-grocery', 'tpl-landing']);
+    expect((await d.stores.listTemplates()).map((s) => s.id).sort()).toEqual(['tpl-blog', 'tpl-business', 'tpl-empty', 'tpl-event', 'tpl-fashion', 'tpl-grocery', 'tpl-landing']);
   });
 
   it('state survives re-creation with the same statePath', async () => {

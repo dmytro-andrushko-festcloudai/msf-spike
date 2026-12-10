@@ -68,16 +68,18 @@ export const SEED_ACTOR = 'seed';
 type Slug = 'home' | 'catalog' | 'about' | 'contact' | 'services';
 
 /** Which pages a seeded store or template has and how they are built. */
-type Layout = 'shop' | 'business' | 'landing' | 'empty';
+type Layout = 'shop' | 'business' | 'landing' | 'empty' | 'blog' | 'event';
 
 const LAYOUT_PAGES: Record<Layout, readonly Slug[]> = {
   shop: ['home', 'catalog', 'about', 'contact'],
   business: ['home', 'services', 'contact'],
   landing: ['home'],
   empty: ['home'],
+  blog: ['home', 'contact'],
+  event: ['home', 'contact'],
 };
 
-const SERVE_TYPE: Record<Layout, ServeType> = { shop: 'dynamic', business: 'static', landing: 'static', empty: 'static' };
+const SERVE_TYPE: Record<Layout, ServeType> = { shop: 'dynamic', business: 'static', landing: 'static', empty: 'static', blog: 'dynamic', event: 'dynamic' };
 
 interface Flavor {
   id: string;
@@ -100,6 +102,8 @@ const FLAVORS: Flavor[] = [
   { id: 'tpl-business', tenantId: PLATFORM_TENANT, name: 'Бізнес та послуги', isTemplate: true, layout: 'business', primary: '#0f766e', tagline: 'Професійні послуги для вашого бізнесу' },
   { id: 'tpl-landing', tenantId: PLATFORM_TENANT, name: 'Лендінг', isTemplate: true, layout: 'landing', primary: '#db2777', tagline: 'Запуск уже скоро' },
   { id: 'tpl-empty', tenantId: PLATFORM_TENANT, name: 'Порожній сайт', isTemplate: true, layout: 'empty', primary: '#475569', tagline: 'Ваш новий сайт' },
+  { id: 'tpl-blog', tenantId: PLATFORM_TENANT, name: 'Блог', isTemplate: true, layout: 'blog', primary: '#b45309', tagline: 'Нотатки та історії' },
+  { id: 'tpl-event', tenantId: PLATFORM_TENANT, name: 'Подія', isTemplate: true, layout: 'event', primary: '#be185d', tagline: 'Зустріч, яку не варто пропустити' },
 ];
 
 const MIN = 60_000;
@@ -235,6 +239,14 @@ const NAV: Record<Layout, { label: string; href: string }[]> = {
   ],
   landing: [],
   empty: [],
+  blog: [
+    { label: 'Головна', href: '/' },
+    { label: 'Контакти', href: '/contact' },
+  ],
+  event: [
+    { label: 'Головна', href: '/' },
+    { label: 'Контакти', href: '/contact' },
+  ],
 };
 
 const header = (f: Flavor, key: string) => ({
@@ -264,6 +276,9 @@ function pageFor(f: Flavor, slug: Slug): PageData {
       return shopPage(f, slug);
     case 'business':
       return businessPage(f, slug);
+    case 'blog':
+    case 'event':
+      return contentPage(f, slug);
     case 'landing':
       return landingPage(f);
     case 'empty':
@@ -383,6 +398,20 @@ function landingPage(f: Flavor): PageData {
   };
 }
 
+function contentPage(f: Flavor, slug: Slug): PageData {
+  if (slug === 'contact') return contactPage(f);
+  const k = 'home';
+  return {
+    root: { props: { title: f.name } },
+    content: [
+      header(f, k),
+      { type: 'Banner', props: { id: `${k}-banner`, title: f.tagline, subtitle: f.name, ctaLabel: 'Контакти', ctaHref: '/contact' } },
+      { type: 'RichText', props: { id: `${k}-text`, heading: f.name, body: f.layout === 'blog' ? 'Тут з’являтимуться нові статті.' : 'Дата, місце та програма заходу.' } },
+      footer(f, k),
+    ],
+  };
+}
+
 function contactPage(f: Flavor): PageData {
   const k = 'contact';
   return {
@@ -426,6 +455,7 @@ export function seedState(now = Date.now()): State {
       locales: [LOCALE],
       // Only the shop layouts sell; a brochure site has no catalog.
       collectionId: f.layout === 'shop' ? 'col-demo' : '',
+      supportsShop: f.layout === 'shop',
       serveType: SERVE_TYPE[f.layout],
       tier: h?.migration?.to ?? 'shared',
       updatedAt,

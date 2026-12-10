@@ -20,6 +20,8 @@ export interface Store {
   settings: SiteSettings;
   locales: string[];
   collectionId: string;
+  /** Meaningful on templates: whether a site made from one may open a shop. */
+  supportsShop: boolean;
   serveType: ServeType;
   /** Always 'shared' for a static site. */
   tier: Tier;

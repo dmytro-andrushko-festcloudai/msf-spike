@@ -49,7 +49,7 @@ describe('deployment profile', () => {
 });
 
 describe('seeded sites', () => {
-  it('has three static templates next to the two dynamic ones, with valid pages', async () => {
+  it('has three static templates, two shop templates and two server templates without a shop', async () => {
     const d = createMockData();
     const templates = Object.fromEntries((await d.stores.listTemplates()).map((t) => [t.id, t]));
     expect(Object.fromEntries(Object.values(templates).map((t) => [t.id, [t.name, t.serveType]]))).toEqual({
@@ -58,8 +58,11 @@ describe('seeded sites', () => {
       'tpl-business': ['Бізнес та послуги', 'static'], // uk-input: seed name
       'tpl-landing': ['Лендінг', 'static'], // uk-input: seed name
       'tpl-empty': ['Порожній сайт', 'static'], // uk-input: seed name
+      'tpl-blog': ['Блог', 'dynamic'], // uk-input: seed name
+      'tpl-event': ['Подія', 'dynamic'], // uk-input: seed name
     });
-    for (const id of ['tpl-business', 'tpl-landing', 'tpl-empty']) {
+    expect(Object.values(templates).filter((t) => t.supportsShop).map((t) => t.id).sort()).toEqual(['tpl-fashion', 'tpl-grocery']);
+    for (const id of ['tpl-business', 'tpl-landing', 'tpl-empty', 'tpl-blog', 'tpl-event']) {
       const pages = await d.pages.list('platform', id);
       expect(pages.length, id).toBeGreaterThanOrEqual(1);
       expect(pages.length, id).toBeLessThanOrEqual(3);

@@ -381,6 +381,9 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (template.serveType === 'static' && tier !== 'shared') {
         throw new ValidationError('A static site has no dedicated pool');
       }
+      if (catalogId && !(template.supportsShop && template.serveType === 'dynamic')) {
+        throw new ValidationError('This template has no shop');
+      }
       if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
 
       reload();

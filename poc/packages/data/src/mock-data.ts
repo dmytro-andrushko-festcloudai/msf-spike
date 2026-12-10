@@ -54,15 +54,31 @@ function matchRevision(revs: Revision[], at: string, data: PageData): Revision |
   return [...same].reverse().find((r) => r.createdAt <= at) ?? same[0];
 }
 
+function addMissingTemplates(state: State, ids: string[]): void {
+  const missing = ids.filter((id) => !own(state.stores, id));
+  if (missing.length === 0) return;
+  const seed = seedState();
+  for (const id of missing) {
+    state.stores[id] = seed.stores[id]!;
+    state.versions[id] = seed.versions[id]!;
+    for (const [key, revisions] of Object.entries(seed.pages)) {
+      if (key.startsWith(`${id}\u0000`)) state.pages[key] = revisions;
+    }
+  }
+}
+
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
+  // State written before shop support existed also lacks the server templates without a shop.
+  const beforeShopSupport = Object.values(state.stores).some((s) => s.supportsShop === undefined);
   for (const s of Object.values(state.stores)) {
     s.updatedAt ??= new Date(0).toISOString();
     s.updatedBy ??= SYSTEM_ACTOR;
     s.draftChangedAt ??= s.updatedAt;
     s.tier ??= 'shared';
     s.serveType ??= 'dynamic';
+    s.supportsShop ??= s.serveType === 'dynamic' && s.collectionId !== '';
     s.settings = settingsOrDefault(s.settings);
   }
   state.deletedPages ??= {};
@@ -87,6 +103,7 @@ function normalize(state: State): State {
       }
     });
   }
+  if (beforeShopSupport) addMissingTemplates(state, ['tpl-blog', 'tpl-event']);
   state.catalogs ??= SEED_CATALOGS.map((c) => ({ ...c }));
   state.content ??= {};
   state.overrides ??= {};
@@ -191,6 +208,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       if (store.isTemplate) throw new ValidationError('A template has no serve type to change');
       if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
     }
+    if (catalogId !== undefined && catalogId !== '' && store.serveType === 'static') {
+      throw new ValidationError('A static site has no shop');
+    }
     const at = new Date().toISOString();
     if (name !== undefined) store.name = trimmed;
     if (catalogId !== undefined) store.collectionId = catalogId as string;
@@ -290,6 +310,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
       collectionId: catalogId ?? (from ? from.collectionId : 'col-demo'),
+      supportsShop: from ? from.supportsShop || (isTemplate && from.collectionId !== '') : false,
       serveType: from?.serveType ?? 'dynamic',
       tier,
       updatedAt: now,
@@ -379,7 +400,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, i.catalogId);
+          const shopAllowed = template.supportsShop && template.serveType === 'dynamic';
+          if (i.catalogId && !shopAllowed) throw new ValidationError('This template has no shop');
+          const catalogId = shopAllowed ? i.catalogId : '';
+          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, catalogId);
           if (!i.skipClone) copyTemplatePages(store.id, template.id, actor);
           return store;
         }),

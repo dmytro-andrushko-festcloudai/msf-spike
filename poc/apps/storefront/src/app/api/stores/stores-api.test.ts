@@ -199,11 +199,11 @@ describe('pages create and delete', () => {
 });
 
 describe('stores and templates', () => {
-  it('GET /api/templates returns only id, name, serveType, previewUrl', async () => {
+  it('GET /api/templates returns only id, name, serveType, supportsShop, previewUrl', async () => {
     const r = await call(listTemplates, 'a');
     expect(r.status).toBe(200);
     expect(r.body.length).toBeGreaterThan(0);
-    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['id', 'name', 'previewUrl', 'serveType']);
+    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['id', 'name', 'previewUrl', 'serveType', 'supportsShop']);
     const serveTypes = Object.fromEntries(r.body.map((t: { id: string; serveType: string }) => [t.id, t.serveType]));
     expect(serveTypes).toEqual({
       'tpl-fashion': 'dynamic',
@@ -211,6 +211,8 @@ describe('stores and templates', () => {
       'tpl-business': 'static',
       'tpl-landing': 'static',
       'tpl-empty': 'static',
+      'tpl-blog': 'dynamic',
+      'tpl-event': 'dynamic',
     });
   });
 
