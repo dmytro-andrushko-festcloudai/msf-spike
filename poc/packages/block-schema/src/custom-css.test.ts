@@ -64,15 +64,15 @@ describe('accepted input', () => {
     const r = parseCustomCss(text);
     expect(r.issues).toEqual([]);
     expect(emitCustomCss(r.rules, 'x')).toBe(
-      `@media (max-width: 1024px){${P}{padding:4px}${P}:hover{color:red}}` +
-        `@media (max-width: 640px){${P} p{margin:0}}`,
+      `@container msf (max-width: 1024px){${P}{padding:4px}${P}:hover{color:red}}` +
+        `@container msf (max-width: 640px){${P} p{margin:0}}`,
     );
   });
 
   it('puts desktop rules before tablet before mobile regardless of source order', () => {
     const out = emit('@mobile { color: blue } @tablet { color: green } color: red');
     expect(out).toBe(
-      `${P}{color:red}@media (max-width: 1024px){${P}{color:green}}@media (max-width: 640px){${P}{color:blue}}`,
+      `${P}{color:red}@container msf (max-width: 1024px){${P}{color:green}}@container msf (max-width: 640px){${P}{color:blue}}`,
     );
   });
 
@@ -403,7 +403,7 @@ describe('fuzz: output is rebuilt from tokens only', () => {
     expect(out).toMatch(SAFE);
     for (const bad of ['url(', '@import', '</', '\\', 'expression', 'javascript']) expect(out).not.toContain(bad);
     for (const rule of rules) for (const d of rule.declarations) expect(ALLOWED_PROPERTIES.has(d.prop)).toBe(true);
-    expect(out === '' || out.startsWith('.b-node-1') || out.startsWith('@media')).toBe(true);
+    expect(out === '' || out.startsWith('.b-node-1') || out.startsWith('@container msf')).toBe(true);
   });
 });
 

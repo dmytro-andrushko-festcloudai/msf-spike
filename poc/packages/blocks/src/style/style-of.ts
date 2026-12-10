@@ -7,6 +7,7 @@ import {
   NodeId,
   SizeValue,
   SpacingValue,
+  containerQuery,
   emitCustomCss,
   layoutFields,
   parseCustomCss,
@@ -33,9 +34,8 @@ export interface StyleOptions {
 }
 
 type Breakpoint = 'desktop' | 'tablet' | 'mobile';
-const BREAKPOINTS: readonly Breakpoint[] = ['desktop', 'tablet', 'mobile'];
+const ORDER: readonly Breakpoint[] = ['desktop', 'tablet', 'mobile'];
 const PREFIX: Record<Breakpoint, string> = { desktop: '', tablet: 't-', mobile: 'm-' };
-const MEDIA: Record<Breakpoint, string> = { desktop: '', tablet: '(max-width: 1024px)', mobile: '(max-width: 640px)' };
 
 type Values = Record<string, unknown>;
 
@@ -200,9 +200,9 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
 function atomOf(bp: Breakpoint, prop: string, value: string): StyleAtom {
   const href = hashOf([bp, prop, value]);
   // One class more than a block's own module CSS can have, so order against it never matters.
-  const selector = `.${href}`.repeat(BREAKPOINTS.indexOf(bp) + 2);
+  const selector = `.${href}`.repeat(ORDER.indexOf(bp) + 2);
   const rule = `${selector}{${prop}:${value}}`;
-  return { href, css: bp === 'desktop' ? rule : `@media ${MEDIA[bp]}{${rule}}` };
+  return { href, css: bp === 'desktop' ? rule : `${containerQuery(bp)}{${rule}}` };
 }
 
 const MAIN: Record<string, string> = { start: 'Start', center: 'Center', end: 'End', 'space-between': 'Between', stretch: 'Start' };
@@ -240,7 +240,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
     if (name) classNames.push(name);
   };
 
-  for (const bp of BREAKPOINTS) {
+  for (const bp of ORDER) {
     const p = PREFIX[bp];
     if (type === 'Stack') add(`${p}${eff[bp].direction === 'row' ? 'row' : 'col'}`);
     add(`${p}w${cap(eff[bp].widthMode)}`);
@@ -249,7 +249,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
 
   if (type === 'Stack') {
     let previous = '';
-    for (const bp of BREAKPOINTS) {
+    for (const bp of ORDER) {
       const e = eff[bp];
       const row = e.direction === 'row';
       const mainValue = (row ? e.horizontalAlign : e.verticalAlign) ?? 'start';
@@ -268,7 +268,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
   const atoms: StyleAtom[] = [];
   const seen = new Set<string>();
   let prev: Map<string, string> | undefined;
-  for (const bp of BREAKPOINTS) {
+  for (const bp of ORDER) {
     const current = declarations(eff[bp], editor);
     const emit = (prop: string, value: string) => {
       const atom = atomOf(bp, prop, value);

@@ -62,5 +62,7 @@ describe('themedPage', () => {
     expect(style['--color-bg']).toBeUndefined();
     expect(style.background).toBe('var(--color-bg)');
     expect(style.color).toBe('var(--color-text)');
+    expect(style.containerType).toBe('inline-size');
+    expect(style.containerName).toBe('msf');
   });
 });

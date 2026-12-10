@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { DEFAULT_THEME_COLORS, isSafeThemeValue } from '@msf/data/theme-rules';
+import { BREAKPOINTS } from '@msf/block-schema';
 import { parseColor, pickOnColor } from './color';
 
 const KEY = /^--[a-z0-9-]+$/;
@@ -32,6 +33,8 @@ const PAGE_LAYOUT = {
   minHeight: '100vh',
   background: 'var(--color-bg)',
   color: 'var(--color-text)',
+  containerType: 'inline-size',
+  containerName: BREAKPOINTS.container,
 } as const;
 
 /** The one wrapper (class and inline style) a page is rendered in: live site, preview and the editor canvas. */

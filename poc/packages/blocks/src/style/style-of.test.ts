@@ -7,8 +7,8 @@ const cls = (...keys: string[]) => keys.map((k) => styles[k]);
 const classes = (r: { className: string }) => r.className.split(' ');
 const css = (r: { atoms: { css: string }[] }) => r.atoms.map((a) => a.css).join('\n');
 const atomFor = (r: { atoms: { css: string }[] }, decl: string) => r.atoms.find((a) => a.css.includes(`{${decl}}`));
-const T = '@media (max-width: 1024px){';
-const M = '@media (max-width: 640px){';
+const T = '@container msf (max-width: 1024px){';
+const M = '@container msf (max-width: 640px){';
 
 describe('styleOf atoms', () => {
   it('(a) emits longhand properties only', () => {
@@ -76,8 +76,8 @@ describe('styleOf atoms', () => {
       adaptive: { tablet: { hidden: true }, mobile: { hidden: false } },
     });
     expect(back.atoms).toHaveLength(2);
-    expect(back.atoms[0]!.css).toMatch(/^@media \(max-width: 1024px\)\{(\.a-[0-9a-z]+){3}\{display:none\}\}$/);
-    expect(back.atoms[1]!.css).toMatch(/^@media \(max-width: 640px\)\{(\.a-[0-9a-z]+){4}\{display:block\}\}$/);
+    expect(back.atoms[0]!.css).toMatch(/^@container msf \(max-width: 1024px\)\{(\.a-[0-9a-z]+){3}\{display:none\}\}$/);
+    expect(back.atoms[1]!.css).toMatch(/^@container msf \(max-width: 640px\)\{(\.a-[0-9a-z]+){4}\{display:block\}\}$/);
   });
 
   it('restores a Stack to flex, not block', () => {
@@ -237,7 +237,7 @@ describe('layers beat module CSS by specificity, not by stylesheet order', () =>
     const r = styleOf('Text', {
       id: 'a', text: 'x', padding: '1px', adaptive: { tablet: { padding: '2px' }, mobile: { padding: '3px' } },
     });
-    const counts = r.atoms.filter((a) => a.css.includes('padding-top')).map((a) => classCount(a.css.replace(/@media[^{]*\{/, '').split('{')[0]!));
+    const counts = r.atoms.filter((a) => a.css.includes('padding-top')).map((a) => classCount(a.css.replace(/@container[^{]*\{/, '').split('{')[0]!));
     expect(counts).toEqual([2, 3, 4]);
   });
 
@@ -265,8 +265,8 @@ describe('layout.module.css', () => {
     ]) {
       expect(source).toContain(rule);
     }
-    expect(source).toContain('@media (max-width: 1024px)');
-    expect(source).toContain('@media (max-width: 640px)');
+    expect(source).toContain('@container msf (max-width: 1024px)');
+    expect(source).toContain('@container msf (max-width: 640px)');
   });
 });
 
@@ -465,5 +465,36 @@ describe('effectiveProps', () => {
     expect(e.desktop.variant).toBe('h1');
     expect(e.tablet.variant).toBe('h2');
     expect(e.mobile).toMatchObject({ variant: 'h2', align: 'center' });
+  });
+});
+
+describe('breakpoints', () => {
+  it('leave no @media in the blocks package, module CSS included', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = new URL('..', import.meta.url).pathname;
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(join(dir, e.name)) : /\.(css|ts|tsx)$/.test(e.name) && !e.name.includes('.test.') ? [join(dir, e.name)] : [],
+      );
+    const offenders = walk(root).filter((f) => /@media\b/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
+
+  it('use the same widths in every module CSS file as the generated atoms', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const root = new URL('..', import.meta.url).pathname;
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.module.css') ? [join(dir, e.name)] : [],
+      );
+    for (const file of walk(root)) {
+      const queries = [...readFileSync(file, 'utf8').matchAll(/@container\s+([^({]*)\(([^)]*)\)/g)];
+      for (const [, name, cond] of queries) {
+        expect(name!.trim(), file).toBe('msf');
+        expect(['max-width: 1024px', 'max-width: 640px'], file).toContain(cond);
+      }
+    }
   });
 });

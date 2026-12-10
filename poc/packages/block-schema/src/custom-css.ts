@@ -26,11 +26,16 @@ export interface ParsedCustomCss {
   issues: CustomCssIssue[];
 }
 
-const BREAKPOINTS: Record<CssBreakpoint, string | null> = {
-  desktop: null,
-  tablet: '(max-width: 1024px)',
-  mobile: '(max-width: 640px)',
-};
+/** The one source of the breakpoints: block CSS and generated rules query the `msf` container, not the viewport. */
+export const BREAKPOINTS = {
+  container: 'msf',
+  tablet: 1024,
+  mobile: 640,
+} as const;
+
+export const containerQuery = (at: 'tablet' | 'mobile') => `@container ${BREAKPOINTS.container} (max-width: ${BREAKPOINTS[at]}px)`;
+
+const BREAKPOINT_NAMES: ReadonlySet<string> = new Set<CssBreakpoint>(['desktop', 'tablet', 'mobile']);
 
 const SELECTORS: ReadonlySet<string> = new Set<CssSelector>([
   '&',
@@ -414,7 +419,7 @@ export function emitCustomCss(rules: CssRule[], nodeId: string): string {
   const byBreakpoint: Record<CssBreakpoint, string[]> = { desktop: [], tablet: [], mobile: [] };
 
   for (const rule of Array.isArray(rules) ? rules : []) {
-    if (!rule || !SELECTORS.has(rule.selector) || !Object.hasOwn(BREAKPOINTS, rule.at)) continue;
+    if (!rule || !SELECTORS.has(rule.selector) || !BREAKPOINT_NAMES.has(rule.at)) continue;
     const declarations: string[] = [];
     for (const d of Array.isArray(rule.declarations) ? rule.declarations : []) {
       if (!d || typeof d.prop !== 'string' || !ALLOWED_PROPERTIES.has(d.prop)) continue;
@@ -428,7 +433,7 @@ export function emitCustomCss(rules: CssRule[], nodeId: string): string {
 
   let css = byBreakpoint.desktop.join('');
   for (const at of ['tablet', 'mobile'] as const) {
-    if (byBreakpoint[at].length > 0) css += `@media ${BREAKPOINTS[at]}{${byBreakpoint[at].join('')}}`;
+    if (byBreakpoint[at].length > 0) css += `${containerQuery(at)}{${byBreakpoint[at].join('')}}`;
   }
   return css;
 }

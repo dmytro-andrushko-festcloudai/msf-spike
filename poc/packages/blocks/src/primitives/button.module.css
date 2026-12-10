@@ -43,7 +43,7 @@
 .md { padding: var(--space-2) var(--space-4); font-size: 1rem; line-height: 1.2 }
 .lg { padding: var(--space-3) var(--space-5); font-size: 1.125rem; line-height: 1.2 }
 
-@media (max-width: 1024px) {
+@container msf (max-width: 1024px) {
   .t-primary { --btn-bg: var(--color-primary); --btn-fg: var(--color-on-primary); --btn-ring: transparent; --btn-focus: var(--color-primary-focus) }
   .t-secondary { --btn-bg: var(--color-secondary); --btn-fg: var(--color-on-secondary); --btn-ring: transparent; --btn-focus: var(--color-secondary-focus) }
   .t-outline { --btn-bg: transparent; --btn-fg: var(--color-primary); --btn-ring: var(--color-primary); --btn-focus: var(--color-primary-focus) }
@@ -58,7 +58,7 @@
   .t-lg { padding: var(--space-3) var(--space-5); font-size: 1.125rem; line-height: 1.2 }
 }
 
-@media (max-width: 640px) {
+@container msf (max-width: 640px) {
   .m-primary { --btn-bg: var(--color-primary); --btn-fg: var(--color-on-primary); --btn-ring: transparent; --btn-focus: var(--color-primary-focus) }
   .m-secondary { --btn-bg: var(--color-secondary); --btn-fg: var(--color-on-secondary); --btn-ring: transparent; --btn-focus: var(--color-secondary-focus) }
   .m-outline { --btn-bg: transparent; --btn-fg: var(--color-primary); --btn-ring: var(--color-primary); --btn-focus: var(--color-primary-focus) }

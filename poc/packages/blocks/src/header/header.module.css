@@ -37,7 +37,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 640px) {
+@container msf (max-width: 640px) {
   .header {
     flex-direction: column;
     align-items: flex-start;

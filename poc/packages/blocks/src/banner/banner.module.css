@@ -55,7 +55,7 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 640px) {
+@container msf (max-width: 640px) {
   .content {
     padding: var(--space-5) var(--space-3);
   }

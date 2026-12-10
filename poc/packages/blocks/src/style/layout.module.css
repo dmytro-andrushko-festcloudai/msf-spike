@@ -25,7 +25,7 @@
   .crossCenter { align-items: center }
   .crossEnd { align-items: flex-end }
   .crossStretch { align-items: stretch }
-  @media (max-width: 1024px) {
+  @container msf (max-width: 1024px) {
     .t-row { flex-direction: row }
     .t-col { flex-direction: column }
     .t-row > .t-wFill { flex: 1 1 0; min-width: 0 }
@@ -49,7 +49,7 @@
     .t-crossEnd { align-items: flex-end }
     .t-crossStretch { align-items: stretch }
   }
-  @media (max-width: 640px) {
+  @container msf (max-width: 640px) {
     .m-row { flex-direction: row }
     .m-col { flex-direction: column }
     .m-row > .m-wFill { flex: 1 1 0; min-width: 0 }

@@ -33,7 +33,7 @@
   opacity: 0.8;
 }
 
-@media (max-width: 640px) {
+@container msf (max-width: 640px) {
   .nav {
     flex-direction: column;
   }
