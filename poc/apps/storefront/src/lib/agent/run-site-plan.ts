@@ -11,7 +11,7 @@ const MAX_FEEDBACK_ISSUES = 20;
 const MAX_ISSUE_TEXT = 200;
 const DEFAULT_BUDGET_MS = 150_000;
 const MIN_ATTEMPT_MS = 250;
-const NO_PLANNER = 'Ця модель агента не вміє планувати сайти';
+const NO_PLANNER = 'This agent model cannot plan sites';
 
 const bound = (issues: ValidationIssue[]) =>
   issues.slice(0, MAX_FEEDBACK_ISSUES).map((i) => ({ path: i.path.slice(0, MAX_ISSUE_TEXT), message: i.message.slice(0, MAX_ISSUE_TEXT) }));
@@ -49,7 +49,7 @@ export async function runSitePlan(
     } catch (e) {
       if (e instanceof AgentUnavailableError || e instanceof AgentAbortedError) throw e;
       if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
-      issues = [{ path: '', message: 'Модель не повернула коректний план' }];
+      issues = [{ path: '', message: 'The model did not return a valid plan' }];
     }
     feedback = bound(issues);
     if (onlyTaken(feedback)) {

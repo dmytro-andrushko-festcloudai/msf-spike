@@ -154,35 +154,35 @@ describe('POST /api/agent/generate', () => {
   it('keeps the existing root title and description unless the request changes them', async () => {
     const data = getData();
     const page = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
-    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...page.data, root: { props: { title: 'Моя головна', description: 'Мій опис' } } }, 'editor', 'u');
+    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...page.data, root: { props: { title: 'My home', description: 'My description' } } }, 'editor', 'u');
     const seen: string[] = [];
     setAgentModelForTests({ generate: async (i) => (seen.push(i.prompt), mockAgentModel.generate(i)) });
     expect((await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'landing' })).status).toBe(200);
-    expect(seen[0]).toContain('Моя головна');
-    expect(seen[0]).toContain('Мій опис');
-    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'Моя головна', description: 'Мій опис' });
+    expect(seen[0]).toContain('My home');
+    expect(seen[0]).toContain('My description');
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'My home', description: 'My description' });
     setAgentModelForTests({ generate: async () => validPage() });
     await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'x' });
-    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'Моя головна', description: 'Мій опис' });
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props).toEqual({ title: 'My home', description: 'My description' });
     setAgentModelForTests(undefined);
     await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'landing, new title' });
-    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props.title).toBe('Лендінг');
+    expect((await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props.title).toBe('Landing');
   });
 
   it('treats a blank model root text as omitted and keeps a different non-empty one', async () => {
     const data = getData();
     const page = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
-    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...page.data, root: { props: { title: 'Моя\nголовна', description: 'Мій опис' } } }, 'editor', 'u');
+    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', { ...page.data, root: { props: { title: 'My\nhome', description: 'My description' } } }, 'editor', 'u');
     const props = async () => (await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk')).data.root.props;
     const answer = (root: object) => setAgentModelForTests({ generate: async () => ({ ...validPage(), root: { props: root } }) });
     for (const blank of [{ title: '', description: '' }, { title: '   ', description: ' \t' }]) {
       answer(blank);
       await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'x' });
-      expect(await props()).toEqual({ title: 'Моя\nголовна', description: 'Мій опис' });
+      expect(await props()).toEqual({ title: 'My\nhome', description: 'My description' });
     }
-    answer({ title: 'Інша', description: 'Інший опис' });
+    answer({ title: 'Other', description: 'Other description' });
     await post('tenant-a', { storeId: 'store-a', slug: 'home', prompt: 'x' });
-    expect(await props()).toEqual({ title: 'Інша', description: 'Інший опис' });
+    expect(await props()).toEqual({ title: 'Other', description: 'Other description' });
   });
 
   it('quotes the current texts in the prompt so a line break cannot forge a line', async () => {
@@ -197,9 +197,9 @@ describe('POST /api/agent/generate', () => {
   });
 
   it('cuts an over-long model title and description to 60 and 160 characters without splitting a surrogate pair', async () => {
-    const model = { generate: async () => ({ ...validPage(), root: { props: { title: `${'а'.repeat(59)}😀😀`, description: `${'б'.repeat(158)} 😀😀 хвіст` } } }) };
+    const model = { generate: async () => ({ ...validPage(), root: { props: { title: `${'a'.repeat(59)}😀😀`, description: `${'b'.repeat(158)} 😀😀 tail` } } }) };
     const r = await runAgent(model, 'x');
-    expect(r.ok && r.data.root.props.title).toBe(`${'а'.repeat(59)}😀`);
+    expect(r.ok && r.data.root.props.title).toBe(`${'a'.repeat(59)}😀`);
     expect(r.ok && [...r.data.root.props.description!].length).toBeLessThanOrEqual(160);
     expect(r.ok && r.data.root.props.description).not.toMatch(/\s$/);
     expect(r.ok && /[\ud800-\udbff](?![\udc00-\udfff])/.test(r.data.root.props.description!)).toBe(false);
@@ -280,7 +280,7 @@ describe('POST /api/agent/generate', () => {
 
 describe('page trees in the agent', () => {
   const tree = {
-    content: [{ type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't', text: 'Привіт' } }] } }],
+    content: [{ type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't', text: 'Hello' } }] } }],
     root: { props: {} },
   };
 

@@ -8,8 +8,9 @@ import { POST } from '../../app/api/agent/generate/route';
 import { CLI_CONTRACT, parseEnvelope, resetCliContractForTests } from './claude-cli-model';
 import { AgentUnavailableError, claudeCliAgentModel, getAgentModel, runAgent, setAgentModelForTests } from './index';
 import { mockAgentModel } from './mock-model';
+import { LANGUAGE_RULE, PAGE_LANGUAGE_INSTRUCTION } from './page-schema';
 
-const validPage = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Зерно', links: [] } }], root: { props: { title: 'Головна' } } };
+const validPage = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Grain', links: [] } }], root: { props: { title: 'Home' } } };
 const invalidPage = { content: [{ type: 'Evil', props: { id: 'e1' } }], root: { props: {} } };
 
 // The child env is an allowlist, so the mode and the log path are baked into each stub file.
@@ -24,8 +25,8 @@ const prompt = argv[argv.indexOf('-p') + 1] || '';
 const fence = '\`\`\`';
 switch (${JSON.stringify(mode)}) {
   case 'ok': envelope({ structured_output: valid }); break;
-  case 'fenced': envelope({ result: 'Ось сторінка:\\n' + fence + 'json\\n' + JSON.stringify(valid) + '\\n' + fence }); break;
-  case 'prose': envelope({ result: 'Ось сторінка: ' + JSON.stringify(valid) + ' Готово {не json}.' }); break;
+  case 'fenced': envelope({ result: 'Here is the page:\\n' + fence + 'json\\n' + JSON.stringify(valid) + '\\n' + fence }); break;
+  case 'prose': envelope({ result: 'Here is the page: ' + JSON.stringify(valid) + ' Done {not json}.' }); break;
   case 'noisy-stdout': process.stdout.write('Update available: 9.9.9\\n'); envelope({ structured_output: valid }); break;
   case 'invalid': envelope({ structured_output: invalid }); break;
   case 'invalid-then-ok': envelope({ structured_output: prompt.includes('previous page was rejected') ? valid : invalid }); break;
@@ -72,7 +73,7 @@ function model(mode: string, extra: { timeoutMs?: number; maxOutputBytes?: numbe
   return claudeCliAgentModel({ bin: stub(mode), timeoutMs: extra.timeoutMs, maxOutputBytes: extra.maxOutputBytes, env: { ...process.env, ...extra.env } });
 }
 
-const input = { prompt: 'Сайт кав\'ярні', blocks: {} };
+const input = { prompt: "Сайт кав'ярні", blocks: {} }; // uk-input
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -102,7 +103,9 @@ describe('claudeCliAgentModel', () => {
     expect(c!.argv.join(' ')).toContain('--output-format json');
     const schema = JSON.parse(c!.argv[c!.argv.indexOf('--json-schema') + 1]!);
     expect(schema.required).toEqual(['content', 'root']);
-    expect(prompts()[0]).toContain("Сайт кав'ярні");
+    expect(prompts()[0]).toContain("Сайт кав'ярні"); // uk-input
+    expect(prompts()[0]).toContain(PAGE_LANGUAGE_INSTRUCTION);
+    expect(prompts()[0]).toContain(LANGUAGE_RULE);
   });
 
   it('parses a fenced JSON page from result when structured_output is absent', async () => {
@@ -118,12 +121,12 @@ describe('claudeCliAgentModel', () => {
   });
 
   it('finds a clarify answer in free text when the keys are the plan keys', () => {
-    const result = 'Ось: {"a":1} {"clarify":"Який сайт?"}';
-    expect(parseEnvelope(JSON.stringify({ is_error: false, result }), CLI_CONTRACT.answerKeys.plan)).toEqual({ clarify: 'Який сайт?' });
+    const result = 'Here: {"a":1} {"clarify":"Which site?"}';
+    expect(parseEnvelope(JSON.stringify({ is_error: false, result }), CLI_CONTRACT.answerKeys.plan)).toEqual({ clarify: 'Which site?' });
   });
 
   it('picks the object with content when result has several', () => {
-    const result = `Приклад: {"a":1}\n\`\`\`json\n${JSON.stringify(validPage)}\n\`\`\``;
+    const result = `Example: {"a":1}\n\`\`\`json\n${JSON.stringify(validPage)}\n\`\`\``;
     expect(parseEnvelope(JSON.stringify({ is_error: false, result }))).toEqual(validPage);
   });
 
@@ -179,7 +182,7 @@ describe('claudeCliAgentModel', () => {
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).toContain('TAIL-MARKER');
     expect(logged.length).toBeLessThan(2000);
-    expect(logged).not.toContain("Сайт кав'ярні");
+    expect(logged).not.toContain("Сайт кав'ярні"); // uk-input // uk-input
     expect(logged).not.toContain('You build one storefront page');
   });
 
@@ -222,7 +225,7 @@ describe('claudeCliAgentModel', () => {
   it.each(['usage-limit', 'usage-limit-exit0'])('reports a subscription limit as unavailable (%s)', async (mode) => {
     const err = (await model(mode).generate(input).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(AgentUnavailableError);
-    expect(err.message).toBe('Ліміт підписки Claude вичерпано. Спробуйте пізніше.');
+    expect(err.message).toBe('The Claude subscription limit is reached. Try again later.');
   });
 
   it('does not report a proxy authentication failure as a missing login', async () => {
@@ -247,7 +250,7 @@ describe('claudeCliAgentModel', () => {
   it('reports a missing binary as unavailable', async () => {
     const m = claudeCliAgentModel({ bin: join(dir, 'no-such-claude') });
     await expect(m.generate(input)).rejects.toBeInstanceOf(AgentUnavailableError);
-    await expect(m.generate(input)).rejects.toThrow('Claude Code CLI не знайдено або не запускається');
+    await expect(m.generate(input)).rejects.toThrow('Claude Code CLI not found or cannot be started');
   });
 
   it('reports a binary that cannot be executed as unavailable', async () => {
@@ -257,14 +260,14 @@ describe('claudeCliAgentModel', () => {
     const sub = join(dir, 'a-directory');
     mkdirSync(sub, { recursive: true });
     for (const bin of [notExec, sub]) {
-      await expect(claudeCliAgentModel({ bin }).generate(input)).rejects.toThrow('Claude Code CLI не знайдено або не запускається');
+      await expect(claudeCliAgentModel({ bin }).generate(input)).rejects.toThrow('Claude Code CLI not found or cannot be started');
     }
   });
 
   it.each(['logged-out', 'logged-out-envelope'])('reports a logged-out CLI as unavailable (%s)', async (mode) => {
     const err = (await model(mode).generate(input).catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(AgentUnavailableError);
-    expect(err.message).toBe('Claude Code CLI не авторизовано. Виконайте claude login.');
+    expect(err.message).toBe('Claude Code CLI is not signed in. Run claude login.');
   });
 
   it('reports an unknown flag as unavailable and names it', async () => {
@@ -307,7 +310,7 @@ describe('runAgent with the CLI model', () => {
     expect(r).toMatchObject({ ok: false, attempts: 1 });
     expect(Date.now() - started).toBeLessThan(6000);
     expect(calls()).toHaveLength(1);
-    if (!r.ok) expect(r.issues.map((i) => i.message)).toContain('Вичерпано час на генерацію');
+    if (!r.ok) expect(r.issues.map((i) => i.message)).toContain('Generation timed out');
   });
 
   it('takes the budget from AGENT_TIMEOUT_MS', async () => {
@@ -406,10 +409,10 @@ describe('POST /api/agent/generate through the CLI', () => {
     useCli(join(dir, 'missing'));
     let r = await post({ storeId: 'store-a', slug: 'home', prompt: 'x' });
     expect(r.status).toBe(503);
-    expect(r.body.error).toMatch(/^Claude Code CLI не знайдено або не запускається/);
+    expect(r.body.error).toMatch(/^Claude Code CLI not found or cannot be started/);
     useCli(stub('logged-out'));
     r = await post({ storeId: 'store-a', slug: 'home', prompt: 'x' });
-    expect(r).toEqual({ status: 503, body: { error: 'Claude Code CLI не авторизовано. Виконайте claude login.' } });
+    expect(r).toEqual({ status: 503, body: { error: 'Claude Code CLI is not signed in. Run claude login.' } });
   });
 
   it('kills the child and saves nothing when the client disconnects', async () => {

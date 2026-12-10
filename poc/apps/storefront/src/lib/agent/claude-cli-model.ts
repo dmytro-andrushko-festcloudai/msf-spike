@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ValidationIssue } from '@poc/block-schema';
 import type { AgentModel } from './index';
-import { PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
+import { LANGUAGE_RULE, PAGE_LANGUAGE_INSTRUCTION, PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
 import { PLAN_INSTRUCTION, sitePlanJsonSchema } from './site-plan';
 
 export class AgentUnavailableError extends Error {}
@@ -40,10 +40,10 @@ const ENV_ALLOW = [
   'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE',
 ];
 
-const NOT_FOUND = "Claude Code CLI не знайдено або не запускається. Перевірте CLAUDE_CLI_BIN і виконайте claude login на цьому комп'ютері.";
-const NOT_LOGGED_IN = 'Claude Code CLI не авторизовано. Виконайте claude login.';
-const USAGE_LIMIT = 'Ліміт підписки Claude вичерпано. Спробуйте пізніше.';
-const unknownFlag = (flag: string) => `Claude Code CLI не підтримує прапорець ${flag}. Перевірте версію: claude --help.`;
+const NOT_FOUND = "Claude Code CLI not found or cannot be started. Check CLAUDE_CLI_BIN and run claude login on this computer.";
+const NOT_LOGGED_IN = 'Claude Code CLI is not signed in. Run claude login.';
+const USAGE_LIMIT = 'The Claude subscription limit is reached. Try again later.';
+const unknownFlag = (flag: string) => `Claude Code CLI does not support the ${flag} flag. Check the version: claude --help.`;
 
 let jsonSchemaSupported = true;
 
@@ -59,6 +59,8 @@ const INSTRUCTION = [
   'Every block needs a unique props.id. Links must be a path starting with "/" or an https:// URL.',
   PAGE_TREE_INSTRUCTION,
   PAGE_SEO_INSTRUCTION,
+  PAGE_LANGUAGE_INSTRUCTION,
+  LANGUAGE_RULE,
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
 

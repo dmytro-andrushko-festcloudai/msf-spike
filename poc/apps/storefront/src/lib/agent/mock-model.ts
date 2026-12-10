@@ -31,7 +31,7 @@ function cannedPage(prompt: string) {
   const make = (title: string, description: string, types: BlockType[]) => {
     const keepTitle = quoted(prompt, 'Current page title');
     const keepDescription = quoted(prompt, 'Current page description');
-    const change = has(p, 'new title', 'новий заголовок');
+    const change = has(p, 'new title', 'новий заголовок'); // uk-input
     return page(
       (change ? undefined : keepTitle) ?? planned ?? title,
       ((change ? undefined : keepDescription) ?? (brief ? brief : description)).slice(0, 160),
@@ -39,11 +39,11 @@ function cannedPage(prompt: string) {
     );
   };
   if (p.includes('landing')) {
-    return make('Лендінг', 'Головна пропозиція, товари й відповіді на запитання', ['Header', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm', 'Footer']);
+    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm', 'Footer']);
   }
-  if (p.includes('faq')) return make('Запитання', 'Відповіді на типові запитання', ['Header', 'Faq', 'Footer']);
-  if (p.includes('contacts')) return make('Контакти', 'Форма звернення та контакти', ['Header', 'ContactForm', 'Footer']);
-  return make('Нова сторінка', 'Опис сторінки', ['Header', 'Banner', 'Footer']);
+  if (p.includes('faq')) return make('FAQ', 'Answers to common questions', ['Header', 'Faq', 'Footer']);
+  if (p.includes('contacts')) return make('Contacts', 'Contact form and details', ['Header', 'ContactForm', 'Footer']);
+  return make('New page', 'Page description', ['Header', 'Banner', 'Footer']);
 }
 
 const invalidPage = {
@@ -53,14 +53,14 @@ const invalidPage = {
 
 const has = (p: string, ...words: string[]) => words.some((w) => p.includes(w));
 
-const SITE_WORDS = ['сайт', 'site', 'магазин', 'shop', 'store', 'лендінг', 'landing', 'візитк', 'кав\'ярн', 'ресторан', 'блог', 'blog', 'портфоліо', 'сторін'];
+const SITE_WORDS = ['сайт', 'site', 'магазин', 'shop', 'store', 'лендінг', 'landing', 'візитк', 'кав\'ярн', 'ресторан', 'блог', 'blog', 'портфоліо', 'сторін']; // uk-input
 const MIN_REQUEST = 6;
-const CLARIFY = 'Який сайт створити? Опишіть, про що він і для кого.';
+const CLARIFY = 'Which site should I create? Describe what it is about and who it is for.';
 
 const CYRILLIC: Record<string, string> = {
-  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm',
-  н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia',
-  ы: 'y', э: 'e', ъ: '',
+  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i', к: 'k', л: 'l', м: 'm', // uk-input
+  н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', // uk-input
+  ы: 'y', э: 'e', ъ: '', // uk-input
 };
 
 export function transliterate(name: string): string {
@@ -74,9 +74,9 @@ export function transliterate(name: string): string {
   return slug || 'site';
 }
 
-/** «назва: X», «називається X», else the first «X» or "X" in the text. */
+/** The name after a Ukrainian "name:" or "is called" keyword, else the first «X» or "X" in the text. */
 function nameFrom(prompt: string): string | undefined {
-  const named = /(?:назва|називається)\s*:?\s*(?:[«"]([^»"]+)[»"]|([^\s,.;]+(?:\s+[^\s,.;]+){0,3}))/i.exec(prompt);
+  const named = /(?:назва|називається)\s*:?\s*(?:[«"]([^»"]+)[»"]|([^\s,.;]+(?:\s+[^\s,.;]+){0,3}))/i.exec(prompt); // uk-input
   const quoted = /[«"]([^»"]+)[»"]/.exec(prompt);
   const name = (named?.[1] ?? named?.[2] ?? quoted?.[1])?.trim();
   return name ? name.slice(0, 80) : undefined;
@@ -85,22 +85,22 @@ function nameFrom(prompt: string): string | undefined {
 function cannedPlan(prompt: string, templates: { id: string; serveType: string }[], feedback: boolean) {
   const p = prompt.toLowerCase();
   if (p.trim().length < MIN_REQUEST || !has(p, ...SITE_WORDS)) return { clarify: CLARIFY };
-  const name = nameFrom(prompt) ?? 'Зерно';
+  const name = nameFrom(prompt) ?? 'Grain';
   const base = transliterate(name);
   const color = /#[0-9a-f]{6}\b/i.exec(prompt)?.[0];
-  const shop = has(p, 'магазин', 'shop', 'store', 'одяг', 'fashion');
-  const landing = has(p, 'landing', 'лендінг');
+  const shop = has(p, 'магазин', 'shop', 'store', 'одяг', 'fashion'); // uk-input
+  const landing = has(p, 'landing', 'лендінг'); // uk-input
   const serveType = shop ? 'dynamic' : 'static';
   const preferred = shop ? 'tpl-fashion' : landing ? 'tpl-landing' : 'tpl-business';
   const templateId = templates.find((t) => t.id === preferred && t.serveType === serveType)?.id;
   const pages = [
-    { slug: 'home', title: 'Головна', brief: 'Банер із назвою та закликом до дії' },
-    ...(shop ? [{ slug: 'catalog', title: 'Каталог', brief: 'Сітка товарів' }] : []),
-    { slug: 'faq', title: 'Запитання', brief: 'faq: відповіді на типові запитання' },
-    { slug: 'contacts', title: 'Контакти', brief: 'contacts: форма звернення' },
+    { slug: 'home', title: 'Home', brief: 'A banner with the name and a call to action' },
+    ...(shop ? [{ slug: 'catalog', title: 'Catalog', brief: 'A product grid' }] : []),
+    { slug: 'faq', title: 'FAQ', brief: 'faq: answers to common questions' },
+    { slug: 'contacts', title: 'Contacts', brief: 'contacts: a contact form' },
   ];
   if (has(p, 'too many')) {
-    for (let i = 0; i < 9; i++) pages.push({ slug: `extra-${i}`, title: `Додаткова ${i}`, brief: 'Текст' });
+    for (let i = 0; i < 9; i++) pages.push({ slug: `extra-${i}`, title: `Extra ${i}`, brief: 'Text' });
   }
   return {
     name,
@@ -112,7 +112,7 @@ function cannedPlan(prompt: string, templates: { id: string; serveType: string }
       : { primary: color ?? '#6f4e37', secondary: '#8a5a00', text: '#2b1d14', bg: '#fbf7f2' },
     seo: {
       titleTemplate: has(p, 'always bad seo') || (has(p, 'bad seo') && !feedback) ? '%page_title% | %page_title%' : `%page_title% | ${name}`,
-      description: `Сайт «${name}»: ${pages[0]!.brief.toLowerCase()}`.slice(0, 320),
+      description: `Site "${name}": ${pages[0]!.brief.toLowerCase()}`.slice(0, 320),
     },
     pages: has(p, 'no home') ? pages.filter((x) => x.slug !== 'home') : pages,
   };

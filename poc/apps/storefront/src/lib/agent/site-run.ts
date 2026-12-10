@@ -70,8 +70,8 @@ export const MAX_ACTIVE_RUNS = 3;
 /** A plan nobody started is dropped after this long. */
 export const PLAN_TTL_MS = 30 * 60_000;
 const MAX_RUNS = 200;
-export const TOO_MANY_RUNS = 'Забагато активних запусків: дочекайтеся завершення чи скасуйте попередні (не більше 3)';
-export const PLAN_EXPIRED = 'План застарів, складіть новий';
+export const TOO_MANY_RUNS = 'Too many active runs: wait for them to finish or cancel earlier ones (at most 3)';
+export const PLAN_EXPIRED = 'The plan has expired, make a new one';
 
 export class TooManyRunsError extends Error {}
 
@@ -200,8 +200,8 @@ function skipPending(run: SiteRun): void {
 }
 
 function pageWarning(slug: string, error: string): string {
-  const tail = slug === 'home' ? ' Головна лишилась зі сторінки шаблону.' : '';
-  return `Сторінка «${slug}»: ${error}.${tail}`;
+  const tail = slug === 'home' ? ' The home page stays as in the template.' : '';
+  return `Page "${slug}": ${error}.${tail}`;
 }
 
 function issueText(issues: { path: string; message: string }[]): string {
@@ -243,10 +243,10 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       // Cache invalidation is best effort: outside a request scope it may throw, and the site exists either way.
     }
     if (job.status !== 'done') {
-      return fail(create, job.steps.find((s) => s.status === 'failed')?.error ?? 'Не вдалося створити сайт');
+      return fail(create, job.steps.find((s) => s.status === 'failed')?.error ?? 'Could not create the site');
     }
   } catch (e) {
-    return fail(create, e instanceof Error ? e.message : 'Не вдалося створити сайт');
+    return fail(create, e instanceof Error ? e.message : 'Could not create the site');
   }
   create.status = 'done';
   const storeId = run.storeId!;
@@ -274,7 +274,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
     } catch (e) {
       console.error('[agent] theme step failed', e);
       themeStep.status = 'failed';
-      themeStep.error = 'Не вдалося застосувати кольори';
+      themeStep.error = 'Could not apply the colours';
       run.warnings.push(themeStep.error);
     }
     if (themeStep.status === 'done') {
@@ -305,7 +305,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
     } catch (e) {
       console.error('[agent] settings step failed', e);
       settingsStep.status = 'failed';
-      settingsStep.error = e instanceof ValidationError ? e.message : 'Не вдалося застосувати SEO';
+      settingsStep.error = e instanceof ValidationError ? e.message : 'Could not apply the SEO settings';
       run.warnings.push(`SEO settings ignored: ${settingsStep.error}`);
     }
   }
@@ -349,7 +349,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         cancelled();
         return;
       }
-      const message = e instanceof AgentUnavailableError ? e.message : 'Не вдалося створити сторінку';
+      const message = e instanceof AgentUnavailableError ? e.message : 'Could not create the page';
       if (!(e instanceof AgentUnavailableError)) console.error('[agent] page step failed', e);
       state.status = 'failed';
       return fail(s, message);
@@ -377,6 +377,6 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
     }
   }
   check.status = invalid.length > 0 ? 'failed' : 'done';
-  if (invalid.length > 0) check.error = `Не пройшли перевірку: ${invalid.join(', ')}`;
+  if (invalid.length > 0) check.error = `Failed validation: ${invalid.join(', ')}`;
   run.status = 'done';
 }

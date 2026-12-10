@@ -1,5 +1,5 @@
 import type { AgentModel } from './index';
-import { PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
+import { LANGUAGE_RULE, PAGE_LANGUAGE_INSTRUCTION, PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
 
 const SYSTEM = [
   'You build storefront pages by calling the submit_page tool exactly once.',
@@ -8,6 +8,8 @@ const SYSTEM = [
   'Every block needs a unique props.id. Links must be a path starting with "/" or an https:// URL.',
   PAGE_TREE_INSTRUCTION,
   PAGE_SEO_INSTRUCTION,
+  PAGE_LANGUAGE_INSTRUCTION,
+  LANGUAGE_RULE,
   'If a previous attempt was rejected, fix every listed issue.',
 ].join('\n');
 

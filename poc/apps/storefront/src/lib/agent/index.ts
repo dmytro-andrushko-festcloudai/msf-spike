@@ -54,7 +54,7 @@ const MAX_ISSUE_TEXT = 200;
 const DEFAULT_BUDGET_MS = 150_000;
 // A retry with less time than this left cannot produce a page, so the run stops instead.
 const MIN_ATTEMPT_MS = 250;
-const OUT_OF_TIME: ValidationIssue = { path: '', message: 'Вичерпано час на генерацію' };
+const OUT_OF_TIME: ValidationIssue = { path: '', message: 'Generation timed out' };
 
 function budgetFromEnv(): number {
   const v = Number(process.env.AGENT_TIMEOUT_MS);
@@ -91,7 +91,7 @@ export async function runAgent(
       if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
       const v = validatePage(raw);
       if (v.ok && v.data.content.length === 0) {
-        issues = [{ path: 'content', message: 'Сторінка має містити хоча б один блок' }];
+        issues = [{ path: 'content', message: 'A page must contain at least one block' }];
       } else if (v.ok) {
         return { ok: true, data: clampRoot(v.data), attempts: attempt };
       } else {
@@ -100,7 +100,7 @@ export async function runAgent(
     } catch (e) {
       if (e instanceof AgentUnavailableError || e instanceof AgentAbortedError) throw e;
       if (signal?.aborted) throw new AgentAbortedError('Agent run aborted');
-      issues = [{ path: '', message: 'Модель не повернула коректну відповідь' }];
+      issues = [{ path: '', message: 'The model did not return a valid answer' }];
     }
     feedback = boundIssues(issues);
     if (attempt === maxAttempts) return { ok: false, issues: feedback, attempts: attempt };
