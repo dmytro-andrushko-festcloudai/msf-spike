@@ -12,7 +12,7 @@ import {
   parseCustomCss,
   type CssRule,
   type PrimitiveType,
-} from '@poc/block-schema';
+} from '@msf/block-schema';
 import { hashOf } from './hash';
 import styles from './layout.module.css';
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { NotFoundError } from '@poc/data';
+import { NotFoundError } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { liveTokenMatches } from '../../../../lib/preview';
 import { loadPublishedPage, publishedMetadata, renderPublished } from '../../../../lib/published-page';

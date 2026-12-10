@@ -142,7 +142,7 @@ describe('devices', () => {
 
 describe('what the panel writes survives page validation and cleaning', () => {
   it('keeps adaptive.<device> values, and an emptied device never reaches the page', async () => {
-    const { validatePage } = await import('@poc/block-schema');
+    const { validatePage } = await import('@msf/block-schema');
     const base = { id: 'h', as: 'section', direction: 'column', padding: '96px 24px', children: [] };
     const edited = writeAt(writeAt(base, 'mobile', 'padding', '8px'), 'tablet', 'gap', '4px');
     const result = validatePage({ content: [{ type: 'HeroSection', props: edited }], root: { props: {} } });
@@ -158,7 +158,7 @@ describe('what the panel writes survives page validation and cleaning', () => {
   });
 
   it('a non-adaptive key is refused under adaptive by the schema, so writeAt must never put it there', async () => {
-    const { validatePage } = await import('@poc/block-schema');
+    const { validatePage } = await import('@msf/block-schema');
     const bad = { id: 's', adaptive: { mobile: { bgColor: '#fff' } }, children: [] };
     expect(validatePage({ content: [{ type: 'Stack', props: bad }], root: { props: {} } }).ok).toBe(false);
     const good = writeAt({ id: 's', children: [] }, 'mobile', 'bgColor', '#fff');

@@ -3,8 +3,8 @@
 import '@puckeditor/core/puck.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Puck, useGetPuck, type Data, type Overrides } from '@puckeditor/core';
-import { VIEWPORTS, buildPuckConfig } from '@poc/blocks';
-import type { Product, Revision } from '@poc/data';
+import { VIEWPORTS, buildPuckConfig } from '@msf/blocks';
+import type { Product, Revision } from '@msf/data';
 import type { DevUserId } from '../../../../lib/dev-auth';
 import { collectionIds } from '../../../../lib/collection-ids';
 import { isAllowedParent } from '../../../../lib/frame';

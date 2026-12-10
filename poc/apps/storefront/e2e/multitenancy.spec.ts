@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { createMockData } from '@poc/data';
+import { createMockData } from '@msf/data';
 
 const get = (request: APIRequestContext, host: string, path = '/') =>
   request.get(`http://localhost:3100${path}`, { headers: { host }, maxRedirects: 0 });

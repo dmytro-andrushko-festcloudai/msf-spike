@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { PageData } from '@poc/block-schema';
-import { validatePage } from '@poc/block-schema';
-import type { Product } from '@poc/data';
+import type { PageData } from '@msf/block-schema';
+import { validatePage } from '@msf/block-schema';
+import type { Product } from '@msf/data';
 import { renderPage } from './render-page';
 
 const products = (id: string): Product[] =>

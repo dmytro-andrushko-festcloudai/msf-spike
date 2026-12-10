@@ -1,5 +1,5 @@
 {
-  "name": "@poc/block-schema",
+  "name": "@msf/block-schema",
   "private": true,
   "type": "module",
   "main": "src/index.ts",

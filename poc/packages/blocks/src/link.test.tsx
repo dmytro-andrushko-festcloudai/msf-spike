@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Href } from '@poc/block-schema';
+import { Href } from '@msf/block-schema';
 import { Button, Image } from './index';
 import { Link, isSafeHref } from './link';
 

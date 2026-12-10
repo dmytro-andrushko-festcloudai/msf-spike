@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { listBlockMeta } from '@poc/block-schema';
+import { listBlockMeta } from '@msf/block-schema';
 import { blocksTokenValid } from '../../lib/preview';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };

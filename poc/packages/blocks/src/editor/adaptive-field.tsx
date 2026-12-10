@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { blockDefinitions, type BlockType } from '@poc/block-schema';
+import { blockDefinitions, type BlockType } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';

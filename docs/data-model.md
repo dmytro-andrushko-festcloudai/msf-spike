@@ -389,7 +389,7 @@ erDiagram
 
 Ліва колонка це типи TS у `poc/packages/data/src/types.ts` і `jobs.ts`, права це запис і поле схеми. У PoC тип і поля лишаються `Store`/`storeId`, а API `stores` (`/api/stores/...`); перейменування PoC API на `websites` це окремий пізніший крок, до нього адаптер мапить `Store` → `Website`, `storeId` → `website_fcp_id`.
 
-| PoC (`@poc/data`) | Запис.поле |
+| PoC (`@msf/data`) | Запис.поле |
 | --- | --- |
 | тип `Store` | запис `Website` (`websites`) |
 | `Store.id`, `storeId` у всіх типах | `Website.fcp_id`, FK `website_fcp_id` |
@@ -445,7 +445,7 @@ erDiagram
 | `POST /api/preview-links` (токен 5 хв) | без запису; довгоживучі в `PreviewLink` |
 | `Banner.imageUrl` | `MediaAsset` (`fcp_id` + URL варіанта у пропсах) |
 
-## 8. Що змінити в моку `@poc/data`
+## 8. Що змінити в моку `@msf/data`
 
 Усі зміни додаткові; імена в TS лишаються camelCase і lowercase, перетворення в UPPER_CASE робить майбутній Hasura-адаптер.
 

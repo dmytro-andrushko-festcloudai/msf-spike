@@ -1,5 +1,5 @@
-import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
-import { NotFoundError } from '@poc/data';
+import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { NotFoundError } from '@msf/data';
 import { getData } from './data';
 
 // The example's own collection does not exist in the mock catalog; the seeded demo collection gives the grid products.

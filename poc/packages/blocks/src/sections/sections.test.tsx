@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { buildPuckConfig } from '../config';
 import { regenerateIds, sectionTree } from './index';
 

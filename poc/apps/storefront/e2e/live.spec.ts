@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { createMockData } from '@poc/data';
+import { createMockData } from '@msf/data';
 import { signPreviewToken, signToken } from '../src/lib/auth';
 
 const STOREFRONT = 'http://localhost:3100';

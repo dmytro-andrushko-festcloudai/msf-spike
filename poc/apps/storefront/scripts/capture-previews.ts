@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { BLOCK_TYPES } from '@poc/block-schema';
+import { BLOCK_TYPES } from '@msf/block-schema';
 import { signToken } from '../src/lib/auth';
 
 const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';

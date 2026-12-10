@@ -1,4 +1,4 @@
-import type { PageNode } from '@poc/block-schema';
+import type { PageNode } from '@msf/block-schema';
 
 // Ids here are placeholders: `sectionTree` replaces all of them before a tree leaves this package.
 let counter = 0;

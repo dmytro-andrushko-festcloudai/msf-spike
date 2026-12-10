@@ -1,4 +1,4 @@
-import { pageJsonSchema as buildPageJsonSchema } from '@poc/block-schema';
+import { pageJsonSchema as buildPageJsonSchema } from '@msf/block-schema';
 
 export const MAX_PAGE_TITLE = 60;
 export const MAX_PAGE_DESCRIPTION = 160;

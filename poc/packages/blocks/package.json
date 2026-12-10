@@ -1,5 +1,5 @@
 {
-  "name": "@poc/blocks",
+  "name": "@msf/blocks",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@poc/block-schema": "*",
+    "@msf/block-schema": "*",
     "@puckeditor/core": "0.24.2",
     "zod": "~4.6.0"
   },

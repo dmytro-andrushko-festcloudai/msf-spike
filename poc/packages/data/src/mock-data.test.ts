@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_PAGE_BYTES } from '@poc/block-schema';
+import { MAX_PAGE_BYTES } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
 import {
   ConflictError,

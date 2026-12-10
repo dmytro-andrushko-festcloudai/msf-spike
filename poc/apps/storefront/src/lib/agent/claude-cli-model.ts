@@ -2,7 +2,7 @@ import { execFile, type ExecFileException } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ValidationIssue } from '@poc/block-schema';
+import type { ValidationIssue } from '@msf/block-schema';
 import type { AgentModel } from './index';
 import { PAGE_LANGUAGE_INSTRUCTION, PAGE_SEO_INSTRUCTION, PAGE_TREE_INSTRUCTION, pageJsonSchema } from './page-schema';
 import { PLAN_INSTRUCTION, sitePlanJsonSchema } from './site-plan';

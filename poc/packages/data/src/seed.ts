@@ -1,4 +1,4 @@
-import type { PageData } from '@poc/block-schema';
+import type { PageData } from '@msf/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';

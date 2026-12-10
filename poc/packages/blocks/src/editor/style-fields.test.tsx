@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, layoutFields, visualFields, type BlockType } from '@poc/block-schema';
+import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, layoutFields, visualFields, type BlockType } from '@msf/block-schema';
 import { FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-grid/product-grid';
 import { blockComponents, primitiveComponents } from './components';
 import { sectionTree, stripIds } from './sections';

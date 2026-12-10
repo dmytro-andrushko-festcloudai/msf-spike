@@ -1,5 +1,5 @@
 {
-  "name": "@poc/storefront",
+  "name": "@msf/storefront",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,9 +12,9 @@
     "capture-previews": "tsx scripts/capture-previews.ts"
   },
   "dependencies": {
-    "@poc/block-schema": "*",
-    "@poc/blocks": "*",
-    "@poc/data": "*",
+    "@msf/block-schema": "*",
+    "@msf/blocks": "*",
+    "@msf/data": "*",
     "@puckeditor/core": "0.24.2",
     "jose": "6.3.0",
     "next": "16.5.0",

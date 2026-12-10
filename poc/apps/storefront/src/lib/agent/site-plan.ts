@@ -1,6 +1,6 @@
 import { LANGUAGE_RULE } from './page-schema';
-import type { ValidationIssue } from '@poc/block-schema';
-import { MAX_DESCRIPTION, MAX_TITLE_TEMPLATE, PAGE_TITLE_PLACEHOLDER, parseSettingsPatch } from '@poc/data';
+import type { ValidationIssue } from '@msf/block-schema';
+import { MAX_DESCRIPTION, MAX_TITLE_TEMPLATE, PAGE_TITLE_PLACEHOLDER, parseSettingsPatch } from '@msf/data';
 
 export type ServeKind = 'dynamic' | 'static';
 

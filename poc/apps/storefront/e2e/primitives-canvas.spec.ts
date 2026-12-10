@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator } from '@playwright/test';
-import { BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions } from '@poc/block-schema';
+import { BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions } from '@msf/block-schema';
 import { openEditor, openSite, type EditorHandle, type TreeNode } from './support/canvas-fixture';
 
 const node = (type: string, props: Record<string, unknown>): TreeNode => ({ type, props: props as TreeNode['props'] });

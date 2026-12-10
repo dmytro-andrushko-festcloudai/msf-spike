@@ -1,5 +1,5 @@
-import { MAX_PAGE_BYTES } from '@poc/block-schema';
-import { ValidationError } from '@poc/data';
+import { MAX_PAGE_BYTES } from '@msf/block-schema';
+import { ValidationError } from '@msf/data';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));

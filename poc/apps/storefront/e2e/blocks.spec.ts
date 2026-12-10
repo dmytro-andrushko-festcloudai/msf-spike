@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { BLOCK_TYPES, blockDefinitions } from '@poc/block-schema';
+import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
 import { signPreviewToken, signToken } from '../src/lib/auth';
 
 const STOREFRONT = 'http://localhost:3100';

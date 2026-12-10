@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
-  transpilePackages: ['@poc/block-schema', '@poc/data', '@poc/blocks'],
+  transpilePackages: ['@msf/block-schema', '@msf/data', '@msf/blocks'],
   devIndicators: false,
 };
 

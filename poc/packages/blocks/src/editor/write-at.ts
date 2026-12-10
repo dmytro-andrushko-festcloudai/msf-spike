@@ -1,4 +1,4 @@
-import { ADAPTIVE_LAYOUT_KEYS, ADAPTIVE_OWN_KEYS } from '@poc/block-schema';
+import { ADAPTIVE_LAYOUT_KEYS, ADAPTIVE_OWN_KEYS } from '@msf/block-schema';
 import type { Device } from './device';
 
 type Props = Record<string, unknown>;

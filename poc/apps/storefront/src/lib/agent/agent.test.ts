@@ -1,4 +1,4 @@
-import { MAX_PAGE_BYTES } from '@poc/block-schema';
+import { MAX_PAGE_BYTES } from '@msf/block-schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signToken } from '../auth';
 import { getData } from '../data';

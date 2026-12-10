@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 // A Webpack remote without Next.js and without the data package must be able to consume both packages.
-const ALLOWED = ['react', 'react-dom', 'zod', 'stylis', '@base-ui/react', '@puckeditor/core', '@poc/blocks', '@poc/block-schema'];
+const ALLOWED = ['react', 'react-dom', 'zod', 'stylis', '@base-ui/react', '@puckeditor/core', '@msf/blocks', '@msf/block-schema'];
 
 const packagesDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const roots = ['blocks', 'block-schema'].map((p) => join(packagesDir, p, 'src'));
@@ -63,21 +63,21 @@ describe('block packages are host-agnostic', () => {
   });
 
   it('detects forbidden imports', () => {
-    const forbidden = ['next/link', '@poc/data', '@meta4/ui', '@mui/material', 'lodash'];
+    const forbidden = ['next/link', '@msf/data', '@meta4/ui', '@mui/material', 'lodash'];
     expect(forbidden.filter(allowed)).toEqual([]);
   });
 
   describe('specifier extraction', () => {
     it.each([
       ["import a from 'react'; import b from 'next/link';", ['react', 'next/link']],
-      ["import type { P } from '@poc/data';", ['@poc/data']],
+      ["import type { P } from '@msf/data';", ['@msf/data']],
       ["const m = await import('next/image');", ['next/image']],
       ["const m = require('@mui/material');", ['@mui/material']],
       ["export * from '@meta4/ui';", ['@meta4/ui']],
       ["export { a } from 'lodash';", ['lodash']],
       ["import x = require('next/router');", ['next/router']],
       ["type T = import('next/image').ImageProps;", ['next/image']],
-      ["import './a.module.css'; import '@poc/blocks/src/tokens.css';", ['./a.module.css', '@poc/blocks/src/tokens.css']],
+      ["import './a.module.css'; import '@msf/blocks/src/tokens.css';", ['./a.module.css', '@msf/blocks/src/tokens.css']],
       ["const s = \"import x from 'next/link'\"; // import y from 'next/link'", []],
     ])('%s', (source, expected) => {
       expect(specifiersOf(source)).toEqual(expected);

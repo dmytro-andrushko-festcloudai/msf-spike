@@ -1,5 +1,5 @@
 {
-  "name": "@poc/data",
+  "name": "@msf/data",
   "private": true,
   "type": "module",
   "main": "src/index.ts",
@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@poc/block-schema": "*"
+    "@msf/block-schema": "*"
   },
   "exports": {
     ".": "./src/index.ts",

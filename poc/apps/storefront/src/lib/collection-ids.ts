@@ -1,4 +1,4 @@
-import { walkNodes, type PageNode } from '@poc/block-schema';
+import { walkNodes, type PageNode } from '@msf/block-schema';
 
 // Puck's `Data` and PageData differ in type only; walkNodes reads `type` and `props.children`, which both carry.
 export function collectionIds(data: { content?: unknown }): string[] {

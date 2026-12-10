@@ -1,7 +1,7 @@
 'use client';
 
 import { createUsePuck, type UiState } from '@puckeditor/core';
-import { DEVICES, DEVICE_LABELS, DEVICE_WIDTHS, useDevice, type Device } from '@poc/blocks';
+import { DEVICES, DEVICE_LABELS, DEVICE_WIDTHS, useDevice, type Device } from '@msf/blocks';
 import styles from './device-switch.module.css';
 
 const usePuck = createUsePuck();

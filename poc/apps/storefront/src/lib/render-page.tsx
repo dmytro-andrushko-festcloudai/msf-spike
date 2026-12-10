@@ -1,7 +1,7 @@
 import { Render } from '@puckeditor/core/rsc';
-import type { PageData } from '@poc/block-schema';
-import { buildPuckConfig } from '@poc/blocks';
-import type { Product } from '@poc/data';
+import type { PageData } from '@msf/block-schema';
+import { buildPuckConfig } from '@msf/blocks';
+import type { Product } from '@msf/data';
 import { themedPage } from './theme';
 
 export function renderPage(

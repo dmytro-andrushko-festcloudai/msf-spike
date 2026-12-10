@@ -1,4 +1,4 @@
-import { ConflictError } from '@poc/data';
+import { ConflictError } from '@msf/data';
 import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../lib/auth';
 import { getData, getJobs } from '../../../../lib/data';

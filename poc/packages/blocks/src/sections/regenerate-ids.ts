@@ -1,4 +1,4 @@
-import type { PageNode } from '@poc/block-schema';
+import type { PageNode } from '@msf/block-schema';
 
 const randomId = () => `n${crypto.randomUUID().replace(/-/g, '')}`;
 

@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Page } from '@playwright/test';
-import { validatePage } from '@poc/block-schema';
-import { createMockData } from '@poc/data';
+import { validatePage } from '@msf/block-schema';
+import { createMockData } from '@msf/data';
 import { signToken } from '../src/lib/auth';
 
 const STOREFRONT = 'http://localhost:3100';

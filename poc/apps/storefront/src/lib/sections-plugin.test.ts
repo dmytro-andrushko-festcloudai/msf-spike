@@ -1,8 +1,8 @@
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SECTION_TYPES, blockDefinitions } from '@poc/block-schema';
-import { buildPuckConfig } from '@poc/blocks';
+import { SECTION_TYPES, blockDefinitions } from '@msf/block-schema';
+import { buildPuckConfig } from '@msf/blocks';
 import { Drawer } from '@puckeditor/core';
 import { DrawerCard, EDITOR_PLUGINS, sectionsPlugin } from '../app/%5Feditor/[storeId]/[slug]/sections-plugin';
 import { hasPreview } from './block-previews';

@@ -1,4 +1,4 @@
-import { formatVersion, type PublishOptions } from '@poc/data';
+import { formatVersion, type PublishOptions } from '@msf/data';
 import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../../lib/auth';
 import { getData } from '../../../../../lib/data';

@@ -1,4 +1,4 @@
-import { blocksJsonSchema, validatePage, type PageData, type ValidationIssue } from '@poc/block-schema';
+import { blocksJsonSchema, validatePage, type PageData, type ValidationIssue } from '@msf/block-schema';
 import { AgentUnavailableError, claudeCliAgentModel } from './claude-cli-model';
 import { claudeAgentModel } from './claude-model';
 import { MAX_PAGE_DESCRIPTION, MAX_PAGE_TITLE } from './page-schema';

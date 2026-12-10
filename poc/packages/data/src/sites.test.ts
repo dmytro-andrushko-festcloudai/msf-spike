@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validatePage } from '@poc/block-schema';
+import { validatePage } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
 import {
   ConflictError,

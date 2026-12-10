@@ -1,4 +1,4 @@
-import { blockDefinitions, type BlockType } from '@poc/block-schema';
+import { blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { AgentModel } from './index';
 
 function example(type: BlockType): Record<string, unknown> {

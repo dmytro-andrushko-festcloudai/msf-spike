@@ -1,4 +1,4 @@
-import type { ValidationIssue } from '@poc/block-schema';
+import type { ValidationIssue } from '@msf/block-schema';
 
 // Next can bundle this package once per server chunk, and the store instance is shared through globalThis, so an
 // error thrown by one copy must still match `instanceof` against the class imported by another.

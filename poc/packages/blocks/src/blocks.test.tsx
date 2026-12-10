@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BLOCK_TYPES, blockDefinitions } from '@poc/block-schema';
+import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
 import type { ProductCardData } from './product-grid/product-grid';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES } from '@msf/block-schema';
 import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
 import { Link } from './link';
 import layout from './style/layout.module.css';

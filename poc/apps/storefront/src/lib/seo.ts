@@ -1,4 +1,4 @@
-import type { SiteSettings } from '@poc/data';
+import type { SiteSettings } from '@msf/data';
 
 const PAGE_TITLE = '%page_title%';
 

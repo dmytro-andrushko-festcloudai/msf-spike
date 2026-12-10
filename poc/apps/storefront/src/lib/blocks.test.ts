@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_BLOCK_TYPES } from '@poc/block-schema';
+import { ALL_BLOCK_TYPES } from '@msf/block-schema';
 import { asBlockType, parseVariant } from './blocks';
 
 describe('asBlockType', () => {

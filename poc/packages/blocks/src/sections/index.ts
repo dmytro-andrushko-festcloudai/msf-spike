@@ -1,4 +1,4 @@
-import { SECTION_TYPES, type PageNode, type SectionType } from '@poc/block-schema';
+import { SECTION_TYPES, type PageNode, type SectionType } from '@msf/block-schema';
 import { ctaSection } from './cta-section';
 import { featuresSection } from './features-section';
 import { formSection } from './form-section';

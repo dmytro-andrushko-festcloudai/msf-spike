@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { settingsOrDefault } from '@poc/data';
+import { settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { renderPage } from './render-page';
 import { buildMetadata } from './seo';

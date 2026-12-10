@@ -6,7 +6,7 @@ export const MAX_HREF_LENGTH = 2000;
 const FORBIDDEN =
   /[\u0000-\u001f\u007f-\u009f\s\u00ad\u034f\u061c\u115f\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2065-\u2069\u206a-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0001}\u{e0020}-\u{e007f}\\]/u;
 
-// Shared by the schema and by the render-time guard in @poc/blocks so the two cannot drift apart.
+// Shared by the schema and by the render-time guard in @msf/blocks so the two cannot drift apart.
 export function isSafeHrefValue(href: unknown): href is string {
   if (typeof href !== 'string' || href.length === 0 || href.length > MAX_HREF_LENGTH) return false;
   if (FORBIDDEN.test(href)) return false;

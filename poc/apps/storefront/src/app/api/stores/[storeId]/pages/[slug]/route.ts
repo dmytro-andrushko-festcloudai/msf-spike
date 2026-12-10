@@ -1,4 +1,4 @@
-import type { Revision } from '@poc/data';
+import type { Revision } from '@msf/data';
 import { requireClaims } from '../../../../../../lib/auth';
 import { getData } from '../../../../../../lib/data';
 import { BadRequest, handle, json, localeParam, noContent, readJsonObject } from '../../../../../../lib/http';

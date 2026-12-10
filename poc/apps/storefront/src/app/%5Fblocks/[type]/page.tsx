@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { blockDefinitions } from '@poc/block-schema';
+import { blockDefinitions } from '@msf/block-schema';
 import { DEMO_COLLECTION, asBlockType, parseVariant, themeOfStore } from '../../../lib/blocks';
 import { blocksTokenValid } from '../../../lib/preview';
 import { getData } from '../../../lib/data';

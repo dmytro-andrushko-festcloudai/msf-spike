@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Drawer, blocksPlugin, outlinePlugin, type Plugin } from '@puckeditor/core';
-import { SECTION_TYPES, blockDefinitions, type BlockType } from '@poc/block-schema';
+import { SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import { hasPreview, previewUrl } from '../../../../lib/block-previews';
 import styles from './editor.module.css';
 

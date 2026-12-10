@@ -1,4 +1,4 @@
-import type { ValidationIssue } from '@poc/block-schema';
+import type { ValidationIssue } from '@msf/block-schema';
 import { AgentAbortedError, AgentUnavailableError, type AgentModel } from './index';
 import { TAKEN_SUBDOMAIN_MESSAGE, validatePlannerAnswer, type PlanContext, type SitePlan } from './site-plan';
 

@@ -1,4 +1,4 @@
-import { NotFoundError, profileOf, type DeploymentProfile } from '@poc/data';
+import { NotFoundError, profileOf, type DeploymentProfile } from '@msf/data';
 import { getData } from './data';
 
 const CACHE_CONTROL: Record<DeploymentProfile, string> = {

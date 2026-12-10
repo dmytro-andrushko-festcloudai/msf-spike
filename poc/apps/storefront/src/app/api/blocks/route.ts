@@ -1,4 +1,4 @@
-import { listBlockMeta } from '@poc/block-schema';
+import { listBlockMeta } from '@msf/block-schema';
 import { handle, json } from '../../../lib/http';
 
 // Public on purpose: block metadata only, no tenant data.

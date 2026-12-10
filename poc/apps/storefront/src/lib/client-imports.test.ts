@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('modules that reach the editor canvas in the browser', () => {
-  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx', 'format-issues.ts', 'block-previews.ts'])('%s does not import the @poc/data barrel (it pulls node:fs into the client bundle)', (file) => {
+  it.each(['theme.ts', 'themed-frame.tsx', 'color.ts', 'device-switch.tsx', 'format-issues.ts', 'block-previews.ts'])('%s does not import the @msf/data barrel (it pulls node:fs into the client bundle)', (file) => {
     const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
-    expect(source).not.toMatch(/from '@poc\/data'/);
+    expect(source).not.toMatch(/from '@msf\/data'/);
   });
 });
 
@@ -25,8 +25,8 @@ describe('the editor client', () => {
     expect(source).toMatch(/drawerItem: DrawerCard/);
   });
 
-  it('imports @poc/data as types only', () => {
-    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@poc\/data'/m);
+  it('imports @msf/data as types only', () => {
+    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@msf\/data'/m);
   });
 });
 
@@ -38,9 +38,9 @@ describe('the editor style panel', () => {
     expect(files).toEqual(expect.arrayContaining(['adaptive-field.tsx', 'device.ts', 'style-fields.tsx', 'write-at.ts']));
   });
 
-  it.each(files)('%s does not value-import @poc/data (the editor runs in the browser)', (file) => {
+  it.each(files)('%s does not value-import @msf/data (the editor runs in the browser)', (file) => {
     const source = readFileSync(new URL(file, editorDir), 'utf8');
-    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@poc\/data'/m);
+    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@msf\/data'/m);
   });
 
   it('keeps the Puck-connected field a client module, so the server config never loads Puck\'s editor bundle', () => {
@@ -62,7 +62,7 @@ describe('the editor style panel', () => {
 describe('the sections tab', () => {
   const source = readFileSync(new URL('../app/%255Feditor/[storeId]/[slug]/sections-plugin.tsx', import.meta.url), 'utf8');
 
-  it('does not value-import @poc/data (it runs in the browser)', () => {
-    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@poc\/data'/m);
+  it('does not value-import @msf/data (it runs in the browser)', () => {
+    expect(source).not.toMatch(/^import (?!type\b)[^\n]*from '@msf\/data'/m);
   });
 });

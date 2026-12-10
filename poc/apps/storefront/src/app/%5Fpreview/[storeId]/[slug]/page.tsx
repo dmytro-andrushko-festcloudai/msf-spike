@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
-import { NotFoundError, settingsOrDefault } from '@poc/data';
+import { NotFoundError, settingsOrDefault } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';

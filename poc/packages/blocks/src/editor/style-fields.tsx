@@ -8,7 +8,7 @@ import {
   parseCustomCss,
   visualFields,
   type BlockType,
-} from '@poc/block-schema';
+} from '@msf/block-schema';
 import type { z } from 'zod';
 import type { Device } from './device';
 import { isAdaptiveKey, overridesAt, readAt, writeAt } from './write-at';

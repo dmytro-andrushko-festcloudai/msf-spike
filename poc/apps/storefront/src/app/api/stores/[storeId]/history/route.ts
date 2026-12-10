@@ -1,4 +1,4 @@
-import { toHistory } from '@poc/data';
+import { toHistory } from '@msf/data';
 import { requireClaims } from '../../../../../lib/auth';
 import { getData } from '../../../../../lib/data';
 import { handle, json } from '../../../../../lib/http';

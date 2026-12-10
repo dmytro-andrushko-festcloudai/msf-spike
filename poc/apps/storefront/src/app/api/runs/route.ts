@@ -1,4 +1,4 @@
-import { toHistory, type RunRecord } from '@poc/data';
+import { toHistory, type RunRecord } from '@msf/data';
 import { requireClaims } from '../../../lib/auth';
 import { getData } from '../../../lib/data';
 import { handle, json } from '../../../lib/http';

@@ -1,4 +1,4 @@
-import { ForbiddenError } from '@poc/data';
+import { ForbiddenError } from '@msf/data';
 import { requireClaims } from '../../../lib/auth';
 import { getData } from '../../../lib/data';
 import { BadRequest, handle, json, readJsonObject, str } from '../../../lib/http';

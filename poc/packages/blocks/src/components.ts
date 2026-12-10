@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { FlatBlockType, PrimitiveType } from '@poc/block-schema';
+import type { FlatBlockType, PrimitiveType } from '@msf/block-schema';
 import { Header } from './header/header';
 import { Footer } from './footer/footer';
 import { Banner } from './banner/banner';

@@ -1,4 +1,4 @@
-import type { PageData, ValidationIssue } from '@poc/block-schema';
+import type { PageData, ValidationIssue } from '@msf/block-schema';
 import type { StepName, StepStatus } from './jobs';
 
 export type { PageData, ValidationIssue };

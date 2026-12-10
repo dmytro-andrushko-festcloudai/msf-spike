@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import '@poc/blocks/src/tokens.css';
+import '@msf/blocks/src/tokens.css';
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

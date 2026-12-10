@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICES, DEVICE_WIDTHS } from '@poc/blocks';
+import { DEVICES, DEVICE_WIDTHS } from '@msf/blocks';
 import { DeviceSwitch, viewportOf } from './device-switch';
 
 describe('viewportOf', () => {

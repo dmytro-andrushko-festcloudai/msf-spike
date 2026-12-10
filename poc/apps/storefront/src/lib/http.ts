@@ -1,5 +1,5 @@
-import { MAX_PAGE_BYTES } from '@poc/block-schema';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@poc/data';
+import { MAX_PAGE_BYTES } from '@msf/block-schema';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@msf/data';
 import { AuthError } from './auth';
 
 const ENVELOPE_ALLOWANCE = 1_000;
