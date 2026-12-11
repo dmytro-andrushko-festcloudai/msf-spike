@@ -28,10 +28,11 @@ export async function openEditor(page: Page, tree: Tree, query = '', zoom: 'actu
   await page.goto(`${BASE}${query}`);
   const canvas = page.locator('.msf-canvas');
   await expect(canvas.locator(tree === 'all' || tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
+  // The block drawer is closed until asked for
+  await page.getByTestId('rail:add').click();
   if (zoom === 'actual') {
-    const label = page.getByTestId('zoom:label');
-    for (let i = 0; i < 12 && (await label.textContent()) !== '100%'; i++) await page.getByTestId('zoom:in').click();
-    await expect(label).toHaveText('100%');
+    await page.getByTestId('zoom:select').selectOption('1');
+    await expect(canvas.locator('xpath=ancestor::*[@data-testid="canvas-zoom"]')).toHaveAttribute('data-scale', '1');
   }
   return { page, canvas, canvasWidth: () => canvas.evaluate((e) => e.getBoundingClientRect().width) };
 }

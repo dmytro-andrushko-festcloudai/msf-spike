@@ -19,16 +19,14 @@ const TREE: TreeNode[] = [
 
 const zoom = (editor: Editor) => editor.page.getByTestId('canvas-zoom');
 const scale = async (editor: Editor) => Number(await zoom(editor).getAttribute('data-scale'));
-const label = (editor: Editor) => editor.page.getByTestId('zoom:label');
+const select = (editor: Editor) => editor.page.getByTestId('zoom:select');
+const label = (editor: Editor) => select(editor).locator('option:checked');
 const device = (editor: Editor, name: 'desktop' | 'tablet' | 'mobile') => editor.page.getByTestId(`device:${name}`);
 const root = (editor: Editor, id: string) => editor.canvas.locator(`[data-puck-component="${id}"]`);
-const scroller = (editor: Editor) => editor.page.locator('#puck-canvas-root');
+const scroller = (editor: Editor) => editor.page.locator('.msf-shell__scroll');
 
 async function zoomTo(editor: Editor, percent: number) {
-  for (let i = 0; i < 12 && (await label(editor)).textContent !== `${percent}%`; i++) {
-    const current = await scale(editor);
-    await editor.page.getByTestId(current * 100 > percent ? 'zoom:out' : 'zoom:in').click();
-  }
+  await select(editor).selectOption(String(percent / 100));
   await expect(label(editor)).toHaveText(`${percent}%`);
 }
 
@@ -82,7 +80,7 @@ test.describe('canvas zoom', () => {
     expect(outerW).toBeGreaterThan(client - 2);
     expect(await editor.canvas.evaluate((e) => (e as HTMLElement).offsetWidth)).toBe(1280);
     expect(await editor.canvas.evaluate((e) => getComputedStyle(e).transform)).toBe('none');
-    await expect(label(editor)).toHaveText(`${Math.round(s * 100)}%`);
+    await expect(label(editor)).toHaveText(`Fit (${Math.round(s * 100)}%)`);
   });
 
   test('the auto scale follows the panel width', async () => {
@@ -97,7 +95,7 @@ test.describe('canvas zoom', () => {
   test('phone stays at 100% and the mobile container query still answers', async () => {
     await device(editor, 'mobile').click();
     await expect.poll(() => scale(editor)).toBe(1);
-    await expect(label(editor)).toHaveText('100%');
+    await expect(label(editor)).toHaveText('Fit (100%)');
     expect(await editor.canvas.evaluate((e) => (e as HTMLElement).offsetWidth)).toBe(390);
     await expect.poll(() => root(editor, 'adapt').evaluate((e) => getComputedStyle(e).paddingTop)).toBe('11px');
     await device(editor, 'desktop').click();
@@ -106,26 +104,22 @@ test.describe('canvas zoom', () => {
   });
 
   test('tablet fits when the panel is narrower than 768px', async () => {
-    await editor.page.setViewportSize({ width: 1400, height: 1000 });
+    await editor.page.setViewportSize({ width: 1300, height: 1000 });
     await device(editor, 'tablet').click();
     await expect.poll(() => scale(editor)).toBeLessThan(1);
     expect(await editor.canvas.evaluate((e) => (e as HTMLElement).offsetWidth)).toBe(768);
     expect(await scroller(editor).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
-  test('zoom out and in change the scale and the label; Auto returns to the fit', async () => {
+  test('a picked zoom changes the scale and the label; Fit returns to the fit', async () => {
     const fit = await scale(editor);
-    await editor.page.getByTestId('zoom:out').click();
-    const smaller = await scale(editor);
-    expect(smaller).toBeLessThan(fit);
-    await expect(label(editor)).toHaveText(`${Math.round(smaller * 100)}%`);
-    await editor.page.getByTestId('zoom:in').click();
-    await editor.page.getByTestId('zoom:in').click();
+    await zoomTo(editor, 50);
+    expect(await scale(editor)).toBe(0.5);
+    await zoomTo(editor, 125);
     expect(await scale(editor)).toBeGreaterThan(fit);
-    await expect(editor.page.getByTestId('zoom:auto')).toHaveAttribute('aria-pressed', 'false');
-    await editor.page.getByTestId('zoom:auto').click();
+    await select(editor).selectOption('auto');
     expect(await scale(editor)).toBeCloseTo(fit, 3);
-    await expect(editor.page.getByTestId('zoom:auto')).toHaveAttribute('aria-pressed', 'true');
+    await expect(select(editor)).toHaveValue('auto');
   });
 
   test('a manual zoom survives a panel resize and resets to auto on a device switch', async () => {
@@ -134,7 +128,7 @@ test.describe('canvas zoom', () => {
     await editor.page.waitForTimeout(300);
     expect(await scale(editor)).toBe(0.5);
     await device(editor, 'tablet').click();
-    await expect(editor.page.getByTestId('zoom:auto')).toHaveAttribute('aria-pressed', 'true');
+    await expect(select(editor)).toHaveValue('auto');
   });
 
   test('at 50% the canvas has no horizontal scroll and the container keeps its width', async () => {

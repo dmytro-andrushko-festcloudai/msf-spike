@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Drawer, blocksPlugin, outlinePlugin, type Plugin } from '@puckeditor/core';
+import { Drawer } from '@puckeditor/core';
+import type { ShellPanel } from '@msf/editor';
 import { SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import { hasPreview, previewUrl } from '@msf/blocks';
 import styles from './sections-plugin.module.css';
@@ -23,7 +24,7 @@ const SectionsIcon = (
   </svg>
 );
 
-export const sectionsPlugin = (): Plugin => ({
+export const SECTIONS_PANEL: ShellPanel = {
   name: 'sections',
   label: 'Sections',
   icon: SectionsIcon,
@@ -38,8 +39,4 @@ export const sectionsPlugin = (): Plugin => ({
       </Drawer>
     </div>
   ),
-});
-
-// Puck always prepends its own Blocks and Outline and appends the given plugins, so Sections alone would come last.
-// A plugin that repeats a name is moved to the end, so listing all three in the wanted order gives that order.
-export const EDITOR_PLUGINS: Plugin[] = [blocksPlugin(), sectionsPlugin(), outlinePlugin()];
+};

@@ -8,7 +8,7 @@ import type { Config, Data } from '@puckeditor/core';
 // The renderer of the public site: the client one wraps the page in a div the site does not have
 import { Render } from '@puckeditor/core/rsc';
 import { fitScale } from './canvas-zoom';
-import type { CanvasPage } from './puck-editor-shell';
+import type { CanvasPage } from './shell-context';
 
 export interface PagePreviewProps {
   config: Config;

@@ -7,9 +7,8 @@ import { useMemo, useState } from 'react';
 import { PuckEditorShell } from '@msf/editor';
 import { blockDefinitions } from '../../../block-schema/src/index';
 import { SECTION_TYPES, buildPuckConfig, sectionTree } from '../../../blocks/src/index';
-import { DeviceSwitch } from './device-switch';
 import { themedPage } from '@msf/block-schema';
-import { DrawerCard, EDITOR_PLUGINS } from './sections-plugin';
+import { DrawerCard, SECTIONS_PANEL } from './sections-plugin';
 
 const q = new URLSearchParams(location.search);
 // `?tokens=scoped` leaves tokens.css out of the editor page, as a host that does not load it; the site reference always has it.
@@ -37,11 +36,12 @@ const initial: Data = { content: raw === 'all' ? allTree() : raw, root: { props:
 const primary = q.get('primary');
 const theme = themedPage(primary ? { primary } : {});
 
-function HeaderActions() {
+function ExposeApi() {
   (window as any).__api = usePuck();
-  return <DeviceSwitch />;
+  return null;
 }
 const overrides = { drawerItem: DrawerCard };
+const panels = [SECTIONS_PANEL];
 
 if (q.get('mode') === 'site') {
   const config = buildPuckConfig({ products: () => [] });
@@ -52,7 +52,7 @@ if (q.get('mode') === 'site') {
     const config = useMemo(() => buildPuckConfig({ editor: true, products: () => [] }), []);
     return (
       <Host>
-        <PuckEditorShell config={config} data={data} theme={theme} onChange={setData} headerActions={HeaderActions} overrides={overrides} plugins={EDITOR_PLUGINS} />
+        <PuckEditorShell config={config} data={data} theme={theme} onChange={setData} headerEnd={ExposeApi} overrides={overrides} panels={panels} />
       </Host>
     );
   }

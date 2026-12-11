@@ -12,7 +12,7 @@ PORT=3120 ./run.sh canvas-isolation
 
 - The default run uses Puck from the workspace root `node_modules` (0.23.0). `PUCK=024` makes `run.sh` call `provision.sh`, which installs 0.24.2 into the gitignored `.puck-0.24.2/` (network needed once).
 - MUI, emotion and Playwright are devDependencies of `@msf/editor`.
-- `.vite-*` is written by the run and gitignored. `sections-plugin.tsx` and `device-switch.tsx` are the harness's own editor chrome.
+- `.vite-*` is written by the run and gitignored. `sections-plugin.tsx` is the harness's own panel of the left rail.
 - Query switches of the page: `?mode=site` (no editor), `?host=scoped|important` (extra host rules the reset cannot beat), `?tokens=scoped` (no `:root` tokens: only `canvas-tokens.css`), `?primary=#rrggbb` (non-default theme colour).
 - Specs: `ISOLATION_DUMP=1` prints every difference of the isolation comparison.
-- `native-shell.spec.ts` and `canvas-isolation.spec.ts` open the editor at 100% zoom (`openEditor` clicks `zoom:in` up to 100%), so element rects equal layout pixels; `canvas-zoom.spec.ts` keeps the fit-to-panel zoom (`openEditor(..., 'auto')`).
+- `native-shell.spec.ts` and `canvas-isolation.spec.ts` open the editor at 100% zoom (`openEditor` picks 100% in the zoom dropdown), so element rects equal layout pixels; `canvas-zoom.spec.ts` keeps the fit-to-panel zoom (`openEditor(..., 'auto')`).

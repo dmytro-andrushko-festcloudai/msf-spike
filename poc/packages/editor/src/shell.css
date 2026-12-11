@@ -1,0 +1,276 @@
+.msf-shell {
+  --msf-shell-border: #e5e7eb;
+  --msf-shell-accent: #2563eb;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #fff;
+  color: #18181b;
+  font-size: 13px;
+}
+
+.msf-shell__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--msf-shell-border);
+  white-space: nowrap;
+  container-type: inline-size;
+}
+
+.msf-shell__start,
+.msf-shell__center,
+.msf-shell__end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.msf-shell__start,
+.msf-shell__end {
+  flex: none;
+}
+
+/* Only the middle gives up width: its picker truncates before the bar overflows */
+.msf-shell__center {
+  flex: 0 1 auto;
+  margin-inline: auto;
+}
+
+.msf-shell__center > * {
+  min-width: 0;
+}
+
+.msf-shell__optional {
+  min-width: 0;
+}
+
+@container (max-width: 1280px) {
+  .msf-shell__bar .msf-shell__optional {
+    display: none;
+  }
+}
+
+.msf-shell__group {
+  display: flex;
+  gap: 2px;
+}
+
+.msf-shell__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #3f3f46;
+  cursor: pointer;
+}
+
+.msf-shell__icon:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+
+.msf-shell__icon:disabled {
+  color: #c4c4c8;
+  cursor: default;
+}
+
+.msf-shell__icon[aria-pressed='true'] {
+  background: #eff6ff;
+  color: var(--msf-shell-accent);
+}
+
+.msf-shell__add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--msf-shell-border);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.msf-shell__add[aria-expanded='true'] {
+  border-color: var(--msf-shell-accent);
+  color: var(--msf-shell-accent);
+}
+
+.msf-shell__select {
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--msf-shell-border);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.msf-shell__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.msf-shell__rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 48px;
+  padding-top: 8px;
+  border-right: 1px solid var(--msf-shell-border);
+}
+
+.msf-shell__drawer,
+.msf-shell__inspector {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 260px;
+  min-height: 0;
+  background: #fff;
+}
+
+.msf-shell__drawer {
+  border-right: 1px solid var(--msf-shell-border);
+}
+
+.msf-shell__inspector {
+  border-left: 1px solid var(--msf-shell-border);
+}
+
+.msf-shell__panel-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  border-bottom: 1px solid var(--msf-shell-border);
+  font-weight: 600;
+}
+
+.msf-shell__panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.msf-shell__components {
+  padding: 12px;
+}
+
+.msf-shell__stage {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+  overflow: auto;
+  background: #f3f4f6;
+}
+
+.msf-shell__frame {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 0;
+  /* Auto margins, not justify-content: a frame wider than the stage must stay scrollable from its left edge */
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 8%), 0 8px 24px rgb(0 0 0 / 8%);
+}
+
+.msf-shell__browser {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--msf-shell-border);
+  background: #fafafa;
+}
+
+.msf-shell__dots {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+
+.msf-shell__dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d4d4d8;
+}
+
+.msf-shell__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #71717a;
+  font: 12px ui-monospace, Menlo, monospace;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msf-shell__quick {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.msf-shell__quick button {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #71717a;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.msf-shell__quick button[aria-pressed='true'] {
+  background: #e4e4e7;
+  color: #18181b;
+}
+
+.msf-shell__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.msf-shell__reopen {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: 1px solid var(--msf-shell-border);
+  border-radius: 8px;
+  background: #fff;
+}

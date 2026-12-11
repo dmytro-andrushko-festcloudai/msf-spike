@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasPageStyle } from './puck-editor-shell';
+import { canvasPageStyle } from './shell-layout';
 
 const page = { className: 'theme-root', style: { containerType: 'inline-size', containerName: 'msf', minHeight: '100vh' } as const };
 
