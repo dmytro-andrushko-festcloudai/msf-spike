@@ -32,7 +32,7 @@ import {
   splitPricePatch,
   takenSkus,
 } from './shop';
-import { setPrices, siteCurrency } from './prices';
+import { setPrices, siteCurrency, startingPrices } from './prices';
 import { cleanShopTitle, isSystemSlug, productSection, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
@@ -113,13 +113,19 @@ type LegacyState = State & {
 };
 type LegacyRow = StoreProduct & { originPlatformProductId?: string; addedIndividually?: boolean; price?: number };
 
-/** An own product used to carry its price on the row; it becomes the site's SALE record. */
+/** An own product used to carry its price on the row, and a linked one followed the platform's: both become the site's records. */
 function migratePrices(state: State): void {
   for (const [storeId, rows] of Object.entries(state.storeProducts)) {
     const currency = siteCurrency(own(state.stores, storeId)?.settings);
     for (const row of rows as LegacyRow[]) {
       const { price } = row;
       delete row.price;
+      const platform = row.platformProductId ? state.products.find((x) => x.id === row.platformProductId) : undefined;
+      if (state.productPrices.some((x) => x.storeId === storeId && x.productId === row.id && x.type === 'SALE')) continue;
+      if (platform && typeof price !== 'number') {
+        setPrices(state.productPrices, row, startingPrices(platform, currency));
+        continue;
+      }
       if (typeof price !== 'number' || row.platformProductId) continue;
       if (state.productPrices.some((p) => p.storeId === storeId && p.productId === row.id && p.type === 'SALE')) continue;
       state.productPrices.push({ id: crypto.randomUUID(), storeId, productId: row.id, type: 'SALE', money: { amount: price, currency } });
@@ -610,14 +616,18 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return row;
   };
 
-  const newLinkedRow = (store: Store, platformProductId: string, values: Partial<StoreProduct> = {}) =>
-    addRow(store, {
+  const newLinkedRow = (store: Store, platformProductId: string, values: Partial<StoreProduct> = {}) => {
+    const row = addRow(store, {
       ...values,
       id: freeId(platformProductId, productRows(store.id), own(state.retiredProducts, store.id)),
       storeId: store.id,
       platformProductId,
       hidden: false,
     });
+    const platform = state.products.find((p) => p.id === platformProductId);
+    if (platform) setPrices(state.productPrices, row, startingPrices(platform, siteCurrency(store.settings)));
+    return row;
+  };
 
   const newOwnRow = (store: Store, values: Pick<StoreProduct, 'sku' | 'title' | 'description' | 'imageUrl'>, sale: Money, compareAt?: Money) => {
     const row = addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, hidden: false });
@@ -638,16 +648,17 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const updateStore = (
     tenantId: string,
     storeId: string,
-    patch: { name?: unknown; serveType?: unknown; shopEnabled?: unknown; catalogId?: unknown },
+    patch: { name?: unknown; serveType?: unknown; shopEnabled?: unknown; catalogId?: unknown; catalogIds?: unknown },
     actor: string,
   ) => {
     const store = assertOwner(tenantId, storeId);
-    const { name, serveType, shopEnabled, catalogId } = patch;
-    if ([name, serveType, shopEnabled, catalogId].every((v) => v === undefined)) throw new ValidationError('Nothing to change');
+    const { name, serveType, shopEnabled, catalogId, catalogIds } = patch;
+    if ([name, serveType, shopEnabled, catalogId, catalogIds].every((v) => v === undefined)) throw new ValidationError('Nothing to change');
     if (shopEnabled !== undefined && typeof shopEnabled !== 'boolean') throw new ValidationError('Invalid shopEnabled');
-    if (catalogId !== undefined) {
-      if (!isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
-      if (shopEnabled !== true) throw new ValidationError('A catalog is imported when the shop is turned on');
+    if (catalogId !== undefined && !isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
+    const catalogs = catalogList(catalogIds, catalogId);
+    if ((catalogId !== undefined || catalogIds !== undefined) && shopEnabled !== true) {
+      throw new ValidationError('A catalog is imported when the shop is turned on');
     }
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
@@ -669,13 +680,22 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       store.serveType = 'dynamic';
       addRun(convertRun(tenantId, storeId, actor, at));
     }
-    if (catalogId) importPlatform(store, catalogProducts(catalogId as string));
-    const pages = turnsShopOn && !store.isTemplate ? ensureShopPages(store, actor, catalogId as string | undefined) : undefined;
+    for (const id of catalogs) importPlatform(store, catalogProducts(id));
+    const pages = turnsShopOn && !store.isTemplate ? ensureShopPages(store, actor, catalogs[0]) : undefined;
     touch(store, actor, pages?.added ?? false, at);
     if (pages?.publishable.length && liveVersion(storeId)) {
       publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false, layout: false });
     }
     return store;
+  };
+
+  /** `catalogIds` wins over a single `catalogId`; both mean the catalogs imported once when a shop starts. */
+  const catalogList = (catalogIds: unknown, catalogId: unknown): string[] => {
+    if (catalogIds === undefined) return typeof catalogId === 'string' && catalogId ? [catalogId] : [];
+    if (!Array.isArray(catalogIds) || !catalogIds.every((id) => typeof id === 'string' && id !== '' && isCatalogOrNone(id))) {
+      throw new ValidationError('Unknown catalog');
+    }
+    return [...new Set(catalogIds as string[])];
   };
 
   const isCatalogOrNone = (id: unknown) => id === '' || (typeof id === 'string' && state.catalogs.some((c) => c.id === id));
@@ -909,16 +929,17 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const serveType = shopEnabled ? 'dynamic' : 'static';
           assertTierFits(serveType, i.tier ?? 'shared');
           if (i.catalogId !== undefined && !isCatalogOrNone(i.catalogId)) throw new ValidationError('Unknown catalog');
-          if (i.catalogId && !shopEnabled) throw new ValidationError('A site without a shop has no catalog');
+          const catalogs = catalogList(i.catalogIds, i.catalogId);
+          if (catalogs.length > 0 && !shopEnabled) throw new ValidationError('A site without a shop has no catalog');
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
           const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier);
           Object.assign(store, { shopEnabled, serveType });
-          if (i.catalogId) importPlatform(store, catalogProducts(i.catalogId));
+          for (const id of catalogs) importPlatform(store, catalogProducts(id));
           if (!i.skipClone) {
             copyTemplatePages(store.id, template.id, actor);
-            if (shopEnabled) ensureShopPages(store, actor, i.catalogId);
+            if (shopEnabled) ensureShopPages(store, actor, catalogs[0]);
           }
           return store;
         }),
@@ -1362,8 +1383,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const taken = takenSkus(productRows(store.id), state.products);
           const sku = wanted || nextOwnSku(taken);
           if (taken.has(sku.toLowerCase())) throw new ConflictError(`SKU ${sku} is taken`);
-          const { price, ...content } = fields;
-          return shown(newOwnRow(store, { sku, description, imageUrl, ...content }, { amount: price, currency: siteCurrency(store.settings) }));
+          const { price, compareAt, ...content } = fields;
+          const currency = siteCurrency(store.settings);
+          return shown(
+            newOwnRow(store, { sku, description, imageUrl, ...content }, { amount: price, currency }, compareAt === undefined ? undefined : { amount: compareAt, currency }),
+          );
         }),
 
       updateProduct: (tenantId, storeId, productId, patch) =>
@@ -1372,7 +1396,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const row = soldRow(store, productId);
           const platform = state.products.find((p) => p.id === row.platformProductId);
           const { rest, ...split } = splitPricePatch(patch, siteCurrency(store.settings));
-          if ('price' in split && split.price === null && !platform) throw new ValidationError('An own product needs a price');
+          if ('price' in split && split.price === null) throw new ValidationError('A product needs a price');
           applyPatch(row, platform, rest);
           if ('price' in split) setPrices(state.productPrices, row, split.price ?? null);
           return shown(row);
@@ -1450,8 +1474,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (isHere(store, donor)) continue;
             if (donor.platformProductId) {
               const row = newLinkedRow(store, donor.platformProductId, donor.custom);
-              const sale = state.productPrices.find((p) => p.storeId === source.id && p.productId === donor.id && p.type === 'SALE');
-              if (sale) setPrices(state.productPrices, row, { sale: sale.money, ...(donor.compareAt ? { compareAt: donor.compareAt } : {}) });
+              setPrices(state.productPrices, row, { sale: donor.price, ...(donor.compareAt ? { compareAt: donor.compareAt } : {}) });
               added.push(row);
               continue;
             }

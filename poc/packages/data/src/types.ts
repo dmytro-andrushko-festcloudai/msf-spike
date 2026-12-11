@@ -223,8 +223,6 @@ export interface ShopProduct {
 export interface AdminProduct extends Omit<ShopProduct, 'price' | 'compareAtPrice' | 'currency'> {
   price: Money;
   compareAt?: Money;
-  /** `site` when the site sets the price itself, which an own product always does. */
-  priceSource: 'platform' | 'site';
   /** Catalog of the linked platform product; '' for an own one. */
   catalogId: string;
   /** Absent on an own product. */
@@ -336,6 +334,8 @@ export interface DataStore {
         shopEnabled?: boolean;
         /** Imported once into a new shop; absent or empty starts it empty. */
         catalogId?: string;
+        /** Several catalogs at once; wins over `catalogId`. */
+        catalogIds?: string[];
       },
       actor?: string,
     ): Promise<Store>;
@@ -351,7 +351,7 @@ export interface DataStore {
      * Validates the whole patch before changing anything. `serveType` only goes from 'static' to 'dynamic'
      * and appends a done `convert` run. `catalogId` comes only with `shopEnabled: true` and is imported once.
      */
-    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; shopEnabled?: boolean; catalogId?: string }, actor?: string): Promise<Store>;
+    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; shopEnabled?: boolean; catalogId?: string; catalogIds?: string[] }, actor?: string): Promise<Store>;
     /**
      * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
      * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.

@@ -28,9 +28,13 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
     const others = [body.name, body.serveType, body.theme, body.merge, body.settings];
-    if (body.shopEnabled !== undefined || body.catalogId !== undefined) {
+    if (body.shopEnabled !== undefined || body.catalogId !== undefined || body.catalogIds !== undefined) {
       if (others.some((v) => v !== undefined)) throw new BadRequest('The shop is changed on its own');
-      const patch = { shopEnabled: body.shopEnabled as boolean | undefined, catalogId: body.catalogId as string | undefined };
+      const patch = {
+        shopEnabled: body.shopEnabled as boolean | undefined,
+        catalogId: body.catalogId as string | undefined,
+        catalogIds: body.catalogIds as string[] | undefined,
+      };
       const store = await getData().stores.update(claims.tenantId, storeId, patch, claims.sub);
       revalidateTag(`store:${storeId}`, { expire: 0 });
       return json(store);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
-import type { ProductCardData } from './product-grid/product-grid';
+import { ProductGrid, type ProductCardData } from './product-grid/product-grid';
 import { Render } from '@puckeditor/core/rsc';
 import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES } from '@msf/block-schema';
 import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
@@ -454,5 +454,16 @@ describe('buildPuckConfig categories', () => {
     expect(c.elements).toMatchObject({ title: 'Elements', components: [...PRIMITIVE_TYPES] });
     expect(c.blocks).toMatchObject({ title: 'Blocks', components: BLOCK_TYPES.filter((t) => !special.includes(t)) });
     expect(c.sections?.visible).toBe(false);
+  });
+});
+
+describe('ProductGrid old price', () => {
+  it('strikes the old price only when it is above the price', () => {
+    const html = renderToStaticMarkup(
+      <ProductGrid collectionId="c" limit={4} columns={2} products={[{ id: 'a', name: 'A', price: 10, compareAtPrice: 15 }, { id: 'b', name: 'B', price: 10, compareAtPrice: 10 }]} />,
+    );
+    expect(html).toContain('<s class="');
+    expect(html.match(/<s /g)).toHaveLength(1);
+    expect(html).toContain('15.00');
   });
 });

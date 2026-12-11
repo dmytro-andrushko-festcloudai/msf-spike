@@ -90,17 +90,16 @@ describe('admin shop API', () => {
     expect(r.status).toBe(400);
   });
 
-  it('a price on a linked product overrides the platform and null removes it', async () => {
+  it('a price on a linked product is the site\'s own and null is refused', async () => {
     const params = { ...siteA, productId: 'mr-1' };
-    const before = (await call(listProducts, 'a', { params: siteA })).body.products.find((p: { id: string }) => p.id === 'mr-1');
-    expect(before.priceSource).toBe('platform');
     const set = await call(patchProduct, 'a', { params, method: 'PATCH', body: { price: { amount: 99.5, compareAt: 120 } } });
     expect(set.status).toBe(200);
-    expect(set.body).toMatchObject({ price: { amount: 99.5, currency: 'UAH' }, compareAt: { amount: 120 }, priceSource: 'site' });
+    expect(set.body).toMatchObject({ price: { amount: 99.5, currency: 'UAH' }, compareAt: { amount: 120 } });
     const listed = (await call(listProducts, 'a', { params: siteA })).body.products.find((p: { id: string }) => p.id === 'mr-1');
-    expect(listed.priceSource).toBe('site');
-    const reset = await call(patchProduct, 'a', { params, method: 'PATCH', body: { price: null } });
-    expect(reset.body).toMatchObject({ price: before.price, priceSource: 'platform' });
+    expect(listed).toMatchObject({ price: { amount: 99.5 }, compareAt: { amount: 120 } });
+    const cleared = await call(patchProduct, 'a', { params, method: 'PATCH', body: { price: null } });
+    expect(cleared.status).toBe(400);
+    expect(cleared.body.error).toBe('A product needs a price');
   });
 
   it('rejects an invalid price with a 400 and a message', async () => {
@@ -113,14 +112,14 @@ describe('admin shop API', () => {
     const made = await call(createProduct, 'a', { params: siteA, body: { title: 'Mug', price: 5 } });
     const own = await call(patchProduct, 'a', { params: { ...siteA, productId: made.body.id }, method: 'PATCH', body: { price: null } });
     expect(own.status).toBe(400);
-    expect(own.body.error).toBe('An own product needs a price');
+    expect(own.body.error).toBe('A product needs a price');
   });
 
   it('does not let another tenant set a price', async () => {
     const r = await call(patchProduct, 'b', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { price: { amount: 1 } } });
     expect(r.status).toBe(403);
     const mine = (await call(listProducts, 'a', { params: siteA })).body.products.find((p: { id: string }) => p.id === 'mr-1');
-    expect(mine.priceSource).toBe('platform');
+    expect(mine.price.amount).not.toBe(1);
   });
 
   it('provisions a site on the coffee catalog and lists its five products', async () => {

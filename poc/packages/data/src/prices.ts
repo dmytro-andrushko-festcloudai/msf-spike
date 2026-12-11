@@ -23,7 +23,7 @@ export interface PricePatch {
   compareAt?: Money | null;
 }
 
-/** `null` clears the site's prices. A bare number is the amount in the site's currency. */
+/** `null` is refused: a product always has a price. A bare number is the amount in the site's currency. */
 export function parsePricePatch(raw: unknown, defaultCurrency: string): PricePatch | null {
   if (raw === null) return null;
   if (typeof raw === 'number') return { sale: { amount: parseAmount(raw, 'price'), currency: defaultCurrency } };
@@ -43,22 +43,28 @@ export function parsePricePatch(raw: unknown, defaultCurrency: string): PricePat
 const recordOf = (prices: ProductPrice[], row: StoreProduct, type: PriceType) =>
   prices.find((p) => p.storeId === row.storeId && p.productId === row.id && p.type === type);
 
+/** A product's prices are the site's own from the moment it is imported; the platform no longer matters. */
 export function resolvePrice(
   product: StoreProduct,
-  platform: Product | undefined,
   prices: ProductPrice[],
   currency: string,
-): { price: Money; compareAt?: Money; source: 'platform' | 'site' } {
-  const sale = recordOf(prices, product, 'SALE');
-  const price: Money = sale?.money ?? { amount: platform?.price ?? 0, currency };
-  const old = recordOf(prices, product, 'COMPARE_AT')?.money ?? (platform?.compareAtPrice === undefined ? undefined : { amount: platform.compareAtPrice, currency });
+): { price: Money; compareAt?: Money } {
+  const price: Money = recordOf(prices, product, 'SALE')?.money ?? { amount: 0, currency };
+  const old = recordOf(prices, product, 'COMPARE_AT')?.money;
   const compareAt = old && old.currency === price.currency && old.amount > price.amount ? old : undefined;
-  return { price, ...(compareAt ? { compareAt } : {}), source: sale || !platform ? 'site' : 'platform' };
+  return { price, ...(compareAt ? { compareAt } : {}) };
+}
+
+/** What a product from the platform starts with on a site: its price and, when higher, its old price. */
+export function startingPrices(platform: Product, currency: string): PricePatch {
+  const sale = { amount: platform.price, currency };
+  const old = platform.compareAtPrice;
+  return { sale, ...(old !== undefined && old > platform.price ? { compareAt: { amount: old, currency } } : {}) };
 }
 
 /** Changes `prices` in place. */
 export function setPrices(prices: ProductPrice[], row: StoreProduct, patch: PricePatch | null): void {
-  if (patch === null && !row.platformProductId) throw new ValidationError('An own product needs a price');
+  if (patch === null) throw new ValidationError('A product needs a price');
   const keepCompare = patch !== null && patch.compareAt === undefined;
   const kept = prices.filter(
     (p) => p.storeId !== row.storeId || p.productId !== row.id || (keepCompare && p.type === 'COMPARE_AT'),

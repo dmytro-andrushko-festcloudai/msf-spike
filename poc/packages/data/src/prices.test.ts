@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from './errors';
-import { parseAmount, parsePricePatch, resolvePrice, setPrices } from './prices';
+import { parseAmount, parsePricePatch, resolvePrice, setPrices, startingPrices } from './prices';
 import type { Product, ProductPrice, StoreProduct } from './types';
 
 const platform: Product = { id: 'p1', collectionId: 'c', sku: 'P1', name: 'Mug', description: '', price: 100, imageUrl: '', compareAtPrice: 130 };
@@ -14,53 +14,48 @@ const record = (over: Partial<ProductPrice> & Pick<ProductPrice, 'type' | 'money
 });
 
 describe('resolvePrice', () => {
-  it('takes the platform price when the site has no record', () => {
-    expect(resolvePrice(linked, platform, [], 'UAH')).toEqual({
-      price: { amount: 100, currency: 'UAH' },
-      compareAt: { amount: 130, currency: 'UAH' },
-      source: 'platform',
-    });
-  });
-
-  it('prefers the record of the site', () => {
-    const prices = [record({ type: 'SALE', money: { amount: 80, currency: 'UAH' } })];
-    expect(resolvePrice(linked, platform, prices, 'UAH')).toMatchObject({ price: { amount: 80 }, source: 'site' });
-  });
-
-  it('returns to the platform once the record is gone', () => {
-    const prices = [record({ type: 'SALE', money: { amount: 80, currency: 'UAH' } })];
-    setPrices(prices, linked, null);
-    expect(prices).toEqual([]);
-    expect(resolvePrice(linked, platform, prices, 'UAH')).toMatchObject({ price: { amount: 100 }, source: 'platform' });
+  it('reads the prices of the site and ignores the platform', () => {
+    const prices = [
+      record({ type: 'SALE', money: { amount: 80, currency: 'UAH' } }),
+      record({ type: 'COMPARE_AT', money: { amount: 120, currency: 'UAH' } }),
+    ];
+    expect(resolvePrice(linked, prices, 'UAH')).toEqual({ price: { amount: 80, currency: 'UAH' }, compareAt: { amount: 120, currency: 'UAH' } });
   });
 
   it('takes the currency from the record, then from the site', () => {
     const prices = [record({ type: 'SALE', money: { amount: 5, currency: 'USD' } })];
-    expect(resolvePrice(linked, platform, prices, 'UAH').price.currency).toBe('USD');
-    expect(resolvePrice(linked, platform, [], 'EUR').price.currency).toBe('EUR');
+    expect(resolvePrice(linked, prices, 'UAH').price.currency).toBe('USD');
+    expect(resolvePrice(linked, [], 'EUR').price.currency).toBe('EUR');
   });
 
   it('leaves out a compare-at price that is not above the price', () => {
     const sale = record({ type: 'SALE', money: { amount: 140, currency: 'UAH' } });
-    expect(resolvePrice(linked, platform, [sale], 'UAH').compareAt).toBeUndefined();
-    const equal = record({ type: 'COMPARE_AT', money: { amount: 100, currency: 'UAH' } });
-    expect(resolvePrice(linked, { ...platform, compareAtPrice: undefined }, [equal], 'UAH').compareAt).toBeUndefined();
-  });
-
-  it('lets a site compare-at price replace the platform one', () => {
-    const prices = [record({ type: 'COMPARE_AT', money: { amount: 200, currency: 'UAH' } })];
-    expect(resolvePrice(linked, platform, prices, 'UAH').compareAt).toEqual({ amount: 200, currency: 'UAH' });
+    const old = record({ type: 'COMPARE_AT', money: { amount: 130, currency: 'UAH' } });
+    expect(resolvePrice(linked, [sale, old], 'UAH').compareAt).toBeUndefined();
+    const equal = record({ type: 'COMPARE_AT', money: { amount: 140, currency: 'UAH' } });
+    expect(resolvePrice(linked, [sale, equal], 'UAH').compareAt).toBeUndefined();
   });
 
   it('prices an own product from its record', () => {
     const prices = [record({ productId: 'own-1', type: 'SALE', money: { amount: 12.5, currency: 'UAH' } })];
-    expect(resolvePrice(own, undefined, prices, 'UAH')).toEqual({ price: { amount: 12.5, currency: 'UAH' }, source: 'site' });
+    expect(resolvePrice(own, prices, 'UAH')).toEqual({ price: { amount: 12.5, currency: 'UAH' } });
   });
 
   it('does not show the price of site A on site B', () => {
     const prices = [record({ storeId: 'a', type: 'SALE', money: { amount: 80, currency: 'UAH' } })];
     const onB: StoreProduct = { ...linked, storeId: 'b' };
-    expect(resolvePrice(onB, platform, prices, 'UAH')).toMatchObject({ price: { amount: 100 }, source: 'platform' });
+    expect(resolvePrice(onB, prices, 'UAH').price.amount).toBe(0);
+  });
+});
+
+describe('startingPrices', () => {
+  it('copies the platform price and a higher old price in the currency of the site', () => {
+    expect(startingPrices(platform, 'EUR')).toEqual({ sale: { amount: 100, currency: 'EUR' }, compareAt: { amount: 130, currency: 'EUR' } });
+  });
+
+  it('leaves out an old price that is not higher', () => {
+    expect(startingPrices({ ...platform, compareAtPrice: 100 }, 'UAH')).toEqual({ sale: { amount: 100, currency: 'UAH' } });
+    expect(startingPrices({ ...platform, compareAtPrice: undefined }, 'UAH')).toEqual({ sale: { amount: 100, currency: 'UAH' } });
   });
 });
 
@@ -83,8 +78,9 @@ describe('setPrices', () => {
     expect(prices.map((p) => p.type)).toEqual(['SALE']);
   });
 
-  it('refuses to clear the price of an own product', () => {
-    expect(() => setPrices([], own, null)).toThrow(new ValidationError('An own product needs a price'));
+  it('refuses to clear the price of any product', () => {
+    expect(() => setPrices([], own, null)).toThrow(new ValidationError('A product needs a price'));
+    expect(() => setPrices([], linked, null)).toThrow(new ValidationError('A product needs a price'));
   });
 });
 

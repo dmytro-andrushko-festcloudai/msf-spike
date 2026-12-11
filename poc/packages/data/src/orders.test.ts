@@ -66,15 +66,25 @@ describe('orders', () => {
     expect(await data.shop.orders(tenant, site)).toEqual([]);
   });
 
-  it('a price changed after adding to cart uses the current price', async () => {
+  it('a price changed after adding to cart uses the current price of the site', async () => {
+    const data = createMockData();
+    const before = (await data.shop.products(tenant, site)).find((p) => p.id === 'gr-4')!.price.amount;
+    await data.shop.updateProduct(tenant, site, 'gr-4', { price: before + 5 });
+    const order = await data.shop.placeOrder(tenant, site, { ...customer, lines: [{ productId: 'gr-4', quantity: 1 }] });
+    expect(order.lines[0]!.price).toBe(before + 5);
+  });
+
+  it('a change of the platform price does not reach a site that has imported the product', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'orders-'));
     const statePath = join(dir, 'state.json');
-    const data = createMockData({ statePath });
-    const before = (await data.shop.products(tenant, site)).find((p) => p.id === 'gr-4')!.price.amount;
+    const first = createMockData({ statePath });
+    const before = (await first.shop.products(tenant, site)).find((p) => p.id === 'gr-4')!.price.amount;
+    await first.shop.updateProduct(tenant, site, 'gr-4', { hidden: false });
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
     raw.products.find((p: { id: string }) => p.id === 'gr-4').price = before + 5;
     writeFileSync(statePath, JSON.stringify(raw));
+    const data = createMockData({ statePath });
     const order = await data.shop.placeOrder(tenant, site, { ...customer, lines: [{ productId: 'gr-4', quantity: 1 }] });
-    expect(order.lines[0]!.price).toBe(before + 5);
+    expect(order.lines[0]!.price).toBe(before);
   });
 });

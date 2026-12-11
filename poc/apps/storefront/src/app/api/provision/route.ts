@@ -21,6 +21,7 @@ export function POST(req: Request): Promise<Response> {
       tier: body.tier as Tier | undefined,
       failAt,
       catalogId: body.catalogId as string | undefined,
+      catalogIds: body.catalogIds as string[] | undefined,
       shopEnabled: body.shopEnabled as boolean | undefined,
       createdBy: claims.sub,
     });

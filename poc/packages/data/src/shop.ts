@@ -19,7 +19,7 @@ export function adminProduct(products: Product[], row: StoreProduct, prices: Pro
         ...(row.imageUrl === undefined ? {} : { imageUrl: row.imageUrl }),
       }
     : {};
-  const { price, compareAt, source } = resolvePrice(row, platform, prices, currency);
+  const { price, compareAt } = resolvePrice(row, prices, currency);
   return {
     id: row.id,
     sku: platform?.sku ?? row.sku ?? '',
@@ -27,7 +27,6 @@ export function adminProduct(products: Product[], row: StoreProduct, prices: Pro
     description: row.description ?? platform?.description ?? '',
     imageUrl: row.imageUrl ?? platform?.imageUrl ?? '',
     price,
-    priceSource: source,
     visible: !row.hidden,
     ...(compareAt ? { compareAt } : {}),
     // A photo of the site's own replaces the platform's set.
@@ -49,7 +48,7 @@ export function listProducts(store: Pick<Store, 'shopEnabled' | 'settings'>, row
 }
 
 /** What the storefront reads: the resolved amount as a plain number. */
-export function toShopProduct({ price, compareAt, priceSource: _, catalogId: __, platformProductId: ___, platform: ____, custom: _____, ...rest }: AdminProduct): ShopProduct {
+export function toShopProduct({ price, compareAt, catalogId: __, platformProductId: ___, platform: ____, custom: _____, ...rest }: AdminProduct): ShopProduct {
   return { ...rest, price: price.amount, currency: price.currency, ...(compareAt ? { compareAtPrice: compareAt.amount } : {}) };
 }
 
@@ -98,6 +97,7 @@ const image: Rule<string> = (value, key) => {
 };
 
 const price: Rule<number> = parseAmount;
+const compareAt: Rule<number> = parseAmount;
 
 const flag: Rule<boolean> = (value, key) => {
   if (typeof value !== 'boolean') throw new ValidationError(`Invalid ${key}`);
@@ -117,8 +117,11 @@ function parseFields(raw: unknown, rules: Record<string, Rule<unknown>>, label: 
 const OWN_RULES = { title: required(120), description: text(2000), imageUrl: image };
 const LINKED_RULES = { title: text(120), description: text(2000), imageUrl: image, hidden: flag };
 
-export function parseNewProduct(raw: unknown): { title: string; price: number; description?: string; imageUrl?: string; sku?: string } {
-  const fields = parseFields(raw, { ...OWN_RULES, price, sku: text(64) }, 'product');
+export function parseNewProduct(raw: unknown): { title: string; price: number; compareAt?: number; description?: string; imageUrl?: string; sku?: string } {
+  const fields = parseFields(raw, { ...OWN_RULES, price, compareAt, sku: text(64) }, 'product');
+  if (fields.compareAt !== undefined && fields.price !== undefined && (fields.compareAt as number) <= (fields.price as number)) {
+    throw new ValidationError('Invalid compareAt');
+  }
   if (fields.title === undefined) throw new ValidationError('Invalid title');
   if (fields.price === undefined) throw new ValidationError('Invalid price');
   return fields as ReturnType<typeof parseNewProduct>;

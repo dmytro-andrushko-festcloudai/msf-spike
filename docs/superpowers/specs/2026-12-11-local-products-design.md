@@ -46,7 +46,7 @@ The "New site" switch is on by default for templates that support a shop. `PATCH
 | `platformProductId` | Set while linked, unique per site |
 | `sku` | Linked: read from the platform. Own: `OWN-001` |
 | `title`, `description`, `imageUrl` | Linked: empty means "take it from the platform". Own: the product's own values |
-| price | Not a column of the row: a `ProductPrice` record per site, product and type (`SALE`, `COMPARE_AT`) with `{ amount, currency }`. Amount above zero, at most two decimals. An own product always has a `SALE` record. A linked product shows the platform price unless the site has a record, and clearing the record returns to the platform price. The currency is the record's, else `settings.currency` of the site, else `UAH`. A `COMPARE_AT` amount that is not above the price is not shown |
+| price | Not a column of the row: a `ProductPrice` record per site, product and type (`SALE`, `COMPARE_AT`) with `{ amount, currency }`. Amount above zero, at most two decimals. An own product always has a `SALE` record. A linked product gets its `SALE` (and a higher `COMPARE_AT`) record from the platform once, at import, and a copy to another site carries the records; later platform price changes never reach the site, and a price cannot be cleared. The currency is the record's, else `settings.currency` of the site, else `UAH`. A `COMPARE_AT` amount that is not above the price is not shown |
 | `hidden` | Hidden on this site |
 
 An own product is one without `platformProductId`. Its title has 1–120 characters, the description up to 2000, the image URL is optional. The product grid, product page and cart work without an image.

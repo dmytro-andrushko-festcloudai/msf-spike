@@ -32,6 +32,18 @@ describe('shop catalogs', () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  it('create and the shop switch import several catalogs at once', async () => {
+    const data = createMockData();
+    const both = await data.stores.create(tenant, { name: 'Two', subdomain: 'two-x', templateId: 'tpl-fashion', catalogIds: ['col-drinks', 'col-bakery'] });
+    const ids = (await data.shop.products(tenant, both.id)).map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['dr-1']));
+    expect(new Set(ids.map((id) => id.split('-')[0])).size).toBe(2);
+
+    await expect(
+      data.stores.create(tenant, { name: 'X', subdomain: 'bad-y', templateId: 'tpl-fashion', catalogIds: ['col-drinks', 'nope'] }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it('loads a state file without shop fields', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'poc-shop-')), 'state.json');
     const seeded = seedState();

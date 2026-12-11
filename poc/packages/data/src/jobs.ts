@@ -42,6 +42,7 @@ export interface JobInput {
   tier?: Tier;
   shopEnabled?: boolean;
   catalogId?: string;
+  catalogIds?: string[];
   failAt?: StepName;
   createdBy?: string;
 }
@@ -365,7 +366,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, shopEnabled: wanted, catalogId } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, shopEnabled: wanted, catalogId, catalogIds } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
@@ -377,6 +378,12 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (typeof catalogId === 'string' && catalogId !== '' && !(await data.catalog.list()).some((c) => c.id === catalogId)) {
         throw new ValidationError('Unknown catalog');
       }
+      if (catalogIds !== undefined) {
+        const known = (await data.catalog.list()).map((c) => c.id);
+        if (!Array.isArray(catalogIds) || !catalogIds.every((id) => typeof id === 'string' && known.includes(id))) {
+          throw new ValidationError('Unknown catalog');
+        }
+      }
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
       const template = (await data.stores.listTemplates()).find((t) => t.id === templateId);
       if (!template) throw new NotFoundError(`Template ${templateId} not found`);
@@ -384,7 +391,9 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (!shopEnabled && tier !== 'shared') {
         throw new ValidationError('A static site has no dedicated pool');
       }
-      if (catalogId && !shopEnabled) throw new ValidationError('A site without a shop has no catalog');
+      if ((catalogId || (Array.isArray(catalogIds) && catalogIds.length > 0)) && !shopEnabled) {
+        throw new ValidationError('A site without a shop has no catalog');
+      }
       if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
 
       reload();
@@ -406,6 +415,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           tier: tier as Tier,
           shopEnabled,
           ...(typeof catalogId === 'string' ? { catalogId } : {}),
+          ...(Array.isArray(catalogIds) ? { catalogIds: [...new Set(catalogIds as string[])] } : {}),
         },
         failAt: failAt as StepName | undefined,
         failAtConsumed: false,

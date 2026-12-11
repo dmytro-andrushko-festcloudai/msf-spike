@@ -133,7 +133,7 @@
 | `GET /api/stores/:id/history` | сесія, власник | Журнал магазину і поточна версія |
 | `POST /api/stores/:id/migrate` | сесія, власник | Задача переведення `{ tier }`; 202 |
 | `POST /api/stores/:id/subdomain` | сесія, власник | Задача зміни піддомену `{ subdomain }`; старий хост перестає працювати одразу; 202 |
-| `POST /api/provision` | сесія | Задача створення `{ name, subdomain, templateId, tier?, shopEnabled?, catalogId? }`; 202. `shopEnabled` за замовчуванням дорівнює `supportsShop` шаблону. Непорожній `catalogId` і `tier` поза `shared` дозволені лише для магазину, інакше 400 |
+| `POST /api/provision` | сесія | Задача створення `{ name, subdomain, templateId, tier?, shopEnabled?, catalogId?, catalogIds? }`; 202. `shopEnabled` за замовчуванням дорівнює `supportsShop` шаблону. Непорожній `catalogId` і `tier` поза `shared` дозволені лише для магазину, інакше 400 |
 | `GET /api/jobs`, `GET /api/jobs/:id` | сесія | Задачі тенанта |
 | `POST /api/jobs/:id/retry`, `POST /api/jobs/:id/rollback` | сесія | Повтор; відкат (лише `provision`) |
 | `GET /api/runs` | сесія | Журнал тенанта |

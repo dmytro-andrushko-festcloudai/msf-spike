@@ -8,6 +8,7 @@ export interface ProductCardData {
   id: string;
   name: string;
   price: number;
+  compareAtPrice?: number;
   imageUrl?: string;
   stock?: number;
 }
@@ -37,7 +38,10 @@ export function ProductGrid({ limit, columns, products = [], shop = false }: Pro
               p.name
             )}
           </h3>
-          <p className={styles.price}>{p.price.toFixed(2)}</p>
+          <p className={styles.price}>
+            {p.price.toFixed(2)}
+            {p.compareAtPrice !== undefined && p.compareAtPrice > p.price && <s className={styles.compareAt}>{p.compareAtPrice.toFixed(2)}</s>}
+          </p>
           <AddToCart product={p} enabled={shop && p.stock !== 0} />
         </article>
       ))}
