@@ -65,7 +65,7 @@ export function seedCoffee(): Product[] {
 
 const LOCALE = 'uk';
 export const SEED_ACTOR = 'seed';
-type Slug = 'home' | 'catalog' | 'about' | 'contact' | 'services';
+type Slug = 'home' | 'catalog' | 'about' | 'contact' | 'services' | 'delivery';
 
 /** Which pages a seeded store or template has and how they are built. */
 type Layout = 'shop' | 'business' | 'landing' | 'empty' | 'blog' | 'event';
@@ -77,6 +77,19 @@ const LAYOUT_PAGES: Record<Layout, readonly Slug[]> = {
   empty: ['home'],
   blog: ['home', 'contact'],
   event: ['home', 'contact'],
+};
+
+/** Templates start with the minimal page set; the demo sites keep their richer one. */
+const TEMPLATE_PAGES: Partial<Record<Layout, readonly Slug[]>> = {
+  shop: ['home', 'delivery', 'contact'],
+  business: ['home', 'about', 'contact'],
+};
+
+const pagesOf = (f: Flavor): readonly Slug[] => (f.isTemplate ? TEMPLATE_PAGES[f.layout] : undefined) ?? LAYOUT_PAGES[f.layout];
+
+export const templateSlugs = (id: string): readonly Slug[] => {
+  const flavor = FLAVORS.find((f) => f.id === id && f.isTemplate);
+  return flavor ? pagesOf(flavor) : [];
 };
 
 const SERVE_TYPE: Record<Layout, ServeType> = { shop: 'dynamic', business: 'static', landing: 'static', empty: 'static', blog: 'dynamic', event: 'dynamic' };
@@ -249,9 +262,22 @@ const NAV: Record<Layout, { label: string; href: string }[]> = {
   ],
 };
 
+const TEMPLATE_NAV: Partial<Record<Layout, { label: string; href: string }[]>> = {
+  shop: [
+    { label: 'Головна', href: '/' },
+    { label: 'Доставка та оплата', href: '/delivery' },
+    { label: 'Контакти', href: '/contact' },
+  ],
+  business: [
+    { label: 'Головна', href: '/' },
+    { label: 'Про нас', href: '/about' },
+    { label: 'Контакти', href: '/contact' },
+  ],
+};
+
 const header = (f: Flavor, key: string) => ({
   type: 'Header' as const,
-  props: { id: `${key}-header`, logoText: f.name, links: NAV[f.layout] },
+  props: { id: `${key}-header`, logoText: f.name, links: (f.isTemplate ? TEMPLATE_NAV[f.layout] : undefined) ?? NAV[f.layout] },
 });
 
 const footer = (f: Flavor, key: string) => ({
@@ -282,10 +308,7 @@ function pageFor(f: Flavor, slug: Slug): PageData {
     case 'landing':
       return landingPage(f);
     case 'empty':
-      return {
-        root: { props: { title: f.name } },
-        content: [{ type: 'Banner', props: { id: 'home-banner', title: f.tagline, subtitle: 'Додайте блоки, щоб наповнити сторінку' } }],
-      };
+      return { root: { props: { title: f.name } }, content: [] };
   }
 }
 
@@ -303,8 +326,8 @@ function shopPage(f: Flavor, slug: Slug): PageData {
               id: `${k}-banner`,
               title: f.tagline,
               subtitle: `Ласкаво просимо до магазину «${f.name}»`,
-              ctaLabel: 'До каталогу',
-              ctaHref: '/catalog',
+              ctaLabel: f.isTemplate ? 'Доставка та оплата' : 'До каталогу',
+              ctaHref: f.isTemplate ? '/delivery' : '/catalog',
             },
           },
           { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: 'col-demo', limit: 4, columns: 4 } },
@@ -336,6 +359,8 @@ function shopPage(f: Flavor, slug: Slug): PageData {
       };
     case 'contact':
       return contactPage(f);
+    case 'delivery':
+      return deliveryData(f.name, { header: [header(f, k)], footer: [footer(f, k)] });
     case 'services':
       throw new Error('A shop has no services page');
   }
@@ -355,8 +380,8 @@ function businessPage(f: Flavor, slug: Slug): PageData {
               id: `${k}-banner`,
               title: f.tagline,
               subtitle: `Ласкаво просимо на сайт «${f.name}»`,
-              ctaLabel: 'Наші послуги',
-              ctaHref: '/services',
+              ctaLabel: f.isTemplate ? 'Про нас' : 'Наші послуги',
+              ctaHref: f.isTemplate ? '/about' : '/services',
             },
           },
           { type: 'RichText', props: { id: `${k}-text`, heading: 'Чому ми', body: 'Досвідчена команда, прозорі ціни та відповідь у день звернення.' } },
@@ -373,6 +398,15 @@ function businessPage(f: Flavor, slug: Slug): PageData {
             type: 'Faq',
             props: { id: `${k}-faq`, items: [{ question: 'Скільки коштує?', answer: 'Ціну називаємо після короткої розмови.' }] },
           },
+          footer(f, k),
+        ],
+      };
+    case 'about':
+      return {
+        root: { props: { title: `${f.name} — про нас` } },
+        content: [
+          header(f, k),
+          { type: 'RichText', props: { id: `${k}-text`, heading: 'Про нас', body: `${f.tagline}.\n\nРозкажіть про свою команду та досвід.` } },
           footer(f, k),
         ],
       };
@@ -412,16 +446,43 @@ function contentPage(f: Flavor, slug: Slug): PageData {
   };
 }
 
-function contactPage(f: Flavor): PageData {
-  const k = 'contact';
+/** The header and footer blocks a page is wrapped in; empty for a site that has none. */
+export interface PageFrame {
+  header: PageData['content'];
+  footer: PageData['content'];
+}
+
+export function contactData(name: string, frame: PageFrame): PageData {
   return {
-    root: { props: { title: `${f.name} — контакти` } },
+    root: { props: { title: `${name} — контакти` } },
     content: [
-      header(f, k),
-      { type: 'ContactForm', props: { id: `${k}-form`, title: `Напишіть до «${f.name}»`, submitLabel: 'Надіслати' } },
-      footer(f, k),
+      ...frame.header,
+      { type: 'ContactForm', props: { id: 'contact-form', title: `Напишіть до «${name}»`, submitLabel: 'Надіслати' } },
+      ...frame.footer,
     ],
   };
+}
+
+export function deliveryData(name: string, frame: PageFrame): PageData {
+  return {
+    root: { props: { title: `${name} — доставка та оплата` } },
+    content: [
+      ...frame.header,
+      {
+        type: 'RichText',
+        props: {
+          id: 'delivery-text',
+          heading: 'Доставка та оплата',
+          body: 'Доставляємо по всій Україні за 1–3 дні. Оплата карткою або під час отримання.\n\nПовернення протягом 14 днів.',
+        },
+      },
+      ...frame.footer,
+    ],
+  };
+}
+
+function contactPage(f: Flavor): PageData {
+  return contactData(f.name, { header: [header(f, 'contact')], footer: [footer(f, 'contact')] });
 }
 
 export function seedState(now = Date.now()): State {
@@ -463,7 +524,7 @@ export function seedState(now = Date.now()): State {
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
     };
     const author = h?.owner ?? SEED_ACTOR;
-    for (const slug of LAYOUT_PAGES[f.layout]) {
+    for (const slug of pagesOf(f)) {
       const times = [createdAt, ...(h?.edits ?? []).filter((e) => e.slug === slug).map((e) => iso(now, e.ago))];
       state.pages[pageKey(f.id, slug, LOCALE)] = times.sort().map((at, i) => ({
         id: crypto.randomUUID(),
@@ -486,7 +547,7 @@ export function seedState(now = Date.now()): State {
       createdBy: h!.owner,
       theme: { primary: f.primary },
       settings: defaultSettings(),
-      pages: LAYOUT_PAGES[f.layout].map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
+      pages: pagesOf(f).map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
     }));
     const live = list.find((v) => v.number === h?.liveNumber) ?? list.at(-1);
     state.versions[f.id] = { list, currentId: live?.id ?? null };

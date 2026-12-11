@@ -73,7 +73,7 @@ describe('seeded sites', () => {
     }
     const empty = await d.pages.list('platform', 'tpl-empty');
     expect(empty.map((p) => p.slug)).toEqual(['home']);
-    expect((await d.pages.getDraft('platform', 'tpl-empty', 'home', 'uk')).data.content.map((c) => c.type)).toEqual(['Banner']);
+    expect((await d.pages.getDraft('platform', 'tpl-empty', 'home', 'uk')).data.content.map((c) => c.type)).toEqual([]);
   });
 
   it('keeps store-b1..b3 dynamic and seeds site-b4 as a published static site of tenant B', async () => {

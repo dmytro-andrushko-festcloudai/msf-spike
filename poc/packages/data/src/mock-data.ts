@@ -7,7 +7,18 @@ import { formatVersion, summarizeStore } from './history';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
-import { pageKey, seedCoffee, SEED_CATALOGS, seedState, type State } from './seed';
+import {
+  contactData,
+  deliveryData,
+  pageKey,
+  seedCoffee,
+  SEED_ACTOR,
+  SEED_CATALOGS,
+  seedState,
+  templateSlugs,
+  type PageFrame,
+  type State,
+} from './seed';
 import { adminProduct, contentKey, mergeFields, overrideKey, parseOrderInput, parseProductPatch, resolveProduct } from './shop';
 import {
   PLATFORM_TENANT,
@@ -67,6 +78,28 @@ function addMissingTemplates(state: State, ids: string[]): void {
   }
 }
 
+// Seeded templates nobody has edited follow the current starting page set.
+function refreshSeedTemplates(state: State): void {
+  const stale = ['tpl-fashion', 'tpl-grocery', 'tpl-business', 'tpl-empty'].filter((id) => {
+    if (!own(state.stores, id)) return false;
+    const keys = Object.keys(state.pages).filter((key) => key.startsWith(`${id}\u0000`));
+    const revisions = keys.flatMap((key) => state.pages[key]!);
+    if (revisions.some((r) => r.createdBy !== SEED_ACTOR) || keys.some((key) => Object.hasOwn(state.deletedPages, key))) return false;
+    if (id === 'tpl-empty') return revisions.some((r) => r.data.content.length > 0);
+    const slugs = keys.map((key) => key.split('\u0000')[1]).sort();
+    return !isDeepStrictEqual(slugs, [...templateSlugs(id)].sort());
+  });
+  if (stale.length === 0) return;
+  const seed = seedState();
+  for (const id of stale) {
+    for (const key of Object.keys(state.pages)) if (key.startsWith(`${id}\u0000`)) delete state.pages[key];
+    for (const [key, revisions] of Object.entries(seed.pages)) {
+      // Reads reload without saving, so these ids must come out the same on every load.
+      if (key.startsWith(`${id}\u0000`)) state.pages[key] = revisions.map((r) => ({ ...r, id: `seed-${id}-${r.slug}-${r.number}` }));
+    }
+  }
+}
+
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
@@ -108,6 +141,7 @@ function normalize(state: State): State {
   state.content ??= {};
   state.overrides ??= {};
   state.orders ??= [];
+  refreshSeedTemplates(state);
   for (const p of state.products) {
     p.sku ??= p.id;
     p.description ??= '';
@@ -189,6 +223,106 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     if (draft) store.draftChangedAt = at;
   };
 
+  const publishVersion = (
+    tenantId: string,
+    storeId: string,
+    actor: string,
+    opts: NonNullable<Parameters<DataStore['publish']['create']>[3]>,
+  ): PublishVersion => {
+    const store = assertOwner(tenantId, storeId);
+    const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
+    const live = liveVersion(storeId);
+    const heads = storePages(storeId);
+    const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
+    if (chosen) {
+      if (chosen.size === 0 && opts.theme === false && opts.settings === false) throw new ValidationError('Nothing to publish');
+      for (const key of chosen) {
+        const [, slug, locale] = key.split('\u0000');
+        if (!draftRevisions(key) && !(live && pageIn(live, slug!, locale!))) {
+          throw new ValidationError(`Page ${slug}/${locale} not found`);
+        }
+      }
+    }
+    const isChosen = (slug: string, locale: string) => !chosen || chosen.has(pageKey(storeId, slug, locale));
+    const taken: Revision[] = [];
+    const pages: PublishVersion['pages'] = [];
+    for (const r of heads) {
+      if (isChosen(r.slug, r.locale)) {
+        const result = validatePage(r.data);
+        if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
+        pages.push({ slug: r.slug, locale: r.locale, data: result.data, revisionId: r.id });
+        taken.push(r);
+      } else {
+        const carried = live && pageIn(live, r.slug, r.locale);
+        if (carried) pages.push(clone(carried));
+      }
+    }
+    for (const p of live?.pages ?? []) {
+      if (!draftRevisions(pageKey(storeId, p.slug, p.locale)) && !isChosen(p.slug, p.locale)) pages.push(clone(p));
+    }
+    for (const r of taken) r.status = 'provision';
+    const v = (state.versions[storeId] ??= { list: [], currentId: null });
+    if (chosen && pages.length === 0) throw new ValidationError('Nothing to publish');
+    const version = {
+      id: crypto.randomUUID(),
+      storeId,
+      number: v.list.reduce((m, x) => Math.max(m, x.number), 0) + 1,
+      createdAt: new Date().toISOString(),
+      createdBy: actor,
+      pages,
+      theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
+      settings: clone(opts.settings === false && live ? live.settings : store.settings),
+      ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
+    };
+    v.list.push(version);
+    v.currentId = version.id;
+    touch(store, actor, false, version.createdAt);
+    if (inRun) inRun.versionId = version.id;
+    else addRun(publishRun(tenantId, storeId, 'publish', actor, version.createdAt, { versionId: version.id }));
+    return version;
+  };
+
+  const liveData = (storeId: string, slug: string, locale: string) => {
+    const live = liveVersion(storeId);
+    return live && pageIn(live, slug, locale)?.data;
+  };
+
+  // Adds what a shop cannot do without and returns the pages that are safe to publish right away.
+  const ensureShopPages = (store: Store, actor: string) => {
+    let added = false;
+    const publishable: { slug: string; locale: string }[] = [];
+    for (const locale of store.locales) {
+      const home = draftRevisions(pageKey(store.id, 'home', locale))?.at(-1);
+      const frame = (slug: string): PageFrame => {
+        const blocks = (type: 'Header' | 'Footer') =>
+          (home?.data.content ?? [])
+            .filter((b) => b.type === type)
+            .map((b) => ({ ...clone(b), props: { ...clone(b.props), id: `${slug}-${type.toLowerCase()}` } }) as typeof b);
+        return { header: blocks('Header'), footer: blocks('Footer') };
+      };
+      if (home && !JSON.stringify(home.data).includes('"type":"ProductGrid"')) {
+        const clean = isDeepStrictEqual(liveData(store.id, 'home', locale), home.data);
+        const data = clone(home.data);
+        const footerAt = data.content.findIndex((b) => b.type === 'Footer');
+        data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, {
+          type: 'ProductGrid',
+          props: { id: 'home-shop-grid', collectionId: store.collectionId, limit: 4, columns: 4 },
+        });
+        newRevision(store.id, 'home', locale, data, 'editor', actor);
+        added = true;
+        if (clean) publishable.push({ slug: 'home', locale });
+      }
+      for (const [slug, build] of [['delivery', deliveryData], ['contact', contactData]] as const) {
+        // A page the owner removed stays removed.
+        if (state.pages[pageKey(store.id, slug, locale)]) continue;
+        newRevision(store.id, slug, locale, build(store.name, frame(slug)), 'template', actor);
+        added = true;
+        publishable.push({ slug, locale });
+      }
+    }
+    return { added, publishable };
+  };
+
   const updateStore = (
     tenantId: string,
     storeId: string,
@@ -209,6 +343,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
     }
     const enablesShop = catalogId !== undefined && catalogId !== '' && store.serveType === 'static';
+    const turnsShopOn = Boolean(catalogId) && store.collectionId === '' && !store.isTemplate;
     const at = new Date().toISOString();
     if (name !== undefined) store.name = trimmed;
     if (catalogId !== undefined) store.collectionId = catalogId as string;
@@ -220,7 +355,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       store.serveType = serveType;
       addRun(convertRun(tenantId, storeId, actor, at));
     }
-    touch(store, actor, false, at);
+    const pages = turnsShopOn ? ensureShopPages(store, actor) : undefined;
+    touch(store, actor, pages?.added ?? false, at);
+    if (pages?.publishable.length && liveVersion(storeId)) {
+      publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false });
+    }
     return store;
   };
 
@@ -407,7 +546,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const catalogId = serveType === 'dynamic' ? i.catalogId : '';
           const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, catalogId);
           store.serveType = serveType;
-          if (!i.skipClone) copyTemplatePages(store.id, template.id, actor);
+          if (!i.skipClone) {
+            copyTemplatePages(store.id, template.id, actor);
+            if (store.collectionId !== '') ensureShopPages(store, actor);
+          }
           return store;
         }),
 
@@ -417,6 +559,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const template = own(state.stores, templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${templateId} not found`);
           copyTemplatePages(storeId, template.id, actor);
+          if (store.collectionId !== '' && !store.isTemplate) ensureShopPages(store, actor);
           touch(store, actor, true);
         }),
 
@@ -656,60 +799,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     },
 
     publish: {
-      create: (tenantId, storeId, actor = SYSTEM_ACTOR, opts = {}) =>
-        write(() => {
-          const store = assertOwner(tenantId, storeId);
-          const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
-          const live = liveVersion(storeId);
-          const heads = storePages(storeId);
-          const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
-          if (chosen) {
-            if (chosen.size === 0 && opts.theme === false && opts.settings === false) throw new ValidationError('Nothing to publish');
-            for (const key of chosen) {
-              const [, slug, locale] = key.split('\u0000');
-              if (!draftRevisions(key) && !(live && pageIn(live, slug!, locale!))) {
-                throw new ValidationError(`Page ${slug}/${locale} not found`);
-              }
-            }
-          }
-          const isChosen = (slug: string, locale: string) => !chosen || chosen.has(pageKey(storeId, slug, locale));
-          const taken: Revision[] = [];
-          const pages: PublishVersion['pages'] = [];
-          for (const r of heads) {
-            if (isChosen(r.slug, r.locale)) {
-              const result = validatePage(r.data);
-              if (!result.ok) throw new ValidationError(`Page ${r.slug}/${r.locale} is invalid`, result.issues);
-              pages.push({ slug: r.slug, locale: r.locale, data: result.data, revisionId: r.id });
-              taken.push(r);
-            } else {
-              const carried = live && pageIn(live, r.slug, r.locale);
-              if (carried) pages.push(clone(carried));
-            }
-          }
-          for (const p of live?.pages ?? []) {
-            if (!draftRevisions(pageKey(storeId, p.slug, p.locale)) && !isChosen(p.slug, p.locale)) pages.push(clone(p));
-          }
-          for (const r of taken) r.status = 'provision';
-          const v = (state.versions[storeId] ??= { list: [], currentId: null });
-          if (chosen && pages.length === 0) throw new ValidationError('Nothing to publish');
-          const version = {
-            id: crypto.randomUUID(),
-            storeId,
-            number: v.list.reduce((m, x) => Math.max(m, x.number), 0) + 1,
-            createdAt: new Date().toISOString(),
-            createdBy: actor,
-            pages,
-            theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
-            settings: clone(opts.settings === false && live ? live.settings : store.settings),
-            ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
-          };
-          v.list.push(version);
-          v.currentId = version.id;
-          touch(store, actor, false, version.createdAt);
-          if (inRun) inRun.versionId = version.id;
-          else addRun(publishRun(tenantId, storeId, 'publish', actor, version.createdAt, { versionId: version.id }));
-          return version;
-        }),
+      create: (tenantId, storeId, actor = SYSTEM_ACTOR, opts = {}) => write(() => publishVersion(tenantId, storeId, actor, opts)),
 
       rollback: (tenantId, storeId, versionId, actor = SYSTEM_ACTOR) =>
         write(() => {

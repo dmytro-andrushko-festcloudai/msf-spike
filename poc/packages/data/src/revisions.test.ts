@@ -29,7 +29,7 @@ describe('page revisions', () => {
     const r2 = await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('a'), 'editor', 'user-b');
     const r3 = await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('b'), 'agent_generated', 'user-b');
     expect([r2.number, r3.number]).toEqual([2, 3]);
-    expect((await d.pages.saveDraft('tenant-a', s.id, 'about', 'uk', valid('c'), 'editor')).number).toBe(2);
+    expect((await d.pages.saveDraft('tenant-a', s.id, 'delivery', 'uk', valid('c'), 'editor')).number).toBe(2);
     expect((await d.pages.create('tenant-a', s.id, { slug: 'home', locale: 'en', title: 'Home' })).number).toBe(1);
   });
 
@@ -112,7 +112,7 @@ describe('page revisions', () => {
     const home = await d.pages.getDraft('tenant-a', s.id, 'home', 'uk');
     expect(await d.pages.getRevision('tenant-a', s.id, home.id)).toEqual(home);
     expect(await d.pages.getRevision('tenant-a', s.id, home.id, { slug: 'home', locale: 'uk' })).toEqual(home);
-    await expect(d.pages.getRevision('tenant-a', s.id, home.id, { slug: 'about', locale: 'uk' })).rejects.toThrow(NotFoundError);
+    await expect(d.pages.getRevision('tenant-a', s.id, home.id, { slug: 'delivery', locale: 'uk' })).rejects.toThrow(NotFoundError);
     await expect(d.pages.getRevision('tenant-a', s.id, home.id, { slug: 'home', locale: 'en' })).rejects.toThrow(NotFoundError);
     await expect(d.pages.getRevision('tenant-a', s.id, 'nope')).rejects.toThrow(NotFoundError);
     await expect(d.pages.getRevision('tenant-a', s.id, '__proto__')).rejects.toThrow(NotFoundError);
@@ -177,14 +177,14 @@ describe('restore a revision', () => {
   it('is 404 for an unknown id or another page when given, 403 for another tenant', async () => {
     const d = createMockData();
     const s = await newStore(d, 'rev-404');
-    const about = await d.pages.getDraft('tenant-a', s.id, 'about', 'uk');
+    const about = await d.pages.getDraft('tenant-a', s.id, 'delivery', 'uk');
     const page = { slug: 'home', locale: 'uk' };
     await expect(d.pages.restoreRevision('tenant-a', s.id, about.id, 'user-a', { page })).rejects.toThrow(NotFoundError);
     await expect(d.pages.restoreRevision('tenant-a', s.id, 'nope', 'user-a')).rejects.toThrow(NotFoundError);
     const other = await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
     await expect(d.pages.restoreRevision('tenant-a', s.id, other.id, 'user-a')).rejects.toThrow(NotFoundError);
     await expect(d.pages.restoreRevision('tenant-b', s.id, about.id, 'user-b')).rejects.toThrow(ForbiddenError);
-    expect((await d.pages.listRevisions('tenant-a', s.id, 'about', 'uk')).map((r) => r.number)).toEqual([1]);
+    expect((await d.pages.listRevisions('tenant-a', s.id, 'delivery', 'uk')).map((r) => r.number)).toEqual([1]);
   });
 
   it('appends one done restore_revision run with the revision numbers', async () => {

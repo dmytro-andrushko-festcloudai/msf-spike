@@ -13,7 +13,7 @@ const valid = (title: string) => ({
 
 const T = 'tenant-a';
 const HOME = { slug: 'home', locale: 'uk' };
-const ABOUT = { slug: 'about', locale: 'uk' };
+const ABOUT = { slug: 'delivery', locale: 'uk' };
 const PROMO = { slug: 'promo', locale: 'uk' };
 
 const titleOf = (v: { pages: { slug: string; data: { root: { props: { title?: string } } } }[] }, slug: string) =>
@@ -44,15 +44,15 @@ describe('selective publish', () => {
   it('takes the chosen head and carries every other page over from the live version, counts adding up', async () => {
     const { d, s, v1 } = await setup();
     await save(d, s.id, 'home', 'new home');
-    await save(d, s.id, 'about', 'new about');
+    await save(d, s.id, 'delivery', 'new about');
     const v2 = await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect(v2.pages).toHaveLength(v1.pages.length);
     expect(new Set(v2.pages.map((p) => `${p.slug}/${p.locale}`)).size).toBe(v2.pages.length);
     expect(titleOf(v2, 'home')).toBe('new home');
-    expect(v2.pages.find((p) => p.slug === 'about')).toEqual(v1.pages.find((p) => p.slug === 'about'));
+    expect(v2.pages.find((p) => p.slug === 'delivery')).toEqual(v1.pages.find((p) => p.slug === 'delivery'));
     const list = await d.pages.list(T, s.id);
     expect(list.find((p) => p.slug === 'home')?.status).toBe('published');
-    expect(list.find((p) => p.slug === 'about')?.status).toBe('changed');
+    expect(list.find((p) => p.slug === 'delivery')?.status).toBe('changed');
   });
 
   it('keeps an unchosen new page a draft and out of the snapshot, and publishes a chosen one', async () => {
@@ -68,20 +68,20 @@ describe('selective publish', () => {
 
   it('drops a chosen removed page and keeps an unchosen one live', async () => {
     const { d, s } = await setup();
-    await d.pages.remove(T, s.id, 'about', 'uk');
+    await d.pages.remove(T, s.id, 'delivery', 'uk');
     await save(d, s.id, 'home', 'h');
     const kept = await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
-    expect(slugs(kept)).toContain('about');
-    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'about')?.status).toBe('removed');
+    expect(slugs(kept)).toContain('delivery');
+    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('removed');
     const dropped = await d.publish.create(T, s.id, 'user-a', { pages: [ABOUT] });
-    expect(slugs(dropped)).not.toContain('about');
+    expect(slugs(dropped)).not.toContain('delivery');
     expect(dropped.pages).toHaveLength(kept.pages.length - 1);
   });
 
   it('marks provision only the revisions actually published', async () => {
     const { d, s } = await setup();
     const home = await save(d, s.id, 'home', 'h');
-    const about = await save(d, s.id, 'about', 'a');
+    const about = await save(d, s.id, 'delivery', 'a');
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect((await d.pages.getRevision(T, s.id, home.id)).status).toBe('provision');
     expect((await d.pages.getRevision(T, s.id, about.id)).status).toBe('draft');
@@ -158,14 +158,14 @@ describe('publish.diff', () => {
   it('compares a version with the current one after two publishes and a rollback', async () => {
     const { d, s, v1 } = await setup();
     await d.pages.create(T, s.id, { slug: 'promo', locale: 'uk', title: 'Promo' });
-    await d.pages.remove(T, s.id, 'about', 'uk');
+    await d.pages.remove(T, s.id, 'delivery', 'uk');
     await save(d, s.id, 'home', 'new');
     const v2 = await d.publish.create(T, s.id, 'user-a');
     expect(await d.publish.diff(T, s.id, v1.id)).toEqual({
       from: 2,
       to: 1,
       pages: [
-        { slug: 'about', locale: 'uk', change: 'added' },
+        { slug: 'delivery', locale: 'uk', change: 'added' },
         { slug: 'home', locale: 'uk', change: 'changed' },
         { slug: 'promo', locale: 'uk', change: 'removed' },
       ],
@@ -175,7 +175,7 @@ describe('publish.diff', () => {
     expect(await d.publish.diff(T, s.id, v2.id)).toEqual({ from: 2, to: 2, pages: [], theme: 'same', settings: 'same' });
     await d.publish.rollback(T, s.id, v1.id, 'user-a');
     expect((await d.publish.diff(T, s.id, v2.id)).pages.map((p) => `${p.slug}:${p.change}`)).toEqual([
-      'about:removed',
+      'delivery:removed',
       'home:changed',
       'promo:added',
     ]);

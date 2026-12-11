@@ -219,7 +219,7 @@ describe('mock data', () => {
     expect(s.tenantId).toBe('tenant-a');
     expect(await d.domains.resolve('newshop.localhost')).toEqual({ storeId: s.id, tenantId: 'tenant-a' });
     const pages = await d.pages.list('tenant-a', s.id);
-    expect(pages.map((p) => p.slug).sort()).toEqual(['about', 'catalog', 'contact', 'home']);
+    expect(pages.map((p) => p.slug).sort()).toEqual(['contact', 'delivery', 'home']);
     expect((await d.pages.getDraft('tenant-a', s.id, 'home', 'uk')).source).toBe('template');
   });
 
@@ -435,8 +435,7 @@ describe('page status and version', () => {
     const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'status', templateId: 'tpl-fashion' }, 'user-a');
     expect(await statuses(d, s.id)).toEqual({
       home: 'new:null',
-      catalog: 'new:null',
-      about: 'new:null',
+      delivery: 'new:null',
       contact: 'new:null',
     });
 
@@ -444,33 +443,31 @@ describe('page status and version', () => {
     expect(v1.number).toBe(1);
     expect(await statuses(d, s.id)).toEqual({
       home: 'published:1',
-      catalog: 'published:1',
-      about: 'published:1',
+      delivery: 'published:1',
       contact: 'published:1',
     });
 
     await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('edited'), 'editor', 'user-b');
-    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', about: 'published:1' });
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', delivery: 'published:1' });
 
     await d.publish.create('tenant-a', s.id, 'user-a');
-    expect(await statuses(d, s.id)).toMatchObject({ home: 'published:2', about: 'published:1' });
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'published:2', delivery: 'published:1' });
 
-    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'Delivery' }, 'user-c');
-    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
+    await d.pages.create('tenant-a', s.id, { slug: 'news', locale: 'uk', title: 'News' }, 'user-c');
+    await d.pages.remove('tenant-a', s.id, 'delivery', 'uk', 'user-a');
     const list = await d.pages.list('tenant-a', s.id);
     expect(list.map((p) => [p.slug, p.status])).toEqual([
       ['home', 'published'],
-      ['catalog', 'published'],
       ['contact', 'published'],
-      ['delivery', 'new'],
-      ['about', 'removed'],
+      ['news', 'new'],
+      ['delivery', 'removed'],
     ]);
     const versions = await d.publish.list('tenant-a', s.id);
-    expect(list.find((p) => p.slug === 'about')).toMatchObject({ version: 1, updatedAt: versions[0]!.createdAt });
-    expect(list.find((p) => p.slug === 'delivery')).toMatchObject({ version: null, updatedBy: 'user-c' });
+    expect(list.find((p) => p.slug === 'delivery')).toMatchObject({ version: 1, updatedAt: versions[0]!.createdAt });
+    expect(list.find((p) => p.slug === 'news')).toMatchObject({ version: null, updatedBy: 'user-c' });
 
     await d.publish.rollback('tenant-a', s.id, v1.id, 'user-a');
-    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', about: 'removed:1', delivery: 'new:null' });
+    expect(await statuses(d, s.id)).toMatchObject({ home: 'changed:1', delivery: 'removed:1', news: 'new:null' });
   });
 
   it('a page deleted and added again is new until published, then follows the new page', async () => {
@@ -478,20 +475,20 @@ describe('page status and version', () => {
     const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'readd', templateId: 'tpl-fashion' }, 'user-a');
     await d.publish.create('tenant-a', s.id, 'user-a');
 
-    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
-    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'About us' }, 'user-b');
-    let about = (await d.pages.list('tenant-a', s.id)).filter((p) => p.slug === 'about');
+    await d.pages.remove('tenant-a', s.id, 'delivery', 'uk', 'user-a');
+    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'About us' }, 'user-b');
+    let about = (await d.pages.list('tenant-a', s.id)).filter((p) => p.slug === 'delivery');
     expect(about).toHaveLength(1);
     expect(about[0]).toMatchObject({ status: 'changed', version: 1, updatedBy: 'user-b' });
 
-    await d.pages.remove('tenant-a', s.id, 'about', 'uk', 'user-a');
+    await d.pages.remove('tenant-a', s.id, 'delivery', 'uk', 'user-a');
     await d.publish.create('tenant-a', s.id, 'user-a');
-    expect((await d.pages.list('tenant-a', s.id)).map((p) => p.slug)).not.toContain('about');
+    expect((await d.pages.list('tenant-a', s.id)).map((p) => p.slug)).not.toContain('delivery');
 
-    await d.pages.create('tenant-a', s.id, { slug: 'about', locale: 'uk', title: 'About us' }, 'user-b');
-    expect(await statuses(d, s.id)).toMatchObject({ about: 'new:null', home: 'published:1' });
+    await d.pages.create('tenant-a', s.id, { slug: 'delivery', locale: 'uk', title: 'About us' }, 'user-b');
+    expect(await statuses(d, s.id)).toMatchObject({ delivery: 'new:null', home: 'published:1' });
     await d.publish.create('tenant-a', s.id, 'user-a');
-    expect(await statuses(d, s.id)).toMatchObject({ about: 'published:3', home: 'published:1' });
+    expect(await statuses(d, s.id)).toMatchObject({ delivery: 'published:3', home: 'published:1' });
   });
 
   it('reports the latest revision time and author, the store owner for cloned pages', async () => {

@@ -94,6 +94,7 @@
 
 - **Рівень** `Store.tier` задають при створенні; змінює лише задача `migrate`, атомарно в кроці `switch_routing`. `prepare_pool` і `release_pool` нічого не роблять: пулів немає, усі магазини обслуговує один процес.
 - **Тип обслуговування** `Store.serveType` береться з шаблону. Шаблони `tpl-fashion` і `tpl-grocery` динамічні, `tpl-business`, `tpl-landing`, `tpl-empty` статичні. Статичний сайт не може бути `dedicated` (400 при створенні, 409 на `migrate`). `PATCH /api/stores/:id { serveType: 'dynamic' }` робить статичний сайт магазином, лише в цей бік.
+- **Стартові сторінки.** `tpl-landing` і `tpl-empty` мають лише `/` (у порожнього без блоків), `tpl-business` має `/`, `/about`, `/contact`, `tpl-fashion` і `tpl-grocery` мають `/` з `ProductGrid`, `/delivery`, `/contact`. Увімкнення магазину (при створенні або `PATCH { catalogId }`) додає відсутні `ProductGrid` на головній, `/delivery` і `/contact`; видалену власником сторінку не відновлює. На опублікованому сайті додані сторінки публікуються одразу, головна лише якщо в ній не було неопублікованих змін.
 - **Профіль** `profileOf(store)`: `static-edge`, `dynamic-shared` або `dynamic-dedicated`; не зберігається.
 - **Заголовки CDN.** `src/proxy.ts` після переписування публічного запиту ставить `Cache-Control` за профілем і `Cache-Tag: store:<id>` (`lib/cache-policy.ts`):
 

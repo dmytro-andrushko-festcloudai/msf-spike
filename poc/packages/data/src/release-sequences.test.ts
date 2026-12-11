@@ -30,7 +30,7 @@ describe('the draft summary after a selective publish', () => {
     const { d, s } = await setup();
     expect(await draftVersion(d, s.id)).toBeNull();
     await save(d, s.id, 'home', 'h');
-    await save(d, s.id, 'about', 'a');
+    await save(d, s.id, 'delivery', 'a');
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect(await draftVersion(d, s.id)).toBe('0.0.3');
     await d.publish.create(T, s.id, 'user-a');
@@ -45,7 +45,7 @@ describe('the draft summary after a selective publish', () => {
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect(await draftVersion(d, s.id)).toBe('0.0.3');
     await d.publish.create(T, s.id, 'user-a');
-    await d.pages.remove(T, s.id, 'about', 'uk');
+    await d.pages.remove(T, s.id, 'delivery', 'uk');
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect(await draftVersion(d, s.id)).toBe('0.0.5');
     await d.publish.create(T, s.id, 'user-a');
@@ -60,27 +60,27 @@ describe('the draft summary after a selective publish', () => {
 describe('rollback followed by a selective publish', () => {
   it('carries the pages of the rolled-back version, not of the newest one', async () => {
     const { d, s, v1 } = await setup();
-    await save(d, s.id, 'about', 'newer about');
+    await save(d, s.id, 'delivery', 'newer about');
     await d.publish.create(T, s.id, 'user-a');
     await d.publish.rollback(T, s.id, v1.id, 'user-a');
     await save(d, s.id, 'home', 'h');
     const v3 = await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
     expect(titleOf(v3, 'home')).toBe('h');
-    expect(v3.pages.find((p) => p.slug === 'about')).toEqual(v1.pages.find((p) => p.slug === 'about'));
-    expect(titleOf(v3, 'about')).not.toBe('newer about');
+    expect(v3.pages.find((p) => p.slug === 'delivery')).toEqual(v1.pages.find((p) => p.slug === 'delivery'));
+    expect(titleOf(v3, 'delivery')).not.toBe('newer about');
   });
 
   it('shows a page deleted from the draft as removed after a rollback to a version that has it, and restores it', async () => {
     const { d, s, v1 } = await setup();
-    await d.pages.remove(T, s.id, 'about', 'uk');
+    await d.pages.remove(T, s.id, 'delivery', 'uk');
     const v2 = await d.publish.create(T, s.id, 'user-a');
-    expect(slugs(v2)).not.toContain('about/uk');
+    expect(slugs(v2)).not.toContain('delivery/uk');
     await d.publish.rollback(T, s.id, v1.id, 'user-a');
-    const row = (await d.pages.list(T, s.id)).find((p) => p.slug === 'about');
+    const row = (await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery');
     expect(row?.status).toBe('removed');
-    const rev = await d.pages.restorePage(T, s.id, 'about', 'uk', 'user-a');
+    const rev = await d.pages.restorePage(T, s.id, 'delivery', 'uk', 'user-a');
     expect(rev.source).toBe('restore');
-    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'about')?.status).toBe('published');
+    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('published');
   });
 });
 
@@ -89,8 +89,8 @@ describe('revisions carried over several versions', () => {
     const { d, s } = await setup();
     await save(d, s.id, 'home', 'h');
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
-    await save(d, s.id, 'about', 'a');
-    await d.publish.create(T, s.id, 'user-a', { pages: [{ slug: 'about', locale: 'uk' }] });
+    await save(d, s.id, 'delivery', 'a');
+    await d.publish.create(T, s.id, 'user-a', { pages: [{ slug: 'delivery', locale: 'uk' }] });
     const list = await d.pages.listRevisions(T, s.id, 'home', 'uk');
     const carried = list.find((r) => r.versions.length === 2)!;
     expect(carried.versions).toEqual(['0.0.2', '0.0.3']);
@@ -146,8 +146,8 @@ describe('a state file from before every new field', () => {
     expect(revs[0]).toMatchObject({ number: 1, status: 'provision', isLive: true, versions: ['0.0.1'] });
     expect((await d.pages.list(T, s.id)).every((p) => p.status === 'published')).toBe(true);
     expect(await draftVersion(d, s.id)).toBeNull();
-    await d.pages.remove(T, s.id, 'about', 'uk');
-    await d.pages.restorePage(T, s.id, 'about', 'uk');
+    await d.pages.remove(T, s.id, 'delivery', 'uk');
+    await d.pages.restorePage(T, s.id, 'delivery', 'uk');
     const v2 = await d.publish.create(T, s.id, 'user-a');
     expect(v2.pages.every((p) => p.revisionId !== undefined)).toBe(true);
   });
@@ -158,22 +158,22 @@ describe('restorePage on a state file from before soft delete', () => {
     const statePath = tmpState();
     const { s, v1 } = await setup(statePath);
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
-    const key = Object.keys(raw.pages).find((k) => k.includes(s.id) && k.includes('about'))!;
+    const key = Object.keys(raw.pages).find((k) => k.includes(s.id) && k.includes('delivery'))!;
     delete raw.pages[key];
     delete raw.deletedPages;
     writeFileSync(statePath, JSON.stringify(raw));
     const d = createMockData({ statePath });
-    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'about')?.status).toBe('removed');
-    const rev = await d.pages.restorePage(T, s.id, 'about', 'uk', 'user-c');
+    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('removed');
+    const rev = await d.pages.restorePage(T, s.id, 'delivery', 'uk', 'user-c');
     expect(rev).toMatchObject({ source: 'restore', number: 1, status: 'draft' });
-    expect(rev.data).toEqual(v1.pages.find((p) => p.slug === 'about')!.data);
-    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'about')?.status).toBe('published');
-    await expect(d.pages.restorePage(T, s.id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    expect(rev.data).toEqual(v1.pages.find((p) => p.slug === 'delivery')!.data);
+    expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('published');
+    await expect(d.pages.restorePage(T, s.id, 'delivery', 'uk')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('keeps refusing a page that is not deleted and one that is not live', async () => {
     const { d, s } = await setup();
-    await expect(d.pages.restorePage(T, s.id, 'about', 'uk')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(d.pages.restorePage(T, s.id, 'delivery', 'uk')).rejects.toBeInstanceOf(NotFoundError);
     await d.pages.create(T, s.id, { slug: 'promo', locale: 'uk', title: 'Promo' });
     await d.pages.remove(T, s.id, 'promo', 'uk');
     await expect(d.pages.restorePage(T, s.id, 'promo', 'uk')).rejects.toBeInstanceOf(NotFoundError);
