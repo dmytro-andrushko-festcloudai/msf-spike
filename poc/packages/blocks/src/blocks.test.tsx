@@ -430,7 +430,6 @@ describe('buildPuckConfig with primitives', () => {
 });
 
 describe('buildPuckConfig categories', () => {
-  const special: string[] = ['ShopContent', 'ProductSection', ...PRODUCT_ELEMENT_TYPES];
   type Cats = Record<string, { title?: string; components?: string[]; visible?: boolean }>;
   const cats = (editor: boolean) => (buildPuckConfig({ editor }).categories ?? {}) as Cats;
 
@@ -441,19 +440,19 @@ describe('buildPuckConfig categories', () => {
     expect(new Set(listed).size).toBe(listed.length);
   });
 
-  it('hides every section from the Blocks tab and shows primitives and the legacy blocks', () => {
+  it('lists blocks, sections and widgets in one palette and hides the layout and replaced blocks', () => {
     const categories = Object.values(cats(true));
     const hidden = categories.filter((c) => c.visible === false).flatMap((c) => c.components ?? []);
     const shown = categories.filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
-    expect(hidden).toEqual(['ProductSection', ...PRODUCT_ELEMENT_TYPES, 'ShopContent', ...SECTION_TYPES]);
-    expect([...shown].sort()).toEqual([...BLOCK_TYPES.filter((t) => !special.includes(t)), ...PRIMITIVE_TYPES].sort());
+    expect(hidden).toEqual(['ProductSection', ...PRODUCT_ELEMENT_TYPES, 'ShopContent', 'Header', 'Footer', 'Banner', 'RichText', 'ContactForm']);
+    expect(shown).toEqual([...PRIMITIVE_TYPES, ...SECTION_TYPES, 'ProductGrid', 'Faq']);
   });
 
-  it('titles the visible categories in Ukrainian', () => {
+  it('titles the categories', () => {
     const c = cats(true);
-    expect(c.elements).toMatchObject({ title: 'Elements', components: [...PRIMITIVE_TYPES] });
-    expect(c.blocks).toMatchObject({ title: 'Blocks', components: BLOCK_TYPES.filter((t) => !special.includes(t)) });
-    expect(c.sections?.visible).toBe(false);
+    expect(c.blocks).toMatchObject({ title: 'Blocks', components: [...PRIMITIVE_TYPES] });
+    expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
+    expect(c.widgets).toMatchObject({ title: 'Widgets', components: ['ProductGrid', 'Faq'] });
   });
 });
 

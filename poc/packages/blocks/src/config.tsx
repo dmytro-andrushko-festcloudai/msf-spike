@@ -200,14 +200,19 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     };
   }
 
-  // Sections are picked from their own "Sections" tab (apps/storefront sections-plugin), so the Blocks tab hides them.
   // Every component must be listed: Puck puts the rest into an "other" category.
+  // Header and Footer belong to the site layout, and Banner, RichText and ContactForm are covered by sections: they stay hidden so pages that already use them still render.
+  const hiddenTypes: string[] = ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'];
   const categories = {
-    elements: { title: 'Elements', components: [...PRIMITIVE_TYPES] },
+    blocks: { title: 'Blocks', components: [...PRIMITIVE_TYPES] },
+    sections: { title: 'Sections', components: [...SECTION_TYPES] },
+    widgets: {
+      title: 'Widgets',
+      components: BLOCK_TYPES.filter((type) => type !== 'ShopContent' && type !== 'ProductSection' && !isProductType(type) && !hiddenTypes.includes(type)),
+    },
     shopElements: { title: 'Shop Elements', components: ['ProductSection', ...PRODUCT_ELEMENT_TYPES], visible: Boolean(productPage) },
-    blocks: { title: 'Blocks', components: BLOCK_TYPES.filter((type) => type !== 'ShopContent' && type !== 'ProductSection' && !isProductType(type)) },
     system: { title: 'System', components: ['ShopContent'], visible: false },
-    sections: { title: 'Sections', components: [...SECTION_TYPES], visible: false },
+    hidden: { title: 'Hidden', components: hiddenTypes, visible: false },
   };
 
   const shown = (label: string) => ({
