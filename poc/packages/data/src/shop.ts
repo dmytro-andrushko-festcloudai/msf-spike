@@ -58,6 +58,7 @@ export function adminProduct(store: Catalogued, rows: StoreProduct[], products: 
     catalogId: platform?.collectionId ?? '',
     ...(row.platformProductId === undefined ? {} : { platformProductId: row.platformProductId }),
     ...(origin === undefined ? {} : { originPlatformProductId: origin }),
+    ...(platform ? { platform: { title: platform.name, description: platform.description, imageUrl: platform.imageUrl } } : {}),
     custom,
     removable: platform !== undefined && !covered,
     reappears:

@@ -44,6 +44,7 @@ describe('linked products', () => {
       removable: false,
       visible: true,
       custom: {},
+      platform: { title: platform.name, description: platform.description, imageUrl: platform.imageUrl },
     });
   });
 

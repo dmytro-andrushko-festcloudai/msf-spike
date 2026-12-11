@@ -190,6 +190,8 @@ export interface AdminProduct extends ShopProduct {
   catalogId: string;
   platformProductId?: string;
   originPlatformProductId?: string;
+  /** What a linked product shows where it sets nothing itself. */
+  platform?: { title: string; description: string; imageUrl: string };
   /** The values a linked product sets itself. */
   custom: { title?: string; description?: string; imageUrl?: string };
   /** Added by hand and no connected catalog would bring it back. */
