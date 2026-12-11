@@ -1,6 +1,6 @@
 # Multi-storefront: документація
 
-Статус на 2026-12-08, гілка `main`.
+Статус на 2026-12-11, гілка `shop-poc`.
 
 ## Документи
 
@@ -13,7 +13,7 @@
 | [agent.md](agent.md) | Розробники, PM | План AI-агента: панель справа, створення й редагування сайтів, підключення через локальний Claude Code CLI, рішення про публікацію |
 | [roadmap.md](roadmap.md) | Усі, хто планує | Фази й стан, що не збудовано, дефекти PoC, гіпотези H1–H7, відкриті питання, кандидати на розвиток |
 | [operations/local-dev.md](operations/local-dev.md) | Розробники | Запуск, порти, змінні середовища, seed, тести |
-| [decisions/](decisions/) | Ті, хто питає «чому так» | ADR, незмінний журнал рішень: [0001 редактор](decisions/0001-site-editor.md), [0002 Hasura замість Strapi](decisions/0002-content-store.md), [0003 агент](decisions/0003-agent-page-generation.md), [0004 рівні розгортання](decisions/0004-deployment-tiers.md), [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md), [0006 модель даних](decisions/0006-data-model-meta4-conventions.md), [0008 агент і публікація](decisions/0008-agent-publishes-after-confirmation.md), [0007 вибіркова публікація і відкат](decisions/0007-selective-publish-and-rollback.md) |
+| [decisions/](decisions/) | Ті, хто питає «чому так» | ADR, незмінний журнал рішень: [0001 редактор](decisions/0001-site-editor.md), [0002 Hasura замість Strapi](decisions/0002-content-store.md), [0003 агент](decisions/0003-agent-page-generation.md), [0004 рівні розгортання](decisions/0004-deployment-tiers.md), [0005 тип обслуговування](decisions/0005-serve-type-and-profiles.md), [0006 модель даних](decisions/0006-data-model-meta4-conventions.md), [0008 агент і публікація](decisions/0008-agent-publishes-after-confirmation.md), [0007 вибіркова публікація і відкат](decisions/0007-selective-publish-and-rollback.md), [0010 native editor](decisions/0010-native-editor-vs-iframe.md), [0011 site layout and editor chrome](decisions/0011-site-layout-and-editor-chrome.md) |
 | [open-questions/](open-questions/) | Ті, хто приймає рішення | Відкриті питання без ухваленого рішення: [сирий JS і динаміка на сторінках](open-questions/raw-js-and-dynamics.md) |
 | [reference/](reference/) | Ті, хто інтегрує | Довідки про Meta4, Strapi і фронт `msf_pv`, нотатки про кастомний JS на платформах |
 
@@ -23,9 +23,10 @@
 | --- | --- |
 | `poc/packages/block-schema` | Схема блоків і валідація сторінки |
 | `poc/packages/blocks` | React-компоненти блоків і конфіг Puck |
-| `poc/packages/data` | Мок-шар даних, задачі, seed |
-| `poc/apps/storefront` | Next.js: публічні сайти, редактор, превʼю, API |
-| `fest/meta4-storefront-poc`, `apps/storefront-cms/lowcode` | Low-code сторінки адмінки Meta4 (окремий репозиторій) |
+| `poc/packages/editor` | Оболонка редактора (Puck без iframe) і превʼю сторінки |
+| `poc/packages/data` | Мок-шар даних, задачі, seed, шаблони сторінок |
+| `poc/apps/storefront` | Next.js: публічні сайти, превʼю, API |
+| `fest/meta4`, `apps/storefront-cms` | Low-code сторінки адмінки Meta4 і remote з блоками редактора та превʼю (окремий репозиторій) |
 
 Докладно про кожен компонент: [architecture.md §1](architecture.md#1-огляд-і-компоненти); гілки й коміти: [§11](architecture.md#11-що-де-живе).
 

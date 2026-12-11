@@ -1,6 +1,6 @@
 # Multi-storefront: локальний запуск і тести
 
-Статус на 2026-12-08, гілка `main`. Як влаштовано те, що тут запускається: [architecture.md](../architecture.md); low-code сторінки Meta4: [architecture.md §7](../architecture.md#7-адмінка-low-code-сторінки-meta4).
+Статус на 2026-12-11, гілка `shop-poc`. Як влаштовано те, що тут запускається: [architecture.md](../architecture.md); low-code сторінки Meta4: [architecture.md §7](../architecture.md#7-адмінка-low-code-сторінки-meta4).
 
 ## Запуск
 
@@ -13,7 +13,20 @@ META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://localhost:4209 npm
 # сайти: http://store-a.localhost:3100, http://store-b1.localhost:3100, http://site-b4.localhost:3100
 ```
 
-Shell Meta4 з low-code сторінками: у `fest/meta4` після встановлення сторінок `npm run dev -- shell auth lowcode`, далі маршрут `storefront` будь-якого застосунку, наприклад `https://ui.internal-dev.festcloud.ai:4200/uk/app/<application>/<uiApplication>/storefront?user=user-b`.
+Shell Meta4 з low-code сторінками: у `fest/meta4` після [встановлення сторінок](#low-code-сторінки-в-shell) `npm run dev` (піднімає shell і remotes разом зі `storefront-cms`; `MSF_SPIKE_DIR` ставиться сам, якщо цей репозиторій лежить поруч), далі маршрут `storefront` будь-якого застосунку, наприклад `https://ui.internal-dev.festcloud.ai:4200/uk/app/<application>/<uiApplication>/storefront?user=user-b`.
+
+### Low-code сторінки в shell
+
+Зібрані сторінки лежать у `fest/meta4/apps/storefront-cms/lowcode/pages`, shell читає їх з git-ignored теки:
+
+```bash
+cd fest/meta4
+mkdir -p apps/shell/config/page-overrides/storefront
+cp apps/storefront-cms/lowcode/pages/*.json apps/shell/config/page-overrides/storefront/
+cp apps/storefront-cms/lowcode/overrides.json apps/shell/config/page-overrides/overrides.json   # якщо файл уже є, злити вручну
+```
+
+Після копіювання досить перезавантажити вкладку. Після змін у `apps/storefront-cms/remote.descriptor.ts` (входи блоків) `npm run dev` треба перезапустити. Як сторінки збираються: `apps/storefront-cms/lowcode/README.md` там же.
 
 Агент через Claude Code CLI (підписка, без API-ключа): один раз `claude --help` (звірити прапорці з [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів)) і `claude login`, потім замість команди вище:
 
@@ -81,6 +94,7 @@ npm run e2e          # playwright test; порт 3100 має бути вільн
 | `cors` | CORS лише для дозволеного origin, preflight включно |
 | `provision` | Новий магазин працює без перебілда; збій → повтор → відкат; 403/409/404; видалення; переведення `dedicated` → `shared` і відкат у історії |
 | `agent` | Агент пише лише чернетку; чужий тенант 403 |
+| `shop` | Магазин: системні сторінки, кошик і замовлення |
 | `bench` | Сторінки бенчмарку Base UI і MUI працюють однаково; без `POC_BENCH` 404 |
 
 The editor is tested in `packages/editor/e2e` against its own Vite harness (`packages/editor/e2e/harness/README.md`, port 3114): native shell, canvas isolation, zoom and site-against-canvas geometry.
