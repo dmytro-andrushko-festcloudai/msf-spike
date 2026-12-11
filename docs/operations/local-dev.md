@@ -52,7 +52,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | --- | --- |
 | `DATA_STATE_PATH` | Файл стану (поруч `<шлях>.jobs.json`). Без неї під `next dev` це `poc/.data/state.json`, інакше стан у памʼяті процесу |
 | `POC_JWT_SECRET` | Секрет HS256. Обовʼязковий у production; поза ним без нього вбудований секрет розробки |
-| `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` службових маршрутів, дозволені батьки `postMessage`, CORS. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
+| `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` для `/_preview` і `/_blocks` та CORS для API. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
 | `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
 | `USE_CLAUDE_CLI=1` | Агент іде через локальний Claude Code CLI (`claude -p`, підписка після `claude login`, без API-ключа); має пріоритет над `ANTHROPIC_API_KEY`. Деталі в [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів) |

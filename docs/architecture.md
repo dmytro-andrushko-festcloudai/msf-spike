@@ -104,7 +104,7 @@
   | `static-edge` | `public, s-maxage=31536000, stale-while-revalidate=86400` |
   | `dynamic-shared`, `dynamic-dedicated` | `public, s-maxage=60, stale-while-revalidate=300` |
 
-  Під `next dev` Next замінює `Cache-Control` на `no-store`; значення за профілем видно під `next start`. `/_editor`, `/_preview`, `/_blocks` завжди `no-store`.
+  Під `next dev` Next замінює `Cache-Control` на `no-store`; значення за профілем видно під `next start`. `/_preview` і `/_blocks` завжди `no-store`, як і `/cart`, `/checkout`, `/order/*` (вони персональні).
 - **Кеш Next.** Опублікована сторінка читається через `unstable_cache` з ключем `['published', storeId, slug, locale]` і тегами `store:<id>`, `page:<storeId>:<slug>` (`lib/cache.ts`, `lib/cache-keys.ts`). Інвалідується лише `store:<id>` через `revalidateTag('store:<id>', { expire: 0 })`: після публікації, відкату, `DELETE` магазину, переходу на `dynamic` і після кожної задачі (`lib/jobs-http.ts`). Тегу товару немає.
 - Статичний сайт рендерить той самий Next; відрізняється лише політика кешу.
 
