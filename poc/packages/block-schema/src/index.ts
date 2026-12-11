@@ -11,3 +11,4 @@ export * from './color';
 export * from './theme-rules';
 export * from './theme';
 export * from './format-issues';
+export * from './money';

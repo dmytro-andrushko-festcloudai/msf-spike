@@ -50,10 +50,12 @@ sales_channels (channel_type: CMS, MARKETPLACE)
 | 1 | Немає таблиці залишків чи балансу | Сторфронт веде власну (§6) |
 | 2 | Товар має лише `name`, `type`, `external`; немає опису, slug, зображень, SEO | Потрібен шар контенту (§5) |
 | 3 | Значення атрибутів належать товару, а не номенклатурі | Опції варіантів (розмір, об'єм) не можна задати для окремого SKU |
-| 4 | `sales_channel_catalogs.price_list_fcp_id` вказує на один рядок `prices` | Сутності прайс-листа немає. Схоже, мався на увазі тип ціни; треба підтвердити |
+| 4 | `sales_channel_catalogs.price_list_fcp_id` вказує на один рядок `prices` | Сутності прайс-листа немає. Схоже, мався на увазі тип ціни; треба підтвердити. PoC: ціна сайту це запис `ProductPrice` (`SALE`), що лягає на `prices` із `price_type` ([data-model.md](data-model.md)); мапінг це припущення, verify against QA (перевірка QA на момент запису не виконана, див. нижче) |
 | 5 | `product_categories.product_category_fcp_id` (батьківська категорія) не nullable | Без даних невідомо, як позначається коренева категорія |
 | 6 | `prices.price_value` є рядком поряд із `price_value_decimal` | Читати decimal; підтвердити, що він завжди заповнений |
-| 7 | Немає ціни для порівняння («старої») | Знижки йдуть з операцій `discount_*`, або стару ціну тримає шар контенту; треба підтвердити |
+| 7 | Немає ціни для порівняння («старої») | Знижки йдуть з операцій `discount_*`, або стару ціну тримає шар контенту; треба підтвердити. PoC: стара ціна це запис `ProductPrice` типу `COMPARE_AT`; чи це окремий `price_type` в OMS, невідомо, verify against QA |
+
+**Check pending (2026-12-11).** The read-only check of `oms_price_v0_prices` and `sales_channel_catalogs` on QA (is `price_type` used for an old price, what `price_list_fcp_id` points at, is `price_value_decimal` always set: gaps 4, 6, 7) was not run. QA Hasura answers only with a user JWT (`Missing 'Authorization' or 'Cookie' header`), and no credentials were available in the environment or the repo docs. Until it is run, the mapping of `ProductPrice` to `prices` stays marked "verify against QA".
 
 ## 3. Як це зроблено в Strapi
 

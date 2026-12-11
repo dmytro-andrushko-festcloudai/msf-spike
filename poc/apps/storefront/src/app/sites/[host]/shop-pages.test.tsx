@@ -29,7 +29,7 @@ describe('product page', () => {
     const html = renderToStaticMarkup(element);
     const product = (await getData().shop.products('tenant-a', 'store-a')).find((p) => p.id === 'mr-1')!;
     expect(html).toContain(product.name);
-    expect(html).toContain(product.price.toFixed(2));
+    expect(html).toContain(product.price.amount.toFixed(2));
     expect(html).toContain('Add to cart');
   });
 

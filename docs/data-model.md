@@ -416,6 +416,8 @@ erDiagram
 | `Catalog` (`catalogs`) | OMS `product_collections` через `SalesChannelCatalog.product_collection` каналу сайту |
 | `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
 | `StoreProduct` (`storeProducts`), `retiredProducts` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
+| `ProductPrice` (`productPrices`: `storeId`, `productId`, `type` `SALE`/`COMPARE_AT`, `money` `{amount, currency}`) | Assumption, verify against QA: a row of `oms_price_v0_prices` (`price_value_decimal`, `currency`, `price_type`, `effective_date`) for the nomenclature. A site record overrides the platform price; deleting it returns to the platform price. Whether `COMPARE_AT` is a `price_type` and what `sales_channel_catalogs.price_list_fcp_id` points at are still open ([catalog.md](catalog.md), gaps 4 and 7) |
+| `Store.settings.currency` | Not in the schema; the PoC defaults to `UAH`, and platform prices are read in the site's currency |
 | `Order` (`orders`) | OMS `oms_order_v1_orders`; замовлення переходять в окремий застосунок |
 | `deletedPages` | `Page.deleted` |
 | `Store.serveType` `'dynamic'/'static'` | `Website.serve_type` DYNAMIC/STATIC |

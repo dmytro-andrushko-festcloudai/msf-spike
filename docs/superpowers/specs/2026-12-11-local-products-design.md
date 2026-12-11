@@ -46,7 +46,7 @@ The "New site" switch is on by default for templates that support a shop. `PATCH
 | `platformProductId` | Set while linked, unique per site |
 | `sku` | Linked: read from the platform. Own: `OWN-001` |
 | `title`, `description`, `imageUrl` | Linked: empty means "take it from the platform". Own: the product's own values |
-| `price` | Own only: above zero, at most two decimals. A linked product takes the platform price |
+| price | Not a column of the row: a `ProductPrice` record per site, product and type (`SALE`, `COMPARE_AT`) with `{ amount, currency }`. Amount above zero, at most two decimals. An own product always has a `SALE` record. A linked product shows the platform price unless the site has a record, and clearing the record returns to the platform price. The currency is the record's, else `settings.currency` of the site, else `UAH`. A `COMPARE_AT` amount that is not above the price is not shown |
 | `hidden` | Hidden on this site |
 
 An own product is one without `platformProductId`. Its title has 1–120 characters, the description up to 2000, the image URL is optional. The product grid, product page and cart work without an image.
@@ -66,7 +66,7 @@ All of them act on one site and revalidate that site.
 | Create | An own product |
 | Clone | The create form filled with the source's title, description, image, price and a new SKU. The source may be on this site already. Nothing is saved until the form is saved |
 | Import from another site | Same tenant only. A linked product stays linked and starts with the other site's title, description and image. An own product is copied and keeps its SKU if free, else gets a new one |
-| Edit | A linked product: title, description, image. A value equal to the platform one, or empty, follows the platform again. An own product: those and the price |
+| Edit | A linked product: title, description, image. A value equal to the platform one, or empty, follows the platform again. An own product: those and the price. Either kind can set the site's own price and compare-at price |
 | Hide / Show | Any product |
 | Unlink from platform | Confirmed, cannot be undone: the current title, description, image and price are written into the row, it gets a new own SKU, `platformProductId` is cleared |
 | Remove / Delete | Any product, confirmed. Past orders keep the name and price. A cart that still holds it is rejected: "<name> is no longer available" |

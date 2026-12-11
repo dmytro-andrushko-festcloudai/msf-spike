@@ -1,14 +1,16 @@
-import type { PageData, ValidationIssue } from '@msf/block-schema';
+import type { Money, PageData, ValidationIssue } from '@msf/block-schema';
 import type { StepName, StepStatus } from './jobs';
 import type { SiteLayout } from './layout';
 
-export type { PageData, ValidationIssue };
+export type { Money, PageData, ValidationIssue };
 
 export const PLATFORM_TENANT = 'platform';
 
 /** Empty strings mean the renderer's built-in defaults. */
 export interface SiteSettings {
   seo: { titleTemplate: string; description: string };
+  /** ISO 4217 code that prices without a currency of their own are in; `UAH` when unset. */
+  currency?: string;
 }
 
 export interface Store {
@@ -189,9 +191,18 @@ export interface StoreProduct {
   title?: string;
   description?: string;
   imageUrl?: string;
-  /** Own products only. */
-  price?: number;
   hidden: boolean;
+}
+
+export type PriceType = 'SALE' | 'COMPARE_AT';
+
+/** A price a site set for one of its products; without one a linked product shows the platform's. */
+export interface ProductPrice {
+  id: string;
+  storeId: string;
+  productId: string;
+  type: PriceType;
+  money: Money;
 }
 
 export interface ShopProduct {
@@ -200,14 +211,20 @@ export interface ShopProduct {
   name: string;
   description: string;
   imageUrl: string;
+  /** The resolved amount, in `currency`. */
   price: number;
+  currency: string;
   visible: boolean;
   compareAtPrice?: number;
   images?: string[];
   stock?: number;
 }
 
-export interface AdminProduct extends ShopProduct {
+export interface AdminProduct extends Omit<ShopProduct, 'price' | 'compareAtPrice' | 'currency'> {
+  price: Money;
+  compareAt?: Money;
+  /** `site` when the site sets the price itself, which an own product always does. */
+  priceSource: 'platform' | 'site';
   /** Catalog of the linked platform product; '' for an own one. */
   catalogId: string;
   /** Absent on an own product. */
@@ -222,7 +239,7 @@ export interface PlatformOffer extends Product {
   onSite: boolean;
 }
 
-export interface ImportOffer extends ShopProduct {
+export interface ImportOffer extends Omit<AdminProduct, 'catalogId' | 'platform' | 'custom'> {
   platformProductId?: string;
   onSite: boolean;
 }
@@ -476,8 +493,9 @@ export interface DataStore {
     /** `input` is `{ title, price, description?, imageUrl?, sku? }`. */
     createProduct(tenantId: string, storeId: string, input: unknown): Promise<AdminProduct>;
     /**
-     * `patch` is `{ title?, description?, imageUrl?, hidden? }`, plus `price` for an own product. On a linked one an empty
-     * or platform value follows the platform again.
+     * `patch` is `{ title?, description?, imageUrl?, hidden?, price? }`. On a linked product an empty or platform value
+     * follows the platform again. `price` is `{ amount, compareAt?: number | null, currency? }` or a bare amount; `null`
+     * drops the site's prices of a linked product and is refused for an own one.
      */
     updateProduct(tenantId: string, storeId: string, productId: string, patch: unknown): Promise<AdminProduct>;
     /** Turns a linked product of this site into an own one with a new SKU. */

@@ -34,7 +34,8 @@ describe('linked products', () => {
       name: platform.name,
       description: platform.description,
       imageUrl: platform.imageUrl,
-      price: platform.price,
+      price: { amount: platform.price, currency: 'UAH' },
+      priceSource: 'platform',
       visible: true,
       catalogId: 'col-grocery',
       platformProductId: 'gr-1',
@@ -56,7 +57,7 @@ describe('linked products', () => {
 
   it('refuses a price, an sku, a bad image and unknown fields', async () => {
     const data = createMockData();
-    for (const patch of [{ price: 1 }, { sku: 'X' }, { imageUrl: 'javascript:alert(1)' }, { stock: 1 }, { hidden: 'yes' }, { title: 'x'.repeat(121) }]) {
+    for (const patch of [{ price: 0 }, { price: { amount: 1, extra: 1 } }, { sku: 'X' }, { imageUrl: 'javascript:alert(1)' }, { stock: 1 }, { hidden: 'yes' }, { title: 'x'.repeat(121) }]) {
       await expect(data.shop.updateProduct(tenant, site, 'gr-1', patch)).rejects.toThrow(ValidationError);
     }
     await expect(data.shop.updateProduct(tenant, site, 'dr-1', {})).rejects.toThrow(NotFoundError);
@@ -127,12 +128,62 @@ describe('remove', () => {
   });
 });
 
+describe('site prices', () => {
+  it('overrides the platform price on one site and resets with null', async () => {
+    const data = createMockData();
+    const platform = (await data.catalog.products('col-grocery'))[0]!;
+    const set = await data.shop.updateProduct(tenant, site, 'gr-1', { price: { amount: 7.5, compareAt: 9 } });
+    expect(set).toMatchObject({ price: { amount: 7.5, currency: 'UAH' }, compareAt: { amount: 9 }, priceSource: 'site' });
+    expect(await find(data, 'gr-1', other)).toMatchObject({ price: { amount: platform.price }, priceSource: 'platform' });
+    expect((await order(data, 'gr-1')).lines[0]!.price).toBe(7.5);
+    const reset = await data.shop.updateProduct(tenant, site, 'gr-1', { price: null });
+    expect(reset).toMatchObject({ price: { amount: platform.price }, priceSource: 'platform' });
+  });
+
+  it('refuses a bad price and a null price on an own product', async () => {
+    const data = createMockData();
+    const made = await data.shop.createProduct(tenant, site, mug);
+    for (const price of [0, -1, 1.234, { amount: 0 }, { amount: 5, compareAt: 5 }, { amount: 5, currency: 'X' }, 'x']) {
+      await expect(data.shop.updateProduct(tenant, site, 'gr-1', { price })).rejects.toThrow(ValidationError);
+    }
+    await expect(data.shop.updateProduct(tenant, site, made.id, { price: null, title: 'Changed' })).rejects.toThrow(ValidationError);
+    expect(await find(data, made.id)).toMatchObject({ name: 'Mug', price: { amount: 12.5 } });
+  });
+
+  it('keeps the site prices on unlink and drops them with the product', async () => {
+    const data = createMockData();
+    await data.shop.updateProduct(tenant, site, 'gr-1', { price: { amount: 7.5 } });
+    expect(await data.shop.unlinkProduct(tenant, site, 'gr-1')).toMatchObject({ price: { amount: 7.5 }, priceSource: 'site' });
+    await data.shop.removeProduct(tenant, site, 'gr-1');
+    const [again] = await data.shop.addPlatformProducts(tenant, site, ['gr-1']);
+    expect(again).toMatchObject({ priceSource: 'platform' });
+  });
+
+  it('copies the site price to another site together with a linked product', async () => {
+    const data = createMockData();
+    await data.shop.importCatalogs(tenant, other, ['col-drinks']);
+    await data.shop.updateProduct(tenant, other, 'dr-1', { price: { amount: 3 } });
+    const [added] = await data.shop.importProducts(tenant, site, other, ['dr-1']);
+    expect(added).toMatchObject({ platformProductId: 'dr-1', price: { amount: 3 }, priceSource: 'site' });
+  });
+
+  it('uses the currency of the site settings for a new price', async () => {
+    const path = tmpState();
+    const state = seedState();
+    state.stores[site]!.settings.currency = 'EUR';
+    writeFileSync(path, JSON.stringify(state));
+    const data = createMockData({ statePath: path });
+    expect(await data.shop.createProduct(tenant, site, mug)).toMatchObject({ price: { amount: 12.5, currency: 'EUR' } });
+    expect(await find(data, 'gr-1')).toMatchObject({ price: { currency: 'EUR' } });
+  });
+});
+
 describe('own products and clones', () => {
   it('creates with the next free sku and validates the fields', async () => {
     const data = createMockData();
     expect(await data.shop.nextSku(tenant, site)).toBe('OWN-001');
     const first = await data.shop.createProduct(tenant, site, { ...mug, description: ' Blue ', imageUrl: '' });
-    expect(first).toMatchObject({ sku: 'OWN-001', name: 'Mug', description: 'Blue', imageUrl: '', price: 12.5, catalogId: '', custom: {} });
+    expect(first).toMatchObject({ sku: 'OWN-001', name: 'Mug', description: 'Blue', imageUrl: '', price: { amount: 12.5, currency: 'UAH' }, priceSource: 'site', catalogId: '', custom: {} });
     expect(first.platformProductId).toBeUndefined();
     expect((await data.shop.createProduct(tenant, site, mug)).sku).toBe('OWN-002');
     expect(await data.shop.nextSku(tenant, other)).toBe('OWN-001');
@@ -157,7 +208,7 @@ describe('own products and clones', () => {
     }
     await expect(data.shop.updateProduct(tenant, site, made.id, { sku: 'NEW' })).rejects.toThrow(ValidationError);
     const edited = await data.shop.updateProduct(tenant, site, made.id, { title: 'Cup', price: 3, imageUrl: '/a.png' });
-    expect(edited).toMatchObject({ name: 'Cup', price: 3, imageUrl: '/a.png' });
+    expect(edited).toMatchObject({ name: 'Cup', price: { amount: 3 }, imageUrl: '/a.png' });
     await expect(data.shop.updateProduct(tenant, site, made.id, { title: '' })).rejects.toThrow(ValidationError);
   });
 
@@ -170,10 +221,11 @@ describe('own products and clones', () => {
       (await data.shop.importable(tenant, site, other)).find((p) => p.id === 'gr-2')!,
     ];
     for (const source of sources) {
-      const { name: title, description, imageUrl, price } = source;
+      const { name: title, description, imageUrl } = source;
+      const price = typeof source.price === 'number' ? source.price : source.price.amount;
       const sku = await data.shop.nextSku(tenant, site);
       const clone = await data.shop.createProduct(tenant, site, { title, description, imageUrl, price, sku });
-      expect(clone).toMatchObject({ name: title, description, imageUrl, price, sku });
+      expect(clone).toMatchObject({ name: title, description, imageUrl, price: { amount: price }, sku });
       expect(clone.platformProductId).toBeUndefined();
       expect(clone.id).not.toBe(source.id);
     }
@@ -188,7 +240,7 @@ describe('unlink from platform', () => {
     const platform = (await data.catalog.products('col-grocery'))[0]!;
     await data.shop.updateProduct(tenant, site, 'gr-1', { title: 'Mine' });
     const own = await data.shop.unlinkProduct(tenant, site, 'gr-1');
-    expect(own).toMatchObject({ id: 'gr-1', sku: 'OWN-001', name: 'Mine', description: platform.description, imageUrl: platform.imageUrl, price: platform.price });
+    expect(own).toMatchObject({ id: 'gr-1', sku: 'OWN-001', name: 'Mine', description: platform.description, imageUrl: platform.imageUrl, price: { amount: platform.price }, priceSource: 'site' });
     expect(own.platformProductId).toBeUndefined();
     expect(await find(data, 'gr-1', other)).toMatchObject({ platformProductId: 'gr-1' });
     await expect(data.shop.unlinkProduct(tenant, site, 'gr-1')).rejects.toThrow(ConflictError);
@@ -229,7 +281,7 @@ describe('import from another site', () => {
   it('copies an own product, keeping its sku while it is free', async () => {
     const { data, theirs } = await setup();
     const [copy] = await data.shop.importProducts(tenant, site, other, [theirs.id]);
-    expect(copy).toMatchObject({ sku: 'MUG', name: 'Mug', price: 12.5 });
+    expect(copy).toMatchObject({ sku: 'MUG', name: 'Mug', price: { amount: 12.5 } });
     expect(copy!.id).not.toBe(theirs.id);
     expect((await data.shop.importable(tenant, site, other)).find((p) => p.id === theirs.id)!.onSite).toBe(true);
     expect(await data.shop.importProducts(tenant, site, other, [theirs.id])).toEqual([]);
@@ -333,6 +385,21 @@ describe('state files', () => {
     const data = createMockData({ statePath: write(old) });
     expect(await ids(data)).toEqual(['gr-1', 'dr-1', 'gr-2', 'gr-3', 'gr-4', 'gr-5']);
     expect((await find(data, 'gr-1')).platformProductId).toBeUndefined();
+  });
+
+  it('loads a state without productPrices', async () => {
+    const { productPrices: _, ...old } = seedState() as Record<string, any>;
+    old.storeProducts[site].push({ id: 'own-old', storeId: site, sku: 'OWN-001', title: 'Old mug', price: 4.5, hidden: false });
+    const path = write(old);
+    const data = createMockData({ statePath: path });
+    const platform = (await data.catalog.products('col-grocery'))[0]!;
+    expect(await find(data, 'own-old')).toMatchObject({ name: 'Old mug', price: { amount: 4.5, currency: 'UAH' }, priceSource: 'site' });
+    expect(await find(data, 'gr-1')).toMatchObject({ price: { amount: platform.price }, priceSource: 'platform' });
+    await data.shop.updateProduct(tenant, site, 'gr-2', { hidden: true });
+    const saved = JSON.parse(readFileSync(path, 'utf8'));
+    expect(saved.productPrices).toHaveLength(1);
+    expect(saved.storeProducts[site].find((r: { id: string }) => r.id === 'own-old').price).toBeUndefined();
+    expect((await order(createMockData({ statePath: path }), 'own-old')).total).toBe(4.5);
   });
 
   it('forgets the products of a removed site', async () => {

@@ -29,8 +29,10 @@ import {
   parseIds,
   parseNewProduct,
   parseOrderInput,
+  splitPricePatch,
   takenSkus,
 } from './shop';
+import { setPrices, siteCurrency } from './prices';
 import { cleanShopTitle, isSystemSlug, productSection, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
@@ -38,6 +40,7 @@ import {
   SYSTEM_ACTOR,
   TIERS,
   type DataStore,
+  type Money,
   type Order,
   type Product,
   type PageSummary,
@@ -108,7 +111,21 @@ type LegacyState = State & {
   /** Site overrides by `store\0product`. */
   overrides?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'hidden'>>;
 };
-type LegacyRow = StoreProduct & { originPlatformProductId?: string; addedIndividually?: boolean };
+type LegacyRow = StoreProduct & { originPlatformProductId?: string; addedIndividually?: boolean; price?: number };
+
+/** An own product used to carry its price on the row; it becomes the site's SALE record. */
+function migratePrices(state: State): void {
+  for (const [storeId, rows] of Object.entries(state.storeProducts)) {
+    const currency = siteCurrency(own(state.stores, storeId)?.settings);
+    for (const row of rows as LegacyRow[]) {
+      const { price } = row;
+      delete row.price;
+      if (typeof price !== 'number' || row.platformProductId) continue;
+      if (state.productPrices.some((p) => p.storeId === storeId && p.productId === row.id && p.type === 'SALE')) continue;
+      state.productPrices.push({ id: crypto.randomUUID(), storeId, productId: row.id, type: 'SALE', money: { amount: price, currency } });
+    }
+  }
+}
 
 const DEMO_CATALOGS: Record<string, string> = { 'col-demo': 'col-merch', 'col-coffee': 'col-drinks' };
 
@@ -361,6 +378,7 @@ function normalize(state: State): State {
   if (beforeShopSupport) addMissingTemplates(state, ['tpl-blog', 'tpl-event']);
   state.catalogs ??= SEED_CATALOGS.map((c) => ({ ...c }));
   state.storeProducts ??= {};
+  state.productPrices ??= [];
   state.retiredProducts ??= {};
   state.orders ??= [];
   dropDemoCatalogs(state);
@@ -381,6 +399,7 @@ function normalize(state: State): State {
     }
   }
   migrateShops(state);
+  migratePrices(state);
   for (const store of Object.values(state.stores)) {
     if (!store.shopEnabled || store.isTemplate) continue;
     for (const locale of store.locales) {
@@ -581,8 +600,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
 
   const productRows = (storeId: string): StoreProduct[] => own(state.storeProducts, storeId) ?? [];
-  const sold = (store: Store) => listProducts(store, productRows(store.id), state.products);
-  const shown = (row: StoreProduct) => adminProduct(state.products, row);
+  const sold = (store: Store) => listProducts(store, productRows(store.id), state.products, state.productPrices);
+  const shown = (row: StoreProduct) =>
+    adminProduct(state.products, row, state.productPrices, siteCurrency(own(state.stores, row.storeId)?.settings));
   const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
 
   const addRow = (store: Store, row: StoreProduct) => {
@@ -599,8 +619,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       hidden: false,
     });
 
-  const newOwnRow = (store: Store, values: Pick<StoreProduct, 'sku' | 'title' | 'description' | 'imageUrl' | 'price'>) =>
-    addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, hidden: false });
+  const newOwnRow = (store: Store, values: Pick<StoreProduct, 'sku' | 'title' | 'description' | 'imageUrl'>, sale: Money, compareAt?: Money) => {
+    const row = addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, hidden: false });
+    setPrices(state.productPrices, row, { sale, ...(compareAt ? { compareAt } : {}) });
+    return row;
+  };
 
   const importPlatform = (store: Store, products: Product[]) => {
     const added: StoreProduct[] = [];
@@ -962,7 +985,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!parsed.ok) throw new ValidationError(parsed.error);
           if (Object.keys(parsed.value.seo).length === 0) throw new ValidationError('Nothing to change');
           const at = new Date().toISOString();
-          store.settings = { seo: { ...store.settings.seo, ...parsed.value.seo } };
+          store.settings = { ...store.settings, seo: { ...store.settings.seo, ...parsed.value.seo } };
           addRun(settingsRun(tenantId, storeId, actor, at));
           touch(store, actor, false, at);
           return store;
@@ -974,6 +997,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           delete state.stores[storeId];
           delete state.versions[storeId];
           delete state.storeProducts[storeId];
+          state.productPrices = state.productPrices.filter((p) => p.storeId !== storeId);
           delete state.retiredProducts[storeId];
           for (const run of runsOf(state, storeId)) delete state.runs[run.id];
           for (const key of Object.keys(state.pages)) {
@@ -1338,13 +1362,19 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const taken = takenSkus(productRows(store.id), state.products);
           const sku = wanted || nextOwnSku(taken);
           if (taken.has(sku.toLowerCase())) throw new ConflictError(`SKU ${sku} is taken`);
-          return shown(newOwnRow(store, { sku, description, imageUrl, ...fields }));
+          const { price, ...content } = fields;
+          return shown(newOwnRow(store, { sku, description, imageUrl, ...content }, { amount: price, currency: siteCurrency(store.settings) }));
         }),
 
       updateProduct: (tenantId, storeId, productId, patch) =>
         write(() => {
-          const row = soldRow(assertOwner(tenantId, storeId), productId);
-          applyPatch(row, state.products.find((p) => p.id === row.platformProductId), patch);
+          const store = assertOwner(tenantId, storeId);
+          const row = soldRow(store, productId);
+          const platform = state.products.find((p) => p.id === row.platformProductId);
+          const { rest, ...split } = splitPricePatch(patch, siteCurrency(store.settings));
+          if ('price' in split && split.price === null && !platform) throw new ValidationError('An own product needs a price');
+          applyPatch(row, platform, rest);
+          if ('price' in split) setPrices(state.productPrices, row, split.price ?? null);
           return shown(row);
         }),
 
@@ -1353,9 +1383,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const row = soldRow(store, productId);
           if (!row.platformProductId) throw new ConflictError(`Product ${productId} is not linked to the platform`);
-          const { name: title, description, imageUrl, price } = shown(row);
+          const { name: title, description, imageUrl, price, compareAt } = shown(row);
           const sku = nextOwnSku(takenSkus(productRows(store.id), state.products));
-          Object.assign(row, { title, description, imageUrl, price, sku });
+          Object.assign(row, { title, description, imageUrl, sku });
+          setPrices(state.productPrices, row, { sale: price, ...(compareAt ? { compareAt } : {}) });
           delete row.platformProductId;
           return shown(row);
         }),
@@ -1367,6 +1398,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           // A linked product may be imported again under the same id; an own id is never reused.
           if (!row.platformProductId) (state.retiredProducts[store.id] ??= {})[row.id] = shown(row).name;
           state.storeProducts[store.id] = productRows(store.id).filter((r) => r !== row);
+          state.productPrices = state.productPrices.filter((p) => p.storeId !== store.id || p.productId !== row.id);
         }),
 
       platformProducts: (tenantId, storeId) =>
@@ -1417,13 +1449,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           for (const donor of donors) {
             if (isHere(store, donor)) continue;
             if (donor.platformProductId) {
-              added.push(newLinkedRow(store, donor.platformProductId, donor.custom));
+              const row = newLinkedRow(store, donor.platformProductId, donor.custom);
+              const sale = state.productPrices.find((p) => p.storeId === source.id && p.productId === donor.id && p.type === 'SALE');
+              if (sale) setPrices(state.productPrices, row, { sale: sale.money, ...(donor.compareAt ? { compareAt: donor.compareAt } : {}) });
+              added.push(row);
               continue;
             }
             const taken = takenSkus(productRows(store.id), state.products);
-            const { name: title, description, imageUrl, price } = donor;
+            const { name: title, description, imageUrl, price, compareAt } = donor;
             const sku = taken.has(donor.sku.toLowerCase()) ? nextOwnSku(taken) : donor.sku;
-            added.push(newOwnRow(store, { sku, title, description, imageUrl, price }));
+            added.push(newOwnRow(store, { sku, title, description, imageUrl }, price, compareAt));
           }
           return added.map(shown);
         }),
@@ -1443,7 +1478,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             }
             if (!p.visible) throw new ValidationError(`${p.name} is not available`);
             if (p.stock === 0) throw new ValidationError(`${p.name} is out of stock`);
-            return { productId: p.id, name: p.name, price: p.price, quantity: line.quantity };
+            return { productId: p.id, name: p.name, price: p.price.amount, quantity: line.quantity };
           });
           const sum = priced.reduce((acc, l) => acc + l.price * l.quantity, 0);
           const number = 1 + Math.max(0, ...state.orders.filter((o) => o.storeId === storeId).map((o) => o.number));

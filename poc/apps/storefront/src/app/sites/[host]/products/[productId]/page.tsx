@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { toProductContext } from '@msf/blocks';
+import { toShopProduct } from '@msf/data';
 import { getData } from '../../../../../lib/data';
 import { loadShop, renderSystemPage, systemMetadata } from '../../../../../lib/system-page';
 
@@ -15,5 +16,5 @@ export default async function ProductPage({ params }: { params: Params }) {
   // A hidden product and one outside the catalog look the same from outside: both are not found.
   const product = (await getData().shop.products(store.tenantId, store.id)).find((p) => p.id === productId && p.visible);
   if (!product) notFound();
-  return renderSystemPage(store, 'product', { product: toProductContext(product) });
+  return renderSystemPage(store, 'product', { product: toProductContext(toShopProduct(product)) });
 }

@@ -1,4 +1,4 @@
-import type { Store } from '@msf/data';
+import { toShopProduct, type Store } from '@msf/data';
 import { getData } from './data';
 import { NO_SHOP, type SiteShop } from './render-page';
 
@@ -9,6 +9,7 @@ export async function siteShopOf(store: Pick<Store, 'id' | 'tenantId' | 'shopEna
     shop: true,
     products: products
       .filter((p) => p.visible)
+      .map(toShopProduct)
       .map(({ id, name, price, imageUrl, stock }) => ({ id, name, price, imageUrl, ...(stock === undefined ? {} : { stock }) })),
   };
 }

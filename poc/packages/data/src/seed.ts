@@ -7,6 +7,7 @@ import type {
   Catalog,
   MigrateStepName,
   Product,
+  ProductPrice,
   StoreProduct,
   Order,
   PublishVersion,
@@ -30,6 +31,8 @@ export interface State {
   storeProducts: Record<string, StoreProduct[]>;
   /** Ids of deleted products by store id, with their last name; never given to another product. */
   retiredProducts: Record<string, Record<string, string>>;
+  /** Prices that sites set; a product without one shows the platform's. */
+  productPrices: ProductPrice[];
   orders: Order[];
   runs: Record<string, RunRecord>;
 }
@@ -479,6 +482,7 @@ export function seedState(now = Date.now()): State {
     catalogs: SEED_CATALOGS.map((c) => ({ ...c })),
     storeProducts: {},
     retiredProducts: {},
+    productPrices: [],
     orders: [],
     runs: {},
   };

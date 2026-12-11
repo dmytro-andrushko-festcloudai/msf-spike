@@ -16,8 +16,8 @@ describe('orders', () => {
       ...customer,
       lines: [{ productId: 'gr-1', quantity: 2, price: 1, name: 'Cheap' }],
     });
-    expect(order.lines).toEqual([{ productId: 'gr-1', name: product.name, price: product.price, quantity: 2 }]);
-    expect(order.total).toBe(Math.round(product.price * 2 * 100) / 100);
+    expect(order.lines).toEqual([{ productId: 'gr-1', name: product.name, price: product.price.amount, quantity: 2 }]);
+    expect(order.total).toBe(Math.round(product.price.amount * 2 * 100) / 100);
   });
 
   it('two orders for the same visible product both succeed', async () => {
@@ -70,7 +70,7 @@ describe('orders', () => {
     const dir = mkdtempSync(join(tmpdir(), 'orders-'));
     const statePath = join(dir, 'state.json');
     const data = createMockData({ statePath });
-    const before = (await data.shop.products(tenant, site)).find((p) => p.id === 'gr-4')!.price;
+    const before = (await data.shop.products(tenant, site)).find((p) => p.id === 'gr-4')!.price.amount;
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
     raw.products.find((p: { id: string }) => p.id === 'gr-4').price = before + 5;
     writeFileSync(statePath, JSON.stringify(raw));

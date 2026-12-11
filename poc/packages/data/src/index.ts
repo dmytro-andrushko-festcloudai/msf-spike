@@ -8,3 +8,5 @@ export * from './settings-rules';
 export type { SiteLayout } from './layout';
 export * from './page-templates';
 export { slugify } from './slug';
+export * from './prices';
+export { toShopProduct } from './shop';

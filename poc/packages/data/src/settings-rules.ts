@@ -9,6 +9,7 @@ export const defaultSettings = (): SiteSettings => ({ seo: { titleTemplate: '', 
 /** Settings of a store or version saved before settings existed read as the default. */
 export const settingsOrDefault = (s: Partial<SiteSettings> | undefined): SiteSettings => ({
   seo: { ...defaultSettings().seo, ...s?.seo },
+  ...(s?.currency === undefined ? {} : { currency: s.currency }),
 });
 
 export type SettingsPatch = { seo: Partial<SiteSettings['seo']> };
