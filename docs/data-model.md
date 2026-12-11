@@ -1,6 +1,6 @@
 # MSF: цільова схема даних (data component `storefront`)
 
-Затверджено як основу, 2026-12-08 ([ADR 0006](decisions/0006-data-model-meta4-conventions.md)). Машинна версія: [`schema/storefront.data-component.json`](schema/storefront.data-component.json) (14 записів у форматі data component Meta4, як `sales_channel_setup` в OMS); генерується [`schema/gen_schema.py`](schema/gen_schema.py). Дошки в артефакті [«MSF: структура даних»](https://claude.ai/artifact/A6KAyeXNfarLZ2o4suV2zh). Тут читабельна версія, рішення й мапінг на PoC.
+Затверджено як основу, 2026-12-08 ([ADR 0006](decisions/0006-data-model-meta4-conventions.md)). Машинна версія: [`schema/storefront.data-component.json`](schema/storefront.data-component.json) (14 записів у форматі data component Meta4, як `sales_channel_setup` в OMS); генерується [`schema/gen_schema.py`](schema/gen_schema.py). Дошки в артефакті [«MSF: структура даних»](https://claude.ai/artifact/KDMJaxd4TzKyouhPjQWTAm). Тут читабельна версія, рішення й мапінг на PoC.
 
 **Ревізія 3** (відповіді на відкриті питання 1–4 ревізії 2):
 
@@ -26,7 +26,7 @@
 - `meta.persistence.application.db.graphql.name` записано як `storefront_<db.name>` (за зразком `oms_sales_channels`). Корінь GraphQL, який згенерує платформа, очікуємо як `fest_storefront_storefront_v0_<db.name>` (за зразком `fest_oms_oms_sales_channel_setup_v0_sales_channels` і `application_provisioning_v1_application_provisionings`); прогноз підтверджено (ревізія 3).
 - Кожен запис має `fcp_id` (uuid, `uuid()`), `tenant_id` (Int, `tenant_id()`, індекс), `audit_created_at/by` (`now()`, `principalfestcloudid()`), `audit_updated_at/by`, `audit_source` (`applicationName()`). Нижче в таблицях ці поля не повторюються.
 - `deleted` (soft delete) мають записи, які користувач видаляє: Website, WebsiteTheme, Domain, Page, MediaAsset, Redirect, FormSubmission. Записи, що лише додаються (ревізії, версії, журнал, посилання превʼю), `deleted` не мають.
-- FK: поле з типом FQN цільового запису, `join.field: fcp_id`, `ManyToOne`, колонка й GraphQL-імʼя `<x>_fcp_id`. Звʼязки Hasura за правилом meta4dev: на дочірньому боці `<table>_<fk>_<target table>`, на батьківському `<entity>_<fk>_array`.
+- FK: поле з типом FQN цільового запису, `join.field: fcp_id`, `ManyToOne`, колонка й GraphQL-імʼя `<x>_fcp_id`. Звʼязки Hasura за правилом QA: на дочірньому боці `<table>_<fk>_<target table>` (`messages_conversation_fcp_id_conversations`), на батьківському `<record>_<fk>_array`, де `<record>` це імʼя запису малими літерами без `_` (`messageaction_message_fcp_id_array`, `applicationprovisioninglogdetail_application_provisioning_log_fcp_id_array`). Повний перелік 30 звʼязків storefront на дошці «Storefront у Hasura: таблиці та ключі».
 - `jsonb` у формі Avro записано як `{"type":"string","logicalType":"json"}` (у прикладах Meta4 jsonb-колонки в Avro-формі немає; підтверджено, що платформа приймає цю форму як jsonb). JSON, який лише пишеться й читається цілим (журнал задач), це `string` з іменем `details` або `content`, як у meta4dev; jsonb-колонки, що валідуються чи фільтруються, теж звуться `content`, коли це головний вміст запису (`PageRevision.content`, `FormSubmission.content`).
 - Статуси, типи й етапи це рядки UPPER_CASE зі словника (`validation.value`); ідентифікатори кроків і `workflow_name` snake_case, як `identifier` у meta4dev. Нове значення словника не змінює схему.
 - Час: `audit_created_at`/`audit_updated_at` лише в аудиті; решта моментів має суфікс `_date` (`start_date`, `end_date`, `verified_date`), вікно дії доступу `valid_from`/`valid_to`, як у привʼязках Meta4. Тип це `_type` (`serve_type`, `domain_type`, як `channel_type` в OMS), прапорець це `is_*`, блокування без видалення `is_active`.
@@ -62,7 +62,7 @@ erDiagram
   Website ||--o{ FormSubmission : "optional"
 ```
 
-Каталог: `Website.sales_channel` → OMS `SalesChannel` → `SalesChannelParticipant` (SELLER) → `SalesChannelCatalog` → `product_collection` + `price_list` → `oms_product_v1_products`.
+Каталог: `Website.sales_channel` → OMS `SalesChannel` → `SalesChannelParticipant` (SELLER) → `SalesChannelCatalog` → `product_collection` + `price_list` → `product_collection_items` → `oms_nomenclature_v0_nomenclatures` → `oms_product_v1_products`. Товар входить у колекцію через номенклатуру, а не напряму; ціна лежить в `oms_price_v0_prices` за номенклатурою (звірено з QA 2026-12-11).
 
 ## 2. Записи
 
@@ -381,9 +381,17 @@ erDiagram
 | Товари | `oms_product_v1_products`, `product_collection_items` через `collectionId` | Через `Website.sales_channel` → `SalesChannelCatalog.product_collection` | Каталог каналу несе ще прайс і продавця; колекція напряму обходила б OMS-канал |
 | Нове, чого на дошках немає | | WebsiteTheme, MediaAsset, PreviewLink, Redirect, FormSubmission | Кандидати roadmap §6 і ADR 0002, щоб схема не мінялась при їх появі |
 
+### Звірка з Hasura QA (2026-12-11, лише читання)
+
+- Таблиць storefront у QA ще немає (1439 коренів, жодного `storefront`, `website` чи `page`): схема лишається ціллю.
+- Формат підтверджено на живих таблицях (`fest_oms_oms_sales_channel_setup_v0_*`, `*_agent_runtime_v0_*`, `meta4dev_application_v1_manifests`): `fcp_id String!`, `tenant_id Int!` (у `manifests` nullable), `audit_created_at`/`audit_updated_at` `timestamptz`, `audit_*_by` і `audit_source` `String`, `deleted Boolean`, `external jsonb`, статуси `String`. Отже `external` (у нас `map<string>`) у Hasura буде `jsonb`; тип `locales` (`array<string>`) звірити після розгортання.
+- Імена звʼязків: на батьківському боці перед `_<fk>_array` стоїть імʼя запису, а не таблиці (`saleschannelparticipant_sales_channel_fcp_id_array`); правило в шапці й імена в §6 виправлено.
+- Самопосилання іменуються так само (`manifests_based_on_manifest_fcp_id_manifests`, `manifest_based_on_manifest_fcp_id_array`), тож `websites_template_website_fcp_id_websites`, `pagerevision_based_on_page_revision_fcp_id_array` тощо.
+- Каталог OMS: колекція містить номенклатури, а не товари (`product_collection_items.nomenclature_fcp_id`), див. §1.
+
 ## 6. Ізоляція й права Hasura
 
-Кожен рядок має `tenant_id`; для ролі члена тенанта всі записи мають правило select/update/delete `{tenant_id: {_eq: X-Hasura-Tenant-Id}}`, insert ставить `tenant_id` з сесії (`tenant_id()`), а колонки `tenant_id`, `is_template`, `current_publish_version_fcp_id`, `status`, `version` недоступні на запис тенанту: їх пише лише сервісна роль оркестратора й публікації. Виняток для шаблонів лише на читання: Website `{_or: [{tenant_id: {_eq: X-Hasura-Tenant-Id}}, {is_template: {_eq: true}, deleted: {_neq: true}}]}`, Page/PageRevision/WebsiteTheme/MediaAsset шаблону через звʼязок на `website.is_template`; запис у шаблони лише ролі `platform`. Публічна роль `storefront_public` ніколи не отримує id від браузера: runtime резолвить `Host` через Domain (лише `hostname`, `website_fcp_id`, `is_primary`, `redirect_to_primary` не видалених доменів активного сайту з не null `current_publish_version`) і далі ходить з `X-Hasura-Website-Id`, виставленим сервером; їй видно лише Website (колонки без `external`, `settings` через версію), PublishVersion `{website_fcp_id: {_eq: X-Hasura-Website-Id}, websites_current_publish_version_fcp_id_array: {fcp_id: {_eq: X-Hasura-Website-Id}}}`, PublishVersionPage через цю версію, PageRevision `{publish_version_pages_page_revision_fcp_id_array: {publish_version: <те саме правило>}}` (лише `content`), MediaAsset у статусі READY цього сайту, Redirect активні; insert лише FormSubmission з `website_fcp_id = X-Hasura-Website-Id`. Колонки `audit_*_by` публічній ролі закриті. Негативні тести на підміну `website_fcp_id` і `tenant_id` обовʼязкові до першого сайту (ADR 0002).
+Кожен рядок має `tenant_id`; для ролі члена тенанта всі записи мають правило select/update/delete `{tenant_id: {_eq: X-Hasura-Tenant-Id}}`, insert ставить `tenant_id` з сесії (`tenant_id()`), а колонки `tenant_id`, `is_template`, `current_publish_version_fcp_id`, `status`, `version` недоступні на запис тенанту: їх пише лише сервісна роль оркестратора й публікації. Виняток для шаблонів лише на читання: Website `{_or: [{tenant_id: {_eq: X-Hasura-Tenant-Id}}, {is_template: {_eq: true}, deleted: {_neq: true}}]}`, Page/PageRevision/WebsiteTheme/MediaAsset шаблону через звʼязок на `website.is_template`; запис у шаблони лише ролі `platform`. Публічна роль `storefront_public` ніколи не отримує id від браузера: runtime резолвить `Host` через Domain (лише `hostname`, `website_fcp_id`, `is_primary`, `redirect_to_primary` не видалених доменів активного сайту з не null `current_publish_version`) і далі ходить з `X-Hasura-Website-Id`, виставленим сервером; їй видно лише Website (колонки без `external`, `settings` через версію), PublishVersion `{website_fcp_id: {_eq: X-Hasura-Website-Id}, website_current_publish_version_fcp_id_array: {fcp_id: {_eq: X-Hasura-Website-Id}}}`, PublishVersionPage через цю версію, PageRevision `{publishversionpage_page_revision_fcp_id_array: {publish_version: <те саме правило>}}` (лише `content`), MediaAsset у статусі READY цього сайту, Redirect активні; insert лише FormSubmission з `website_fcp_id = X-Hasura-Website-Id`. Колонки `audit_*_by` публічній ролі закриті. Негативні тести на підміну `website_fcp_id` і `tenant_id` обовʼязкові до першого сайту (ADR 0002).
 
 ## 7. Мапінг PoC → схема
 
@@ -396,14 +404,20 @@ erDiagram
 | `Store.tenantId` (`'tenant-a'`, `'platform'`) | `*.tenant_id` (Int тенанта Meta4; платформа це окремий Int з конфігу) |
 | `Store.name` | `Website.name` |
 | `Store.layout` (`{ header, footer }`), `PublishVersion.layout` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
-| `Store.homePageId`, `PublishVersion.homeSlug` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
+| `Store.homePageId` | `Page.is_home` (одна головна на сайт серед не видалених, §9) |
+| `PublishVersion.homeSlug` | `PublishVersionPage.is_home` |
+| `Store.shopEnabled`, `shopDisabled`, `supportsShop` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
 | `PageTemplate` (`page-templates.ts`) | без запису: каталог у коді |
 | `Store.isTemplate` | `Website.is_template` |
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
 | `Store.settings` (`seo.titleTemplate`, `seo.description`; порожнє означає вбудоване) | `Website.settings` (jsonb); копіюється зі створеного з шаблону сайту |
 | `Store.theme` (`--color-*`) | `WebsiteTheme.colors` (+ `font_family`, `radius`, `logo_media_asset`) |
 | `Store.locales` | `Website.locales`, + `Website.default_locale` |
-| `Store.collectionId` | `Website.sales_channel` → `SalesChannelCatalog.product_collection` |
+| `Catalog` (`catalogs`) | OMS `product_collections` через `SalesChannelCatalog.product_collection` каналу сайту |
+| `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
+| `StoreProduct` (`storeProducts`), `retiredProducts` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
+| `Order` (`orders`) | OMS `oms_order_v1_orders`; замовлення переходять в окремий застосунок |
+| `deletedPages` | `Page.deleted` |
 | `Store.serveType` `'dynamic'/'static'` | `Website.serve_type` DYNAMIC/STATIC |
 | `Store.tier` `'shared'/'dedicated'` | `Website.tier` SHARED/DEDICATED |
 | `Store.updatedAt/updatedBy` | `Website.audit_updated_at/by` |
@@ -512,6 +526,7 @@ query PageRevisions($page: String!) {
 
 Мета-теги прикладу не виражають складених унікальностей і partial index; їх треба додати міграцією або перевіркою сервісу:
 
+- `pages (website_fcp_id) where is_home and deleted is not true`: одна головна на сайт
 - `pages (website_fcp_id, locale, slug) where deleted is not true`
 - `page_revisions (page_fcp_id, revision)`; `publish_versions (website_fcp_id, revision)`
 - `publish_version_pages (publish_version_fcp_id, locale, slug)`
@@ -524,6 +539,6 @@ query PageRevisions($page: String!) {
 Питання ревізії 2 закрито в ревізії 3: назва запису (Website), jsonb (підтверджено), корінь GraphQL і імена звʼязків (прийнято), `workflow_name` у WebsiteProvisioning (прийнято).
 
 1. **Header і footer сайту.** PoC зберігає їх один раз на сайт і в чернетці, і в знімку версії ([ADR 0011](decisions/0011-site-layout-and-editor-chrome.md)); `PageRevision.content` у PoC їх не містить. Схемі бракує поля чи запису для чернетки layout і його знімка в `PublishVersion`.
-2. **Головна сторінка.** PoC зберігає в чернетці `Store.homePageId` (id першої ревізії сторінки), а в знімку версії `homeSlug`. Схемі бракує поля для обох; коли сторінка отримає власний id, прив'язка має посилатися на нього.
+2. **Магазин сайту.** PoC тримає `Store.shopEnabled`, `shopDisabled`, у шаблону `supportsShop`, а товари сайту (власні й перекриття товарів платформи, `hidden`) у `storeProducts`. У схемі цьому відповідає лише `Website.sales_channel_fcp_id`; бракує прапорців магазину й запису товару сайту (або його місця в OMS). Головну сторінку покриває `Page.is_home` і `PublishVersionPage.is_home`.
 3. **Перейменування сторінки.** PoC уже міняє slug неопублікованої сторінки, переносячи ревізії під новий ключ; у схемі це оновлення `Page.slug` (пункт 6 [§8](#8-що-змінити-в-моку-msfdata) про `pageId` лишається).
 4. **PENDING у статусах домену.** `storefront_domain_verification_statuses` і `storefront_domain_tls_statuses` ще мають PENDING, тоді як журнал задач перейшов на IN_PROGRESS (meta4dev). Це життєвий цикл зовнішнього ресурсу (DNS, сертифікат), а не запуску, тож PENDING може лишитися; вирішити разом із задачею `storefront_domain_custom`.
