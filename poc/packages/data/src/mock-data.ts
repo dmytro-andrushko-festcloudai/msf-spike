@@ -82,7 +82,8 @@ const DEMO_CATALOGS: Record<string, string> = { 'col-demo': 'col-merch', 'col-co
 
 // The numbered demo products are gone; whatever sold them moves to a catalog that exists.
 function dropDemoCatalogs(state: State): void {
-  if (!state.catalogs.some((c) => Object.hasOwn(DEMO_CATALOGS, c.id))) return;
+  const demo = (id: string) => Object.hasOwn(DEMO_CATALOGS, id);
+  if (!state.catalogs.some((c) => demo(c.id)) && !state.products.some((p) => demo(p.collectionId))) return;
   const seeded = seedState().stores;
   for (const store of Object.values(state.stores)) {
     const next = DEMO_CATALOGS[store.collectionId];
