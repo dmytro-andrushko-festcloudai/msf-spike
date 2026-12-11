@@ -25,6 +25,20 @@ describe('cart', () => {
   });
 });
 
+describe('shop orders', () => {
+  it('passes a same-origin order to the route instead of rewriting it into the site', async () => {
+    const res = await proxy(
+      new NextRequest('http://store-a.localhost:3100/api/shop/orders', {
+        method: 'POST',
+        headers: { host: 'store-a.localhost:3100', origin: 'http://store-a.localhost:3100' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+  });
+});
+
 describe('frame-ancestors', () => {
   it('lets Meta4 frame /_preview and /_blocks', async () => {
     const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });

@@ -14,6 +14,7 @@ import {
   pageKey,
   SEED_ACTOR,
   SEED_CATALOGS,
+  seedCatalogOf,
   seedState,
   templateSlugs,
   type PageFrame,
@@ -22,23 +23,22 @@ import {
 import {
   adminProduct,
   applyPatch,
-  connectedCatalogs,
   freeId,
+  hasProduct,
   listProducts,
   nextOwnSku,
   parseIds,
   parseNewProduct,
   parseOrderInput,
-  syncRows,
   takenSkus,
 } from './shop';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
   TIERS,
-  type AdminProduct,
   type DataStore,
   type Order,
+  type Product,
   type PageSummary,
   type PublishOptions,
   type PublishVersion,
@@ -92,16 +92,25 @@ function addMissingTemplates(state: State, ids: string[]): void {
   }
 }
 
+/** Fields of state files written before `shopEnabled` and `storeProducts`. */
+type LegacyStore = Store & { collectionId?: string; extraCollectionIds?: string[] };
+type LegacyState = State & {
+  /** Shared content by `tenant\0product`. */
+  content?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'imageUrl'>>;
+  /** Site overrides by `store\0product`. */
+  overrides?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'hidden'>>;
+};
+type LegacyRow = StoreProduct & { originPlatformProductId?: string; addedIndividually?: boolean };
+
 const DEMO_CATALOGS: Record<string, string> = { 'col-demo': 'col-merch', 'col-coffee': 'col-drinks' };
 
 // The numbered demo products are gone; whatever sold them moves to a catalog that exists.
 function dropDemoCatalogs(state: State): void {
   const demo = (id: string) => Object.hasOwn(DEMO_CATALOGS, id);
   if (!state.catalogs.some((c) => demo(c.id)) && !state.products.some((p) => demo(p.collectionId))) return;
-  const seeded = seedState().stores;
-  for (const store of Object.values(state.stores)) {
-    const next = DEMO_CATALOGS[store.collectionId];
-    if (next) store.collectionId = seeded[store.id]?.collectionId ?? next;
+  for (const store of Object.values(state.stores) as LegacyStore[]) {
+    const next = DEMO_CATALOGS[store.collectionId ?? ''];
+    if (next) store.collectionId = seedCatalogOf(store.id) ?? next;
     const move = (data: PageData): PageData =>
       JSON.parse(
         JSON.stringify(data).replace(/"collectionId":"(col-demo|col-coffee)"/g, (_, id: string) =>
@@ -113,8 +122,42 @@ function dropDemoCatalogs(state: State): void {
     }
     for (const version of own(state.versions, store.id)?.list ?? []) for (const page of version.pages) page.data = move(page.data);
   }
-  state.catalogs = state.catalogs.filter((c) => !Object.hasOwn(DEMO_CATALOGS, c.id));
-  state.products = state.products.filter((p) => !Object.hasOwn(DEMO_CATALOGS, p.collectionId));
+  state.catalogs = state.catalogs.filter((c) => !demo(c.id));
+  state.products = state.products.filter((p) => !demo(p.collectionId));
+}
+
+/**
+ * A shop used to sell its catalogs live. Their products become the site's own rows, with the shared content and the
+ * site's overrides merged in. The ids come out the same on every load, because reads do not save.
+ */
+function migrateShops(state: LegacyState): void {
+  const { content = {}, overrides = {} } = state;
+  for (const store of Object.values(state.stores) as LegacyStore[]) {
+    if (store.shopEnabled !== undefined) continue;
+    store.shopEnabled = Boolean(store.collectionId);
+    const rows: LegacyRow[] = [...(own(state.storeProducts, store.id) ?? [])];
+    const catalogs = store.collectionId ? [store.collectionId, ...(store.extraCollectionIds ?? [])] : [];
+    const wanted = catalogs.flatMap((c) => state.products.filter((p) => p.collectionId === c));
+    // A site whose shop is off has no catalog, yet keeps what it changed.
+    for (const key of Object.keys(overrides)) {
+      const [storeId, productId] = key.split('\u0000');
+      const product = storeId === store.id && state.products.find((p) => p.id === productId);
+      if (product && !wanted.includes(product)) wanted.push(product);
+    }
+    for (const p of wanted) {
+      const unlinked = rows.some((r) => r.originPlatformProductId === p.id);
+      if (unlinked || hasProduct(rows, state.products, { sku: p.sku, platformProductId: p.id })) continue;
+      const shared = own(content, `${store.tenantId}\u0000${p.id}`);
+      const site = own(overrides, `${store.id}\u0000${p.id}`);
+      const id = freeId(p.id, rows);
+      rows.push({ id, storeId: store.id, platformProductId: p.id, ...shared, ...site, hidden: site?.hidden === true });
+    }
+    if (rows.length) state.storeProducts[store.id] = rows.map(({ originPlatformProductId: _, addedIndividually: __, ...row }) => row);
+    delete store.collectionId;
+    delete store.extraCollectionIds;
+  }
+  delete state.content;
+  delete state.overrides;
 }
 
 // Seeded templates nobody has edited follow the current starting page set.
@@ -139,48 +182,6 @@ function refreshSeedTemplates(state: State): void {
   }
 }
 
-function syncProducts(state: State): void {
-  for (const store of Object.values(state.stores)) {
-    const rows = syncRows(store, own(state.storeProducts, store.id) ?? [], state.products, own(state.retiredProducts, store.id));
-    if (rows.length) state.storeProducts[store.id] = rows;
-    else delete state.storeProducts[store.id];
-  }
-}
-
-/** Shared content by `tenant\0product` and site overrides by `store\0product`, as written before `storeProducts`. */
-type LegacyProducts = {
-  content?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'imageUrl'>>;
-  overrides?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'hidden'>>;
-};
-
-function mergeLegacyProducts(state: State & LegacyProducts): void {
-  const { content = {}, overrides = {} } = state;
-  for (const store of Object.values(state.stores)) {
-    const connected = connectedCatalogs(store);
-    const ids = new Set(state.products.filter((p) => connected.includes(p.collectionId)).map((p) => p.id));
-    // A site whose shop is off has no catalog, yet keeps what it changed.
-    for (const key of Object.keys(overrides)) {
-      const [storeId, productId] = key.split('\u0000');
-      if (storeId === store.id) ids.add(productId!);
-    }
-    for (const id of ids) {
-      const shared = own(content, `${store.tenantId}\u0000${id}`);
-      const site = own(overrides, `${store.id}\u0000${id}`);
-      if (!shared && !site) continue;
-      (state.storeProducts[store.id] ??= []).push({
-        id,
-        storeId: store.id,
-        platformProductId: id,
-        ...shared,
-        ...site,
-        hidden: site?.hidden === true,
-      });
-    }
-  }
-  delete state.content;
-  delete state.overrides;
-}
-
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
@@ -192,7 +193,7 @@ function normalize(state: State): State {
     s.draftChangedAt ??= s.updatedAt;
     s.tier ??= 'shared';
     s.serveType ??= 'dynamic';
-    s.supportsShop ??= s.serveType === 'dynamic' && s.collectionId !== '';
+    s.supportsShop ??= s.serveType === 'dynamic' && Boolean((s as LegacyStore).collectionId);
     s.settings = settingsOrDefault(s.settings);
   }
   state.deletedPages ??= {};
@@ -232,8 +233,7 @@ function normalize(state: State): State {
     if (!state.catalogs.some((x) => x.id === c.id)) state.catalogs.push({ ...c });
     if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
   }
-  mergeLegacyProducts(state);
-  syncProducts(state);
+  migrateShops(state);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -275,9 +275,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
   const write = async <T>(fn: () => T): Promise<T> => {
     reload();
-    const value = fn();
-    syncProducts(state);
-    const result = clone(value);
+    const result = clone(fn());
     save();
     return result;
   };
@@ -377,7 +375,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
 
   // Adds what a shop cannot do without and returns the pages that are safe to publish right away.
-  const ensureShopPages = (store: Store, actor: string) => {
+  // The grid's collection only fills the editor canvas.
+  const ensureShopPages = (store: Store, actor: string, catalogId?: string) => {
     let added = false;
     const publishable: { slug: string; locale: string }[] = [];
     for (const locale of store.locales) {
@@ -395,7 +394,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         const footerAt = data.content.findIndex((b) => b.type === 'Footer');
         data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, {
           type: 'ProductGrid',
-          props: { id: 'home-shop-grid', collectionId: store.collectionId, limit: 4, columns: 4 },
+          props: { id: 'home-shop-grid', collectionId: catalogId || sold(store)[0]?.catalogId || state.catalogs[0]!.id, limit: 4, columns: 4 },
         });
         newRevision(store.id, 'home', locale, data, 'editor', actor);
         added = true;
@@ -412,81 +411,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return { added, publishable };
   };
 
-  const updateStore = (
-    tenantId: string,
-    storeId: string,
-    patch: { name?: unknown; serveType?: unknown; catalogId?: unknown; extraCatalogIds?: unknown },
-    actor: string,
-  ) => {
-    const store = assertOwner(tenantId, storeId);
-    const { name, serveType, catalogId, extraCatalogIds } = patch;
-    if ([name, serveType, catalogId, extraCatalogIds].every((v) => v === undefined)) throw new ValidationError('Nothing to change');
-    if (catalogId !== undefined && !isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
-    if (extraCatalogIds !== undefined) {
-      if (!Array.isArray(extraCatalogIds) || !extraCatalogIds.every((id) => id !== '' && isCatalogOrNone(id))) {
-        throw new ValidationError('Invalid extraCatalogIds');
-      }
-      if (store.collectionId === '') throw new ValidationError('The site has no shop');
-    }
-    const trimmed = typeof name === 'string' ? name.trim() : '';
-    if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
-      throw new ValidationError('Invalid name');
-    }
-    if (serveType !== undefined) {
-      if (serveType !== 'dynamic') throw new ValidationError('Invalid serveType');
-      if (store.isTemplate) throw new ValidationError('A template has no serve type to change');
-      if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
-    }
-    const enablesShop = catalogId !== undefined && catalogId !== '' && store.serveType === 'static';
-    const turnsShopOn = Boolean(catalogId) && store.collectionId === '' && !store.isTemplate;
-    const at = new Date().toISOString();
-    if (name !== undefined) store.name = trimmed;
-    if (catalogId !== undefined) {
-      if (catalogId) delete store.shopDisabled;
-      else if (store.collectionId !== '') store.shopDisabled = true;
-      store.collectionId = catalogId as string;
-    }
-    if (catalogId !== undefined || extraCatalogIds !== undefined) {
-      const wanted = (extraCatalogIds as string[] | undefined) ?? store.extraCollectionIds ?? [];
-      const extra = [...new Set(wanted)].filter((id) => id !== store.collectionId);
-      if (extra.length) store.extraCollectionIds = extra;
-      else delete store.extraCollectionIds;
-    }
-    if (enablesShop) {
-      store.serveType = 'dynamic';
-      addRun(convertRun(tenantId, storeId, actor, at));
-    }
-    if (serveType !== undefined) {
-      store.serveType = serveType;
-      addRun(convertRun(tenantId, storeId, actor, at));
-    }
-    const pages = turnsShopOn ? ensureShopPages(store, actor) : undefined;
-    touch(store, actor, pages?.added ?? false, at);
-    if (pages?.publishable.length && liveVersion(storeId)) {
-      publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false });
-    }
-    return store;
-  };
-
-  const isCatalogOrNone = (id: unknown) => id === '' || (typeof id === 'string' && state.catalogs.some((c) => c.id === id));
-
-  const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
-
   const productRows = (storeId: string): StoreProduct[] => own(state.storeProducts, storeId) ?? [];
   const sold = (store: Store) => listProducts(store, productRows(store.id), state.products);
-  const shown = (store: Store, row: StoreProduct) => adminProduct(store, productRows(store.id), state.products, row);
-
-  const assertShop = (tenantId: string, storeId: string): Store => {
-    const store = assertOwner(tenantId, storeId);
-    if (store.collectionId === '') throw new ValidationError('The site has no shop');
-    return store;
-  };
-
-  const soldRow = (store: Store, productId: string): StoreProduct => {
-    const row = sold(store).some((p) => p.id === productId) && productRows(store.id).find((r) => r.id === productId);
-    if (!row) throw new NotFoundError(`Product ${productId} not found`);
-    return row;
-  };
+  const shown = (row: StoreProduct) => adminProduct(state.products, row);
+  const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
 
   const addRow = (store: Store, row: StoreProduct) => {
     (state.storeProducts[store.id] ??= []).push(row);
@@ -499,16 +427,78 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       id: freeId(platformProductId, productRows(store.id), own(state.retiredProducts, store.id)),
       storeId: store.id,
       platformProductId,
-      addedIndividually: true,
       hidden: false,
     });
 
   const newOwnRow = (store: Store, values: Pick<StoreProduct, 'sku' | 'title' | 'description' | 'imageUrl' | 'price'>) =>
-    addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, addedIndividually: true, hidden: false });
+    addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, hidden: false });
 
-  const onSite = (here: AdminProduct[], rows: StoreProduct[], p: { sku: string; platformProductId?: string }) =>
-    here.some((x) => x.sku.toLowerCase() === p.sku.toLowerCase()) ||
-    (p.platformProductId !== undefined && rows.some((r) => r.platformProductId === p.platformProductId));
+  const importPlatform = (store: Store, products: Product[]) => {
+    const added: StoreProduct[] = [];
+    for (const p of products) {
+      if (!hasProduct(productRows(store.id), state.products, { sku: p.sku, platformProductId: p.id })) {
+        added.push(newLinkedRow(store, p.id));
+      }
+    }
+    return added.map(shown);
+  };
+
+  const updateStore = (
+    tenantId: string,
+    storeId: string,
+    patch: { name?: unknown; serveType?: unknown; shopEnabled?: unknown; catalogId?: unknown },
+    actor: string,
+  ) => {
+    const store = assertOwner(tenantId, storeId);
+    const { name, serveType, shopEnabled, catalogId } = patch;
+    if ([name, serveType, shopEnabled, catalogId].every((v) => v === undefined)) throw new ValidationError('Nothing to change');
+    if (shopEnabled !== undefined && typeof shopEnabled !== 'boolean') throw new ValidationError('Invalid shopEnabled');
+    if (catalogId !== undefined) {
+      if (!isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
+      if (shopEnabled !== true) throw new ValidationError('A catalog is imported when the shop is turned on');
+    }
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
+      throw new ValidationError('Invalid name');
+    }
+    if (serveType !== undefined) {
+      if (serveType !== 'dynamic') throw new ValidationError('Invalid serveType');
+      if (store.isTemplate) throw new ValidationError('A template has no serve type to change');
+      if (store.serveType === 'dynamic') throw new ConflictError(`Store ${storeId} is already dynamic`);
+    }
+    const turnsShopOn = shopEnabled === true && !store.shopEnabled;
+    const converts = serveType !== undefined || (shopEnabled === true && store.serveType === 'static');
+    const at = new Date().toISOString();
+    if (name !== undefined) store.name = trimmed;
+    if (shopEnabled === true) delete store.shopDisabled;
+    if (shopEnabled === false && store.shopEnabled) store.shopDisabled = true;
+    if (shopEnabled !== undefined) store.shopEnabled = shopEnabled;
+    if (converts) {
+      store.serveType = 'dynamic';
+      addRun(convertRun(tenantId, storeId, actor, at));
+    }
+    if (catalogId) importPlatform(store, catalogProducts(catalogId as string));
+    const pages = turnsShopOn && !store.isTemplate ? ensureShopPages(store, actor, catalogId as string | undefined) : undefined;
+    touch(store, actor, pages?.added ?? false, at);
+    if (pages?.publishable.length && liveVersion(storeId)) {
+      publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false });
+    }
+    return store;
+  };
+
+  const isCatalogOrNone = (id: unknown) => id === '' || (typeof id === 'string' && state.catalogs.some((c) => c.id === id));
+
+  const assertShop = (tenantId: string, storeId: string): Store => {
+    const store = assertOwner(tenantId, storeId);
+    if (!store.shopEnabled) throw new ValidationError('The site has no shop');
+    return store;
+  };
+
+  const soldRow = (store: Store, productId: string): StoreProduct => {
+    const row = sold(store).some((p) => p.id === productId) && productRows(store.id).find((r) => r.id === productId);
+    if (!row) throw new NotFoundError(`Product ${productId} not found`);
+    return row;
+  };
 
   const importSource = (tenantId: string, storeId: string, sourceStoreId: string) => {
     const store = assertShop(tenantId, storeId);
@@ -516,6 +506,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     if (source.id === store.id) throw new ValidationError('Choose another site');
     return { store, source };
   };
+
+  // Own SKUs are numbered per site, so an own product is a copy of another only when the name matches too.
+  const isHere = (store: Store, donor: { sku: string; name: string; platformProductId?: string }) =>
+    donor.platformProductId
+      ? hasProduct(productRows(store.id), state.products, donor)
+      : sold(store).some((p) => p.sku.toLowerCase() === donor.sku.toLowerCase() && p.name === donor.name);
 
   const assertPlatform = (tenantId: string) => {
     if (tenantId !== PLATFORM_TENANT) throw new ForbiddenError('Only the platform tenant can manage templates');
@@ -588,7 +584,6 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     actor: string,
     from?: Store,
     tier: Tier = 'shared',
-    catalogId?: string,
   ): Store => {
     const now = new Date().toISOString();
     const store: Store = {
@@ -600,8 +595,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       theme: from ? { ...from.theme } : {},
       settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
-      collectionId: catalogId ?? (from ? from.collectionId : 'col-merch'),
-      supportsShop: from ? from.supportsShop || (isTemplate && from.collectionId !== '') : false,
+      shopEnabled: from?.shopEnabled ?? false,
+      supportsShop: from ? from.supportsShop || (isTemplate && from.shopEnabled) : false,
       serveType: from?.serveType ?? 'dynamic',
       tier,
       updatedAt: now,
@@ -686,19 +681,20 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!SUBDOMAIN_RE.test(i.subdomain)) throw new ValidationError('Invalid subdomain');
           const template = own(state.stores, i.templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${i.templateId} not found`);
-          const serveType = i.serveType ?? template.serveType;
+          const shopEnabled = i.shopEnabled ?? template.supportsShop;
+          const serveType = shopEnabled ? 'dynamic' : 'static';
           assertTierFits(serveType, i.tier ?? 'shared');
           if (i.catalogId !== undefined && !isCatalogOrNone(i.catalogId)) throw new ValidationError('Unknown catalog');
-          if (i.catalogId && serveType !== 'dynamic') throw new ValidationError('A static site has no shop');
+          if (i.catalogId && !shopEnabled) throw new ValidationError('A site without a shop has no catalog');
           if (Object.values(state.stores).some((s) => s.subdomain === i.subdomain)) {
             throw new ConflictError(`Subdomain ${i.subdomain} is taken`);
           }
-          const catalogId = serveType === 'dynamic' ? i.catalogId : '';
-          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier, catalogId);
-          store.serveType = serveType;
+          const store = newStoreRecord(tenantId, i.name, false, i.skipClone ? '' : i.subdomain, actor, template, i.tier);
+          Object.assign(store, { shopEnabled, serveType });
+          if (i.catalogId) importPlatform(store, catalogProducts(i.catalogId));
           if (!i.skipClone) {
             copyTemplatePages(store.id, template.id, actor);
-            if (store.collectionId !== '') ensureShopPages(store, actor);
+            if (shopEnabled) ensureShopPages(store, actor, i.catalogId);
           }
           return store;
         }),
@@ -709,7 +705,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const template = own(state.stores, templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${templateId} not found`);
           copyTemplatePages(storeId, template.id, actor);
-          if (store.collectionId !== '' && !store.isTemplate) ensureShopPages(store, actor);
+          if (store.shopEnabled && !store.isTemplate) ensureShopPages(store, actor);
           touch(store, actor, true);
         }),
 
@@ -1048,60 +1044,54 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const taken = takenSkus(productRows(store.id), state.products);
           const sku = wanted || nextOwnSku(taken);
           if (taken.has(sku.toLowerCase())) throw new ConflictError(`SKU ${sku} is taken`);
-          return shown(store, newOwnRow(store, { sku, description, imageUrl, ...fields }));
+          return shown(newOwnRow(store, { sku, description, imageUrl, ...fields }));
         }),
 
       updateProduct: (tenantId, storeId, productId, patch) =>
         write(() => {
-          const store = assertOwner(tenantId, storeId);
-          const row = soldRow(store, productId);
+          const row = soldRow(assertOwner(tenantId, storeId), productId);
           applyPatch(row, state.products.find((p) => p.id === row.platformProductId), patch);
-          return shown(store, row);
+          return shown(row);
         }),
 
       unlinkProduct: (tenantId, storeId, productId) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const row = soldRow(store, productId);
-          const platformProductId = row.platformProductId;
-          if (!platformProductId) throw new ConflictError(`Product ${productId} is not linked to the platform`);
-          const current = shown(store, row);
-          Object.assign(row, {
-            title: current.name,
-            description: current.description,
-            imageUrl: current.imageUrl,
-            price: current.price,
-            sku: nextOwnSku(takenSkus(productRows(store.id), state.products)),
-            originPlatformProductId: platformProductId,
-            addedIndividually: true,
-          });
+          if (!row.platformProductId) throw new ConflictError(`Product ${productId} is not linked to the platform`);
+          const { name: title, description, imageUrl, price } = shown(row);
+          const sku = nextOwnSku(takenSkus(productRows(store.id), state.products));
+          Object.assign(row, { title, description, imageUrl, price, sku });
           delete row.platformProductId;
-          return shown(store, row);
+          return shown(row);
         }),
 
       removeProduct: (tenantId, storeId, productId) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const row = soldRow(store, productId);
-          const current = shown(store, row);
-          if (current.source !== 'own' && !current.removable) {
-            throw new ConflictError(`${current.name} is included via a category; hide it instead`);
-          }
-          if (current.source === 'own') (state.retiredProducts[store.id] ??= {})[row.id] = current.name;
+          // A linked product may be imported again under the same id; an own id is never reused.
+          if (!row.platformProductId) (state.retiredProducts[store.id] ??= {})[row.id] = shown(row).name;
           state.storeProducts[store.id] = productRows(store.id).filter((r) => r !== row);
         }),
 
       platformProducts: (tenantId, storeId) =>
         read(() => {
-          const store = assertOwner(tenantId, storeId);
-          const rows = productRows(store.id);
-          const here = sold(store);
+          const rows = productRows(assertOwner(tenantId, storeId).id);
           return state.products.map((p) => ({
             ...p,
-            included: here.some((x) => x.source === 'catalog' && x.sku === p.sku),
-            onSite: onSite(here, rows, { sku: p.sku, platformProductId: p.id }),
-            unlinkedCopy: rows.some((r) => r.originPlatformProductId === p.id),
+            onSite: hasProduct(rows, state.products, { sku: p.sku, platformProductId: p.id }),
           }));
+        }),
+
+      importCatalogs: (tenantId, storeId, catalogIds) =>
+        write(() => {
+          const store = assertShop(tenantId, storeId);
+          const wanted = parseIds(catalogIds).map((id) => {
+            if (!state.catalogs.some((c) => c.id === id)) throw new NotFoundError(`Catalog ${id} not found`);
+            return id;
+          });
+          return importPlatform(store, wanted.flatMap(catalogProducts));
         }),
 
       addPlatformProducts: (tenantId, storeId, productIds) =>
@@ -1112,35 +1102,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (!product) throw new NotFoundError(`Product ${id} not found`);
             return product;
           });
-          const added: StoreProduct[] = [];
-          for (const p of wanted) {
-            if (!onSite(sold(store), productRows(store.id), { sku: p.sku, platformProductId: p.id })) {
-              added.push(newLinkedRow(store, p.id));
-            }
-          }
-          return added.map((row) => shown(store, row));
+          return importPlatform(store, wanted);
         }),
 
       importable: (tenantId, storeId, sourceStoreId) =>
         read(() => {
           const { store, source } = importSource(tenantId, storeId, sourceStoreId);
-          const rows = productRows(store.id);
-          const here = sold(store);
-          return sold(source).map(({ id, sku, name, description, imageUrl, price, visible, source: from, platformProductId }) => ({
-            id,
-            sku,
-            name,
-            description,
-            imageUrl,
-            price,
-            visible,
-            source: from,
-            // Own SKUs are numbered per site, so equal ones alone do not mean the same product.
-            onSite:
-              from === 'own'
-                ? here.some((x) => x.source === 'own' && x.sku.toLowerCase() === sku.toLowerCase() && x.name === name)
-                : onSite(here, rows, { sku, platformProductId }),
-          }));
+          return sold(source).map(({ catalogId: _, platform: __, custom: ___, ...p }) => ({ ...p, onSite: isHere(store, p) }));
         }),
 
       importProducts: (tenantId, storeId, sourceStoreId, productIds) =>
@@ -1151,20 +1119,19 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (!donor) throw new NotFoundError(`Product ${id} not found`);
             return donor;
           });
-          const here = sold(store);
+          const added: StoreProduct[] = [];
           for (const donor of donors) {
-            if (donor.platformProductId && onSite(here, productRows(store.id), donor)) {
-              throw new ConflictError(`${donor.name} is already on this site`);
+            if (isHere(store, donor)) continue;
+            if (donor.platformProductId) {
+              added.push(newLinkedRow(store, donor.platformProductId, donor.custom));
+              continue;
             }
-          }
-          const added = donors.map((donor) => {
-            if (donor.platformProductId) return newLinkedRow(store, donor.platformProductId, donor.custom);
             const taken = takenSkus(productRows(store.id), state.products);
             const { name: title, description, imageUrl, price } = donor;
             const sku = taken.has(donor.sku.toLowerCase()) ? nextOwnSku(taken) : donor.sku;
-            return newOwnRow(store, { sku, title, description, imageUrl, price });
-          });
-          return added.map((row) => shown(store, row));
+            added.push(newOwnRow(store, { sku, title, description, imageUrl, price }));
+          }
+          return added.map(shown);
         }),
 
       placeOrder: (tenantId, storeId, input) =>
@@ -1172,10 +1139,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const { customer, lines } = parseOrderInput(input);
           const products = sold(store);
-          const retired = own(state.retiredProducts, storeId) ?? {};
           const priced = lines.map((line) => {
             const p = products.find((x) => x.id === line.productId);
-            if (!p) throw new ValidationError(`${own(retired, line.productId) ?? `Product ${line.productId}`} is no longer available`);
+            if (!p) {
+              const name =
+                own(own(state.retiredProducts, storeId) ?? {}, line.productId) ??
+                state.products.find((x) => x.id === line.productId)?.name;
+              throw new ValidationError(`${name ?? 'A product in your cart'} is no longer available`);
+            }
             if (!p.visible) throw new ValidationError(`${p.name} is not available`);
             return { productId: p.id, name: p.name, price: p.price, quantity: line.quantity };
           });

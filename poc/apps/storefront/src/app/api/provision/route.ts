@@ -21,7 +21,7 @@ export function POST(req: Request): Promise<Response> {
       tier: body.tier as Tier | undefined,
       failAt,
       catalogId: body.catalogId as string | undefined,
-      serveType: body.serveType as 'dynamic' | 'static' | undefined,
+      shopEnabled: body.shopEnabled as boolean | undefined,
       createdBy: claims.sub,
     });
     revalidateJobStore(job);

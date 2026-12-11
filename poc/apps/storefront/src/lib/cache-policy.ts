@@ -8,12 +8,12 @@ const CACHE_CONTROL: Record<DeploymentProfile, string> = {
 };
 
 /**
- * A static site with a catalog shows prices and stock that change, so it gets the shorter shared lifetime instead of
+ * A static site with a shop shows prices and stock that change, so it gets the shorter shared lifetime instead of
  * a year at the edge.
  */
-export function cacheControlOf(store: Pick<Store, 'serveType' | 'tier' | 'collectionId'>): string {
+export function cacheControlOf(store: Pick<Store, 'serveType' | 'tier' | 'shopEnabled'>): string {
   const profile = profileOf(store);
-  const effective = profile === 'static-edge' && store.collectionId !== '' ? 'dynamic-shared' : profile;
+  const effective = profile === 'static-edge' && store.shopEnabled ? 'dynamic-shared' : profile;
   return CACHE_CONTROL[effective];
 }
 

@@ -42,7 +42,7 @@ describe('orders', () => {
   it('rejects an unknown product by id', async () => {
     const data = createMockData();
     await expect(data.shop.placeOrder(tenant, site, { ...customer, lines: [{ productId: 'missing', quantity: 1 }] })).rejects.toThrow(
-      'missing',
+      'A product in your cart is no longer available',
     );
   });
 

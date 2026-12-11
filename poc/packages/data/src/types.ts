@@ -19,9 +19,7 @@ export interface Store {
   theme: Record<string, string>;
   settings: SiteSettings;
   locales: string[];
-  collectionId: string;
-  /** Catalogs sold besides `collectionId`. */
-  extraCollectionIds?: string[];
+  shopEnabled: boolean;
   /** Set while a shop that was turned off stays off. */
   shopDisabled?: boolean;
   /** Meaningful on templates: whether a site made from one may open a shop. */
@@ -156,10 +154,6 @@ export interface StoreProduct {
   storeId: string;
   /** Set while linked; unique within a site. */
   platformProductId?: string;
-  /** Where an unlinked product came from. */
-  originPlatformProductId?: string;
-  /** Stays when no connected catalog holds it. */
-  addedIndividually?: boolean;
   /** Own products only; a linked one reads the platform's. */
   sku?: string;
   /** For a linked product, unset `title`, `description` and `imageUrl` follow the platform. */
@@ -181,34 +175,23 @@ export interface ShopProduct {
   visible: boolean;
 }
 
-/** `catalog`: a connected catalog holds it; `manual`: linked and added by hand; `own`: not linked. */
-export type ProductSource = 'catalog' | 'manual' | 'own';
-
 export interface AdminProduct extends ShopProduct {
-  source: ProductSource;
   /** Catalog of the linked platform product; '' for an own one. */
   catalogId: string;
+  /** Absent on an own product. */
   platformProductId?: string;
-  originPlatformProductId?: string;
   /** What a linked product shows where it sets nothing itself. */
   platform?: { title: string; description: string; imageUrl: string };
   /** The values a linked product sets itself. */
   custom: { title?: string; description?: string; imageUrl?: string };
-  /** Added by hand and no connected catalog would bring it back. */
-  removable: boolean;
-  /** Deleting it lets a connected catalog show the platform product again. */
-  reappears: boolean;
 }
 
 export interface PlatformOffer extends Product {
-  /** Sold here through a connected catalog. */
-  included: boolean;
   onSite: boolean;
-  unlinkedCopy: boolean;
 }
 
 export interface ImportOffer extends ShopProduct {
-  source: ProductSource;
+  platformProductId?: string;
   onSite: boolean;
 }
 
@@ -289,7 +272,6 @@ export interface DataStore {
     ownerOf(storeId: string): Promise<string>;
     /**
      * With `skipClone` the store gets neither the template pages nor a registered domain; the subdomain is only validated.
-     * The store takes the template's serve type.
      */
     create(
       tenantId: string,
@@ -299,9 +281,10 @@ export interface DataStore {
         templateId: string;
         tier?: Tier;
         skipClone?: boolean;
+        /** Defaults to whether the template supports a shop. A shop is served dynamically, any other site statically. */
+        shopEnabled?: boolean;
+        /** Imported once into a new shop; absent or empty starts it empty. */
         catalogId?: string;
-        /** Defaults to the template's serve type; a site without a shop is made static. */
-        serveType?: ServeType;
       },
       actor?: string,
     ): Promise<Store>;
@@ -315,9 +298,9 @@ export interface DataStore {
     rename(tenantId: string, storeId: string, name: string, actor?: string): Promise<Store>;
     /**
      * Validates the whole patch before changing anything. `serveType` only goes from 'static' to 'dynamic'
-     * and appends a done `convert` run.
+     * and appends a done `convert` run. `catalogId` comes only with `shopEnabled: true` and is imported once.
      */
-    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; catalogId?: string; extraCatalogIds?: string[] }, actor?: string): Promise<Store>;
+    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; shopEnabled?: boolean; catalogId?: string }, actor?: string): Promise<Store>;
     /**
      * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
      * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.
@@ -422,7 +405,7 @@ export interface DataStore {
     products(collectionId: string): Promise<Product[]>;
   };
   shop: {
-    /** Every product the site sells, hidden ones included; empty for a site without a shop. */
+    /** Every product of the shop, hidden ones included; empty for a site without a shop. */
     products(tenantId: string, storeId: string): Promise<AdminProduct[]>;
     /** The SKU an own product would get now. */
     nextSku(tenantId: string, storeId: string): Promise<string>;
@@ -435,17 +418,14 @@ export interface DataStore {
     updateProduct(tenantId: string, storeId: string, productId: string, patch: unknown): Promise<AdminProduct>;
     /** Turns a linked product of this site into an own one with a new SKU. */
     unlinkProduct(tenantId: string, storeId: string, productId: string): Promise<AdminProduct>;
-    /** Deletes an own product, or removes a linked one added by hand; 409 for one a catalog holds. */
     removeProduct(tenantId: string, storeId: string, productId: string): Promise<void>;
     platformProducts(tenantId: string, storeId: string): Promise<PlatformOffer[]>;
-    /** Products already on the site are left out of the result. */
+    /** The imports below skip a product the site has by platform id or SKU; the result holds what was added. */
+    importCatalogs(tenantId: string, storeId: string, catalogIds: unknown): Promise<AdminProduct[]>;
     addPlatformProducts(tenantId: string, storeId: string, productIds: unknown): Promise<AdminProduct[]>;
     /** Products of another site of the same tenant. */
     importable(tenantId: string, storeId: string, sourceStoreId: string): Promise<ImportOffer[]>;
-    /**
-     * A linked product stays linked and starts with the other site's values (409 when this site sells it already);
-     * an own one is copied. Nothing is written unless every product can be imported.
-     */
+    /** A linked product stays linked and starts with the other site's values; an own one is always copied. */
     importProducts(tenantId: string, storeId: string, sourceStoreId: string, productIds: unknown): Promise<AdminProduct[]>;
     /**
      * `input` is `{ name, phone, lines: { productId, quantity }[] }`; any price in it is ignored. Every line is checked

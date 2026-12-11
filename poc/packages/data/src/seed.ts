@@ -98,6 +98,11 @@ const GROCERY_SHOPS = new Set(['store-b1', 'store-b2', 'store-b3', 'tpl-grocery'
 
 const shopCatalog = (f: Flavor) => (GROCERY_SHOPS.has(f.id) ? 'col-grocery' : 'col-merch');
 
+export const seedCatalogOf = (storeId: string): string | undefined => {
+  const flavor = FLAVORS.find((f) => f.id === storeId && f.layout === 'shop');
+  return flavor && shopCatalog(flavor);
+};
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -493,8 +498,7 @@ export function seedState(now = Date.now()): State {
       theme: { primary: f.primary },
       settings: defaultSettings(),
       locales: [LOCALE],
-      // Only the shop layouts sell; a brochure site has no catalog.
-      collectionId: f.layout === 'shop' ? shopCatalog(f) : '',
+      shopEnabled: f.layout === 'shop',
       supportsShop: f.layout === 'shop',
       serveType: SERVE_TYPE[f.layout],
       tier: h?.migration?.to ?? 'shared',
@@ -502,6 +506,10 @@ export function seedState(now = Date.now()): State {
       updatedBy: h?.owner ?? SEED_ACTOR,
       draftChangedAt: h?.draftChangedAgo !== undefined ? iso(now, h.draftChangedAgo) : (lastVersionAt ?? createdAt),
     };
+    // Only the shop layouts sell; each starts with one imported catalog.
+    if (f.layout === 'shop') {
+      state.storeProducts[f.id] = mockProducts(shopCatalog(f)).map((p) => ({ id: p.id, storeId: f.id, platformProductId: p.id, hidden: false }));
+    }
     const author = h?.owner ?? SEED_ACTOR;
     for (const slug of pagesOf(f)) {
       const times = [createdAt, ...(h?.edits ?? []).filter((e) => e.slug === slug).map((e) => iso(now, e.ago))];

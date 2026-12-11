@@ -49,8 +49,8 @@ describe('product page', () => {
     await expect(ProductPage({ params: page({ host, productId: 'dr-1' }) })).rejects.toThrow('notFound');
   });
 
-  it('answers 404 for a site without a catalog', async () => {
-    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
+  it('answers 404 for a site without a shop', async () => {
+    await getData().stores.update('tenant-a', 'store-a', { shopEnabled: false });
     await expect(ProductPage({ params: page({ host, productId: 'mr-1' }) })).rejects.toThrow('notFound');
   });
 });
@@ -61,8 +61,8 @@ describe('cart page', () => {
     expect(renderToStaticMarkup(element)).toContain('Your cart is empty');
   });
 
-  it('answers 404 for a site without a catalog', async () => {
-    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
+  it('answers 404 for a site without a shop', async () => {
+    await getData().stores.update('tenant-a', 'store-a', { shopEnabled: false });
     await expect(CartPage({ params: page({ host }) })).rejects.toThrow('notFound');
   });
 });

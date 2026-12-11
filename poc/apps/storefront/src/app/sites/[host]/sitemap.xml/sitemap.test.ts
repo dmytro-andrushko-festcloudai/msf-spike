@@ -27,13 +27,13 @@ describe('sitemap product pages', () => {
   });
 
   it('drops every product page when the shop is turned off, keeping the pages', async () => {
-    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' }, 'test');
+    await getData().stores.update('tenant-a', 'store-a', { shopEnabled: false }, 'test');
     const list = await paths('store-a.localhost');
     expect(list.some((path) => path.startsWith('/p/'))).toBe(false);
     expect(list).toContain('/');
   });
 
-  it('a site without a catalog has no product pages', async () => {
+  it('a site without a shop has no product pages', async () => {
     const list = await paths('site-b4.localhost');
     expect(list).toContain('/');
     expect(list.some((path) => path.startsWith('/p/'))).toBe(false);

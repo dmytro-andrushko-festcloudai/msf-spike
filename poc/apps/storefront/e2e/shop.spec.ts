@@ -40,7 +40,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
 test('a site without a catalog has no cart page', async ({ request }) => {
   const job = await api(request, 'post', '/api/provision', { name: 'Plain', subdomain: 'plain-site', templateId: 'tpl-business' });
   expect(job.body.status).toBe('done');
-  await api(request, 'patch', `/api/stores/${job.body.storeId}`, { catalogId: '' });
+  await api(request, 'patch', `/api/stores/${job.body.storeId}`, { shopEnabled: false });
   const res = await request.get(`${ORIGIN}/cart`, { headers: { host: 'plain-site.localhost:3100' }, maxRedirects: 0 });
   expect(res.status()).toBe(404);
   expect(res.headers()['cache-control']).toBe('no-store');

@@ -1,5 +1,5 @@
 import { validatePage, type PageData, contrastRatio, parseColor } from '@msf/block-schema';
-import { ConflictError, DEFAULT_THEME_COLORS, NotFoundError, ValidationError, MAX_THEME_KEYS, themeEntryError, type DataStore, type Job, type JobsApi } from '@msf/data';
+import { ConflictError, DEFAULT_THEME_COLORS, NotFoundError, ValidationError, MAX_THEME_KEYS, PLATFORM_TENANT, themeEntryError, type DataStore, type Job, type JobsApi } from '@msf/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import type { SitePlan } from './site-plan';
@@ -229,10 +229,13 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   const create = step(run, 'create_site');
   create.status = 'running';
   try {
+    // A shop starts with the catalog its template shows.
+    const [shown] = await data.shop.products(PLATFORM_TENANT, plan.templateId!);
     const job = await jobs.start(tenantId, {
       name: plan.name,
       subdomain: plan.subdomain,
       templateId: plan.templateId!,
+      ...(shown?.catalogId ? { catalogId: shown.catalogId } : {}),
       createdBy: actor,
     });
     run.storeId = job.storeId;

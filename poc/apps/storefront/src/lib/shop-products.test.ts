@@ -20,9 +20,9 @@ describe('siteShopOf', () => {
     expect(site.products.some((p) => p.id === 'mr-2')).toBe(false);
   });
 
-  it('is not a shop and lists nothing without a catalog', async () => {
+  it('is not a shop and lists nothing with the shop off', async () => {
     const data = getData();
-    const store = await data.stores.update(tenant, storeId, { catalogId: '' });
+    const store = await data.stores.update(tenant, storeId, { shopEnabled: false });
     expect(await siteShopOf(store)).toEqual({ shop: false, products: [] });
   });
 });

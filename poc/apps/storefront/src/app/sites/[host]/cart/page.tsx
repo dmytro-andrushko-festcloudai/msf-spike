@@ -12,7 +12,7 @@ export default async function CartPage({ params }: { params: Params }) {
   const site = await resolveSite(host);
   if (!site) notFound();
   const store = await getData().stores.get(site.tenantId, site.storeId);
-  if (store.collectionId === '') notFound();
+  if (!store.shopEnabled) notFound();
   const home = await cachedPublished(store.id, 'home', DEFAULT_LOCALE);
   return (
     <SiteFrame home={home}>

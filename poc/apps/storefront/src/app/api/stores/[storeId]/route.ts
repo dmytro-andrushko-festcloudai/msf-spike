@@ -28,11 +28,10 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
     const others = [body.name, body.serveType, body.theme, body.merge, body.settings];
-    if (body.catalogId !== undefined && others.some((v) => v !== undefined)) throw new BadRequest('catalogId is changed on its own');
-    if (body.extraCatalogIds !== undefined) {
-      if (others.some((v) => v !== undefined) || body.catalogId !== undefined) throw new BadRequest('extraCatalogIds is changed on its own');
-      if (!Array.isArray(body.extraCatalogIds)) throw new BadRequest('Invalid extraCatalogIds');
-      const store = await getData().stores.update(claims.tenantId, storeId, { extraCatalogIds: body.extraCatalogIds as string[] }, claims.sub);
+    if (body.shopEnabled !== undefined || body.catalogId !== undefined) {
+      if (others.some((v) => v !== undefined)) throw new BadRequest('The shop is changed on its own');
+      const patch = { shopEnabled: body.shopEnabled as boolean | undefined, catalogId: body.catalogId as string | undefined };
+      const store = await getData().stores.update(claims.tenantId, storeId, patch, claims.sub);
       revalidateTag(`store:${storeId}`, { expire: 0 });
       return json(store);
     }
@@ -48,12 +47,6 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
       if (typeof theme !== 'object' || theme === null || Array.isArray(theme)) throw new BadRequest('Invalid theme');
       if (merge !== undefined && typeof merge !== 'boolean') throw new BadRequest('Invalid merge');
       return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as Record<string, string>, claims.sub, { merge }));
-    }
-    if (body.catalogId !== undefined) {
-      if (typeof body.catalogId !== 'string') throw new BadRequest('Invalid catalogId');
-      const store = await getData().stores.update(claims.tenantId, storeId, { catalogId: body.catalogId }, claims.sub);
-      revalidateTag(`store:${storeId}`, { expire: 0 });
-      return json(store);
     }
     const patch: { name?: string; serveType?: 'dynamic' } = {};
     if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');

@@ -2,14 +2,6 @@ import { Href } from '@msf/block-schema';
 import { ValidationError } from './errors';
 import type { AdminProduct, Product, Store, StoreProduct } from './types';
 
-export type Catalogued = Pick<Store, 'id' | 'collectionId' | 'extraCollectionIds'>;
-
-export const connectedCatalogs = (store: Catalogued): string[] =>
-  store.collectionId === '' ? [] : [store.collectionId, ...(store.extraCollectionIds ?? [])];
-
-const unlinkedFrom = (rows: StoreProduct[], platformProductId: string) =>
-  rows.some((r) => r.originPlatformProductId === platformProductId);
-
 /** `base`, or a variant of it no product of the site has or had. */
 export function freeId(base: string, rows: StoreProduct[], retired: Record<string, string> = {}): string {
   let id = base;
@@ -17,28 +9,8 @@ export function freeId(base: string, rows: StoreProduct[], retired: Record<strin
   return id;
 }
 
-/**
- * The site's rows kept in step with its connected catalogs. A site without a shop keeps everything. The ids it adds
- * must come out the same on every call, because reads do not save.
- */
-export function syncRows(store: Catalogued, rows: StoreProduct[], products: Product[], retired?: Record<string, string>): StoreProduct[] {
-  const connected = connectedCatalogs(store).flatMap((c) => products.filter((p) => p.collectionId === c));
-  if (store.collectionId === '') return rows;
-  const held = new Set(connected.map((p) => p.id));
-  const next = rows.filter((r) => !r.platformProductId || r.addedIndividually || held.has(r.platformProductId));
-  const linked = new Set(next.flatMap((r) => [r.platformProductId, r.originPlatformProductId]));
-  for (const p of connected) {
-    if (!linked.has(p.id)) next.push({ id: freeId(p.id, next, retired), storeId: store.id, platformProductId: p.id, hidden: false });
-  }
-  return next;
-}
-
-export function adminProduct(store: Catalogued, rows: StoreProduct[], products: Product[], row: StoreProduct): AdminProduct {
+export function adminProduct(products: Product[], row: StoreProduct): AdminProduct {
   const platform = row.platformProductId ? products.find((p) => p.id === row.platformProductId) : undefined;
-  const connected = connectedCatalogs(store);
-  const { originPlatformProductId: origin } = row;
-  const covered = platform !== undefined && connected.includes(platform.collectionId) && !unlinkedFrom(rows, platform.id);
-  const original = origin === undefined ? undefined : products.find((p) => p.id === origin);
   const custom = platform
     ? {
         ...(row.title === undefined ? {} : { title: row.title }),
@@ -54,38 +26,26 @@ export function adminProduct(store: Catalogued, rows: StoreProduct[], products: 
     imageUrl: row.imageUrl ?? platform?.imageUrl ?? '',
     price: platform?.price ?? row.price ?? 0,
     visible: !row.hidden,
-    source: row.platformProductId === undefined ? 'own' : covered ? 'catalog' : 'manual',
     catalogId: platform?.collectionId ?? '',
     ...(row.platformProductId === undefined ? {} : { platformProductId: row.platformProductId }),
-    ...(origin === undefined ? {} : { originPlatformProductId: origin }),
     ...(platform ? { platform: { title: platform.name, description: platform.description, imageUrl: platform.imageUrl } } : {}),
     custom,
-    removable: platform !== undefined && !covered,
-    reappears:
-      original !== undefined &&
-      connected.includes(original.collectionId) &&
-      !rows.some((r) => r !== row && (r.originPlatformProductId === origin || r.platformProductId === origin)),
   };
 }
 
-/** What the site sells, each SKU once: main catalog, extra catalogs, then the rest in the order they were added. */
-export function listProducts(store: Catalogued, rows: StoreProduct[], products: Product[]): AdminProduct[] {
-  const connected = connectedCatalogs(store);
-  if (connected.length === 0) return [];
-  const position = new Map(products.map((p, i) => [p.id, i]));
-  const rank = (p: AdminProduct): [number, number] =>
-    p.source === 'catalog' ? [connected.indexOf(p.catalogId), position.get(p.platformProductId!)!] : [connected.length, 0];
-  const seen = new Set<string>();
-  return rows
-    .filter((r) => !r.platformProductId || position.has(r.platformProductId))
-    .map((r) => adminProduct(store, rows, products, r))
-    .sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1])
-    .filter((p) => {
-      const sku = p.sku.toLowerCase();
-      if (seen.has(sku)) return false;
-      seen.add(sku);
-      return true;
-    });
+/** The shop's products in the order they were added; a linked one the platform no longer has is left out. */
+export function listProducts(store: Pick<Store, 'shopEnabled'>, rows: StoreProduct[], products: Product[]): AdminProduct[] {
+  if (!store.shopEnabled) return [];
+  const known = new Set(products.map((p) => p.id));
+  return rows.filter((r) => !r.platformProductId || known.has(r.platformProductId)).map((r) => adminProduct(products, r));
+}
+
+/** Whether the site has a product by this platform id or SKU, ignoring case. */
+export function hasProduct(rows: StoreProduct[], products: Product[], p: { sku: string; platformProductId?: string }): boolean {
+  const sku = p.sku.toLowerCase();
+  return rows.some(
+    (r) => (p.platformProductId !== undefined && r.platformProductId === p.platformProductId) || adminProduct(products, r).sku.toLowerCase() === sku,
+  );
 }
 
 /** Own SKUs of the site and every platform SKU, lowercased. */

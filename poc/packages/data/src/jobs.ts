@@ -40,8 +40,8 @@ export interface JobInput {
   subdomain: string;
   templateId: string;
   tier?: Tier;
+  shopEnabled?: boolean;
   catalogId?: string;
-  serveType?: 'dynamic' | 'static';
   failAt?: StepName;
   createdBy?: string;
 }
@@ -365,13 +365,14 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
   return {
     async start(tenantId, i) {
       const input: unknown = i;
-      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, catalogId, serveType } = (input ?? {}) as Record<string, unknown>;
+      const { name, subdomain, templateId, tier = 'shared', failAt, createdBy, shopEnabled: wanted, catalogId } = (input ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || name.trim().length === 0 || name.length > MAX_NAME) {
         throw new ValidationError('Invalid name');
       }
       if (typeof subdomain !== 'string' || !SUBDOMAIN_RE.test(subdomain)) throw new ValidationError('Invalid subdomain');
       if (typeof templateId !== 'string') throw new ValidationError('Invalid templateId');
       if (!TIERS.includes(tier as Tier)) throw new ValidationError('Invalid tier');
+      if (wanted !== undefined && typeof wanted !== 'boolean') throw new ValidationError('Invalid shopEnabled');
       if (catalogId !== undefined && typeof catalogId !== 'string') throw new ValidationError('Invalid catalogId');
       if (typeof catalogId === 'string' && catalogId !== '' && !(await data.catalog.list()).some((c) => c.id === catalogId)) {
         throw new ValidationError('Unknown catalog');
@@ -379,12 +380,11 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       if (failAt !== undefined && !STEP_NAMES.includes(failAt as StepName)) throw new ValidationError('Invalid failAt');
       const template = (await data.stores.listTemplates()).find((t) => t.id === templateId);
       if (!template) throw new NotFoundError(`Template ${templateId} not found`);
-      if (serveType !== undefined && serveType !== 'dynamic' && serveType !== 'static') throw new ValidationError('Invalid serveType');
-      const effective = (serveType as 'dynamic' | 'static' | undefined) ?? template.serveType;
-      if (effective === 'static' && tier !== 'shared') {
+      const shopEnabled = (wanted as boolean | undefined) ?? template.supportsShop;
+      if (!shopEnabled && tier !== 'shared') {
         throw new ValidationError('A static site has no dedicated pool');
       }
-      if (catalogId && effective !== 'dynamic') throw new ValidationError('A static site has no shop');
+      if (catalogId && !shopEnabled) throw new ValidationError('A site without a shop has no catalog');
       if (await data.domains.resolve(`${subdomain}.localhost`)) throw new ConflictError(`Subdomain ${subdomain} is taken`);
 
       reload();
@@ -404,7 +404,7 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
           subdomain,
           templateId,
           tier: tier as Tier,
-          serveType: effective,
+          shopEnabled,
           ...(typeof catalogId === 'string' ? { catalogId } : {}),
         },
         failAt: failAt as StepName | undefined,

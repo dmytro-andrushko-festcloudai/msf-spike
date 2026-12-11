@@ -34,8 +34,8 @@ describe('POST /api/shop/orders', () => {
     expect(r.status).toBe(404);
   });
 
-  it('answers 404 for a site without a catalog', async () => {
-    await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
+  it('answers 404 for a site without a shop', async () => {
+    await getData().stores.update('tenant-a', 'store-a', { shopEnabled: false });
     const r = await place(host, { ...customer, lines: [{ productId: 'mr-1', quantity: 1 }] });
     expect(r.status).toBe(404);
   });
