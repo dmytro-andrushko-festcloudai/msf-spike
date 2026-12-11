@@ -52,6 +52,9 @@ import {
   type VersionDiff,
 } from './types';
 
+import { PAGE_TEMPLATES, templateBlocks } from './page-templates';
+import { freeSlug, MAX_SLUG, slugify } from './slug';
+
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
 // Routes of the storefront that a page slug must not shadow.
@@ -69,6 +72,10 @@ const own = <T>(map: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(map, key) ? map[key] : undefined;
 
 const clone = <T>(v: T): T => structuredClone(v);
+
+const assertSlug = (slug: string) => {
+  if (!SLUG_RE.test(slug) || slug.length > MAX_SLUG || RESERVED_SLUGS.has(slug)) throw new ValidationError(`Invalid slug "${slug}"`);
+};
 
 /**
  * The revision a version took for a page, for versions published before they recorded it: the newest revision
@@ -985,15 +992,50 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       create: (tenantId, storeId, i, actor = SYSTEM_ACTOR) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          if (!SLUG_RE.test(i.slug) || i.slug.length > 60 || RESERVED_SLUGS.has(i.slug)) {
-            throw new ValidationError(`Invalid slug "${i.slug}"`);
-          }
-          const key = pageKey(storeId, i.slug, i.locale);
-          if (draftRevisions(key)) throw new ConflictError(`Page ${i.slug}/${i.locale} already exists`);
+          const template = i.templateId === undefined ? undefined : PAGE_TEMPLATES.find((t) => t.id === i.templateId);
+          if (i.templateId !== undefined && !template) throw new ValidationError('Unknown page template');
+          const title = i.title?.trim() || template?.title;
+          if (!title) throw new ValidationError('A page needs a title');
+          const slug =
+            i.slug ??
+            freeSlug(slugify(title), (s) => RESERVED_SLUGS.has(s) || state.pages[pageKey(storeId, s, i.locale)] !== undefined);
+          assertSlug(slug);
+          const key = pageKey(storeId, slug, i.locale);
+          if (draftRevisions(key)) throw new ConflictError(`Page ${slug}/${i.locale} already exists`);
           delete state.deletedPages[key];
           touch(store, actor, true);
-          const data = { content: [], root: { props: { title: i.title } } };
-          return composed(newRevision(storeId, i.slug, i.locale, data, 'editor', actor));
+          const data = { content: template ? templateBlocks(template) : [], root: { props: { title } } };
+          return composed(newRevision(storeId, slug, i.locale, data, 'editor', actor));
+        }),
+
+      rename: (tenantId, storeId, slug, locale, patch, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          let rev = latest(storeId, slug, locale);
+          const title = patch.title?.trim();
+          if (patch.title !== undefined && !title) throw new ValidationError('A page needs a title');
+          const next = patch.slug ?? slug;
+          if (next !== slug) {
+            if (slug === 'home' || isSystemSlug(slug)) throw new ValidationError('This page keeps its address');
+            if (own(state.versions, storeId)?.list.some((v) => pageIn(v, slug, locale))) {
+              throw new ValidationError('A published page keeps its address');
+            }
+            assertSlug(next);
+            const from = pageKey(storeId, slug, locale);
+            const to = pageKey(storeId, next, locale);
+            if (state.pages[to]) throw new ConflictError(`Page ${next}/${locale} already exists`);
+            state.pages[to] = state.pages[from]!.map((r) => ({ ...r, slug: next }));
+            delete state.pages[from];
+            delete state.deletedPages[to];
+            rev = state.pages[to]!.at(-1)!;
+          }
+          if (title && title !== rev.data.root.props.title) {
+            const data = clone(rev.data);
+            data.root.props.title = title;
+            rev = newRevision(storeId, next, locale, data, 'editor', actor);
+          }
+          touch(store, actor, true);
+          return composed(rev);
         }),
 
       duplicate: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>

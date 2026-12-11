@@ -1,7 +1,7 @@
 import type { Revision } from '@msf/data';
 import { requireClaims } from '../../../../../../lib/auth';
 import { getData } from '../../../../../../lib/data';
-import { BadRequest, handle, json, localeParam, noContent, readJsonObject } from '../../../../../../lib/http';
+import { BadRequest, handle, json, localeParam, noContent, readJsonObject, str } from '../../../../../../lib/http';
 
 type Ctx = { params: Promise<{ storeId: string; slug: string }> };
 
@@ -33,6 +33,19 @@ export function PUT(req: Request, ctx: Ctx): Promise<Response> {
       claims.sub,
     );
     return json(rev);
+  });
+}
+
+export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId, slug } = await ctx.params;
+    const body = await readJsonObject(req);
+    const patch = {
+      slug: body.slug === undefined ? undefined : str(body.slug, 'slug', 100),
+      title: body.title === undefined ? undefined : str(body.title, 'title'),
+    };
+    return json(await getData().pages.rename(claims.tenantId, storeId, slug, localeParam(req), patch, claims.sub));
   });
 }
 

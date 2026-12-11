@@ -6,3 +6,5 @@ export { DEFAULT_THEME_COLORS, MAX_THEME_KEYS, isSafeThemeValue, themeEntryError
 export { seedJobs, seedState, type SeedJob } from './seed';
 export * from './settings-rules';
 export type { SiteLayout } from './layout';
+export * from './page-templates';
+export { slugify } from './slug';

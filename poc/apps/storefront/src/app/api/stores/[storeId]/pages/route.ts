@@ -17,10 +17,11 @@ export function POST(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
     const body = await readJsonObject(req);
-    const slug = str(body.slug, 'slug', 100);
-    const title = str(body.title, 'title');
+    const slug = body.slug === undefined ? undefined : str(body.slug, 'slug', 100);
+    const templateId = body.templateId === undefined ? undefined : str(body.templateId, 'templateId', 60);
+    const title = body.title === undefined ? undefined : str(body.title, 'title');
     const locale = body.locale === undefined ? DEFAULT_LOCALE : str(body.locale, 'locale', 10);
     if (!LOCALE_RE.test(locale)) throw new BadRequest('Invalid locale');
-    return json(await getData().pages.create(claims.tenantId, storeId, { slug, locale, title }, claims.sub), 201);
+    return json(await getData().pages.create(claims.tenantId, storeId, { slug, locale, title, templateId }, claims.sub), 201);
   });
 }

@@ -341,10 +341,26 @@ export interface DataStore {
     saveAsTemplate(tenantId: string, storeId: string, i: { name: string }, actor?: string): Promise<Store>;
   };
   pages: {
+    /**
+     * Without `slug` a free one is made of the title (`about-us`, `about-us-2`, ...). `templateId` starts the page with
+     * that template's blocks and, without `title`, takes its title; otherwise the page is empty.
+     */
     create(
       tenantId: string,
       storeId: string,
-      i: { slug: string; locale: string; title: string },
+      i: { slug?: string; locale: string; title?: string; templateId?: string },
+      actor?: string,
+    ): Promise<Revision>;
+    /**
+     * Changes the title (a new revision) and/or the slug. A published page, the home page and a system page keep
+     * their address.
+     */
+    rename(
+      tenantId: string,
+      storeId: string,
+      slug: string,
+      locale: string,
+      patch: { slug?: string; title?: string },
       actor?: string,
     ): Promise<Revision>;
     /** Soft delete: the revisions are kept and the page leaves the draft; it stays live until the next publish. */
