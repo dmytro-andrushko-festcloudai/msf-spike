@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { validatePage, walkNodes, type PageData } from '@msf/block-schema';
+import { blockDefinitions, REQUIRED_PRODUCT_BLOCKS, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
@@ -30,7 +30,7 @@ import {
   parseOrderInput,
   takenSkus,
 } from './shop';
-import { cleanShopTitle, isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
+import { cleanShopTitle, isSystemSlug, productSection, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -181,12 +181,26 @@ function refreshSeedTemplates(state: State): void {
   }
 }
 
-function hasShopContent(data: PageData, view: string): boolean {
-  let found = false;
+// What a system page cannot be saved without, as messages for the owner.
+function missingBlocks(slug: SystemPageSlug, data: PageData): string[] {
+  const found = new Set<string>();
   walkNodes(data.content, (node) => {
-    if (node.type === 'ShopContent' && node.props.view === view) found = true;
+    found.add(node.type === 'ShopContent' ? `ShopContent:${String(node.props.view)}` : node.type);
   });
-  return found;
+  const needed = slug === 'product' ? [...REQUIRED_PRODUCT_BLOCKS] : [`ShopContent:${SHOP_VIEWS[slug]}`];
+  return needed.filter((type) => !found.has(type)).map((type) => blockDefinitions[type.split(':')[0] as BlockType].label);
+}
+
+// The product page was one fixed block before it got blocks of its own.
+function splitProductPages(state: State) {
+  const split = (slug: string, data: PageData) => {
+    if (slug !== 'product') return;
+    data.content = data.content.map((node) =>
+      node.type === 'ShopContent' && (node.props.view as string) === 'product' ? productSection() : node,
+    );
+  };
+  for (const revisions of Object.values(state.pages)) for (const r of revisions) split(r.slug, r.data);
+  for (const v of Object.values(state.versions)) for (const version of v.list) for (const p of version.pages) split(p.slug, p.data);
 }
 
 // Drafts and published snapshots alike, so renaming does not turn a published page into a changed one.
@@ -312,6 +326,13 @@ function normalize(state: State): State {
   for (const c of MOCK_CATALOGS) {
     if (!state.catalogs.some((x) => x.id === c.id)) state.catalogs.push({ ...c });
     if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
+    for (const mock of mockProducts(c.id)) {
+      const known = state.products.find((p) => p.id === mock.id && p.collectionId === c.id);
+      if (!known) continue;
+      known.compareAtPrice ??= mock.compareAtPrice;
+      known.images ??= mock.images;
+      known.stock ??= mock.stock;
+    }
   }
   migrateShops(state);
   for (const store of Object.values(state.stores)) {
@@ -327,6 +348,7 @@ function normalize(state: State): State {
     }
   }
   cleanShopTitles(state);
+  splitProductPages(state);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -968,9 +990,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           latest(storeId, slug, locale);
           const result = validatePage(data);
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
-          if (isSystemSlug(slug) && !hasShopContent(result.data, SHOP_VIEWS[slug])) {
-            throw new ValidationError('The shop content of a system page cannot be removed');
-          }
+          const missing = isSystemSlug(slug) ? missingBlocks(slug, result.data) : [];
+          if (missing.length) throw new ValidationError(`This page cannot be saved without: ${missing.join(', ')}`);
           touch(store, actor, true);
           return newRevision(storeId, slug, locale, result.data, source, actor);
         }),
@@ -1238,6 +1259,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
               throw new ValidationError(`${name ?? 'A product in your cart'} is no longer available`);
             }
             if (!p.visible) throw new ValidationError(`${p.name} is not available`);
+            if (p.stock === 0) throw new ValidationError(`${p.name} is out of stock`);
             return { productId: p.id, name: p.name, price: p.price, quantity: line.quantity };
           });
           const sum = priced.reduce((acc, l) => acc + l.price * l.quantity, 0);

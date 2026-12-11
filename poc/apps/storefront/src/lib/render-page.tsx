@@ -15,12 +15,12 @@ export function renderPage(
   data: PageData,
   theme: Record<string, string>,
   site: SiteShop = NO_SHOP,
-  shopContent?: BlockContext['shopContent'],
+  context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent'>> = {},
 ) {
   return (
     <>
       <main {...themedPage(theme)}>
-        <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, shopContent })} data={data} />
+        <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, ...context })} data={data} />
       </main>
       {site.shop && <CartLink />}
     </>

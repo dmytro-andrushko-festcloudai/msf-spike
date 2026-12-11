@@ -38,11 +38,12 @@ export function parseCart(raw: string | null): CartLine[] {
   return parsed.filter(isLine).filter((l) => !seen.has(l.productId) && seen.add(l.productId));
 }
 
-export function addLine(lines: CartLine[], item: Omit<CartLine, 'quantity'>): CartLine[] {
+export function addLine(lines: CartLine[], item: Omit<CartLine, 'quantity'>, quantity = 1): CartLine[] {
+  const added = Math.min(MAX_QUANTITY, Math.max(1, Math.floor(quantity)));
   const existing = lines.find((l) => l.productId === item.productId);
-  if (!existing) return [...lines, { ...item, quantity: 1 }];
+  if (!existing) return [...lines, { ...item, quantity: added }];
   return lines.map((l) =>
-    l.productId === item.productId ? { ...item, quantity: Math.min(MAX_QUANTITY, l.quantity + 1) } : l,
+    l.productId === item.productId ? { ...item, quantity: Math.min(MAX_QUANTITY, l.quantity + added) } : l,
   );
 }
 

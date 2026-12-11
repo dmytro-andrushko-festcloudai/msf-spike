@@ -26,6 +26,10 @@ export function adminProduct(products: Product[], row: StoreProduct): AdminProdu
     imageUrl: row.imageUrl ?? platform?.imageUrl ?? '',
     price: platform?.price ?? row.price ?? 0,
     visible: !row.hidden,
+    ...(platform?.compareAtPrice === undefined ? {} : { compareAtPrice: platform.compareAtPrice }),
+    // A photo of the site's own replaces the platform's set.
+    ...(platform?.images && row.imageUrl === undefined ? { images: platform.images } : {}),
+    ...(platform?.stock === undefined ? {} : { stock: platform.stock }),
     catalogId: platform?.collectionId ?? '',
     ...(row.platformProductId === undefined ? {} : { platformProductId: row.platformProductId }),
     ...(platform ? { platform: { title: platform.name, description: platform.description, imageUrl: platform.imageUrl } } : {}),

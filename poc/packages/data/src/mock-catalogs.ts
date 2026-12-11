@@ -68,15 +68,28 @@ const ROWS: Record<string, { prefix: string; sku: string; rows: readonly Row[] }
   },
 };
 
+const crops = (url: string) => [url, `${url}&h=600&fit=crop&crop=top`, `${url}&h=600&fit=crop&crop=bottom`];
+
+// Enough variety for the product page: a sale price, several photos, a sold out product.
+const EXTRAS: Record<string, (p: Product) => Partial<Product>> = {
+  'mr-1': (p) => ({ compareAtPrice: 520, images: crops(p.imageUrl) }),
+  'mr-2': (p) => ({ images: crops(p.imageUrl) }),
+  'mr-5': () => ({ stock: 0 }),
+  'dr-1': (p) => ({ compareAtPrice: 390, images: crops(p.imageUrl), stock: 12 }),
+};
+
 export function mockProducts(catalogId: string): Product[] {
   const group = ROWS[catalogId];
-  return (group?.rows ?? []).map(([name, description, price, photo], i) => ({
-    id: `${group!.prefix}-${i + 1}`,
-    collectionId: catalogId,
-    sku: `${group!.sku}-${String(i + 1).padStart(3, '0')}`,
-    name,
-    description,
-    price,
-    imageUrl: `https://images.unsplash.com/photo-${photo}?w=600`,
-  }));
+  return (group?.rows ?? []).map(([name, description, price, photo], i) => {
+    const product: Product = {
+      id: `${group!.prefix}-${i + 1}`,
+      collectionId: catalogId,
+      sku: `${group!.sku}-${String(i + 1).padStart(3, '0')}`,
+      name,
+      description,
+      price,
+      imageUrl: `https://images.unsplash.com/photo-${photo}?w=600`,
+    };
+    return { ...product, ...EXTRAS[product.id]?.(product) };
+  });
 }

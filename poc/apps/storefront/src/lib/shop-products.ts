@@ -9,6 +9,6 @@ export async function siteShopOf(store: Pick<Store, 'id' | 'tenantId' | 'shopEna
     shop: true,
     products: products
       .filter((p) => p.visible)
-      .map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl })),
+      .map(({ id, name, price, imageUrl, stock }) => ({ id, name, price, imageUrl, ...(stock === undefined ? {} : { stock }) })),
   };
 }

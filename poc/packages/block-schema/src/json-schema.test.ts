@@ -6,7 +6,7 @@ it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   for (const type of ALL_BLOCK_TYPES) {
     expect(schemas[type]).toMatchObject({ type: 'object' });
   }
-  expect(Object.keys(schemas)).toHaveLength(19);
+  expect(Object.keys(schemas)).toHaveLength(27);
 });
 
 it('exports the primitives with the Href pattern on src and href', () => {

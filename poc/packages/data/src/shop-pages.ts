@@ -1,4 +1,4 @@
-import type { PageData } from '@msf/block-schema';
+import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schema';
 import type { PageFrame } from './seed';
 import { contactData, deliveryData } from './seed';
 
@@ -15,9 +15,9 @@ export type SystemPageSlug = keyof typeof SYSTEM_PAGE_PATHS;
 
 export const isSystemSlug = (slug: string): slug is SystemPageSlug => Object.hasOwn(SYSTEM_PAGE_PATHS, slug);
 
-export const SHOP_VIEWS: Record<SystemPageSlug, 'catalog' | 'product' | 'cart' | 'checkout' | 'order'> = {
+/** The view of the `ShopContent` block each system page works through; the product page is built of its own blocks. */
+export const SHOP_VIEWS: Record<Exclude<SystemPageSlug, 'product'>, 'catalog' | 'cart' | 'checkout' | 'order'> = {
   products: 'catalog',
-  product: 'product',
   cart: 'cart',
   checkout: 'checkout',
   order: 'order',
@@ -59,10 +59,36 @@ export function cleanShopTitle(slug: string, title: string | undefined): string 
   return SHOP_PAGE_TITLES[slug as ShopPageSlug];
 }
 
+export function productSection(): PageNode {
+  const element = (type: PageNode['type'], id: string): PageNode => ({ type, props: { id, ...clone(blockDefinitions[type].defaults as object) } });
+  return {
+    type: 'ProductSection',
+    props: {
+      id: 'product-section',
+      layout: '2-columns',
+      media: [element('ProductGallery', 'product-gallery')],
+      children: [
+        element('ProductTitle', 'product-title'),
+        element('ProductPrice', 'product-price'),
+        element('StockStatus', 'product-stock'),
+        element('ProductDescription', 'product-description'),
+        element('BuyButton', 'product-buy'),
+        element('ProductMeta', 'product-meta'),
+      ],
+    },
+  };
+}
+
+const clone = <T>(value: T): T => structuredClone(value);
+
 export function systemPageData(slug: SystemPageSlug, frame: PageFrame): PageData {
   return {
     root: { props: { title: SHOP_PAGE_TITLES[slug] } },
-    content: [...frame.header, { type: 'ShopContent', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } }, ...frame.footer],
+    content: [
+      ...frame.header,
+      slug === 'product' ? productSection() : { type: 'ShopContent', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } },
+      ...frame.footer,
+    ],
   };
 }
 

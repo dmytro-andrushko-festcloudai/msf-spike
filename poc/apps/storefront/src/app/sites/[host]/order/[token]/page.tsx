@@ -19,7 +19,7 @@ export default async function OrderPage({ params }: { params: Params }) {
   return renderSystemPage(
     store,
     'order',
-    <section className={styles.cart}>
+    { content: <section className={styles.cart}>
       <h1>Order #{order.number}</h1>
       <ul className={styles.lines}>
         {order.lines.map((l) => (
@@ -31,6 +31,6 @@ export default async function OrderPage({ params }: { params: Params }) {
         ))}
       </ul>
       <p className={styles.total}>Total {order.total.toFixed(2)}</p>
-    </section>,
+    </section> },
   );
 }

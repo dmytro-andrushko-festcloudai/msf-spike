@@ -142,6 +142,12 @@ export interface Product {
   description: string;
   price: number;
   imageUrl: string;
+  /** The price before a sale. */
+  compareAtPrice?: number;
+  /** Every photo, the main one first; absent when there is only `imageUrl`. */
+  images?: string[];
+  /** Units left; absent when stock is not tracked. */
+  stock?: number;
 }
 
 export interface Catalog {
@@ -175,6 +181,9 @@ export interface ShopProduct {
   imageUrl: string;
   price: number;
   visible: boolean;
+  compareAtPrice?: number;
+  images?: string[];
+  stock?: number;
 }
 
 export interface AdminProduct extends ShopProduct {

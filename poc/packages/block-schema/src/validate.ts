@@ -7,7 +7,11 @@ import { SECTION_TYPES, SectionSchema } from './sections';
 
 export const MAX_PAGE_BYTES = 200_000;
 
-const isContainer = (type: unknown) => type === 'Stack' || (SECTION_TYPES as readonly unknown[]).includes(type);
+const isContainer = (type: unknown) =>
+  type === 'Stack' || type === 'ProductSection' || (SECTION_TYPES as readonly unknown[]).includes(type);
+
+/** The props of a container that hold other blocks. */
+export const slotsOf = (type: unknown): readonly string[] => (type === 'ProductSection' ? ['media', 'children'] : ['children']);
 
 export interface PageNode {
   type: BlockType;
@@ -40,23 +44,33 @@ interface Frame {
   depth: number;
   index: number;
   parent: Frame | undefined;
+  /** The parent's prop holding the node. */
+  slot?: string;
 }
 
 function pathOf(frame: Frame): string {
   const parts: string[] = [];
   for (let f: Frame | undefined = frame; f; f = f.parent) {
     parts.push(String(f.index));
-    parts.push(f.parent ? 'props.children' : 'content');
+    parts.push(f.parent ? `props.${f.slot}` : 'content');
   }
   return parts.reverse().join('.');
 }
 
-function childrenOf(node: unknown): unknown[] | undefined {
-  if (typeof node !== 'object' || node === null) return undefined;
-  const props = (node as { props?: unknown }).props;
-  if (typeof props !== 'object' || props === null) return undefined;
-  const children = (props as { children?: unknown }).children;
-  return Array.isArray(children) ? children : undefined;
+interface Child {
+  node: unknown;
+  slot: string;
+  index: number;
+}
+
+function childrenOf(node: unknown): Child[] {
+  if (typeof node !== 'object' || node === null) return [];
+  const { type, props } = node as { type?: unknown; props?: unknown };
+  if (typeof props !== 'object' || props === null) return [];
+  return slotsOf(type).flatMap((slot) => {
+    const list = (props as Record<string, unknown>)[slot];
+    return Array.isArray(list) ? list.map((child: unknown, index) => ({ node: child, slot, index })) : [];
+  });
 }
 
 /** Pre-order, iterative (an explicit stack), so tree depth cannot overflow the call stack. */
@@ -75,9 +89,9 @@ export function walkNodes(content: PageNode[], visit: (node: PageNode, info: Wal
     });
     if (!isContainer(frame.node.type)) continue;
     const children = childrenOf(frame.node);
-    if (!children) continue;
     for (let i = children.length - 1; i >= 0; i--) {
-      stack.push({ node: children[i] as PageNode, depth: frame.depth + 1, index: i, parent: frame });
+      const child = children[i]!;
+      stack.push({ node: child.node as PageNode, depth: frame.depth + 1, index: child.index, slot: child.slot, parent: frame });
     }
   }
 }
@@ -99,9 +113,9 @@ function checkStructure(input: object): ValidationIssue | undefined {
     if (frame.depth > MAX_DEPTH) return { path: '', message: `Tree deeper than ${MAX_DEPTH} levels` };
     for (let f = frame.parent; f; f = f.parent) if (f.node === frame.node) return NOT_SERIALISABLE;
     const children = childrenOf(frame.node);
-    if (!children) continue;
     for (let i = children.length - 1; i >= 0; i--) {
-      stack.push({ node: children[i] as PageNode, depth: frame.depth + 1, index: i, parent: frame });
+      const child = children[i]!;
+      stack.push({ node: child.node as PageNode, depth: frame.depth + 1, index: child.index, slot: child.slot, parent: frame });
     }
   }
   return undefined;
@@ -112,7 +126,8 @@ const idOf = (type: BlockType) => ((BLOCK_TYPES as readonly string[]).includes(t
 
 function nodeVariant(type: BlockType, child: z.ZodType) {
   const props = blockDefinitions[type].schema as unknown as z.ZodObject;
-  const extra = type === 'Stack' ? { id: idOf(type), children: z.array(child) } : { id: idOf(type) };
+  const slots = isContainer(type) ? Object.fromEntries(slotsOf(type).map((slot) => [slot, z.array(child)])) : {};
+  const extra = { id: idOf(type), ...slots };
   return z.strictObject({ type: z.literal(type), props: props.extend(extra) });
 }
 
@@ -170,8 +185,10 @@ function normalizeNode(node: unknown): unknown {
   if (!Object.hasOwn(blockDefinitions, b.type)) return node;
   const def = (blockDefinitions as Record<string, { schema: z.ZodType }>)[b.type]!;
   const props = dropEmptyOptional(b.props, def.schema);
-  if (isContainer(b.type) && typeof props === 'object' && props !== null && Array.isArray((props as { children?: unknown }).children)) {
-    return { ...b, props: { ...props, children: (props as { children: unknown[] }).children.map(normalizeNode) } };
+  if (isContainer(b.type) && typeof props === 'object' && props !== null) {
+    const next = { ...(props as Record<string, unknown>) };
+    for (const slot of slotsOf(b.type)) if (Array.isArray(next[slot])) next[slot] = (next[slot] as unknown[]).map(normalizeNode);
+    return { ...b, props: next };
   }
   return { ...b, props };
 }

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
 import type { ProductCardData } from './product-grid/product-grid';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES } from '@msf/block-schema';
 import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
 import { Link } from './link';
 import layout from './style/layout.module.css';
@@ -430,6 +430,7 @@ describe('buildPuckConfig with primitives', () => {
 });
 
 describe('buildPuckConfig categories', () => {
+  const special: string[] = ['ShopContent', 'ProductSection', ...PRODUCT_ELEMENT_TYPES];
   type Cats = Record<string, { title?: string; components?: string[]; visible?: boolean }>;
   const cats = (editor: boolean) => (buildPuckConfig({ editor }).categories ?? {}) as Cats;
 
@@ -444,14 +445,14 @@ describe('buildPuckConfig categories', () => {
     const categories = Object.values(cats(true));
     const hidden = categories.filter((c) => c.visible === false).flatMap((c) => c.components ?? []);
     const shown = categories.filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
-    expect(hidden).toEqual(['ShopContent', ...SECTION_TYPES]);
-    expect([...shown].sort()).toEqual([...BLOCK_TYPES.filter((t) => t !== 'ShopContent'), ...PRIMITIVE_TYPES].sort());
+    expect(hidden).toEqual(['ProductSection', ...PRODUCT_ELEMENT_TYPES, 'ShopContent', ...SECTION_TYPES]);
+    expect([...shown].sort()).toEqual([...BLOCK_TYPES.filter((t) => !special.includes(t)), ...PRIMITIVE_TYPES].sort());
   });
 
   it('titles the visible categories in Ukrainian', () => {
     const c = cats(true);
     expect(c.elements).toMatchObject({ title: 'Elements', components: [...PRIMITIVE_TYPES] });
-    expect(c.blocks).toMatchObject({ title: 'Blocks', components: BLOCK_TYPES.filter((t) => t !== 'ShopContent') });
+    expect(c.blocks).toMatchObject({ title: 'Blocks', components: BLOCK_TYPES.filter((t) => !special.includes(t)) });
     expect(c.sections?.visible).toBe(false);
   });
 });

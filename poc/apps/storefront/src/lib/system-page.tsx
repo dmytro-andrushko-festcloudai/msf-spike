@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import type { BlockContext } from '@msf/blocks';
 import { SHOP_PAGE_TITLES, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
@@ -28,9 +29,15 @@ async function unpublished(store: Store, slug: SystemPageSlug) {
   };
 }
 
-export async function renderSystemPage(store: Store, slug: SystemPageSlug, content?: ReactNode) {
+/** `content` fills the page's `ShopContent`; `product` is what the blocks of the product page show. */
+export async function renderSystemPage(
+  store: Store,
+  slug: SystemPageSlug,
+  { content, product }: { content?: ReactNode; product?: BlockContext['product'] } = {},
+) {
   const { data, theme } = (await cachedPublished(store.id, slug, DEFAULT_LOCALE)) ?? (await unpublished(store, slug));
-  return renderPage(data, theme, await siteShopOf(store), (view) => (view === SHOP_VIEWS[slug] ? content : null));
+  const view = slug === 'product' ? undefined : SHOP_VIEWS[slug];
+  return renderPage(data, theme, await siteShopOf(store), { product, shopContent: (v) => (v === view ? content : null) });
 }
 
 export async function systemMetadata(host: string, slug: SystemPageSlug): Promise<Metadata> {

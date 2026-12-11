@@ -8,5 +8,5 @@ export async function generateMetadata({ params }: { params: Params }) {
 }
 
 export default async function CartPage({ params }: { params: Params }) {
-  return renderSystemPage(await loadShop((await params).host), 'cart', <CartView />);
+  return renderSystemPage(await loadShop((await params).host), 'cart', { content: <CartView /> });
 }

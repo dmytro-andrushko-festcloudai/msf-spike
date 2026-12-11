@@ -9,6 +9,7 @@ export interface ProductCardData {
   name: string;
   price: number;
   imageUrl?: string;
+  stock?: number;
 }
 
 export interface ProductGridProps {
@@ -37,7 +38,7 @@ export function ProductGrid({ limit, columns, products = [], shop = false }: Pro
             )}
           </h3>
           <p className={styles.price}>{p.price.toFixed(2)}</p>
-          <AddToCart product={p} enabled={shop} />
+          <AddToCart product={p} enabled={shop && p.stock !== 0} />
         </article>
       ))}
     </section>

@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import type { ProductCardData } from '../product-grid/product-grid';
 import { ProductGrid } from '../product-grid/product-grid';
 
-export type ShopView = 'catalog' | 'product' | 'cart' | 'checkout' | 'order';
+export type ShopView = 'catalog' | 'cart' | 'checkout' | 'order';
 
 const PLACEHOLDERS: Record<Exclude<ShopView, 'catalog'>, string> = {
-  product: 'The product the visitor opened is shown here.',
   cart: "The visitor's cart is shown here.",
   checkout: 'The checkout form is shown here.',
   order: "The visitor's order is shown here.",

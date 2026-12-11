@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { DEMO_PRODUCT, toProductContext } from '@msf/blocks';
 import { connection } from 'next/server';
 import { NotFoundError, settingsOrDefault } from '@msf/data';
 import { getData } from '../../../../lib/data';
@@ -58,5 +59,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   const loaded = await loadDraft(storeId, slug);
   if (!loaded) notFound();
   const { store, draft, site } = loaded;
-  return renderPage(draft.data, store.theme, site);
+  if (slug !== 'product') return renderPage(draft.data, store.theme, site);
+  const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
+  return renderPage(draft.data, store.theme, site, { product: first ? toProductContext(first) : DEMO_PRODUCT });
 }

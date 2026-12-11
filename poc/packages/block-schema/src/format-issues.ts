@@ -3,7 +3,7 @@ export interface PageIssue {
   message: string;
 }
 
-type Node = { type?: unknown; props?: { children?: unknown } };
+type Node = { type?: unknown; props?: Record<string, unknown> };
 
 // content.1.props.children.0.props.customCss -> "Block 2 (Stack) → Block 1 (Text)"; undefined when a node is missing.
 function readablePath(path: string, data: unknown): string | undefined {
@@ -17,8 +17,8 @@ function readablePath(path: string, data: unknown): string | undefined {
     const node = Array.isArray(level) && Number.isInteger(index) ? (level[index] as Node | undefined) : undefined;
     if (!node || typeof node.type !== 'string') return undefined;
     labels.push(`Block ${index + 1} (${node.type})`);
-    if (parts[i + 1] === 'props' && parts[i + 2] === 'children' && parts[i + 3] !== undefined && Number.isInteger(Number(parts[i + 3]))) {
-      level = node.props?.children;
+    if (parts[i + 1] === 'props' && ['children', 'media'].includes(parts[i + 2]!) && parts[i + 3] !== undefined && Number.isInteger(Number(parts[i + 3]))) {
+      level = node.props?.[parts[i + 2]!];
       i += 3;
       continue;
     }

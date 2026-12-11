@@ -8,6 +8,9 @@ import { ProductGrid } from './product-grid/product-grid';
 import { Faq } from './faq/faq';
 import { ContactForm } from './contact-form/contact-form';
 import { ShopContent } from './shop-content/shop-content';
+import { BuyButton } from './product/buy-button';
+import { ProductDescription, ProductMeta, ProductPrice, ProductSection, ProductTitle, StockStatus } from './product/elements';
+import { ProductGallery } from './product/gallery';
 import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
 import { Button } from './primitives/button';
@@ -23,6 +26,14 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Faq,
   ContactForm,
   ShopContent,
+  ProductSection,
+  ProductTitle,
+  ProductPrice,
+  BuyButton,
+  ProductGallery,
+  ProductDescription,
+  StockStatus,
+  ProductMeta,
 };
 
 export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } = {

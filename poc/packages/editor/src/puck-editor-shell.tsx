@@ -6,7 +6,7 @@ import './canvas-reset.css';
 import './canvas.css';
 import './zoom-control.css';
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Puck, createUsePuck, type Config, type Data, type Overrides, type Plugin, type UiState, type Viewports } from '@puckeditor/core';
+import { ActionBar, Puck, createUsePuck, type Config, type Data, type Overrides, type Plugin, type UiState, type Viewports } from '@puckeditor/core';
 import { VIEWPORTS } from '@msf/blocks';
 import { fitScale, stepZoom, ZOOM_STEPS } from './canvas-zoom';
 
@@ -55,6 +55,21 @@ function useZoomState(): ZoomState {
   const [mode, setMode] = useState<'auto' | number>('auto');
   const [fit, setFit] = useState(1);
   return useMemo(() => ({ mode, setMode, scale: mode === 'auto' ? fit : mode, setFit }), [mode, fit]);
+}
+
+// Puck only leaves Delete out of the bar; this says why.
+function RequiredActionBar({ label, children, parentAction }: { label?: string; children: ReactNode; parentAction: ReactNode }) {
+  const required = usePuck((s) => (s.selectedItem ? s.config.components[s.selectedItem.type]?.permissions?.delete === false : false));
+  return (
+    <ActionBar>
+      <ActionBar.Group>
+        {parentAction}
+        {label && <ActionBar.Label label={label} />}
+        {required && <ActionBar.Label label={'\u{1F512} Required'} />}
+      </ActionBar.Group>
+      <ActionBar.Group>{children}</ActionBar.Group>
+    </ActionBar>
+  );
 }
 
 function CanvasPreview({ children }: { children?: ReactNode }) {
@@ -150,7 +165,7 @@ export function PuckEditorShell({
     [headerActions],
   );
   const merged = useMemo<Partial<Overrides>>(
-    () => ({ ...overrides, preview: CanvasPreview, headerActions: actions }),
+    () => ({ actionBar: RequiredActionBar, ...overrides, preview: CanvasPreview, headerActions: actions }),
     [overrides, actions],
   );
   // Puck would otherwise pick the viewport closest to the window width.
