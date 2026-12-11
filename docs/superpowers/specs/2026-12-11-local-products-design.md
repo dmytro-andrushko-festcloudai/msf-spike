@@ -76,7 +76,7 @@ All of them act on one site and revalidate that site.
 - Site list: a compact `Shop` badge beside the publish status. Template cards have the `Shop` badge only.
 - Products tab: search, sort (date added, name, price), two-column filter (`Visibility: Shown / Hidden`, `Type: Platform-linked / Own`), divider, `+ Add products`; applied filters show as chips with `Clear filters`.
 - `Add products` modal with four tabs: `Categories` (new products per catalog, or `All N already on site`), `Platform products` (search, catalog), `From other sites`, `Create new`. In the two middle tabs a product already on the site has a green check in a circle (tooltip `Already on this site`), the price has a fixed right-aligned column, and every row has an icon-only `Clone` button, which switches to `Create new` prefilled, with the note `Cloned from "<Title>" — adjust any fields and save`.
-- Row actions: Edit, Clone, Hide or Show, Remove (linked) or Delete (own). An own product is marked `Own`.
+- Row actions, icons with tooltips: Edit, Clone, Hide or Show, Remove (linked) or Delete (own). An own product is marked `Own`.
 - Edit modal, one form. Linked: title, description, image URL with "Reset to platform default", read-only SKU and price, Unlink from platform, Remove from site. Own: title, description, image URL, price, read-only SKU, Delete.
 - Settings → Shop turns the shop on and off.
 
