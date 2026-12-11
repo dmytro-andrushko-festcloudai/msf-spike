@@ -41,6 +41,8 @@ export interface ShellLayoutProps {
   panels?: ShellPanel[];
   /** Shown in the address bar of the frame around the canvas. */
   path?: string;
+  /** For a host that has the page's actions itself: it replaces the action bar and renders nothing. */
+  controller?: ComponentType;
 }
 
 /** Puck does not size the canvas without an iframe, so the wrapper takes the current viewport width itself: a device wider than the panel keeps that layout width (the container queries see it) and is scaled down as a picture. */
@@ -201,7 +203,7 @@ function Inspector({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: ToolbarStart, toolbarCenter: Center, panels = [], path }: ShellLayoutProps) {
+export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: ToolbarStart, toolbarCenter: Center, controller: Controller, panels = [], path }: ShellLayoutProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [inspector, setInspector] = useState(true);
   const tabs: ShellPanel[] = [
@@ -223,10 +225,14 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
 
   return (
     <div className="msf-shell">
-      <header className="msf-shell__bar">
-        <div className="msf-shell__start">{Start && <Start />}</div>
-        <div className="msf-shell__end">{End && <End />}</div>
-      </header>
+      {Controller ? (
+        <Controller />
+      ) : (
+        <header className="msf-shell__bar">
+          <div className="msf-shell__start">{Start && <Start />}</div>
+          <div className="msf-shell__end">{End && <End />}</div>
+        </header>
+      )}
       <div className="msf-shell__toolbar" role="toolbar" aria-label="Canvas controls">
         <div className="msf-shell__start">
           {ToolbarStart && <ToolbarStart />}
