@@ -65,8 +65,8 @@ describe('mock data', () => {
     await expect(d.stores.ownerOf('zzz')).rejects.toBeInstanceOf(NotFoundError);
   });
 
-  it('seeds 24 products in col-demo', async () => {
-    expect(await createMockData().catalog.products('col-demo')).toHaveLength(24);
+  it('seeds 5 products in col-merch', async () => {
+    expect(await createMockData().catalog.products('col-merch')).toHaveLength(5);
   });
 
   it('pages.saveDraft throws ValidationError and leaves the draft and revision count unchanged for invalid data', async () => {

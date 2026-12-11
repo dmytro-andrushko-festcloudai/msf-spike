@@ -12,7 +12,6 @@ import {
   contactData,
   deliveryData,
   pageKey,
-  seedCoffee,
   SEED_ACTOR,
   SEED_CATALOGS,
   seedState,
@@ -79,6 +78,30 @@ function addMissingTemplates(state: State, ids: string[]): void {
   }
 }
 
+const DEMO_CATALOGS: Record<string, string> = { 'col-demo': 'col-merch', 'col-coffee': 'col-drinks' };
+
+// The numbered demo products are gone; whatever sold them moves to a catalog that exists.
+function dropDemoCatalogs(state: State): void {
+  if (!state.catalogs.some((c) => Object.hasOwn(DEMO_CATALOGS, c.id))) return;
+  const seeded = seedState().stores;
+  for (const store of Object.values(state.stores)) {
+    const next = DEMO_CATALOGS[store.collectionId];
+    if (next) store.collectionId = seeded[store.id]?.collectionId ?? next;
+    const move = (data: PageData): PageData =>
+      JSON.parse(
+        JSON.stringify(data).replace(/"collectionId":"(col-demo|col-coffee)"/g, (_, id: string) =>
+          `"collectionId":"${store.collectionId || DEMO_CATALOGS[id]}"`,
+        ),
+      );
+    for (const [key, revisions] of Object.entries(state.pages)) {
+      if (key.startsWith(`${store.id}\u0000`)) for (const r of revisions) r.data = move(r.data);
+    }
+    for (const version of own(state.versions, store.id)?.list ?? []) for (const page of version.pages) page.data = move(page.data);
+  }
+  state.catalogs = state.catalogs.filter((c) => !Object.hasOwn(DEMO_CATALOGS, c.id));
+  state.products = state.products.filter((p) => !Object.hasOwn(DEMO_CATALOGS, p.collectionId));
+}
+
 // Seeded templates nobody has edited follow the current starting page set.
 function refreshSeedTemplates(state: State): void {
   const stale = ['tpl-fashion', 'tpl-grocery', 'tpl-business', 'tpl-empty'].filter((id) => {
@@ -142,12 +165,12 @@ function normalize(state: State): State {
   state.content ??= {};
   state.overrides ??= {};
   state.orders ??= [];
+  dropDemoCatalogs(state);
   refreshSeedTemplates(state);
   for (const p of state.products) {
     p.sku ??= p.id;
     p.description ??= '';
   }
-  if (!state.products.some((p) => p.collectionId === 'col-coffee')) state.products.push(...seedCoffee());
   for (const c of MOCK_CATALOGS) {
     if (!state.catalogs.some((x) => x.id === c.id)) state.catalogs.push({ ...c });
     if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
@@ -459,7 +482,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       theme: from ? { ...from.theme } : {},
       settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
-      collectionId: catalogId ?? (from ? from.collectionId : 'col-demo'),
+      collectionId: catalogId ?? (from ? from.collectionId : 'col-merch'),
       supportsShop: from ? from.supportsShop || (isTemplate && from.collectionId !== '') : false,
       serveType: from?.serveType ?? 'dynamic',
       tier,

@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('admin shop API', () => {
   it('requires a token on every route', async () => {
-    const params = { ...siteA, productId: 'p-1' };
+    const params = { ...siteA, productId: 'mr-1' };
     expect((await call(listCatalogs, null)).status).toBe(401);
     expect((await call(listProducts, null, { params })).status).toBe(401);
     expect((await call(patchProduct, null, { params, method: 'PATCH', body: {} })).status).toBe(401);
@@ -58,53 +58,53 @@ describe('admin shop API', () => {
     const r = await call(listCatalogs, 'a');
     expect(r.status).toBe(200);
     expect(r.cache).toBe('no-store');
-    expect(r.body.catalogs.map((c: { id: string }) => c.id)).toEqual(['col-demo', 'col-coffee', 'col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
-    expect(r.body.catalogs.map((c: { productCount: number }) => c.productCount)).toEqual([24, 6, 5, 5, 5, 5, 5]);
+    expect(r.body.catalogs.map((c: { id: string }) => c.id)).toEqual(['col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
+    expect(r.body.catalogs.map((c: { productCount: number }) => c.productCount)).toEqual([5, 5, 5, 5, 5]);
   });
 
   it('returns 403 for another tenant\'s site', async () => {
     const params = { storeId: 'store-b1' };
     expect((await call(listProducts, 'a', { params })).status).toBe(403);
     expect((await call(listOrders, 'a', { params })).status).toBe(403);
-    expect((await call(patchProduct, 'a', { params: { ...params, productId: 'p-1' }, method: 'PATCH', body: { shared: { title: 'x' } } })).status).toBe(403);
+    expect((await call(patchProduct, 'a', { params: { ...params, productId: 'mr-1' }, method: 'PATCH', body: { shared: { title: 'x' } } })).status).toBe(403);
   });
 
   it('a PATCH shows up in the next product list', async () => {
-    const params = { ...siteA, productId: 'p-1' };
+    const params = { ...siteA, productId: 'mr-1' };
     const patched = await call(patchProduct, 'a', { params, method: 'PATCH', body: { shared: { title: 'Renamed' } } });
     expect(patched.status).toBe(200);
     expect(patched.body.name).toBe('Renamed');
     const list = await call(listProducts, 'a', { params: siteA });
-    expect(list.body.products.find((p: { id: string }) => p.id === 'p-1').name).toBe('Renamed');
+    expect(list.body.products.find((p: { id: string }) => p.id === 'mr-1').name).toBe('Renamed');
   });
 
   it('rejects a non-boolean hidden flag with 400', async () => {
-    const r = await call(patchProduct, 'a', { params: { ...siteA, productId: 'p-1' }, method: 'PATCH', body: { override: { hidden: 'yes' } } });
+    const r = await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { override: { hidden: 'yes' } } });
     expect(r.status).toBe(400);
   });
 
-  it('provisions a site on the coffee catalog and lists its six products', async () => {
+  it('provisions a site on the coffee catalog and lists its five products', async () => {
     const r = await call(provision, 'a', {
-      body: { name: 'Coffee shop', subdomain: 'coffee-api', templateId: 'tpl-fashion', catalogId: 'col-coffee' },
+      body: { name: 'Coffee shop', subdomain: 'coffee-api', templateId: 'tpl-fashion', catalogId: 'col-drinks' },
     });
     expect(r.status).toBe(202);
     expect(r.body.status).toBe('done');
     const products = await call(listProducts, 'a', { params: { storeId: r.body.storeId } });
-    expect(products.body.products.map((p: { id: string }) => p.id)).toEqual(['c-1', 'c-2', 'c-3', 'c-4', 'c-5', 'c-6']);
+    expect(products.body.products.map((p: { id: string }) => p.id)).toEqual(['dr-1', 'dr-2', 'dr-3', 'dr-4', 'dr-5']);
   });
 
   it('revalidates this site after a product edit, and every site on the same catalog after a shared edit', async () => {
     const other = await getData().stores.create(
       'tenant-a',
-      { name: 'Second', subdomain: 'second-a', templateId: 'tpl-fashion', catalogId: 'col-demo' },
+      { name: 'Second', subdomain: 'second-a', templateId: 'tpl-fashion', catalogId: 'col-merch' },
       'user-a',
     );
     vi.mocked(revalidateTag).mockClear();
-    await call(patchProduct, 'a', { params: { ...siteA, productId: 'p-1' }, method: 'PATCH', body: { override: { hidden: true } } });
+    await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { override: { hidden: true } } });
     expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
     expect(revalidateTag).not.toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
     vi.mocked(revalidateTag).mockClear();
-    await call(patchProduct, 'a', { params: { ...siteA, productId: 'p-1' }, method: 'PATCH', body: { shared: { title: 'Shared' } } });
+    await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { shared: { title: 'Shared' } } });
     expect(revalidateTag).toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
   });
 

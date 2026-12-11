@@ -35,35 +35,7 @@ export interface State {
 
 export const pageKey = (storeId: string, slug: string, locale: string) => `${storeId}\u0000${slug}\u0000${locale}`;
 
-export const SEED_CATALOGS: readonly Catalog[] = [
-  { id: 'col-demo', name: 'Demo catalog' },
-  { id: 'col-coffee', name: 'Coffee' },
-  ...MOCK_CATALOGS,
-];
-
-const COFFEE: readonly [name: string, price: number][] = [
-  ['Еспресо', 70],
-  ['Лунго', 75],
-  ['Капучино', 95],
-  ['Флет вайт', 95],
-  ['Раф', 110],
-  ['Лате', 100],
-];
-
-export function seedCoffee(): Product[] {
-  return COFFEE.map(([name, price], i) => {
-    const n = i + 1;
-    return {
-      id: `c-${n}`,
-      collectionId: 'col-coffee',
-      sku: `COFFEE-${n}`,
-      name,
-      description: `${name}, свіжо обсмажена кава.`,
-      price,
-      imageUrl: `https://picsum.photos/seed/c${n}/400/400`,
-    };
-  });
-}
+export const SEED_CATALOGS: readonly Catalog[] = MOCK_CATALOGS;
 
 const LOCALE = 'uk';
 export const SEED_ACTOR = 'seed';
@@ -120,6 +92,10 @@ const FLAVORS: Flavor[] = [
   { id: 'tpl-blog', tenantId: PLATFORM_TENANT, name: 'Блог', isTemplate: true, layout: 'blog', primary: '#b45309', tagline: 'Нотатки та історії' },
   { id: 'tpl-event', tenantId: PLATFORM_TENANT, name: 'Подія', isTemplate: true, layout: 'event', primary: '#be185d', tagline: 'Зустріч, яку не варто пропустити' },
 ];
+
+const GROCERY_SHOPS = new Set(['store-b1', 'store-b2', 'store-b3', 'tpl-grocery']);
+
+const shopCatalog = (f: Flavor) => (GROCERY_SHOPS.has(f.id) ? 'col-grocery' : 'col-merch');
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -332,7 +308,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
               ctaHref: f.isTemplate ? '/delivery' : '/catalog',
             },
           },
-          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: 'col-demo', limit: 4, columns: 4 } },
+          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: shopCatalog(f), limit: 4, columns: 4 } },
           footer(f, k),
         ],
       };
@@ -342,7 +318,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         content: [
           header(f, k),
           { type: 'RichText', props: { id: `${k}-text`, heading: 'Каталог', body: `Увесь асортимент «${f.name}».` } },
-          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: 'col-demo', limit: 24, columns: 3 } },
+          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: shopCatalog(f), limit: 24, columns: 3 } },
           footer(f, k),
         ],
       };
@@ -517,7 +493,7 @@ export function seedState(now = Date.now()): State {
       settings: defaultSettings(),
       locales: [LOCALE],
       // Only the shop layouts sell; a brochure site has no catalog.
-      collectionId: f.layout === 'shop' ? 'col-demo' : '',
+      collectionId: f.layout === 'shop' ? shopCatalog(f) : '',
       supportsShop: f.layout === 'shop',
       serveType: SERVE_TYPE[f.layout],
       tier: h?.migration?.to ?? 'shared',
@@ -555,18 +531,7 @@ export function seedState(now = Date.now()): State {
     state.versions[f.id] = { list, currentId: live?.id ?? null };
     if (h) seedRuns(state, f, h, now, list);
   }
-  for (let i = 1; i <= 24; i++) {
-    state.products.push({
-      id: `p-${i}`,
-      collectionId: 'col-demo',
-      sku: `DEMO-${i}`,
-      name: `Товар ${i}`,
-      description: `Опис товару ${i}.`,
-      price: 100 + i * 25,
-      imageUrl: `https://picsum.photos/seed/p${i}/400/400`,
-    });
-  }
-  state.products.push(...seedCoffee(), ...MOCK_CATALOGS.flatMap((c) => mockProducts(c.id)));
+  state.products.push(...MOCK_CATALOGS.flatMap((c) => mockProducts(c.id)));
   return state;
 }
 

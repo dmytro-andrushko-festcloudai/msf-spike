@@ -16,14 +16,14 @@ describe('sitemap product pages', () => {
   it('lists the visible products of a site with a catalog', async () => {
     const list = await paths('store-a.localhost');
     expect(list).toContain('/');
-    expect(list).toContain('/p/p-1');
+    expect(list).toContain('/p/mr-1');
   });
 
   it('leaves out a product hidden on this site', async () => {
-    await getData().shop.updateProduct('tenant-a', 'store-a', 'p-1', { override: { hidden: true } });
+    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { override: { hidden: true } });
     const list = await paths('store-a.localhost');
-    expect(list).not.toContain('/p/p-1');
-    expect(list).toContain('/p/p-2');
+    expect(list).not.toContain('/p/mr-1');
+    expect(list).toContain('/p/mr-2');
   });
 
   it('drops every product page when the shop is turned off, keeping the pages', async () => {

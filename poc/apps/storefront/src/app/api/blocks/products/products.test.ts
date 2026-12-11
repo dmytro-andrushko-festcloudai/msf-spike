@@ -12,11 +12,11 @@ beforeEach(() => {
 
 describe('GET /api/blocks/products', () => {
   it('returns the products of the collection without a token', async () => {
-    const r = await get('?collectionId=col-demo');
+    const r = await get('?collectionId=col-merch');
     expect(r.status).toBe(200);
     expect(r.cache).toBe('no-store');
-    expect(r.body.products).toHaveLength(24);
-    expect(r.body.products.every((p: { collectionId: string }) => p.collectionId === 'col-demo')).toBe(true);
+    expect(r.body.products).toHaveLength(5);
+    expect(r.body.products.every((p: { collectionId: string }) => p.collectionId === 'col-merch')).toBe(true);
   });
 
   it('returns an empty list for an unknown collection', async () => {

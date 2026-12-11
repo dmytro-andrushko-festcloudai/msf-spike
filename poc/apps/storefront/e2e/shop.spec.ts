@@ -15,15 +15,15 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
     name: 'Coffee shop',
     subdomain: 'coffee-shop',
     templateId: 'tpl-fashion',
-    catalogId: 'col-coffee',
+    catalogId: 'col-drinks',
   });
   expect(job.body.status).toBe('done');
   const storeId = job.body.storeId as string;
 
   await page.goto(`http://${HOST}/`);
-  await expect(page.getByRole('heading', { name: 'Еспресо' })).toBeVisible(); // uk-input: seed data
-  await page.getByRole('link', { name: 'Еспресо' }).click(); // uk-input: seed data
-  await expect(page).toHaveURL(/\/p\/c-1$/);
+  await expect(page.getByRole('heading', { name: 'Фільтр-кава Ефіопія 250 г' })).toBeVisible(); // uk-input: seed data
+  await page.getByRole('link', { name: 'Фільтр-кава Ефіопія 250 г' }).click(); // uk-input: seed data
+  await expect(page).toHaveURL(/\/p\/dr-1$/);
   await page.getByRole('button', { name: 'Add to cart' }).click();
 
   await page.goto(`http://${HOST}/cart`);
@@ -34,7 +34,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
 
   const orders = await api(request, 'get', `/api/stores/${storeId}/orders`);
   expect(orders.body.orders[0]).toMatchObject({ number: 1, customer: { name: 'Ann' } });
-  expect(orders.body.orders[0].lines[0]).toMatchObject({ productId: 'c-1', quantity: 1 });
+  expect(orders.body.orders[0].lines[0]).toMatchObject({ productId: 'dr-1', quantity: 1 });
 });
 
 test('a site without a catalog has no cart page', async ({ request }) => {

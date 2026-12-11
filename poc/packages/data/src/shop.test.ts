@@ -17,24 +17,24 @@ const byId = <T extends { id: string }>(list: T[], id: string): T => {
 describe('shop catalogs and product content', () => {
   it('resolves override over shared over catalog', async () => {
     const data = createMockData();
-    await data.shop.updateProduct(tenant, demoSite, 'p-1', { shared: { title: 'A' }, override: { title: 'B' } });
-    expect(byId(await data.shop.products(tenant, demoSite), 'p-1').name).toBe('B');
-    expect(byId(await data.shop.products(tenant, otherSite), 'p-1').name).toBe('A');
-    const catalogName = (await data.catalog.products('col-demo')).find((p) => p.id === 'p-2')!.name;
-    expect(byId(await data.shop.products(tenant, otherSite), 'p-2').name).toBe(catalogName);
+    await data.shop.updateProduct(tenant, demoSite, 'gr-1', { shared: { title: 'A' }, override: { title: 'B' } });
+    expect(byId(await data.shop.products(tenant, demoSite), 'gr-1').name).toBe('B');
+    expect(byId(await data.shop.products(tenant, otherSite), 'gr-1').name).toBe('A');
+    const catalogName = (await data.catalog.products('col-grocery')).find((p) => p.id === 'gr-2')!.name;
+    expect(byId(await data.shop.products(tenant, otherSite), 'gr-2').name).toBe(catalogName);
   });
 
   it('hides a product on one site only', async () => {
     const data = createMockData();
-    await data.shop.updateProduct(tenant, demoSite, 'p-3', { override: { hidden: true } });
-    expect(byId(await data.shop.products(tenant, demoSite), 'p-3').visible).toBe(false);
-    expect(byId(await data.shop.products(tenant, otherSite), 'p-3').visible).toBe(true);
+    await data.shop.updateProduct(tenant, demoSite, 'gr-3', { override: { hidden: true } });
+    expect(byId(await data.shop.products(tenant, demoSite), 'gr-3').visible).toBe(false);
+    expect(byId(await data.shop.products(tenant, otherSite), 'gr-3').visible).toBe(true);
   });
 
   it('empty string resets a field', async () => {
     const data = createMockData();
-    await data.shop.updateProduct(tenant, demoSite, 'p-1', { shared: { title: 'A' }, override: { title: 'B' } });
-    const reset = await data.shop.updateProduct(tenant, demoSite, 'p-1', { override: { title: '' } });
+    await data.shop.updateProduct(tenant, demoSite, 'gr-1', { shared: { title: 'A' }, override: { title: 'B' } });
+    const reset = await data.shop.updateProduct(tenant, demoSite, 'gr-1', { override: { title: '' } });
     expect(reset.name).toBe('A');
     expect(reset.override).toEqual({});
   });
@@ -42,37 +42,37 @@ describe('shop catalogs and product content', () => {
   it('rejects a javascript: image and leaves the product as it was', async () => {
     const data = createMockData();
     await expect(
-      data.shop.updateProduct(tenant, demoSite, 'p-1', { shared: { imageUrl: 'javascript:alert(1)' } }),
+      data.shop.updateProduct(tenant, demoSite, 'gr-1', { shared: { imageUrl: 'javascript:alert(1)' } }),
     ).rejects.toBeInstanceOf(ValidationError);
-    expect(byId(await data.shop.products(tenant, demoSite), 'p-1').imageUrl).toMatch(/^https:\/\/picsum/);
+    expect(byId(await data.shop.products(tenant, demoSite), 'gr-1').imageUrl).toMatch(/^https:\/\/images\.unsplash\.com/);
   });
 
   it('rejects an unknown patch field', async () => {
     const data = createMockData();
-    await expect(data.shop.updateProduct(tenant, demoSite, 'p-1', { stock: 5 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(data.shop.updateProduct(tenant, demoSite, 'gr-1', { stock: 5 })).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('404 for a product outside the site catalog', async () => {
     const data = createMockData();
-    await expect(data.shop.updateProduct(tenant, demoSite, 'c-1', {})).rejects.toBeInstanceOf(NotFoundError);
+    await expect(data.shop.updateProduct(tenant, demoSite, 'dr-1', {})).rejects.toBeInstanceOf(NotFoundError);
     const products = await data.shop.products(tenant, demoSite);
-    expect(products).toHaveLength(24);
-    expect(products.some((p) => p.id.startsWith('c-'))).toBe(false);
+    expect(products).toHaveLength(5);
+    expect(products.some((p) => p.id.startsWith('dr-'))).toBe(false);
   });
 
   it('another tenant gets ForbiddenError', async () => {
     const data = createMockData();
     await expect(data.shop.products('tenant-a', demoSite)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(data.shop.updateProduct('tenant-a', demoSite, 'p-1', {})).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(data.shop.updateProduct('tenant-a', demoSite, 'gr-1', {})).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('create takes catalogId, empty for none, and refuses an unknown one', async () => {
     const data = createMockData();
     const template = (await data.stores.listTemplates())[0]!.id;
-    expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-demo', 'col-coffee', 'col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
+    expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
 
-    const coffee = await data.stores.create('tenant-b', { name: 'Coffee shop', subdomain: 'coffee-x', templateId: template, catalogId: 'col-coffee' });
-    expect(coffee.collectionId).toBe('col-coffee');
+    const coffee = await data.stores.create('tenant-b', { name: 'Coffee shop', subdomain: 'coffee-x', templateId: template, catalogId: 'col-drinks' });
+    expect(coffee.collectionId).toBe('col-drinks');
 
     const none = await data.stores.create('tenant-b', { name: 'No products shop', subdomain: 'none-x', templateId: template, catalogId: '' });
     expect(none.collectionId).toBe('');
@@ -99,9 +99,9 @@ describe('shop catalogs and product content', () => {
     writeFileSync(path, JSON.stringify(legacy));
 
     const products = await createMockData({ statePath: path }).shop.products(tenant, demoSite);
-    expect(products).toHaveLength(24);
+    expect(products).toHaveLength(5);
     expect(products.every((p) => p.visible)).toBe(true);
-    expect(byId(products, 'p-1').sku).toBe('p-1');
+    expect(byId(products, 'gr-1').sku).toBe('gr-1');
   });
 });
 
@@ -124,17 +124,17 @@ const input = (subdomain: string, templateId: string, catalogId?: string) => ({
 describe('shop support', () => {
   it('opens a shop only on a server site', async () => {
     const data = createMockData();
-    const shop = await data.stores.create(tenant, input('with-shop', 'tpl-fashion', 'col-coffee'), 'user-b');
-    expect(shop.collectionId).toBe('col-coffee');
+    const shop = await data.stores.create(tenant, input('with-shop', 'tpl-fashion', 'col-drinks'), 'user-b');
+    expect(shop.collectionId).toBe('col-drinks');
     expect(shop.serveType).toBe('dynamic');
-    await expect(data.stores.create(tenant, { ...input('static-shop', 'tpl-business', 'col-demo'), serveType: 'static' }, 'user-b'))
+    await expect(data.stores.create(tenant, { ...input('static-shop', 'tpl-business', 'col-grocery'), serveType: 'static' }, 'user-b'))
       .rejects.toBeInstanceOf(ValidationError);
   });
 
   it('a template without the Shop badge can still get a shop when the switch is on', async () => {
     const data = createMockData();
-    const blog = await data.stores.create(tenant, input('blog-shop', 'tpl-blog', 'col-demo'), 'user-b');
-    expect(blog.collectionId).toBe('col-demo');
+    const blog = await data.stores.create(tenant, input('blog-shop', 'tpl-blog', 'col-grocery'), 'user-b');
+    expect(blog.collectionId).toBe('col-grocery');
     expect(blog.serveType).toBe('dynamic');
   });
 
@@ -150,8 +150,8 @@ describe('shop support', () => {
 
   it('a catalog on a static site turns it dynamic, and turning the shop off keeps it dynamic', async () => {
     const data = createMockData();
-    const on = await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
-    expect(on.collectionId).toBe('col-demo');
+    const on = await data.stores.update(tenant, 'site-b4', { catalogId: 'col-grocery' }, 'user-b');
+    expect(on.collectionId).toBe('col-grocery');
     expect(on.serveType).toBe('dynamic');
     const off = await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
     expect(off.collectionId).toBe('');
@@ -195,14 +195,14 @@ describe('shop pages', () => {
 
   it('a new site with the shop on gets the shop pages whatever the template', async () => {
     const data = createMockData();
-    const shop = await data.stores.create(tenant, { ...input('empty-shop', 'tpl-empty', 'col-coffee'), serveType: 'dynamic' }, 'user-b');
+    const shop = await data.stores.create(tenant, { ...input('empty-shop', 'tpl-empty', 'col-drinks'), serveType: 'dynamic' }, 'user-b');
     expect(await slugs(data, shop.id)).toEqual(['contact', 'delivery', 'home']);
     expect(await types(data, shop.id, 'home')).toEqual(['ProductGrid']);
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {
     const data = createMockData();
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-coffee' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-drinks' }, 'user-b');
     expect(await slugs(data, 'site-b4')).toEqual(['contact', 'delivery', 'home', 'services']);
     expect(await types(data, 'site-b4', 'home')).toEqual(['Header', 'Banner', 'RichText', 'ProductGrid', 'Footer']);
     expect(await types(data, 'site-b4', 'delivery')).toEqual(['Header', 'RichText', 'Footer']);
@@ -215,22 +215,28 @@ describe('shop pages', () => {
     const data = createMockData();
     const home = await draft(data, 'site-b4', 'home');
     await data.pages.saveDraft(tenant, 'site-b4', 'home', 'uk', { ...home.data, root: { props: { title: 'Work in progress' } } }, 'editor', 'user-b');
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-coffee' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-drinks' }, 'user-b');
     expect(await types(data, 'site-b4', 'home')).toContain('ProductGrid');
     const live = await data.pages.getPublished('site-b4', 'home', 'uk');
     expect(live!.data.root.props.title).not.toBe('Work in progress');
     expect(live!.data.content.map((c) => c.type)).not.toContain('ProductGrid');
   });
 
-  it('offers the mock catalogs, also to a state file written before them', async () => {
-    const statePath = join(mkdtempSync(join(tmpdir(), 'mock-')), 'state.json');
+  it('moves an old state file off the demo catalogs onto the mock ones', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'demo-')), 'state.json');
     const old = seedState();
-    old.catalogs = old.catalogs.filter((c) => c.id === 'col-demo' || c.id === 'col-coffee');
-    old.products = old.products.filter((p) => p.collectionId === 'col-demo' || p.collectionId === 'col-coffee');
+    old.catalogs = [{ id: 'col-demo', name: 'Demo catalog' }];
+    old.products = [{ id: 'p-1', collectionId: 'col-demo', sku: 'DEMO-1', name: 'Old', description: '', price: 1, imageUrl: '' }];
+    old.stores['store-a']!.collectionId = 'col-demo';
+    const grid = old.pages['store-a\u0000home\u0000uk']![0]!.data.content.find((c) => c.type === 'ProductGrid')!;
+    Object.assign(grid.props, { collectionId: 'col-demo' });
     writeFileSync(statePath, JSON.stringify(old));
     const data = createMockData({ statePath });
-    expect((await data.catalog.products('col-bakery')).map((p) => p.id)).toEqual(['bk-1', 'bk-2', 'bk-3', 'bk-4', 'bk-5']);
-    expect(await data.catalog.list()).toHaveLength(7);
+    expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
+    expect(await data.catalog.products('col-demo')).toEqual([]);
+    expect((await data.stores.get('tenant-a', 'store-a')).collectionId).toBe('col-merch');
+    const home = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    expect(JSON.stringify(home.data)).not.toContain('col-demo');
   });
 
   it('remembers a shop that was turned off until it is turned on again', async () => {
@@ -238,19 +244,19 @@ describe('shop pages', () => {
     const flag = async () => (await data.stores.get(tenant, 'site-b4')).shopDisabled;
     await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
     expect(await flag()).toBeUndefined();
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-grocery' }, 'user-b');
     await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
     expect(await flag()).toBe(true);
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-grocery' }, 'user-b');
     expect(await flag()).toBeUndefined();
   });
 
   it('does not bring back a removed page or add a second grid when the shop is turned on again', async () => {
     const data = createMockData();
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-coffee' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-drinks' }, 'user-b');
     await data.pages.remove(tenant, 'site-b4', 'delivery', 'uk', 'user-b');
     await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
-    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-grocery' }, 'user-b');
     expect((await data.pages.list(tenant, 'site-b4')).find((p) => p.slug === 'delivery')?.status).toBe('removed');
     expect((await types(data, 'site-b4', 'home')).filter((t) => t === 'ProductGrid')).toHaveLength(1);
   });

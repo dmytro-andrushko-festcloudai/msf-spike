@@ -12,12 +12,12 @@ beforeEach(() => {
 describe('siteShopOf', () => {
   it('lists the visible products of a shop site with their shown names', async () => {
     const data = getData();
-    await data.shop.updateProduct(tenant, storeId, 'p-1', { override: { title: 'Renamed' } });
-    await data.shop.updateProduct(tenant, storeId, 'p-2', { override: { hidden: true } });
+    await data.shop.updateProduct(tenant, storeId, 'mr-1', { override: { title: 'Renamed' } });
+    await data.shop.updateProduct(tenant, storeId, 'mr-2', { override: { hidden: true } });
     const site = await siteShopOf(await data.stores.get(tenant, storeId));
     expect(site.shop).toBe(true);
-    expect(site.products.find((p) => p.id === 'p-1')!.name).toBe('Renamed');
-    expect(site.products.some((p) => p.id === 'p-2')).toBe(false);
+    expect(site.products.find((p) => p.id === 'mr-1')!.name).toBe('Renamed');
+    expect(site.products.some((p) => p.id === 'mr-2')).toBe(false);
   });
 
   it('is not a shop and lists nothing without a catalog', async () => {

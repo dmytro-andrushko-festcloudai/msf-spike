@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cacheControlOf } from './cache-policy';
 
-const base = { tier: 'shared' as const, collectionId: 'col-demo' };
+const base = { tier: 'shared' as const, collectionId: 'col-merch' };
 
 describe('cacheControlOf', () => {
   it('gives a static site with a catalog the shared dynamic lifetime, not a year at the edge', () => {

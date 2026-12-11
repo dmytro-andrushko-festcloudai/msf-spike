@@ -25,26 +25,26 @@ beforeEach(() => {
 
 describe('product page', () => {
   it('shows a visible product with its price and an add to cart button', async () => {
-    const element = await ProductPage({ params: page({ host, productId: 'p-1' }) });
+    const element = await ProductPage({ params: page({ host, productId: 'mr-1' }) });
     const html = renderToStaticMarkup(element);
-    const product = (await getData().shop.products('tenant-a', 'store-a')).find((p) => p.id === 'p-1')!;
+    const product = (await getData().shop.products('tenant-a', 'store-a')).find((p) => p.id === 'mr-1')!;
     expect(html).toContain(product.name);
     expect(html).toContain(product.price.toFixed(2));
     expect(html).toContain('Add to cart');
   });
 
   it('answers 404 for a hidden product', async () => {
-    await getData().shop.updateProduct('tenant-a', 'store-a', 'p-1', { override: { hidden: true } });
-    await expect(ProductPage({ params: page({ host, productId: 'p-1' }) })).rejects.toThrow('notFound');
+    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { override: { hidden: true } });
+    await expect(ProductPage({ params: page({ host, productId: 'mr-1' }) })).rejects.toThrow('notFound');
   });
 
   it('answers 404 for a product outside the site catalog', async () => {
-    await expect(ProductPage({ params: page({ host, productId: 'c-1' }) })).rejects.toThrow('notFound');
+    await expect(ProductPage({ params: page({ host, productId: 'dr-1' }) })).rejects.toThrow('notFound');
   });
 
   it('answers 404 for a site without a catalog', async () => {
     await getData().stores.update('tenant-a', 'store-a', { catalogId: '' });
-    await expect(ProductPage({ params: page({ host, productId: 'p-1' }) })).rejects.toThrow('notFound');
+    await expect(ProductPage({ params: page({ host, productId: 'mr-1' }) })).rejects.toThrow('notFound');
   });
 });
 

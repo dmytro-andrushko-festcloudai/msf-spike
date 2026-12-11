@@ -3,7 +3,7 @@ import { NotFoundError } from '@msf/data';
 import { getData } from './data';
 
 // The example's own collection does not exist in the mock catalog; the seeded demo collection gives the grid products.
-export const DEMO_COLLECTION = 'col-demo';
+export const DEMO_COLLECTION = 'col-merch';
 
 export function asBlockType(raw: string): BlockType | null {
   return (ALL_BLOCK_TYPES as readonly string[]).includes(raw) ? (raw as BlockType) : null;
