@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { SHOP_VIEWS, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
+import { SHOP_PAGE_TITLES, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { publishedMetadata } from './published-page';
+import { buildMetadata } from './seo';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
 import { DEFAULT_LOCALE, resolveSite } from './site';
@@ -22,7 +23,7 @@ async function unpublished(store: Store, slug: SystemPageSlug) {
   const home = await cachedPublished(store.id, 'home', DEFAULT_LOCALE);
   const blocks = (type: 'Header' | 'Footer') => (home?.data.content ?? []).filter((b) => b.type === type);
   return {
-    data: systemPageData(store.name, slug, { header: blocks('Header'), footer: blocks('Footer') }),
+    data: systemPageData(slug, { header: blocks('Header'), footer: blocks('Footer') }),
     theme: home?.theme ?? {},
   };
 }
@@ -36,6 +37,8 @@ export async function systemMetadata(host: string, slug: SystemPageSlug): Promis
   const site = await resolveSite(host);
   if (!site) return {};
   const store = await getData().stores.get(site.tenantId, site.storeId);
-  const published = store.shopEnabled ? await cachedPublished(store.id, slug, DEFAULT_LOCALE) : null;
-  return published ? publishedMetadata({ store, published }) : {};
+  if (!store.shopEnabled) return {};
+  const published = await cachedPublished(store.id, slug, DEFAULT_LOCALE);
+  if (published) return publishedMetadata({ store, published });
+  return buildMetadata({ pageTitle: SHOP_PAGE_TITLES[slug], siteName: store.name, seo: settingsOrDefault(undefined).seo });
 }

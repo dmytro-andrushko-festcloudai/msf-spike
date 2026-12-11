@@ -30,7 +30,7 @@ import {
   parseOrderInput,
   takenSkus,
 } from './shop';
-import { isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
+import { cleanShopTitle, isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -189,6 +189,20 @@ function hasShopContent(data: PageData, view: string): boolean {
   return found;
 }
 
+// Drafts and published snapshots alike, so renaming does not turn a published page into a changed one.
+function cleanShopTitles(state: State) {
+  const clean = (storeId: string, slug: string, data: PageData) => {
+    const store = own(state.stores, storeId);
+    if (!store?.shopEnabled && !store?.shopDisabled) return;
+    const title = cleanShopTitle(slug, data.root.props.title);
+    if (title !== data.root.props.title) data.root.props.title = title;
+  };
+  for (const revisions of Object.values(state.pages)) for (const r of revisions) clean(r.storeId, r.slug, r.data);
+  for (const [storeId, v] of Object.entries(state.versions)) {
+    for (const version of v.list) for (const p of version.pages) clean(storeId, p.slug, p.data);
+  }
+}
+
 // Adds the shop pages a site never had. One the owner removed keeps its history, so it stays removed.
 function addShopPages(
   state: State,
@@ -207,7 +221,7 @@ function addShopPages(
   };
   const pages: [string, (name: string, frame: PageFrame) => PageData][] = [
     ...(Object.keys(SYSTEM_PAGE_PATHS) as SystemPageSlug[]).map(
-      (slug): [string, (name: string, frame: PageFrame) => PageData] => [slug, (name, f) => systemPageData(name, slug, f)],
+      (slug): [string, (name: string, frame: PageFrame) => PageData] => [slug, (_name, f) => systemPageData(slug, f)],
     ),
     ...SHOP_INFO_PAGES,
   ];
@@ -312,6 +326,7 @@ function normalize(state: State): State {
       }));
     }
   }
+  cleanShopTitles(state);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
