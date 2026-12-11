@@ -46,7 +46,7 @@
 
 ---
 
-### Задача 1: Перевірка, що слот Puck 0.23 рендериться повторно
+### Task 1: Перевірка, що слот Puck 0.23 рендериться повторно
 
 Це дослідження, від результату залежить Задача 5. Його висновок записується в spec.
 
@@ -64,7 +64,7 @@
 
 ---
 
-### Задача 2: Ціна як сутність
+### Task 2: Ціна як сутність
 
 **Рішення щодо моделі (чому саме так).** У Hasura ціна це `oms_price_v0_prices` за номенклатурою: `price_value_decimal`, `currency`, `price_type`, `effective_date`; `sales_channel_catalogs.price_list_fcp_id` вказує на один такий рядок (прогалина 4 у [catalog.md](../../catalog.md)). Стару ціну (прогалина 7) схоже можна зберігати як окремий `price_type`. Тому:
 
@@ -104,7 +104,7 @@
 
 ---
 
-### Задача 3: Редагування ціни у вкладці Products (`M`)
+### Task 3: Редагування ціни у вкладці Products (`M`)
 
 **Файли:**
 - Modify: сторінки Products у `M/apps/storefront-cms/lowcode` (JSON сторінки: рядок товару, модалка Edit, модалка створення). Користуйся навиком `lowcode:lowcode-page-json`.
@@ -121,7 +121,7 @@
 
 ---
 
-### Задача 4: Прив'язка простих блоків до товару
+### Task 4: Прив'язка простих блоків до товару
 
 Прості блоки отримують `source`. Саме це дає магазинним блокам розмір, відступи, колір, `adaptive` і `customCss` без власних CSS-модулів.
 
@@ -146,7 +146,7 @@
 
 ---
 
-### Задача 5: Магазинні блоки з простих блоків
+### Task 5: Магазинні блоки з простих блоків
 
 **Файли:**
 - Modify: `packages/block-schema/src/blocks.ts` (типи `ProductTitle`, `ProductPrice`, `ProductDescription`, `StockStatus`, `ProductMeta` отримують схему `Text`, `ProductGallery` отримує схему `Image`, `BuyButton` схему `Button`; кожен із фіксованим `source`/`type`), нове `ProductList` у `primitives.ts` поруч зі `Stack`
@@ -171,7 +171,7 @@
 
 ---
 
-### Задача 6: Готові блоки як секції
+### Task 6: Готові блоки як секції
 
 **Файли:**
 - Create: `packages/blocks/src/sections/faq-section.ts`
@@ -190,7 +190,7 @@
 
 ---
 
-### Задача 7: Три вкладки в оболонці редактора
+### Task 7: Три вкладки в оболонці редактора
 
 **Файли:**
 - Create: `packages/editor/src/block-panels.tsx`, `block-panels.module.css` (перенести з `e2e/harness/sections-plugin.*`), `block-panels.test.tsx`
@@ -211,7 +211,7 @@
 
 ---
 
-### Задача 8: Підключення в хості (`M`) і документація
+### Task 8: Підключення в хості (`M`) і документація
 
 **Файли:**
 - Modify: редактор у `M/apps/storefront-cms/lowcode`: передати `shop={website.shopEnabled}`
@@ -223,7 +223,7 @@
 
 ---
 
-### Задача 9: Заглушка наступного PoC
+### Task 9: Заглушка наступного PoC
 
 **Файли:**
 - Create: `docs/superpowers/specs/2026-12-11-lowcode-blocks-ssr-poc.md` (заглушка вже створена разом із цим планом)
