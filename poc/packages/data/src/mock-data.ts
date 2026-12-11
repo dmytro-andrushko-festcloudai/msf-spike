@@ -346,7 +346,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const turnsShopOn = Boolean(catalogId) && store.collectionId === '' && !store.isTemplate;
     const at = new Date().toISOString();
     if (name !== undefined) store.name = trimmed;
-    if (catalogId !== undefined) store.collectionId = catalogId as string;
+    if (catalogId !== undefined) {
+      if (catalogId) delete store.shopDisabled;
+      else if (store.collectionId !== '') store.shopDisabled = true;
+      store.collectionId = catalogId as string;
+    }
     if (enablesShop) {
       store.serveType = 'dynamic';
       addRun(convertRun(tenantId, storeId, actor, at));

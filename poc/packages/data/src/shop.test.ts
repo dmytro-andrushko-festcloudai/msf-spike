@@ -222,6 +222,18 @@ describe('shop pages', () => {
     expect(live!.data.content.map((c) => c.type)).not.toContain('ProductGrid');
   });
 
+  it('remembers a shop that was turned off until it is turned on again', async () => {
+    const data = createMockData();
+    const flag = async () => (await data.stores.get(tenant, 'site-b4')).shopDisabled;
+    await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
+    expect(await flag()).toBeUndefined();
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    await data.stores.update(tenant, 'site-b4', { catalogId: '' }, 'user-b');
+    expect(await flag()).toBe(true);
+    await data.stores.update(tenant, 'site-b4', { catalogId: 'col-demo' }, 'user-b');
+    expect(await flag()).toBeUndefined();
+  });
+
   it('does not bring back a removed page or add a second grid when the shop is turned on again', async () => {
     const data = createMockData();
     await data.stores.update(tenant, 'site-b4', { catalogId: 'col-coffee' }, 'user-b');

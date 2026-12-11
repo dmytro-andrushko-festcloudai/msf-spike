@@ -20,6 +20,8 @@ export interface Store {
   settings: SiteSettings;
   locales: string[];
   collectionId: string;
+  /** Set while a shop that was turned off stays off. */
+  shopDisabled?: boolean;
   /** Meaningful on templates: whether a site made from one may open a shop. */
   supportsShop: boolean;
   serveType: ServeType;
