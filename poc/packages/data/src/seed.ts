@@ -1,5 +1,6 @@
 import type { PageData } from '@msf/block-schema';
 import type { Job, JobInput, StepName } from './jobs';
+import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
 import type {
@@ -37,6 +38,7 @@ export const pageKey = (storeId: string, slug: string, locale: string) => `${sto
 export const SEED_CATALOGS: readonly Catalog[] = [
   { id: 'col-demo', name: 'Demo catalog' },
   { id: 'col-coffee', name: 'Coffee' },
+  ...MOCK_CATALOGS,
 ];
 
 const COFFEE: readonly [name: string, price: number][] = [
@@ -564,7 +566,7 @@ export function seedState(now = Date.now()): State {
       imageUrl: `https://picsum.photos/seed/p${i}/400/400`,
     });
   }
-  state.products.push(...seedCoffee());
+  state.products.push(...seedCoffee(), ...MOCK_CATALOGS.flatMap((c) => mockProducts(c.id)));
   return state;
 }
 

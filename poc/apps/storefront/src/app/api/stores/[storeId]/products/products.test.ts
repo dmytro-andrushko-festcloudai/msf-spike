@@ -58,8 +58,8 @@ describe('admin shop API', () => {
     const r = await call(listCatalogs, 'a');
     expect(r.status).toBe(200);
     expect(r.cache).toBe('no-store');
-    expect(r.body.catalogs.map((c: { id: string }) => c.id)).toEqual(['col-demo', 'col-coffee']);
-    expect(r.body.catalogs.map((c: { productCount: number }) => c.productCount)).toEqual([24, 6]);
+    expect(r.body.catalogs.map((c: { id: string }) => c.id)).toEqual(['col-demo', 'col-coffee', 'col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
+    expect(r.body.catalogs.map((c: { productCount: number }) => c.productCount)).toEqual([24, 6, 5, 5, 5, 5, 5]);
   });
 
   it('returns 403 for another tenant\'s site', async () => {

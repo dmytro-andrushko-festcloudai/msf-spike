@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { validatePage, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
+import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
@@ -147,6 +148,10 @@ function normalize(state: State): State {
     p.description ??= '';
   }
   if (!state.products.some((p) => p.collectionId === 'col-coffee')) state.products.push(...seedCoffee());
+  for (const c of MOCK_CATALOGS) {
+    if (!state.catalogs.some((x) => x.id === c.id)) state.catalogs.push({ ...c });
+    if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
+  }
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {

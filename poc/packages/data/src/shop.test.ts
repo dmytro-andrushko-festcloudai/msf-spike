@@ -69,7 +69,7 @@ describe('shop catalogs and product content', () => {
   it('create takes catalogId, empty for none, and refuses an unknown one', async () => {
     const data = createMockData();
     const template = (await data.stores.listTemplates())[0]!.id;
-    expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-demo', 'col-coffee']);
+    expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-demo', 'col-coffee', 'col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
 
     const coffee = await data.stores.create('tenant-b', { name: 'Coffee shop', subdomain: 'coffee-x', templateId: template, catalogId: 'col-coffee' });
     expect(coffee.collectionId).toBe('col-coffee');
@@ -220,6 +220,17 @@ describe('shop pages', () => {
     const live = await data.pages.getPublished('site-b4', 'home', 'uk');
     expect(live!.data.root.props.title).not.toBe('Work in progress');
     expect(live!.data.content.map((c) => c.type)).not.toContain('ProductGrid');
+  });
+
+  it('offers the mock catalogs, also to a state file written before them', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'mock-')), 'state.json');
+    const old = seedState();
+    old.catalogs = old.catalogs.filter((c) => c.id === 'col-demo' || c.id === 'col-coffee');
+    old.products = old.products.filter((p) => p.collectionId === 'col-demo' || p.collectionId === 'col-coffee');
+    writeFileSync(statePath, JSON.stringify(old));
+    const data = createMockData({ statePath });
+    expect((await data.catalog.products('col-bakery')).map((p) => p.id)).toEqual(['bk-1', 'bk-2', 'bk-3', 'bk-4', 'bk-5']);
+    expect(await data.catalog.list()).toHaveLength(7);
   });
 
   it('remembers a shop that was turned off until it is turned on again', async () => {

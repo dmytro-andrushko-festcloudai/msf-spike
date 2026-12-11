@@ -7,8 +7,8 @@ const MARKER = '// uk-input';
 const SKIP_DIRS = new Set(['node_modules', '.next', '.data', 'test-results', 'dist']);
 const EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.js', '.mjs', '.json', '.txt', '.css', '.html']);
 
-// seed.ts holds Ukrainian demo data on purpose (decision 2 of the English-only plan)
-export const ALLOWLIST_FILES = new Set(['slug.ts', 'slug.spec.ts', 'seed.ts', 'check-english-ui.test.mjs']);
+// seed.ts and mock-catalogs.ts hold Ukrainian demo data on purpose (decision 2 of the English-only plan)
+export const ALLOWLIST_FILES = new Set(['slug.ts', 'slug.spec.ts', 'seed.ts', 'mock-catalogs.ts', 'check-english-ui.test.mjs']);
 
 export const DEFAULT_ROOTS = [
   'apps/storefront/src',
