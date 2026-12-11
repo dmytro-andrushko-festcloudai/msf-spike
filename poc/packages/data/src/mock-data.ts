@@ -355,13 +355,19 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const updateStore = (
     tenantId: string,
     storeId: string,
-    patch: { name?: unknown; serveType?: unknown; catalogId?: unknown },
+    patch: { name?: unknown; serveType?: unknown; catalogId?: unknown; extraCatalogIds?: unknown },
     actor: string,
   ) => {
     const store = assertOwner(tenantId, storeId);
-    const { name, serveType, catalogId } = patch;
-    if (name === undefined && serveType === undefined && catalogId === undefined) throw new ValidationError('Nothing to change');
+    const { name, serveType, catalogId, extraCatalogIds } = patch;
+    if ([name, serveType, catalogId, extraCatalogIds].every((v) => v === undefined)) throw new ValidationError('Nothing to change');
     if (catalogId !== undefined && !isCatalogOrNone(catalogId)) throw new ValidationError('Invalid catalogId');
+    if (extraCatalogIds !== undefined) {
+      if (!Array.isArray(extraCatalogIds) || !extraCatalogIds.every((id) => id !== '' && isCatalogOrNone(id))) {
+        throw new ValidationError('Invalid extraCatalogIds');
+      }
+      if (store.collectionId === '') throw new ValidationError('The site has no shop');
+    }
     const trimmed = typeof name === 'string' ? name.trim() : '';
     if (name !== undefined && (trimmed.length === 0 || trimmed.length > MAX_STORE_NAME)) {
       throw new ValidationError('Invalid name');
@@ -379,6 +385,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       if (catalogId) delete store.shopDisabled;
       else if (store.collectionId !== '') store.shopDisabled = true;
       store.collectionId = catalogId as string;
+    }
+    if (catalogId !== undefined || extraCatalogIds !== undefined) {
+      const wanted = (extraCatalogIds as string[] | undefined) ?? store.extraCollectionIds ?? [];
+      const extra = [...new Set(wanted)].filter((id) => id !== store.collectionId);
+      if (extra.length) store.extraCollectionIds = extra;
+      else delete store.extraCollectionIds;
     }
     if (enablesShop) {
       store.serveType = 'dynamic';
@@ -399,6 +411,17 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const isCatalogOrNone = (id: unknown) => id === '' || (typeof id === 'string' && state.catalogs.some((c) => c.id === id));
 
   const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
+
+  // SKU identifies an imported product, so catalogs that overlap list it once.
+  const storeProducts = (store: Store) => {
+    if (store.collectionId === '') return [];
+    const seen = new Set<string>();
+    return [store.collectionId, ...(store.extraCollectionIds ?? [])].flatMap(catalogProducts).filter((p) => {
+      if (seen.has(p.sku)) return false;
+      seen.add(p.sku);
+      return true;
+    });
+  };
 
   const assertPlatform = (tenantId: string) => {
     if (tenantId !== PLATFORM_TENANT) throw new ForbiddenError('Only the platform tenant can manage templates');
@@ -920,7 +943,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       products: (tenantId, storeId) =>
         read(() => {
           const store = assertOwner(tenantId, storeId);
-          return catalogProducts(store.collectionId).map((p) =>
+          return storeProducts(store).map((p) =>
             adminProduct(p, own(state.content, contentKey(tenantId, p.id)), own(state.overrides, overrideKey(storeId, p.id))),
           );
         }),
@@ -928,7 +951,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       updateProduct: (tenantId, storeId, productId, patch) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          const product = catalogProducts(store.collectionId).find((p) => p.id === productId);
+          const product = storeProducts(store).find((p) => p.id === productId);
           if (!product) throw new NotFoundError(`Product ${productId} not found`);
           const changes = parseProductPatch(patch);
           const cKey = contentKey(tenantId, productId);
@@ -942,7 +965,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const { customer, lines } = parseOrderInput(input);
-          const products = catalogProducts(store.collectionId);
+          const products = storeProducts(store);
           const priced = lines.map((line) => {
             const p = products.find((x) => x.id === line.productId);
             if (!p) throw new ValidationError(`Unknown product ${line.productId}`);

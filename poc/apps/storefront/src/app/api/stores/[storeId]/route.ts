@@ -29,6 +29,13 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const body = await readJsonObject(req);
     const others = [body.name, body.serveType, body.theme, body.merge, body.settings];
     if (body.catalogId !== undefined && others.some((v) => v !== undefined)) throw new BadRequest('catalogId is changed on its own');
+    if (body.extraCatalogIds !== undefined) {
+      if (others.some((v) => v !== undefined) || body.catalogId !== undefined) throw new BadRequest('extraCatalogIds is changed on its own');
+      if (!Array.isArray(body.extraCatalogIds)) throw new BadRequest('Invalid extraCatalogIds');
+      const store = await getData().stores.update(claims.tenantId, storeId, { extraCatalogIds: body.extraCatalogIds as string[] }, claims.sub);
+      revalidateTag(`store:${storeId}`, { expire: 0 });
+      return json(store);
+    }
     if (body.settings !== undefined) {
       if (body.name !== undefined || body.serveType !== undefined || body.theme !== undefined || body.merge !== undefined) {
         throw new BadRequest('settings are changed on their own');

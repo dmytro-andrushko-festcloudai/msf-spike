@@ -20,6 +20,8 @@ export interface Store {
   settings: SiteSettings;
   locales: string[];
   collectionId: string;
+  /** Catalogs sold besides `collectionId`. */
+  extraCollectionIds?: string[];
   /** Set while a shop that was turned off stays off. */
   shopDisabled?: boolean;
   /** Meaningful on templates: whether a site made from one may open a shop. */
@@ -286,7 +288,7 @@ export interface DataStore {
      * Validates the whole patch before changing anything. `serveType` only goes from 'static' to 'dynamic'
      * and appends a done `convert` run.
      */
-    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; catalogId?: string }, actor?: string): Promise<Store>;
+    update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; catalogId?: string; extraCatalogIds?: string[] }, actor?: string): Promise<Store>;
     /**
      * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
      * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.

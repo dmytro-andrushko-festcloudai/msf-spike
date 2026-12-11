@@ -239,6 +239,24 @@ describe('shop pages', () => {
     expect(JSON.stringify(home.data)).not.toContain('col-demo');
   });
 
+  it('sells added catalogs too, each product once, until they are removed', async () => {
+    const data = createMockData();
+    const ids = async () => (await data.shop.products(tenant, 'store-b1')).map((p) => p.id);
+    await data.stores.update(tenant, 'store-b1', { extraCatalogIds: ['col-drinks', 'col-drinks', 'col-grocery'] }, 'user-b');
+    expect((await data.stores.get(tenant, 'store-b1')).extraCollectionIds).toEqual(['col-drinks']);
+    expect(await ids()).toEqual(['gr-1', 'gr-2', 'gr-3', 'gr-4', 'gr-5', 'dr-1', 'dr-2', 'dr-3', 'dr-4', 'dr-5']);
+    const order = await data.shop.placeOrder(tenant, 'store-b1', { name: 'Ann', phone: '+380501234567', lines: [{ productId: 'dr-1', quantity: 1 }] });
+    expect(order.lines[0]!.productId).toBe('dr-1');
+    await data.stores.update(tenant, 'store-b1', { extraCatalogIds: [] }, 'user-b');
+    expect(await ids()).toHaveLength(5);
+  });
+
+  it('refuses added catalogs for an unknown id or a site without a shop', async () => {
+    const data = createMockData();
+    await expect(data.stores.update(tenant, 'store-b1', { extraCatalogIds: ['nope'] }, 'user-b')).rejects.toBeInstanceOf(ValidationError);
+    await expect(data.stores.update(tenant, 'site-b4', { extraCatalogIds: ['col-drinks'] }, 'user-b')).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it('remembers a shop that was turned off until it is turned on again', async () => {
     const data = createMockData();
     const flag = async () => (await data.stores.get(tenant, 'site-b4')).shopDisabled;
