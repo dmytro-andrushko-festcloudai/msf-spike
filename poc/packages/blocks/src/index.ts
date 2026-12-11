@@ -21,3 +21,4 @@ export { AdaptiveGroup, useDevice } from './editor/adaptive-field';
 export * from './block-previews';
 export type { ShopView } from './shop-content/shop-content';
 export { DEMO_PRODUCT, toProductContext, type ProductContext, type ProductSource } from './product/context';
+export { bindProduct } from './product/bind-product';

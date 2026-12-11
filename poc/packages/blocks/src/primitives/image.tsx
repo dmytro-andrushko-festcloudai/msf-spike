@@ -1,4 +1,4 @@
-import { useProduct, type ProductContext } from '../product/context';
+import type { ProductContext } from '../product/context';
 import { isSafeHref } from '../link';
 import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
@@ -12,8 +12,7 @@ export interface ImageProps extends PrimitiveProps {
   product?: ProductContext;
 }
 
-export function Image({ id, src: ownSrc, alt: ownAlt, source, product: pageProduct, editor, dragRef, ...props }: ImageProps) {
-  const product = useProduct() ?? pageProduct;
+export function Image({ id, src: ownSrc, alt: ownAlt, source, product, editor, dragRef, ...props }: ImageProps) {
   if (source && !product) return null;
   const src = source ? product?.images[0] : ownSrc;
   const alt = source ? product?.name : ownAlt;

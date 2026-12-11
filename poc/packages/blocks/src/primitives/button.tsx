@@ -1,4 +1,4 @@
-import { useProduct, type ProductContext } from '../product/context';
+import type { ProductContext } from '../product/context';
 import { Link } from '../link';
 import { NodeStyles } from '../style/node-styles';
 import { effectiveProps, styleOf } from '../style/style-of';
@@ -16,8 +16,7 @@ export interface ButtonProps extends PrimitiveProps {
   product?: ProductContext;
 }
 
-export function Button({ id, label, href, type, product: pageProduct, editor, dragRef, ...props }: ButtonProps) {
-  const product = useProduct() ?? pageProduct;
+export function Button({ id, label, href, type, product, editor, dragRef, ...props }: ButtonProps) {
   const own = { id, ...props };
   if (type === 'addToCart' && !product) return null;
   const { className, atoms, custom } = styleOf('Button', own, { editor });

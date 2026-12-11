@@ -174,8 +174,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        const pageProduct = type === 'Text' || type === 'Image' || type === 'Button' ? { product } : {};
-        return <Component {...own} {...pageProduct} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
+        const bound = type === 'Text' || type === 'Image' || type === 'Button' ? { product: props.product ?? product } : {};
+        return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
   }

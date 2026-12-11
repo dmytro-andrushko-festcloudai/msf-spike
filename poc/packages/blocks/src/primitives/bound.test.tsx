@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, cloneElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ProductContextProvider, type ProductContext } from '../product/context';
+import type { ProductContext } from '../product/context';
 import { readCart } from '../shop/cart';
 import { Button } from './button';
 import { Image } from './image';
@@ -20,8 +20,7 @@ const product: ProductContext = {
   images: ['/a.png', '/b.png'],
 };
 
-const withProduct = (node: React.ReactNode, p: ProductContext = product) =>
-  renderToStaticMarkup(<ProductContextProvider product={p}>{node}</ProductContextProvider>);
+const withProduct = (node: React.ReactElement<{ product?: ProductContext }>, p: ProductContext = product) => renderToStaticMarkup(cloneElement(node, { product: p }));
 
 describe('bound Text', () => {
   it('shows the formatted price', () => {
@@ -89,9 +88,7 @@ describe('addToCart Button', () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(
-        <ProductContextProvider product={product}>
-          <Button id="b" label="Buy" type="addToCart" />
-        </ProductContextProvider>,
+        <Button id="b" label="Buy" type="addToCart" product={product} />,
       );
     });
     await act(async () => host.querySelector('button')!.click());

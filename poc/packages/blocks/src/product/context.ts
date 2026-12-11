@@ -1,5 +1,3 @@
-import { createContext, createElement, use, type ReactNode } from 'react';
-
 /** The product a product page is about; every block on the page reads it. Plain data, so it can reach client components. */
 export interface ProductContext {
   id: string;
@@ -48,11 +46,3 @@ export const DEMO_PRODUCT: ProductContext = {
   stock: 5,
   images: [],
 };
-
-const Context = createContext<ProductContext | undefined>(undefined);
-
-export function ProductContextProvider({ product, children }: { product: ProductContext; children?: ReactNode }) {
-  return createElement(Context, { value: product }, children);
-}
-
-export const useProduct = (): ProductContext | undefined => use(Context);

@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from 'react';
 import { formatMoney, PRODUCT_TEXT_SOURCES } from '@msf/block-schema';
-import { useProduct, type ProductContext } from '../product/context';
+import type { ProductContext } from '../product/context';
 import { NodeStyles } from '../style/node-styles';
 import { effectiveProps, styleOf } from '../style/style-of';
 import { adaptiveClasses, refOf, type PrimitiveProps } from './shared';
@@ -12,7 +12,6 @@ const TAG: Record<(typeof VARIANTS)[number], string> = { h1: 'h1', h2: 'h2', h3:
 export interface TextProps extends PrimitiveProps {
   text: string;
   source?: (typeof PRODUCT_TEXT_SOURCES)[number];
-  /** The page's product, used when no provider above supplies one. */
   product?: ProductContext;
 }
 
@@ -33,8 +32,7 @@ function boundContent(source: NonNullable<TextProps['source']>, p: ProductContex
   }
 }
 
-export function Text({ id, text, source, product: pageProduct, editor, dragRef, ...props }: TextProps) {
-  const product = useProduct() ?? pageProduct;
+export function Text({ id, text, source, product, editor, dragRef, ...props }: TextProps) {
   let content: ReactNode = text;
   if (source) {
     if (!product) return null;
