@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRIMITIVE_TYPES, primitiveDefinitions, ADAPTIVE_OWN_KEYS } from './primitives';
+import { PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions, ADAPTIVE_OWN_KEYS } from './primitives';
 import { BLOCK_TYPES, blockDefinitions } from './blocks';
 
 const parse = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
@@ -192,5 +192,18 @@ describe('Image', () => {
     expect(valid('Image', { ...MIN.Image, fit: 'fill' })).toBe(false);
     for (const aspectRatio of ['16/9', '1/1', '4/3']) expect(valid('Image', { ...MIN.Image, aspectRatio })).toBe(true);
     for (const aspectRatio of ['16:9', 'auto', '0/1', '16/9;', '1 / 1', '']) expect(valid('Image', { ...MIN.Image, aspectRatio })).toBe(false);
+  });
+});
+
+describe('product binding', () => {
+  it('accepts a product source on Text and Image, and rejects others', () => {
+    for (const source of PRODUCT_TEXT_SOURCES) expect(valid('Text', { ...MIN.Text, source })).toBe(true);
+    expect(valid('Text', { ...MIN.Text, source: 'product.image' })).toBe(false);
+    expect(valid('Image', { src: '/a.png', alt: '', source: 'product.image' })).toBe(true);
+    expect(valid('Image', { src: '/a.png', alt: '', source: 'product.name' })).toBe(false);
+  });
+
+  it('accepts the addToCart button type without href', () => {
+    expect(valid('Button', { ...MIN.Button, type: 'addToCart' })).toBe(true);
   });
 });

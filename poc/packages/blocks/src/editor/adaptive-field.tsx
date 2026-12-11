@@ -24,7 +24,8 @@ const DefsContext = createContext<Defs>({ fields: {}, blank: new Set() });
 function Control({ fieldKey, value, onChange }: ControlProps) {
   const { fields, blank } = useContext(DefsContext);
   const def = fields[fieldKey];
-  if (!def) return null;
+  const bound = usePuck((s) => Boolean(s.selectedItem?.props.source));
+  if (!def || (fieldKey === 'text' && bound)) return null;
   const options = 'options' in def && Array.isArray(def.options) ? def.options : undefined;
   const field = (blank.has(fieldKey) && options ? { ...def, options: [{ label: '—', value: '' }, ...options] } : def) as Field;
   return <AutoField field={{ ...field, label: undefined } as Field} value={value ?? ''} onChange={onChange as (v: unknown) => void} />;

@@ -43,6 +43,7 @@ export const FIELD_LABELS: Record<string, string> = {
   required: 'Required',
   src: 'Image address',
   alt: 'Alternative text',
+  source: 'Product data',
   fit: 'Fit',
   aspectRatio: 'Aspect ratio',
   widthMode: 'Width (mode)',

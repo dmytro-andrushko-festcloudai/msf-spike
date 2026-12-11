@@ -31,11 +31,21 @@ export const StackSchema = primitive('Stack', {
   children: z.array(z.unknown()),
 });
 
+export const PRODUCT_TEXT_SOURCES = [
+  'product.name',
+  'product.price',
+  'product.compareAtPrice',
+  'product.description',
+  'product.sku',
+  'product.stockStatus',
+] as const;
+
 const TextSchema = primitive('Text', {
   text: z.string().min(1).max(5000),
   variant: z.enum(['h1', 'h2', 'h3', 'body', 'small']).default('body'),
   color: ColorValue.optional(),
   align: z.enum(['start', 'center', 'end']).optional(),
+  source: z.enum(PRODUCT_TEXT_SOURCES).optional(),
 });
 
 const ButtonSchema = primitive('Button', {
@@ -43,7 +53,7 @@ const ButtonSchema = primitive('Button', {
   href: Href.optional(),
   variant: z.enum(['primary', 'secondary', 'outline']).default('primary'),
   size: z.enum(['sm', 'md', 'lg']).default('md'),
-  type: z.enum(['link', 'submit']).default('link'),
+  type: z.enum(['link', 'submit', 'addToCart']).default('link'),
 });
 
 const InputSchema = primitive('Input', {
@@ -59,6 +69,7 @@ const ImageSchema = primitive('Image', {
   alt: z.string().max(200),
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
+  source: z.literal('product.image').optional(),
 });
 
 function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): BlockDefinition {
@@ -80,7 +91,8 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     type: 'Text',
     label: 'Text',
     category: 'content',
-    description: 'Heading (h1–h3), paragraph or small text. Plain text without HTML; optional colour and alignment.',
+    description:
+      'Heading (h1–h3), paragraph or small text. Plain text without HTML; optional colour and alignment. With a source (product.name, product.price...) the text comes from the product and the text field is ignored.',
     schema: TextSchema,
     defaults: { text: 'Add your text.', variant: 'body' },
     examples: [{ text: 'Welcome', variant: 'h2', align: 'center', color: 'var(--color-text)' }],
@@ -89,7 +101,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     type: 'Button',
     label: 'Button',
     category: 'content',
-    description: 'Link button (type "link" with href) or form submit button (type "submit"). Variants primary, secondary, outline; sizes sm, md, lg.',
+    description: 'Link button (type "link" with href), form submit button (type "submit") or add-to-cart button for the product (type "addToCart"). Variants primary, secondary, outline; sizes sm, md, lg.',
     schema: ButtonSchema,
     defaults: { label: 'Click here', href: '/', variant: 'primary', size: 'md', type: 'link' },
     examples: [{ label: 'To the catalog', href: '/catalog', variant: 'primary', size: 'lg', type: 'link' }],
@@ -107,7 +119,8 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     type: 'Image',
     label: 'Image',
     category: 'content',
-    description: 'Image from a link (relative or https) with required alternative text; cover or contain fit and aspect ratio.',
+    description:
+      'Image from a link (relative or https) with required alternative text; cover or contain fit and aspect ratio. With source "product.image" it shows the product photo.',
     schema: ImageSchema,
     defaults: { src: '/placeholder.png', alt: 'Image', fit: 'cover' },
     examples: [{ src: 'https://example.com/photo.jpg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],

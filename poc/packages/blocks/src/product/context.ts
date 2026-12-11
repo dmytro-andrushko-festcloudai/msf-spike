@@ -1,8 +1,11 @@
+import { createContext, createElement, use, type ReactNode } from 'react';
+
 /** The product a product page is about; every block on the page reads it. Plain data, so it can reach client components. */
 export interface ProductContext {
   id: string;
   name: string;
   price: number;
+  currency: string;
   compareAtPrice?: number;
   description: string;
   sku: string;
@@ -24,6 +27,7 @@ export function toProductContext(p: ProductSource): ProductContext {
     id,
     name,
     price,
+    currency: p.currency ?? 'UAH',
     ...(compareAtPrice === undefined ? {} : { compareAtPrice }),
     ...(stock === undefined ? {} : { stock }),
     description: p.description ?? '',
@@ -37,9 +41,18 @@ export const DEMO_PRODUCT: ProductContext = {
   id: 'demo',
   name: 'Demo product',
   price: 100,
+  currency: 'UAH',
   compareAtPrice: 120,
   description: 'The description of the product is shown here.',
   sku: 'DEMO-001',
   stock: 5,
   images: [],
 };
+
+const Context = createContext<ProductContext | undefined>(undefined);
+
+export function ProductContextProvider({ product, children }: { product: ProductContext; children?: ReactNode }) {
+  return createElement(Context, { value: product }, children);
+}
+
+export const useProduct = (): ProductContext | undefined => use(Context);

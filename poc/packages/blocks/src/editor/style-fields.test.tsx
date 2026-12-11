@@ -34,7 +34,7 @@ describe('styleGroupsOf', () => {
     expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
     expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
     expect(keys('Stack', 'Advanced')).toEqual(['customCss']);
-    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'color', 'align']);
+    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'color', 'align', 'source']);
     expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size', 'type']);
   });
 

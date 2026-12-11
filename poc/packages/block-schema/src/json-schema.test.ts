@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, blocksJsonSchema, pageJsonSchema } from './index';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, blocksJsonSchema, pageJsonSchema, validatePage } from './index';
 
 it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   const schemas = blocksJsonSchema();
@@ -91,5 +91,19 @@ describe('pageJsonSchema', () => {
   it('is the same schema for a call without limits, minus the root maxLength', () => {
     const bare = JSON.stringify(pageJsonSchema());
     expect(bare).not.toContain('"maxLength":60');
+  });
+});
+
+describe('product binding in the agent schema', () => {
+  it('lists the sources and addToCart', () => {
+    const json = JSON.stringify(pageJsonSchema());
+    for (const s of ['product.name', 'product.price', 'product.compareAtPrice', 'product.stockStatus', 'product.image', 'addToCart']) {
+      expect(json).toContain(`"${s}"`);
+    }
+  });
+
+  it('validates a page whose Text has a source', () => {
+    const page = { root: { props: {} }, content: [{ type: 'Text', props: { id: 't1', text: 'x', source: 'product.price' } }] };
+    expect(validatePage(page).ok).toBe(true);
   });
 });
