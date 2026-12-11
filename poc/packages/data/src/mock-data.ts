@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { blockDefinitions, REQUIRED_PRODUCT_BLOCKS, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
+import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
@@ -395,6 +396,7 @@ function normalize(state: State): State {
   cleanShopTitles(state);
   splitProductPages(state);
   shareLayouts(state);
+  for (const store of Object.values(state.stores)) settleHome(state, store);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -483,7 +485,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const heads = storePages(storeId);
     const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
     if (chosen) {
-      if (chosen.size === 0 && opts.theme === false && opts.settings === false) throw new ValidationError('Nothing to publish');
+      if (chosen.size === 0 && opts.theme === false && opts.settings === false && !opts.home) throw new ValidationError('Nothing to publish');
       for (const key of chosen) {
         const [, slug, locale] = key.split('\u0000');
         if (!draftRevisions(key) && !(live && pageIn(live, slug!, locale!))) {
@@ -518,6 +520,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       createdAt: new Date().toISOString(),
       createdBy: actor,
       pages,
+      homeSlug: homeSlugFor(store, pages, opts.home === false ? undefined : draftHome(state, store)?.slug, live),
       theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
       settings: clone(opts.settings === false && live ? live.settings : store.settings),
       layout: clone(opts.layout === false && live?.layout ? live.layout : siteLayout(storeId)),
@@ -530,6 +533,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     else addRun(publishRun(tenantId, storeId, 'publish', actor, version.createdAt, { versionId: version.id }));
     return version;
   };
+
+  const liveHomeSlug = (store: Store, live: PublishVersion) => homeIn(store, live.pages, live.homeSlug);
+
+  const homeSlugFor = (store: Store, pages: PublishVersion['pages'], wanted: string | undefined, live?: PublishVersion) =>
+    homeIn(store, pages, wanted, live && liveHomeSlug(store, live));
 
   const siteLayout = (storeId: string): SiteLayout => {
     const store = getStore(storeId);
@@ -549,23 +557,24 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     let added = false;
     const publishable: { slug: string; locale: string }[] = [];
     for (const locale of store.locales) {
-      const home = draftRevisions(pageKey(store.id, 'home', locale))?.at(-1);
+      const slug = draftHome(state, store)?.slug ?? 'home';
+      const home = draftRevisions(pageKey(store.id, slug, locale))?.at(-1);
       if (home && !JSON.stringify(home.data).includes('"type":"ProductGrid"')) {
-        const clean = isDeepStrictEqual(liveData(store.id, 'home', locale), home.data);
+        const clean = isDeepStrictEqual(liveData(store.id, slug, locale), home.data);
         const data = clone(home.data);
         const footerAt = data.content.findIndex((b) => b.type === 'Footer');
         data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, {
           type: 'ProductGrid',
           props: { id: 'home-shop-grid', collectionId: catalogId || sold(store)[0]?.catalogId || state.catalogs[0]!.id, limit: 4, columns: 4 },
         });
-        newRevision(store.id, 'home', locale, data, 'editor', actor);
+        newRevision(store.id, slug, locale, data, 'editor', actor);
         added = true;
-        if (clean) publishable.push({ slug: 'home', locale });
+        if (clean) publishable.push({ slug, locale });
       }
       const at = new Date().toISOString();
-      for (const slug of addShopPages(state, store, locale, () => ({ id: crypto.randomUUID(), createdAt: at, createdBy: actor }))) {
+      for (const shopSlug of addShopPages(state, store, locale, () => ({ id: crypto.randomUUID(), createdAt: at, createdBy: actor }))) {
         added = true;
-        publishable.push({ slug, locale });
+        publishable.push({ slug: shopSlug, locale });
       }
     }
     return { added, publishable };
@@ -769,17 +778,35 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return store;
   };
 
+  // A site that has no home page yet takes the one of the site its pages came from.
+  const adoptHome = (store: Store, from: Store) => {
+    const slug = draftHome(state, from)?.slug;
+    store.homePageId ??= homeCandidates(state, store).find((p) => p.slug === slug)?.id;
+    settleHome(state, store);
+  };
+
   const copyTemplatePages = (storeId: string, templateId: string, actor: string) => {
+    const store = getStore(storeId);
+    const hadHome = Boolean(draftHome(state, store));
     for (const rev of storePages(templateId)) {
       if (state.pages[pageKey(storeId, rev.slug, rev.locale)]) continue;
       newRevision(storeId, rev.slug, rev.locale, clone(rev.data), 'template', actor);
     }
+    if (!hadHome) delete store.homePageId;
+    adoptHome(store, getStore(templateId));
   };
 
   const pageIn = (version: PublishVersion, slug: string, locale: string) =>
     version.pages.find((p) => p.slug === slug && p.locale === locale);
 
+  const isHomeChanged = (store: Store) => {
+    const live = liveVersion(store.id);
+    return !live || liveHomeSlug(store, live) !== draftHome(state, store)?.slug;
+  };
+
   const summarizePages = (storeId: string): PageSummary[] => {
+    const store = getStore(storeId);
+    const home = draftHome(state, store)?.slug;
     const v = own(state.versions, storeId);
     const live = v?.list.find((x) => x.id === v.currentId);
     const chain = live ? v!.list.filter((x) => x.number <= live.number).sort((a, b) => b.number - a.number) : [];
@@ -792,6 +819,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       }
       return number;
     };
+    const liveHome = live && liveHomeSlug(store, live);
+    const marks = (slug: string) => ({
+      ...(slug === home ? { home: true as const } : {}),
+      ...(slug === liveHome ? { liveHome: true as const } : {}),
+    });
     const drafts = storePages(storeId).map((r): PageSummary => {
       const published = live && pageIn(live, r.slug, r.locale);
       return {
@@ -799,6 +831,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         locale: r.locale,
         title: r.data.root.props.title ?? r.slug,
         ...(isSystemSlug(r.slug) ? { system: true as const } : {}),
+        ...marks(r.slug),
         status: !published
           ? 'new'
           : isDeepStrictEqual(shownIn(live!, published.data), composePage(siteLayout(storeId), r.data))
@@ -817,6 +850,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           locale: p.locale,
           title: p.data.root.props.title ?? p.slug,
           ...(isSystemSlug(p.slug) ? { system: true as const } : {}),
+          ...(p.slug === liveHome ? { liveHome: true as const } : {}),
           status: 'removed',
           version: since(p.slug, p.locale, shownIn(live!, p.data)),
           updatedAt: live!.createdAt,
@@ -962,6 +996,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
                   own(state.versions, s.id) ?? { list: [], currentId: null },
                   runsOf(state, s.id),
                   summarizePages(s.id).some((p) => p.status !== 'published'),
+                  isHomeChanged(s),
                 ),
               ]),
           ),
@@ -973,6 +1008,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const tpl = newStoreRecord(PLATFORM_TENANT, i.name, true, '', actor);
           const data = { content: [], root: { props: { title: i.name } } };
           newRevision(tpl.id, 'home', DEFAULT_LOCALE, data, 'template', actor);
+          settleHome(state, tpl);
           return tpl;
         }),
 
@@ -984,6 +1020,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           for (const rev of storePages(storeId)) {
             newRevision(tpl.id, rev.slug, rev.locale, clone(rev.data), 'template', actor);
           }
+          adoptHome(tpl, source);
           return tpl;
         }),
     },
@@ -1008,7 +1045,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           delete state.deletedPages[key];
           touch(store, actor, true);
           const data = { content: template ? templateBlocks(template) : [], root: { props: { title } } };
-          return composed(newRevision(storeId, slug, i.locale, data, 'editor', actor));
+          const rev = newRevision(storeId, slug, i.locale, data, 'editor', actor);
+          settleHome(state, store);
+          return composed(rev);
         }),
 
       rename: (tenantId, storeId, slug, locale, patch, actor = SYSTEM_ACTOR) =>
@@ -1061,10 +1100,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       remove: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          if (slug === 'home') throw new ValidationError('The home page cannot be removed');
+          if (slug === draftHome(state, store)?.slug) throw new ValidationError('The home page cannot be removed');
           if (isSystemSlug(slug)) throw new ValidationError('A system page cannot be removed');
           latest(storeId, slug, locale);
           state.deletedPages[pageKey(storeId, slug, locale)] = true;
+          settleHome(state, store);
           touch(store, actor, true);
         }),
 
@@ -1080,10 +1120,28 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const from = revs?.find((r) => r.id === livePage.revisionId);
           delete state.deletedPages[key];
           const rev = newRevision(storeId, slug, locale, clone(livePage.data), 'restore', actor, from?.id);
+          settleHome(state, store);
           touch(store, actor, true, rev.createdAt);
           const revisionNumber = from ? { from: from.number, to: rev.number } : undefined;
           addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
           return composed(rev);
+        }),
+
+      setHome: (tenantId, storeId, slug, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (!canBeHome(slug)) throw new ValidationError('This page cannot be the home page');
+          const page = homeCandidates(state, store).find((p) => p.slug === slug);
+          if (!page) throw new NotFoundError(`Page ${slug} not found`);
+          if (page.id === store.homePageId) return;
+          store.homePageId = page.id;
+          touch(store, actor, true);
+        }),
+
+      publishedHome: (storeId) =>
+        read(() => {
+          const live = liveVersion(storeId);
+          return (live && liveHomeSlug(getStore(storeId), live)) ?? null;
         }),
 
       list: (tenantId, storeId) =>
@@ -1174,7 +1232,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         read(() => {
           const v = own(state.versions, storeId);
           const version = v?.list.find((x) => x.id === v.currentId);
-          const page = version?.pages.find((p) => p.slug === slug && p.locale === locale);
+          const wanted = version && !slug ? liveHomeSlug(getStore(storeId), version) : slug;
+          const page = version?.pages.find((p) => p.slug === wanted && p.locale === locale);
           return version && page ? { data: shownIn(version, page.data), theme: version.theme, settings: version.settings, versionId: version.id } : null;
         }),
     },
@@ -1214,7 +1273,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (!pageIn(to, p.slug, p.locale)) pages.push({ slug: p.slug, locale: p.locale, change: 'removed' });
           }
           pages.sort((a, b) => a.slug.localeCompare(b.slug) || a.locale.localeCompare(b.locale));
+          const store = getStore(storeId);
           return {
+            ...(from && liveHomeSlug(store, from) !== liveHomeSlug(store, to) ? { home: 'changed' as const } : {}),
             from: from?.number ?? 0,
             to: to.number,
             pages,

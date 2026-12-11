@@ -26,6 +26,10 @@ async function readOptions(req: Request): Promise<PublishOptions> {
     if (typeof body.settings !== 'boolean') throw new BadRequest('Invalid settings');
     opts.settings = body.settings;
   }
+  if (body.home !== undefined) {
+    if (typeof body.home !== 'boolean') throw new BadRequest('Invalid home');
+    opts.home = body.home;
+  }
   return opts;
 }
 

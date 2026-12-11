@@ -396,6 +396,7 @@ erDiagram
 | `Store.tenantId` (`'tenant-a'`, `'platform'`) | `*.tenant_id` (Int тенанта Meta4; платформа це окремий Int з конфігу) |
 | `Store.name` | `Website.name` |
 | `Store.layout` (`{ header, footer }`), `PublishVersion.layout` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
+| `Store.homePageId`, `PublishVersion.homeSlug` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
 | `PageTemplate` (`page-templates.ts`) | без запису: каталог у коді |
 | `Store.isTemplate` | `Website.is_template` |
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
@@ -523,5 +524,6 @@ query PageRevisions($page: String!) {
 Питання ревізії 2 закрито в ревізії 3: назва запису (Website), jsonb (підтверджено), корінь GraphQL і імена звʼязків (прийнято), `workflow_name` у WebsiteProvisioning (прийнято).
 
 1. **Header і footer сайту.** PoC зберігає їх один раз на сайт і в чернетці, і в знімку версії ([ADR 0011](decisions/0011-site-layout-and-editor-chrome.md)); `PageRevision.content` у PoC їх не містить. Схемі бракує поля чи запису для чернетки layout і його знімка в `PublishVersion`.
-2. **Перейменування сторінки.** PoC уже міняє slug неопублікованої сторінки, переносячи ревізії під новий ключ; у схемі це оновлення `Page.slug` (пункт 6 [§8](#8-що-змінити-в-моку-msfdata) про `pageId` лишається).
-3. **PENDING у статусах домену.** `storefront_domain_verification_statuses` і `storefront_domain_tls_statuses` ще мають PENDING, тоді як журнал задач перейшов на IN_PROGRESS (meta4dev). Це життєвий цикл зовнішнього ресурсу (DNS, сертифікат), а не запуску, тож PENDING може лишитися; вирішити разом із задачею `storefront_domain_custom`.
+2. **Головна сторінка.** PoC зберігає в чернетці `Store.homePageId` (id першої ревізії сторінки), а в знімку версії `homeSlug`. Схемі бракує поля для обох; коли сторінка отримає власний id, прив'язка має посилатися на нього.
+3. **Перейменування сторінки.** PoC уже міняє slug неопублікованої сторінки, переносячи ревізії під новий ключ; у схемі це оновлення `Page.slug` (пункт 6 [§8](#8-що-змінити-в-моку-msfdata) про `pageId` лишається).
+4. **PENDING у статусах домену.** `storefront_domain_verification_statuses` і `storefront_domain_tls_statuses` ще мають PENDING, тоді як журнал задач перейшов на IN_PROGRESS (meta4dev). Це життєвий цикл зовнішнього ресурсу (DNS, сертифікат), а не запуску, тож PENDING може лишитися; вирішити разом із задачею `storefront_domain_custom`.

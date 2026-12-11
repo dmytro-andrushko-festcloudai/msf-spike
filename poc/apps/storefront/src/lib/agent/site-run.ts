@@ -345,6 +345,8 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor, {
         setsLayout: page.slug === 'home',
       });
+      // The template may open on another page; a generated site opens on its generated home.
+      if (page.slug === 'home') await data.pages.setHome(tenantId, storeId, page.slug, actor);
       generated.push(page.slug);
       s.status = 'done';
       state.status = 'draft';

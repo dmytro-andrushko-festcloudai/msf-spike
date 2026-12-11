@@ -21,7 +21,7 @@ export async function loadShop(host: string): Promise<Store> {
 
 // A shop published before it had this page still answers, wearing the header and footer of its home page.
 async function unpublished(store: Store, slug: SystemPageSlug) {
-  const home = await cachedPublished(store.id, 'home', DEFAULT_LOCALE);
+  const home = await cachedPublished(store.id, '', DEFAULT_LOCALE);
   const blocks = (type: 'Header' | 'Footer') => (home?.data.content ?? []).filter((b) => b.type === type);
   return {
     data: systemPageData(slug, { header: blocks('Header'), footer: blocks('Footer') }),

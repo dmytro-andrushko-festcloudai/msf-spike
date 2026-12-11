@@ -11,6 +11,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   if (!site) return new Response('Not found', { status: 404 });
   const store = await getData().stores.get(site.tenantId, site.storeId);
   const pages = await getData().pages.list(site.tenantId, site.storeId);
+  const home = await getData().pages.publishedHome(store.id);
   const published: string[] = [];
   for (const p of pages) {
     if (p.locale !== DEFAULT_LOCALE || p.status === 'removed' || isSystemSlug(p.slug) || p.slug === NOT_FOUND_SLUG) continue;
@@ -18,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   }
   const shop = await siteShopOf(store);
   const paths = [
-    ...published.map((slug) => (slug === 'home' ? '/' : `/${slug}`)),
+    ...published.map((slug) => (slug === home ? '/' : `/${slug}`)),
     ...(shop.shop ? ['/products'] : []),
     ...shop.products.map((p) => `/products/${encodeURIComponent(p.id)}`),
   ];

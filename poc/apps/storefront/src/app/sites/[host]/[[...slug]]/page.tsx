@@ -12,7 +12,7 @@ async function load({ host, slug }: Awaited<Params>) {
   // System pages have routes of their own; the ones with a parameter must not answer without it.
   // The 404 page is shown by not-found.tsx, so its own address answers 404 too.
   if (!site || (slug?.length ?? 0) > 1 || isSystemSlug(slug?.[0] ?? '') || slug?.[0] === NOT_FOUND_SLUG) return null;
-  return loadPublishedPage(site.tenantId, site.storeId, slug?.[0] ?? 'home', cachedPublished);
+  return loadPublishedPage(site.tenantId, site.storeId, slug?.[0] ?? '', cachedPublished);
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {

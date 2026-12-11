@@ -34,6 +34,8 @@ export interface Store {
   updatedBy: string;
   /** Last change to pages, theme or settings; the draft differs from the live version when this is newer than it. */
   draftChangedAt: string;
+  /** Id of the first revision of the page served at `/`; absent while the site has no page that can be it. */
+  homePageId?: string;
 }
 
 /** Draft against the live version: `removed` is still live but deleted from the draft. */
@@ -43,6 +45,10 @@ export interface PageSummary {
   slug: string;
   /** Rendered by the storefront for a shop: it can be edited and published but not removed. */
   system?: true;
+  /** The page the draft serves at `/`. */
+  home?: true;
+  /** The page the live version serves at `/`. */
+  liveHome?: true;
   locale: string;
   title: string;
   status: PageStatus;
@@ -100,6 +106,8 @@ export interface PublishVersion {
   settings: SiteSettings;
   /** The header and footer every page of this version wears. */
   layout?: SiteLayout;
+  /** Slug of the page served at `/`; absent in versions published before it could be chosen. */
+  homeSlug?: string;
   /** The version that was live when this one was published; absent for the first and for older state files. */
   basedOnId?: string;
 }
@@ -113,6 +121,8 @@ export interface PublishOptions {
   settings?: boolean;
   /** False keeps the live version's header and footer; absent means the draft ones go live. */
   layout?: boolean;
+  /** False keeps the live version's home page; absent means the draft one goes live. */
+  home?: boolean;
 }
 
 /** What switching from the current version to `to` would change. */
@@ -122,6 +132,8 @@ export interface VersionDiff {
   pages: { slug: string; locale: string; change: 'changed' | 'added' | 'removed' }[];
   theme: 'same' | 'changed';
   settings: 'same' | 'changed';
+  /** Present when the two versions serve different pages at `/`. */
+  home?: 'changed';
 }
 
 export interface StoreSummary {
@@ -139,6 +151,8 @@ export interface StoreSummary {
   themeChanged: boolean;
   /** The draft settings differ from the live version's (true when nothing is live yet). */
   settingsChanged: boolean;
+  /** The draft home page differs from the live version's (true when nothing is live yet). */
+  homeChanged: boolean;
 }
 
 export interface Product {
@@ -374,6 +388,13 @@ export interface DataStore {
      * Copies the page's blocks and settings to a free slug (`<slug>-copy`, `-copy-2`, ...). A system page cannot be copied.
      */
     duplicate(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<Revision>;
+    /**
+     * Makes the page the one served at `/` from the next publish on; no page changes its address or blocks.
+     * A system page and the 404 page cannot be the home page.
+     */
+    setHome(tenantId: string, storeId: string, slug: string, actor?: string): Promise<void>;
+    /** Slug of the page the live version serves at `/`, or null when nothing is live. */
+    publishedHome(storeId: string): Promise<string | null>;
     /** Draft pages in creation order, then pages deleted from the draft that are still live. */
     list(tenantId: string, storeId: string): Promise<PageSummary[]>;
     getDraft(tenantId: string, storeId: string, slug: string, locale: string): Promise<Revision>;
@@ -408,6 +429,7 @@ export interface DataStore {
       actor?: string,
       opts?: { basedOnId?: string; page?: { slug: string; locale: string } },
     ): Promise<Revision>;
+    /** An empty `slug` is the page the live version serves at `/`. */
     getPublished(
       storeId: string,
       slug: string,

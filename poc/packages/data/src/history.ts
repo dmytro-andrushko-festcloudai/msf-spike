@@ -27,12 +27,13 @@ export function summarizeStore(
   versions: { list: PublishVersion[]; currentId: string | null },
   runs: RunRecord[],
   pagesPending: boolean,
+  homeChanged: boolean,
 ): StoreSummary {
   const live = versions.list.find((v) => v.id === versions.currentId) ?? null;
   const maxNumber = versions.list.reduce((m, v) => Math.max(m, v.number), 0);
   const themeChanged = !live || !isDeepStrictEqual(live.theme, store.theme);
   const settingsChanged = !live || !isDeepStrictEqual(live.settings, store.settings);
-  const draftPending = pagesPending || themeChanged || settingsChanged;
+  const draftPending = pagesPending || themeChanged || settingsChanged || homeChanged;
   const migration = runs.find((r) => r.kind === 'migrate' && (r.status === 'pending' || r.status === 'running'));
   return {
     status: live ? 'published' : 'draft',
@@ -47,6 +48,7 @@ export function summarizeStore(
     migratingTo: migration?.tier?.to ?? null,
     themeChanged,
     settingsChanged,
+    homeChanged,
   };
 }
 
