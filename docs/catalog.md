@@ -153,7 +153,7 @@ sales_channels (channel_type: CMS, MARKETPLACE)
 
 | Зараз | Потрібно |
 | --- | --- |
-| `Store.collectionId`, `extraCollectionIds`, mock-каталоги й mock-товари | `Website.sales_channel`, інтерфейс каталогу з реалізацією для OMS |
+| `StoreProduct`, mock-каталоги й mock-товари | `Website.sales_channel`, інтерфейс каталогу з реалізацією для OMS |
 | `ProductGrid` показує весь каталог сайту | Налаштування джерела: усе, категорія, колекція, добірка вручну |
 | Сторінка товару `/p/<id>` є; категорій немає | Два шаблони та маршрути |
 | Кошик у браузері, `/cart` з формою й замовлення в mock-сховищі; оплати й доставки немає | Фаза 4 з [roadmap](roadmap.md) |
