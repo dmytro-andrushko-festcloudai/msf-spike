@@ -149,18 +149,26 @@ export interface Catalog {
   name: string;
 }
 
-/** Shared by all sites of a tenant; a site shows it unless its override sets the field. */
-export interface ProductContent {
+/** One product of one site. */
+export interface StoreProduct {
+  /** Unchanged by unlinking. */
+  id: string;
+  storeId: string;
+  /** Set while linked; unique within a site. */
+  platformProductId?: string;
+  /** Where an unlinked product came from. */
+  originPlatformProductId?: string;
+  /** Stays when no connected catalog holds it. */
+  addedIndividually?: boolean;
+  /** Own products only; a linked one reads the platform's. */
+  sku?: string;
+  /** For a linked product, unset `title`, `description` and `imageUrl` follow the platform. */
   title?: string;
   description?: string;
   imageUrl?: string;
-}
-
-/** One site's changes to a product. */
-export interface ProductOverride {
-  title?: string;
-  description?: string;
-  hidden?: boolean;
+  /** Own products only. */
+  price?: number;
+  hidden: boolean;
 }
 
 export interface ShopProduct {
@@ -173,14 +181,33 @@ export interface ShopProduct {
   visible: boolean;
 }
 
+/** `catalog`: a connected catalog holds it; `manual`: linked and added by hand; `own`: not linked. */
+export type ProductSource = 'catalog' | 'manual' | 'own';
+
 export interface AdminProduct extends ShopProduct {
-  shared: ProductContent;
-  override: ProductOverride;
+  source: ProductSource;
+  /** Catalog of the linked platform product; '' for an own one. */
+  catalogId: string;
+  platformProductId?: string;
+  originPlatformProductId?: string;
+  /** The values a linked product sets itself. */
+  custom: { title?: string; description?: string; imageUrl?: string };
+  /** Added by hand and no connected catalog would bring it back. */
+  removable: boolean;
+  /** Deleting it lets a connected catalog show the platform product again. */
+  reappears: boolean;
 }
 
-export interface ProductPatch {
-  shared?: ProductContent;
-  override?: ProductOverride;
+export interface PlatformOffer extends Product {
+  /** Sold here through a connected catalog. */
+  included: boolean;
+  onSite: boolean;
+  unlinkedCopy: boolean;
+}
+
+export interface ImportOffer extends ShopProduct {
+  source: ProductSource;
+  onSite: boolean;
 }
 
 export interface OrderLine {
@@ -393,16 +420,34 @@ export interface DataStore {
     products(collectionId: string): Promise<Product[]>;
   };
   shop: {
-    /** Every product of the store's catalog, hidden ones included; empty for a site without a catalog. */
+    /** Every product the site sells, hidden ones included; empty for a site without a shop. */
     products(tenantId: string, storeId: string): Promise<AdminProduct[]>;
+    /** The SKU an own product would get now. */
+    nextSku(tenantId: string, storeId: string): Promise<string>;
+    /** `input` is `{ title, price, description?, imageUrl?, sku? }`. */
+    createProduct(tenantId: string, storeId: string, input: unknown): Promise<AdminProduct>;
     /**
-     * Validates the whole patch before changing anything: `shared` is the tenant's content, `override` is this site's.
-     * An empty string clears a field. 404 for a product outside the site's catalog.
+     * `patch` is `{ title?, description?, imageUrl?, hidden? }`, plus `price` for an own product. On a linked one an empty
+     * or platform value follows the platform again.
      */
     updateProduct(tenantId: string, storeId: string, productId: string, patch: unknown): Promise<AdminProduct>;
+    /** Turns a linked product of this site into an own one with a new SKU. */
+    unlinkProduct(tenantId: string, storeId: string, productId: string): Promise<AdminProduct>;
+    /** Deletes an own product, or removes a linked one added by hand; 409 for one a catalog holds. */
+    removeProduct(tenantId: string, storeId: string, productId: string): Promise<void>;
+    platformProducts(tenantId: string, storeId: string): Promise<PlatformOffer[]>;
+    /** Products already on the site are left out of the result. */
+    addPlatformProducts(tenantId: string, storeId: string, productIds: unknown): Promise<AdminProduct[]>;
+    /** Products of another site of the same tenant. */
+    importable(tenantId: string, storeId: string, sourceStoreId: string): Promise<ImportOffer[]>;
+    /**
+     * A linked product stays linked and starts with the other site's values (409 when this site sells it already);
+     * an own one is copied. Nothing is written unless every product can be imported.
+     */
+    importProducts(tenantId: string, storeId: string, sourceStoreId: string, productIds: unknown): Promise<AdminProduct[]>;
     /**
      * `input` is `{ name, phone, lines: { productId, quantity }[] }`; any price in it is ignored. Every line is checked
-     * before the order is written. A hidden product is refused with its name.
+     * before the order is written. A hidden or deleted product is refused with its name.
      */
     placeOrder(tenantId: string, storeId: string, input: unknown): Promise<Order>;
     /** Newest first. */

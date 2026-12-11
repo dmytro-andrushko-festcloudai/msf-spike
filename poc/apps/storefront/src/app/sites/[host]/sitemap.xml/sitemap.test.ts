@@ -20,7 +20,7 @@ describe('sitemap product pages', () => {
   });
 
   it('leaves out a product hidden on this site', async () => {
-    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { override: { hidden: true } });
+    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { hidden: true });
     const list = await paths('store-a.localhost');
     expect(list).not.toContain('/p/mr-1');
     expect(list).toContain('/p/mr-2');

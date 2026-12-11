@@ -43,9 +43,18 @@ describe('POST /api/shop/orders', () => {
   it('refuses a hidden product with its name and 400', async () => {
     const data = getData();
     const name = (await data.shop.products('tenant-a', 'store-a')).find((p) => p.id === 'mr-1')!.name;
-    await data.shop.updateProduct('tenant-a', 'store-a', 'mr-1', { override: { hidden: true } });
+    await data.shop.updateProduct('tenant-a', 'store-a', 'mr-1', { hidden: true });
     const r = await place(host, { ...customer, lines: [{ productId: 'mr-1', quantity: 1 }] });
     expect(r.status).toBe(400);
     expect(r.body.error).toContain(name);
+  });
+
+  it('refuses a deleted product with its name and 400', async () => {
+    const data = getData();
+    const made = await data.shop.createProduct('tenant-a', 'store-a', { title: 'Mug', price: 5 });
+    await data.shop.removeProduct('tenant-a', 'store-a', made.id);
+    const r = await place(host, { ...customer, lines: [{ productId: made.id, quantity: 1 }] });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toBe('Mug is no longer available');
   });
 });

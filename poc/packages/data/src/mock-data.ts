@@ -19,11 +19,24 @@ import {
   type PageFrame,
   type State,
 } from './seed';
-import { adminProduct, contentKey, mergeFields, overrideKey, parseOrderInput, parseProductPatch, resolveProduct } from './shop';
+import {
+  adminProduct,
+  applyPatch,
+  connectedCatalogs,
+  freeId,
+  listProducts,
+  nextOwnSku,
+  parseIds,
+  parseNewProduct,
+  parseOrderInput,
+  syncRows,
+  takenSkus,
+} from './shop';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
   TIERS,
+  type AdminProduct,
   type DataStore,
   type Order,
   type PageSummary,
@@ -34,6 +47,7 @@ import {
   type RunRecord,
   type ServeType,
   type Store,
+  type StoreProduct,
   type Tier,
   type VersionDiff,
 } from './types';
@@ -125,6 +139,48 @@ function refreshSeedTemplates(state: State): void {
   }
 }
 
+function syncProducts(state: State): void {
+  for (const store of Object.values(state.stores)) {
+    const rows = syncRows(store, own(state.storeProducts, store.id) ?? [], state.products, own(state.retiredProducts, store.id));
+    if (rows.length) state.storeProducts[store.id] = rows;
+    else delete state.storeProducts[store.id];
+  }
+}
+
+/** Shared content by `tenant\0product` and site overrides by `store\0product`, as written before `storeProducts`. */
+type LegacyProducts = {
+  content?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'imageUrl'>>;
+  overrides?: Record<string, Pick<StoreProduct, 'title' | 'description' | 'hidden'>>;
+};
+
+function mergeLegacyProducts(state: State & LegacyProducts): void {
+  const { content = {}, overrides = {} } = state;
+  for (const store of Object.values(state.stores)) {
+    const connected = connectedCatalogs(store);
+    const ids = new Set(state.products.filter((p) => connected.includes(p.collectionId)).map((p) => p.id));
+    // A site whose shop is off has no catalog, yet keeps what it changed.
+    for (const key of Object.keys(overrides)) {
+      const [storeId, productId] = key.split('\u0000');
+      if (storeId === store.id) ids.add(productId!);
+    }
+    for (const id of ids) {
+      const shared = own(content, `${store.tenantId}\u0000${id}`);
+      const site = own(overrides, `${store.id}\u0000${id}`);
+      if (!shared && !site) continue;
+      (state.storeProducts[store.id] ??= []).push({
+        id,
+        storeId: store.id,
+        platformProductId: id,
+        ...shared,
+        ...site,
+        hidden: site?.hidden === true,
+      });
+    }
+  }
+  delete state.content;
+  delete state.overrides;
+}
+
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
@@ -163,8 +219,8 @@ function normalize(state: State): State {
   }
   if (beforeShopSupport) addMissingTemplates(state, ['tpl-blog', 'tpl-event']);
   state.catalogs ??= SEED_CATALOGS.map((c) => ({ ...c }));
-  state.content ??= {};
-  state.overrides ??= {};
+  state.storeProducts ??= {};
+  state.retiredProducts ??= {};
   state.orders ??= [];
   dropDemoCatalogs(state);
   refreshSeedTemplates(state);
@@ -176,6 +232,8 @@ function normalize(state: State): State {
     if (!state.catalogs.some((x) => x.id === c.id)) state.catalogs.push({ ...c });
     if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
   }
+  mergeLegacyProducts(state);
+  syncProducts(state);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -217,7 +275,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
   const write = async <T>(fn: () => T): Promise<T> => {
     reload();
-    const result = clone(fn());
+    const value = fn();
+    syncProducts(state);
+    const result = clone(value);
     save();
     return result;
   };
@@ -412,15 +472,49 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
   const catalogProducts = (collectionId: string) => state.products.filter((p) => p.collectionId === collectionId);
 
-  // SKU identifies an imported product, so catalogs that overlap list it once.
-  const storeProducts = (store: Store) => {
-    if (store.collectionId === '') return [];
-    const seen = new Set<string>();
-    return [store.collectionId, ...(store.extraCollectionIds ?? [])].flatMap(catalogProducts).filter((p) => {
-      if (seen.has(p.sku)) return false;
-      seen.add(p.sku);
-      return true;
+  const productRows = (storeId: string): StoreProduct[] => own(state.storeProducts, storeId) ?? [];
+  const sold = (store: Store) => listProducts(store, productRows(store.id), state.products);
+  const shown = (store: Store, row: StoreProduct) => adminProduct(store, productRows(store.id), state.products, row);
+
+  const assertShop = (tenantId: string, storeId: string): Store => {
+    const store = assertOwner(tenantId, storeId);
+    if (store.collectionId === '') throw new ValidationError('The site has no shop');
+    return store;
+  };
+
+  const soldRow = (store: Store, productId: string): StoreProduct => {
+    const row = sold(store).some((p) => p.id === productId) && productRows(store.id).find((r) => r.id === productId);
+    if (!row) throw new NotFoundError(`Product ${productId} not found`);
+    return row;
+  };
+
+  const addRow = (store: Store, row: StoreProduct) => {
+    (state.storeProducts[store.id] ??= []).push(row);
+    return row;
+  };
+
+  const newLinkedRow = (store: Store, platformProductId: string, values: Partial<StoreProduct> = {}) =>
+    addRow(store, {
+      ...values,
+      id: freeId(platformProductId, productRows(store.id), own(state.retiredProducts, store.id)),
+      storeId: store.id,
+      platformProductId,
+      addedIndividually: true,
+      hidden: false,
     });
+
+  const newOwnRow = (store: Store, values: Pick<StoreProduct, 'sku' | 'title' | 'description' | 'imageUrl' | 'price'>) =>
+    addRow(store, { ...values, id: `own-${crypto.randomUUID()}`, storeId: store.id, addedIndividually: true, hidden: false });
+
+  const onSite = (here: AdminProduct[], rows: StoreProduct[], p: { sku: string; platformProductId?: string }) =>
+    here.some((x) => x.sku.toLowerCase() === p.sku.toLowerCase()) ||
+    (p.platformProductId !== undefined && rows.some((r) => r.platformProductId === p.platformProductId));
+
+  const importSource = (tenantId: string, storeId: string, sourceStoreId: string) => {
+    const store = assertShop(tenantId, storeId);
+    const source = assertOwner(tenantId, sourceStoreId);
+    if (source.id === store.id) throw new ValidationError('Choose another site');
+    return { store, source };
   };
 
   const assertPlatform = (tenantId: string) => {
@@ -682,6 +776,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           assertOwner(tenantId, storeId);
           delete state.stores[storeId];
           delete state.versions[storeId];
+          delete state.storeProducts[storeId];
+          delete state.retiredProducts[storeId];
           for (const run of runsOf(state, storeId)) delete state.runs[run.id];
           for (const key of Object.keys(state.pages)) {
             if (state.pages[key]?.[0]?.storeId === storeId) {
@@ -940,38 +1036,148 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     },
 
     shop: {
-      products: (tenantId, storeId) =>
-        read(() => {
-          const store = assertOwner(tenantId, storeId);
-          return storeProducts(store).map((p) =>
-            adminProduct(p, own(state.content, contentKey(tenantId, p.id)), own(state.overrides, overrideKey(storeId, p.id))),
-          );
+      products: (tenantId, storeId) => read(() => sold(assertOwner(tenantId, storeId))),
+
+      nextSku: (tenantId, storeId) =>
+        read(() => nextOwnSku(takenSkus(productRows(assertOwner(tenantId, storeId).id), state.products))),
+
+      createProduct: (tenantId, storeId, input) =>
+        write(() => {
+          const store = assertShop(tenantId, storeId);
+          const { sku: wanted, description = '', imageUrl = '', ...fields } = parseNewProduct(input);
+          const taken = takenSkus(productRows(store.id), state.products);
+          const sku = wanted || nextOwnSku(taken);
+          if (taken.has(sku.toLowerCase())) throw new ConflictError(`SKU ${sku} is taken`);
+          return shown(store, newOwnRow(store, { sku, description, imageUrl, ...fields }));
         }),
 
       updateProduct: (tenantId, storeId, productId, patch) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          const product = storeProducts(store).find((p) => p.id === productId);
-          if (!product) throw new NotFoundError(`Product ${productId} not found`);
-          const changes = parseProductPatch(patch);
-          const cKey = contentKey(tenantId, productId);
-          const oKey = overrideKey(storeId, productId);
-          state.content[cKey] = mergeFields(own(state.content, cKey), changes.shared);
-          state.overrides[oKey] = mergeFields(own(state.overrides, oKey), changes.override);
-          return adminProduct(product, state.content[cKey], state.overrides[oKey]);
+          const row = soldRow(store, productId);
+          applyPatch(row, state.products.find((p) => p.id === row.platformProductId), patch);
+          return shown(store, row);
+        }),
+
+      unlinkProduct: (tenantId, storeId, productId) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const row = soldRow(store, productId);
+          const platformProductId = row.platformProductId;
+          if (!platformProductId) throw new ConflictError(`Product ${productId} is not linked to the platform`);
+          const current = shown(store, row);
+          Object.assign(row, {
+            title: current.name,
+            description: current.description,
+            imageUrl: current.imageUrl,
+            price: current.price,
+            sku: nextOwnSku(takenSkus(productRows(store.id), state.products)),
+            originPlatformProductId: platformProductId,
+            addedIndividually: true,
+          });
+          delete row.platformProductId;
+          return shown(store, row);
+        }),
+
+      removeProduct: (tenantId, storeId, productId) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const row = soldRow(store, productId);
+          const current = shown(store, row);
+          if (current.source !== 'own' && !current.removable) {
+            throw new ConflictError(`${current.name} is included via a category; hide it instead`);
+          }
+          if (current.source === 'own') (state.retiredProducts[store.id] ??= {})[row.id] = current.name;
+          state.storeProducts[store.id] = productRows(store.id).filter((r) => r !== row);
+        }),
+
+      platformProducts: (tenantId, storeId) =>
+        read(() => {
+          const store = assertOwner(tenantId, storeId);
+          const rows = productRows(store.id);
+          const here = sold(store);
+          return state.products.map((p) => ({
+            ...p,
+            included: here.some((x) => x.source === 'catalog' && x.sku === p.sku),
+            onSite: onSite(here, rows, { sku: p.sku, platformProductId: p.id }),
+            unlinkedCopy: rows.some((r) => r.originPlatformProductId === p.id),
+          }));
+        }),
+
+      addPlatformProducts: (tenantId, storeId, productIds) =>
+        write(() => {
+          const store = assertShop(tenantId, storeId);
+          const wanted = parseIds(productIds).map((id) => {
+            const product = state.products.find((p) => p.id === id);
+            if (!product) throw new NotFoundError(`Product ${id} not found`);
+            return product;
+          });
+          const added: StoreProduct[] = [];
+          for (const p of wanted) {
+            if (!onSite(sold(store), productRows(store.id), { sku: p.sku, platformProductId: p.id })) {
+              added.push(newLinkedRow(store, p.id));
+            }
+          }
+          return added.map((row) => shown(store, row));
+        }),
+
+      importable: (tenantId, storeId, sourceStoreId) =>
+        read(() => {
+          const { store, source } = importSource(tenantId, storeId, sourceStoreId);
+          const rows = productRows(store.id);
+          const here = sold(store);
+          return sold(source).map(({ id, sku, name, description, imageUrl, price, visible, source: from, platformProductId }) => ({
+            id,
+            sku,
+            name,
+            description,
+            imageUrl,
+            price,
+            visible,
+            source: from,
+            // Own SKUs are numbered per site, so equal ones alone do not mean the same product.
+            onSite:
+              from === 'own'
+                ? here.some((x) => x.source === 'own' && x.sku.toLowerCase() === sku.toLowerCase() && x.name === name)
+                : onSite(here, rows, { sku, platformProductId }),
+          }));
+        }),
+
+      importProducts: (tenantId, storeId, sourceStoreId, productIds) =>
+        write(() => {
+          const { store, source } = importSource(tenantId, storeId, sourceStoreId);
+          const donors = parseIds(productIds).map((id) => {
+            const donor = sold(source).find((p) => p.id === id);
+            if (!donor) throw new NotFoundError(`Product ${id} not found`);
+            return donor;
+          });
+          const here = sold(store);
+          for (const donor of donors) {
+            if (donor.platformProductId && onSite(here, productRows(store.id), donor)) {
+              throw new ConflictError(`${donor.name} is already on this site`);
+            }
+          }
+          const added = donors.map((donor) => {
+            if (donor.platformProductId) return newLinkedRow(store, donor.platformProductId, donor.custom);
+            const taken = takenSkus(productRows(store.id), state.products);
+            const { name: title, description, imageUrl, price } = donor;
+            const sku = taken.has(donor.sku.toLowerCase()) ? nextOwnSku(taken) : donor.sku;
+            return newOwnRow(store, { sku, title, description, imageUrl, price });
+          });
+          return added.map((row) => shown(store, row));
         }),
 
       placeOrder: (tenantId, storeId, input) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
           const { customer, lines } = parseOrderInput(input);
-          const products = storeProducts(store);
+          const products = sold(store);
+          const retired = own(state.retiredProducts, storeId) ?? {};
           const priced = lines.map((line) => {
             const p = products.find((x) => x.id === line.productId);
-            if (!p) throw new ValidationError(`Unknown product ${line.productId}`);
-            const shown = resolveProduct(p, own(state.content, contentKey(tenantId, p.id)), own(state.overrides, overrideKey(storeId, p.id)));
-            if (!shown.visible) throw new ValidationError(`${shown.name} is not available`);
-            return { productId: p.id, name: shown.name, price: p.price, quantity: line.quantity };
+            if (!p) throw new ValidationError(`${own(retired, line.productId) ?? `Product ${line.productId}`} is no longer available`);
+            if (!p.visible) throw new ValidationError(`${p.name} is not available`);
+            return { productId: p.id, name: p.name, price: p.price, quantity: line.quantity };
           });
           const sum = priced.reduce((acc, l) => acc + l.price * l.quantity, 0);
           const number = 1 + Math.max(0, ...state.orders.filter((o) => o.storeId === storeId).map((o) => o.number));

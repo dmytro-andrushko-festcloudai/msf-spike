@@ -33,8 +33,15 @@ describe('product page', () => {
     expect(html).toContain('Add to cart');
   });
 
+  it('shows a product without an image', async () => {
+    const made = await getData().shop.createProduct('tenant-a', 'store-a', { title: 'Mug', price: 5 });
+    const html = renderToStaticMarkup(await ProductPage({ params: page({ host, productId: made.id }) }));
+    expect(html).toContain('Mug');
+    expect(html).not.toContain('<img');
+  });
+
   it('answers 404 for a hidden product', async () => {
-    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { override: { hidden: true } });
+    await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { hidden: true });
     await expect(ProductPage({ params: page({ host, productId: 'mr-1' }) })).rejects.toThrow('notFound');
   });
 

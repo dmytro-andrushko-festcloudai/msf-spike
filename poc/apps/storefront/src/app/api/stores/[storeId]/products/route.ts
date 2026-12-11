@@ -1,6 +1,7 @@
 import { requireClaims } from '../../../../../lib/auth';
 import { getData } from '../../../../../lib/data';
-import { handle, json } from '../../../../../lib/http';
+import { handle, json, readJsonObject } from '../../../../../lib/http';
+import { revalidateStore } from '../../../../../lib/store-api';
 
 type Ctx = { params: Promise<{ storeId: string }> };
 
@@ -8,6 +9,20 @@ export function GET(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId } = await ctx.params;
-    return json({ products: await getData().shop.products(claims.tenantId, storeId) });
+    const { shop } = getData();
+    return json({
+      products: await shop.products(claims.tenantId, storeId),
+      nextSku: await shop.nextSku(claims.tenantId, storeId),
+    });
+  });
+}
+
+export function POST(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId } = await ctx.params;
+    const product = await getData().shop.createProduct(claims.tenantId, storeId, await readJsonObject(req));
+    revalidateStore(storeId);
+    return json(product, 201);
   });
 }

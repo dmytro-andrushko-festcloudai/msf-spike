@@ -9,8 +9,11 @@ import { GET as listCatalogs } from '../../../catalogs/route';
 import { POST as provision } from '../../../provision/route';
 import { PATCH as patchStore } from '../route';
 import { GET as listOrders } from '../orders/route';
-import { GET as listProducts } from './route';
-import { PATCH as patchProduct } from './[productId]/route';
+import { GET as listProducts, POST as createProduct } from './route';
+import { DELETE as deleteProduct, PATCH as patchProduct } from './[productId]/route';
+import { POST as unlinkProduct } from './[productId]/unlink/route';
+import { GET as listPlatform, POST as addPlatform } from './platform/route';
+import { GET as listImportable, POST as importProducts } from './import/route';
 
 const tokens = {
   a: signToken({ sub: 'user-a', tenantId: 'tenant-a', role: 'tenant' }),
@@ -22,18 +25,18 @@ type Who = keyof typeof tokens | null;
 async function call(
   handler: (req: Request, ctx: never) => Promise<Response>,
   who: Who,
-  opts: { params?: Record<string, string>; method?: 'GET' | 'PATCH' | 'POST'; body?: unknown } = {},
+  opts: { params?: Record<string, string>; method?: 'GET' | 'PATCH' | 'POST' | 'DELETE'; body?: unknown; query?: string } = {},
 ) {
   const headers: Record<string, string> = {};
   if (who) headers.authorization = `Bearer ${await tokens[who]}`;
   const method = opts.method ?? (opts.body === undefined ? 'GET' : 'POST');
-  const req = new Request('http://x/api/test', {
+  const req = new Request(`http://x/api/test${opts.query ?? ''}`, {
     method,
     headers,
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
   });
   const res = await handler(req, { params: Promise.resolve(opts.params ?? {}) } as never);
-  return { status: res.status, cache: res.headers.get('cache-control'), body: await res.json() };
+  return { status: res.status, cache: res.headers.get('cache-control'), body: res.status === 204 ? null : await res.json() };
 }
 
 const siteA = { storeId: 'store-a' };
@@ -51,6 +54,9 @@ describe('admin shop API', () => {
     expect((await call(patchProduct, null, { params, method: 'PATCH', body: {} })).status).toBe(401);
     expect((await call(listOrders, null, { params })).status).toBe(401);
     expect((await call(patchStore, null, { params, method: 'PATCH', body: { catalogId: '' } })).status).toBe(401);
+    for (const route of [createProduct, deleteProduct, unlinkProduct, listPlatform, addPlatform, listImportable, importProducts]) {
+      expect((await call(route, null, { params, method: 'POST', body: {} })).status).toBe(401);
+    }
     expect((await call(provision, null, { body: { name: 'S', subdomain: 'no-token', templateId: 'tpl-fashion' } })).status).toBe(401);
   });
 
@@ -66,12 +72,12 @@ describe('admin shop API', () => {
     const params = { storeId: 'store-b1' };
     expect((await call(listProducts, 'a', { params })).status).toBe(403);
     expect((await call(listOrders, 'a', { params })).status).toBe(403);
-    expect((await call(patchProduct, 'a', { params: { ...params, productId: 'mr-1' }, method: 'PATCH', body: { shared: { title: 'x' } } })).status).toBe(403);
+    expect((await call(patchProduct, 'a', { params: { ...params, productId: 'mr-1' }, method: 'PATCH', body: { title: 'x' } })).status).toBe(403);
   });
 
   it('a PATCH shows up in the next product list', async () => {
     const params = { ...siteA, productId: 'mr-1' };
-    const patched = await call(patchProduct, 'a', { params, method: 'PATCH', body: { shared: { title: 'Renamed' } } });
+    const patched = await call(patchProduct, 'a', { params, method: 'PATCH', body: { title: 'Renamed' } });
     expect(patched.status).toBe(200);
     expect(patched.body.name).toBe('Renamed');
     const list = await call(listProducts, 'a', { params: siteA });
@@ -79,7 +85,7 @@ describe('admin shop API', () => {
   });
 
   it('rejects a non-boolean hidden flag with 400', async () => {
-    const r = await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { override: { hidden: 'yes' } } });
+    const r = await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { hidden: 'yes' } });
     expect(r.status).toBe(400);
   });
 
@@ -93,19 +99,46 @@ describe('admin shop API', () => {
     expect(products.body.products.map((p: { id: string }) => p.id)).toEqual(['dr-1', 'dr-2', 'dr-3', 'dr-4', 'dr-5']);
   });
 
-  it('revalidates this site after a product edit, and every site on the same catalog after a shared edit', async () => {
-    const other = await getData().stores.create(
-      'tenant-a',
-      { name: 'Second', subdomain: 'second-a', templateId: 'tpl-fashion', catalogId: 'col-merch' },
-      'user-a',
-    );
+  it('creates, unlinks and deletes products, revalidating only this site', async () => {
+    const made = await call(createProduct, 'a', { params: siteA, body: { title: 'Mug', price: 5 } });
+    expect(made.status).toBe(201);
+    expect(made.body.sku).toBe('OWN-001');
+    expect((await call(listProducts, 'a', { params: siteA })).body.nextSku).toBe('OWN-002');
+
+    const unlinked = await call(unlinkProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'POST' });
+    expect(unlinked.body).toMatchObject({ id: 'mr-1', sku: 'OWN-002', source: 'own' });
+
     vi.mocked(revalidateTag).mockClear();
-    await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { override: { hidden: true } } });
-    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
-    expect(revalidateTag).not.toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
-    vi.mocked(revalidateTag).mockClear();
-    await call(patchProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'PATCH', body: { shared: { title: 'Shared' } } });
-    expect(revalidateTag).toHaveBeenCalledWith(`store:${other.id}`, { expire: 0 });
+    const removed = await call(deleteProduct, 'a', { params: { ...siteA, productId: made.body.id }, method: 'DELETE' });
+    expect(removed.status).toBe(204);
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([['store:store-a', { expire: 0 }]]);
+  });
+
+  it('answers 409 for deleting a product a category holds', async () => {
+    const r = await call(deleteProduct, 'a', { params: { ...siteA, productId: 'mr-1' }, method: 'DELETE' });
+    expect(r.status).toBe(409);
+  });
+
+  it('adds a platform product once', async () => {
+    const offers = await call(listPlatform, 'a', { params: siteA });
+    expect(offers.body.products.find((p: { id: string }) => p.id === 'dr-1')).toMatchObject({ onSite: false });
+    const added = await call(addPlatform, 'a', { params: siteA, body: { productIds: ['dr-1'] } });
+    expect(added.body.products).toHaveLength(1);
+    expect((await call(addPlatform, 'a', { params: siteA, body: { productIds: ['dr-1'] } })).body.products).toEqual([]);
+  });
+
+  it('imports from another site of the same tenant only', async () => {
+    const params = { storeId: 'store-b2' };
+    const made = await call(createProduct, 'b', { params, body: { title: 'Theirs', price: 2, sku: 'THEIRS' } });
+    const site = { storeId: 'store-b1' };
+    const offers = await call(listImportable, 'b', { params: site, query: '?from=store-b2' });
+    expect(offers.body.products.find((p: { id: string }) => p.id === made.body.id)).toMatchObject({ onSite: false });
+    const imported = await call(importProducts, 'b', { params: site, body: { sourceStoreId: 'store-b2', productIds: [made.body.id] } });
+    expect(imported.body.products[0]).toMatchObject({ sku: 'THEIRS', source: 'own' });
+
+    expect((await call(listImportable, 'a', { params: siteA, query: '?from=store-b2' })).status).toBe(403);
+    expect((await call(importProducts, 'a', { params: siteA, body: { sourceStoreId: 'store-b2', productIds: [made.body.id] } })).status).toBe(403);
+    expect((await call(createProduct, 'a', { params, body: { title: 'x', price: 1 } })).status).toBe(403);
   });
 
   it('turning the shop off with an empty catalogId leaves the product and order lists answering', async () => {

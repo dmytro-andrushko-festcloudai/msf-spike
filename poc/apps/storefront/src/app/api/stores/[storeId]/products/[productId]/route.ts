@@ -1,7 +1,7 @@
 import { requireClaims } from '../../../../../../lib/auth';
 import { getData } from '../../../../../../lib/data';
-import { revalidateTag } from 'next/cache';
-import { handle, json, readJsonObject } from '../../../../../../lib/http';
+import { handle, json, noContent, readJsonObject } from '../../../../../../lib/http';
+import { revalidateStore } from '../../../../../../lib/store-api';
 
 type Ctx = { params: Promise<{ storeId: string; productId: string }> };
 
@@ -9,16 +9,18 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId, productId } = await ctx.params;
-    const patch = await readJsonObject(req);
-    const data = getData();
-    const product = await data.shop.updateProduct(claims.tenantId, storeId, productId, patch);
-    revalidateTag(`store:${storeId}`, { expire: 0 });
-    if (patch.shared !== undefined) {
-      for (const other of await data.stores.list(claims.tenantId)) {
-        const sold = await data.shop.products(claims.tenantId, other.id);
-        if (sold.some((p) => p.id === productId)) revalidateTag(`store:${other.id}`, { expire: 0 });
-      }
-    }
+    const product = await getData().shop.updateProduct(claims.tenantId, storeId, productId, await readJsonObject(req));
+    revalidateStore(storeId);
     return json(product);
+  });
+}
+
+export function DELETE(req: Request, ctx: Ctx): Promise<Response> {
+  return handle(async () => {
+    const claims = await requireClaims(req);
+    const { storeId, productId } = await ctx.params;
+    await getData().shop.removeProduct(claims.tenantId, storeId, productId);
+    revalidateStore(storeId);
+    return noContent();
   });
 }

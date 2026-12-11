@@ -32,7 +32,7 @@ describe('orders', () => {
   it('rejects a hidden product with its name and saves nothing', async () => {
     const data = createMockData();
     const name = (await data.shop.products(tenant, site)).find((p) => p.id === 'gr-3')!.name;
-    await data.shop.updateProduct(tenant, site, 'gr-3', { override: { hidden: true } });
+    await data.shop.updateProduct(tenant, site, 'gr-3', { hidden: true });
     const attempt = data.shop.placeOrder(tenant, site, { ...customer, lines: [{ productId: 'gr-1', quantity: 1 }, { productId: 'gr-3', quantity: 1 }] });
     await expect(attempt).rejects.toThrow(ValidationError);
     await expect(attempt).rejects.toThrow(name);

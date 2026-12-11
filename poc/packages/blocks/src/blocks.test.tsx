@@ -48,6 +48,12 @@ describe('blocks', () => {
     expect(html).not.toContain('Product 2');
   });
 
+  it('ProductGrid renders a product without an image', () => {
+    const html = render('ProductGrid', { collectionId: 'x', limit: 1, columns: 2, shop: true, products: [{ id: 'own-1', name: 'Mug', price: 5, imageUrl: '' }] });
+    expect(html).toContain('href="/p/own-1"');
+    expect(html).not.toContain('<img');
+  });
+
   it('Faq renders every question', () => {
     const items = [
       { question: 'First?', answer: 'Yes' },
