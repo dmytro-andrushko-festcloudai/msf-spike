@@ -4,7 +4,7 @@ import { getData } from '../../../../lib/data';
 import { BadRequest, handle, json, readJsonObject } from '../../../../lib/http';
 import { resolveSite } from '../../../../lib/site';
 
-// Public and same-origin: the site is the Host the storefront answers on, and the order carries no token.
+// Public and same-origin: the site is the Host the storefront answers on, and the request carries no token.
 export function POST(req: Request): Promise<Response> {
   return handle(async () => {
     const host = normalizeHost(req.headers.get('host'));
@@ -15,6 +15,6 @@ export function POST(req: Request): Promise<Response> {
     const store = await data.stores.get(site.tenantId, site.storeId);
     if (!store.shopEnabled) throw new NotFoundError(`Site ${host} has no shop`);
     const order = await data.shop.placeOrder(site.tenantId, site.storeId, await readJsonObject(req));
-    return json({ number: order.number, total: order.total }, 201);
+    return json({ number: order.number, total: order.total, token: order.token }, 201);
   });
 }

@@ -19,10 +19,10 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the seven flat blocks, the five primitives and the six sections', () => {
-  expect(BLOCK_TYPES).toHaveLength(7);
+it('ALL_BLOCK_TYPES is the eight flat blocks, the five primitives and the six sections', () => {
+  expect(BLOCK_TYPES).toHaveLength(8);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(18);
+  expect(Object.keys(blockDefinitions)).toHaveLength(19);
 });
 
 it('listBlockMeta includes the primitives with English descriptions', () => {

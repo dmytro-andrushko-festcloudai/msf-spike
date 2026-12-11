@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { validatePage, type PageData } from '@msf/block-schema';
+import { validatePage, walkNodes, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
@@ -9,8 +9,6 @@ import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settings
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
 import {
-  contactData,
-  deliveryData,
   pageKey,
   SEED_ACTOR,
   SEED_CATALOGS,
@@ -32,6 +30,7 @@ import {
   parseOrderInput,
   takenSkus,
 } from './shop';
+import { isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -55,7 +54,7 @@ import {
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SUBDOMAIN_RE = SLUG_RE;
 // Routes of the storefront that a page slug must not shadow.
-const RESERVED_SLUGS: ReadonlySet<string> = new Set(['api', 'cart', 'p']);
+const RESERVED_SLUGS: ReadonlySet<string> = new Set(['api', 'cart', 'checkout', 'order', 'p', 'product', 'products']);
 const DEFAULT_LOCALE = 'uk';
 const MAX_STORE_NAME = 100;
 const STATIC_ON_EDGE = 'A static site runs on the static edge';
@@ -182,6 +181,73 @@ function refreshSeedTemplates(state: State): void {
   }
 }
 
+function hasShopContent(data: PageData, view: string): boolean {
+  let found = false;
+  walkNodes(data.content, (node) => {
+    if (node.type === 'ShopContent' && node.props.view === view) found = true;
+  });
+  return found;
+}
+
+// Adds the shop pages a site never had. One the owner removed keeps its history, so it stays removed.
+function addShopPages(
+  state: State,
+  store: Store,
+  locale: string,
+  rev: (slug: string) => Pick<Revision, 'id' | 'createdAt' | 'createdBy'>,
+): string[] {
+  const homeKey = pageKey(store.id, 'home', locale);
+  const home = Object.hasOwn(state.deletedPages, homeKey) ? undefined : own(state.pages, homeKey)?.at(-1);
+  const frame = (slug: string): PageFrame => {
+    const blocks = (type: 'Header' | 'Footer') =>
+      (home?.data.content ?? [])
+        .filter((b) => b.type === type)
+        .map((b) => ({ ...clone(b), props: { ...clone(b.props), id: `${slug}-${type.toLowerCase()}` } }) as typeof b);
+    return { header: blocks('Header'), footer: blocks('Footer') };
+  };
+  const pages: [string, (name: string, frame: PageFrame) => PageData][] = [
+    ...(Object.keys(SYSTEM_PAGE_PATHS) as SystemPageSlug[]).map(
+      (slug): [string, (name: string, frame: PageFrame) => PageData] => [slug, (name, f) => systemPageData(name, slug, f)],
+    ),
+    ...SHOP_INFO_PAGES,
+  ];
+  const added: string[] = [];
+  for (const [slug, build] of pages) {
+    const key = pageKey(store.id, slug, locale);
+    if (state.pages[key]) continue;
+    const data = build(store.name, frame(slug));
+    state.pages[key] = [{ ...rev(slug), storeId: store.id, slug, locale, number: 1, data, source: 'template', status: 'draft' }];
+    added.push(slug);
+  }
+  return added;
+}
+
+// The demo shops start with their shop pages already live.
+function seededShops(): State {
+  const state = seedState();
+  state.deletedPages ??= {};
+  for (const store of Object.values(state.stores)) {
+    if (!store.shopEnabled || store.isTemplate) continue;
+    for (const locale of store.locales) {
+      const home = state.pages[pageKey(store.id, 'home', locale)]?.[0];
+      if (!home) continue;
+      const slugs = addShopPages(state, store, locale, (slug) => ({
+        id: `seed-${store.id}-${slug}-${locale}`,
+        createdAt: home.createdAt,
+        createdBy: home.createdBy,
+      }));
+      const versions = state.versions[store.id]?.list ?? [];
+      if (versions.length === 0) continue;
+      for (const slug of slugs) {
+        const rev = state.pages[pageKey(store.id, slug, locale)]![0]!;
+        rev.status = 'provision';
+        for (const version of versions) version.pages.push({ slug, locale, data: rev.data, revisionId: rev.id });
+      }
+    }
+  }
+  return state;
+}
+
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
@@ -234,6 +300,18 @@ function normalize(state: State): State {
     if (!state.products.some((p) => p.collectionId === c.id)) state.products.push(...mockProducts(c.id));
   }
   migrateShops(state);
+  for (const store of Object.values(state.stores)) {
+    if (!store.shopEnabled || store.isTemplate) continue;
+    for (const locale of store.locales) {
+      if (state.pages[pageKey(store.id, 'cart', locale)]) continue;
+      // Reads reload without saving, so these ids and times must come out the same on every load.
+      addShopPages(state, store, locale, (slug) => ({
+        id: `shop-${store.id}-${slug}-${locale}`,
+        createdAt: store.updatedAt,
+        createdBy: SYSTEM_ACTOR,
+      }));
+    }
+  }
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -253,7 +331,7 @@ const parse = (path: string): State => normalize(JSON.parse(readFileSync(/*turbo
 
 export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const { statePath } = opts;
-  let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? parse(statePath) : normalize(seedState());
+  let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? parse(statePath) : normalize(seededShops());
 
   const save = () => {
     if (!statePath) return;
@@ -381,13 +459,6 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const publishable: { slug: string; locale: string }[] = [];
     for (const locale of store.locales) {
       const home = draftRevisions(pageKey(store.id, 'home', locale))?.at(-1);
-      const frame = (slug: string): PageFrame => {
-        const blocks = (type: 'Header' | 'Footer') =>
-          (home?.data.content ?? [])
-            .filter((b) => b.type === type)
-            .map((b) => ({ ...clone(b), props: { ...clone(b.props), id: `${slug}-${type.toLowerCase()}` } }) as typeof b);
-        return { header: blocks('Header'), footer: blocks('Footer') };
-      };
       if (home && !JSON.stringify(home.data).includes('"type":"ProductGrid"')) {
         const clean = isDeepStrictEqual(liveData(store.id, 'home', locale), home.data);
         const data = clone(home.data);
@@ -400,10 +471,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         added = true;
         if (clean) publishable.push({ slug: 'home', locale });
       }
-      for (const [slug, build] of [['delivery', deliveryData], ['contact', contactData]] as const) {
-        // A page the owner removed stays removed.
-        if (state.pages[pageKey(store.id, slug, locale)]) continue;
-        newRevision(store.id, slug, locale, build(store.name, frame(slug)), 'template', actor);
+      const at = new Date().toISOString();
+      for (const slug of addShopPages(state, store, locale, () => ({ id: crypto.randomUUID(), createdAt: at, createdBy: actor }))) {
         added = true;
         publishable.push({ slug, locale });
       }
@@ -637,6 +706,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         slug: r.slug,
         locale: r.locale,
         title: r.data.root.props.title ?? r.slug,
+        ...(isSystemSlug(r.slug) ? { system: true as const } : {}),
         status: !published ? 'new' : isDeepStrictEqual(published.data, r.data) ? 'published' : 'changed',
         version: published ? since(r.slug, r.locale, published.data) : null,
         updatedAt: r.createdAt,
@@ -650,6 +720,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           slug: p.slug,
           locale: p.locale,
           title: p.data.root.props.title ?? p.slug,
+          ...(isSystemSlug(p.slug) ? { system: true as const } : {}),
           status: 'removed',
           version: since(p.slug, p.locale, p.data),
           updatedAt: live!.createdAt,
@@ -840,6 +911,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         write(() => {
           const store = assertOwner(tenantId, storeId);
           if (slug === 'home') throw new ValidationError('The home page cannot be removed');
+          if (isSystemSlug(slug)) throw new ValidationError('A system page cannot be removed');
           latest(storeId, slug, locale);
           state.deletedPages[pageKey(storeId, slug, locale)] = true;
           touch(store, actor, true);
@@ -881,6 +953,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           latest(storeId, slug, locale);
           const result = validatePage(data);
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
+          if (isSystemSlug(slug) && !hasShopContent(result.data, SHOP_VIEWS[slug])) {
+            throw new ValidationError('The shop content of a system page cannot be removed');
+          }
           touch(store, actor, true);
           return newRevision(storeId, slug, locale, result.data, source, actor);
         }),
@@ -1154,6 +1229,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const number = 1 + Math.max(0, ...state.orders.filter((o) => o.storeId === storeId).map((o) => o.number));
           const order: Order = {
             id: crypto.randomUUID(),
+            token: crypto.randomUUID(),
             number,
             tenantId,
             storeId,
@@ -1164,6 +1240,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           };
           state.orders.push(order);
           return order;
+        }),
+
+      order: (tenantId, storeId, token) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return state.orders.find((o) => o.storeId === storeId && o.token === token) ?? null;
         }),
 
       orders: (tenantId, storeId) =>

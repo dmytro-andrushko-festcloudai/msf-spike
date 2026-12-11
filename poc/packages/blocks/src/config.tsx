@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
 import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-grid/product-grid';
 import { blockComponents, primitiveComponents } from './components';
+import type { ShopView } from './shop-content/shop-content';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
 import { styleGroupsOf } from './editor/style-fields';
@@ -15,6 +17,8 @@ export interface BlockContext {
   products: (collectionId: string) => ProductCardData[];
   /** A site with a catalog: product cards link to their page and can be added to the cart. */
   shop?: boolean;
+  /** The working part of a system shop page; only the public site has one to give. */
+  shopContent?: (view: ShopView) => ReactNode;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
   // Left false for RSC and the public site, where no function may cross the boundary.
   editor: boolean;
@@ -79,6 +83,8 @@ function fieldsOfBlock(type: BlockType): Fields {
   const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
   // The grid shows the site's own products, so no collection is chosen in the panel.
   if (type === 'ProductGrid') delete fields.collectionId;
+  // Each system page keeps the view it was made with.
+  if (type === 'ShopContent') delete fields.view;
   return fields as Fields;
 }
 
@@ -100,7 +106,7 @@ function groupedFields(type: BlockType, plain: Fields): Fields {
 const noProducts: BlockContext = { products: () => [], shop: false, editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, editor } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor } = { ...noProducts, ...ctx };
   const components: Record<string, unknown> = {};
 
   for (const type of BLOCK_TYPES) {
@@ -113,12 +119,17 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       label: def.label,
       fields,
       defaultProps: def.defaults,
+      ...(type === 'ShopContent' ? { permissions: { delete: false, duplicate: false, insert: false } } : {}),
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
         if (type === 'ProductGrid') {
           own.products = products(String(props.collectionId ?? ''));
           own.shop = shop;
+        }
+        if (type === 'ShopContent') {
+          const view = props.view as ShopView;
+          Object.assign(own, { view, products: products(''), shop, content: shopContent?.(view) });
         }
         return <Component {...own} />;
       },
@@ -168,7 +179,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // Every component must be listed: Puck puts the rest into an "other" category.
   const categories = {
     elements: { title: 'Elements', components: [...PRIMITIVE_TYPES] },
-    blocks: { title: 'Blocks', components: [...BLOCK_TYPES] },
+    blocks: { title: 'Blocks', components: BLOCK_TYPES.filter((type) => type !== 'ShopContent') },
+    system: { title: 'System', components: ['ShopContent'], visible: false },
     sections: { title: 'Sections', components: [...SECTION_TYPES], visible: false },
   };
 

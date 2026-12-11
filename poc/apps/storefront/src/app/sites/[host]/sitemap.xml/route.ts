@@ -1,3 +1,4 @@
+import { isSystemSlug } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { siteShopOf } from '../../../../lib/shop-products';
 import { DEFAULT_LOCALE, originOf, resolveSite } from '../../../../lib/site';
@@ -12,13 +13,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   const pages = await getData().pages.list(site.tenantId, site.storeId);
   const published: string[] = [];
   for (const p of pages) {
-    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed') continue;
+    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed' || isSystemSlug(p.slug)) continue;
     if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
   }
   const shop = await siteShopOf(store);
   const paths = [
     ...published.map((slug) => (slug === 'home' ? '/' : `/${slug}`)),
-    ...shop.products.map((p) => `/p/${encodeURIComponent(p.id)}`),
+    ...(shop.shop ? ['/products'] : []),
+    ...shop.products.map((p) => `/products/${encodeURIComponent(p.id)}`),
   ];
   const origin = originOf(req, decodeURIComponent(host));
   const urls = paths.map((path) => `<url><loc>${origin}${path}</loc></url>`).join('');

@@ -19,3 +19,4 @@ export { DEVICES, DEVICE_LABELS, DEVICE_WIDTHS, VIEWPORTS, deviceOfWidth, type D
 export { GROUP_TITLES, StyleGroupView, applyEdit, cssIssues, displayValue, styleGroupsOf, type StyleGroupDef, type GroupId } from './editor/style-fields';
 export { AdaptiveGroup, useDevice } from './editor/adaptive-field';
 export * from './block-previews';
+export type { ShopView } from './shop-content/shop-content';

@@ -37,3 +37,9 @@
 .error {
   color: var(--color-secondary);
 }
+
+.checkout {
+  justify-self: start;
+  color: var(--color-primary);
+  font-weight: 600;
+}

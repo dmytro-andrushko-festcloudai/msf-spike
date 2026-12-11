@@ -38,6 +38,8 @@ export type PageStatus = 'published' | 'changed' | 'new' | 'removed';
 
 export interface PageSummary {
   slug: string;
+  /** Rendered by the storefront for a shop: it can be edited and published but not removed. */
+  system?: true;
   locale: string;
   title: string;
   status: PageStatus;
@@ -204,6 +206,8 @@ export interface OrderLine {
 
 export interface Order {
   id: string;
+  /** The secret part of the order's public address. Orders placed before it existed have none. */
+  token?: string;
   number: number;
   tenantId: string;
   storeId: string;
@@ -432,6 +436,7 @@ export interface DataStore {
      * before the order is written. A hidden or deleted product is refused with its name.
      */
     placeOrder(tenantId: string, storeId: string, input: unknown): Promise<Order>;
+    order(tenantId: string, storeId: string, token: string): Promise<Order | null>;
     /** Newest first. */
     orders(tenantId: string, storeId: string): Promise<Order[]>;
   };

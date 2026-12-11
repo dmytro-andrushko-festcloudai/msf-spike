@@ -3,7 +3,7 @@ import { Href } from './href';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
-export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'Faq' | 'ContactForm';
+export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'Faq' | 'ContactForm' | 'ShopContent';
 export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 
 // The seven flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.
@@ -15,6 +15,7 @@ export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'ProductGrid',
   'Faq',
   'ContactForm',
+  'ShopContent',
 ];
 
 export const ALL_BLOCK_TYPES: readonly BlockType[] = [...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES];
@@ -62,6 +63,10 @@ const ProductGridSchema = z.strictObject({
 
 const FaqSchema = z.strictObject({
   items: z.array(z.strictObject({ question: z.string(), answer: z.string() })).min(1).max(20),
+});
+
+const ShopContentSchema = z.strictObject({
+  view: z.enum(['catalog', 'product', 'cart', 'checkout', 'order']),
 });
 
 const ContactFormSchema = z.strictObject({
@@ -172,5 +177,14 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
     schema: ContactFormSchema,
     defaults: { title: 'Contact us', submitLabel: 'Send' },
     examples: [{ title: 'Write to us', submitLabel: 'Send' }],
+  }),
+  ShopContent: def({
+    type: 'ShopContent',
+    label: 'Shop content',
+    category: 'commerce',
+    description: 'The working part of a system shop page. It belongs to that page only; do not add it elsewhere.',
+    schema: ShopContentSchema,
+    defaults: { view: 'catalog' },
+    examples: [{ view: 'cart' }],
   }),
 };

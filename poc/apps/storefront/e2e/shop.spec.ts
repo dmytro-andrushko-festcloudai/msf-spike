@@ -23,14 +23,16 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
   await page.goto(`http://${HOST}/`);
   await expect(page.getByRole('heading', { name: 'Фільтр-кава Ефіопія 250 г' })).toBeVisible(); // uk-input: seed data
   await page.getByRole('link', { name: 'Фільтр-кава Ефіопія 250 г' }).click(); // uk-input: seed data
-  await expect(page).toHaveURL(/\/p\/dr-1$/);
+  await expect(page).toHaveURL(/\/products\/dr-1$/);
   await page.getByRole('button', { name: 'Add to cart' }).click();
 
   await page.goto(`http://${HOST}/cart`);
+  await page.getByRole('link', { name: 'Checkout' }).click();
   await page.getByLabel('Name').fill('Ann');
   await page.getByLabel('Phone').fill('+380 50 123 45 67');
   await page.getByRole('button', { name: 'Place order' }).click();
-  await expect(page.getByText('Order #1 placed')).toBeVisible();
+  await expect(page).toHaveURL(/\/order\/[\w-]+$/);
+  await expect(page.getByRole('heading', { name: 'Order #1' })).toBeVisible();
 
   const orders = await api(request, 'get', `/api/stores/${storeId}/orders`);
   expect(orders.body.orders[0]).toMatchObject({ number: 1, customer: { name: 'Ann' } });

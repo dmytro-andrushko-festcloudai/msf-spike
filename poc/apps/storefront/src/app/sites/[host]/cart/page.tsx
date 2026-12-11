@@ -1,22 +1,12 @@
-import { notFound } from 'next/navigation';
-import { cachedPublished } from '../../../../lib/cache';
-import { getData } from '../../../../lib/data';
-import { SiteFrame } from '../../../../lib/site-frame';
-import { DEFAULT_LOCALE, resolveSite } from '../../../../lib/site';
+import { loadShop, renderSystemPage, systemMetadata } from '../../../../lib/system-page';
 import { CartView } from './cart-view';
 
 type Params = Promise<{ host: string }>;
 
+export async function generateMetadata({ params }: { params: Params }) {
+  return systemMetadata((await params).host, 'cart');
+}
+
 export default async function CartPage({ params }: { params: Params }) {
-  const { host } = await params;
-  const site = await resolveSite(host);
-  if (!site) notFound();
-  const store = await getData().stores.get(site.tenantId, site.storeId);
-  if (!store.shopEnabled) notFound();
-  const home = await cachedPublished(store.id, 'home', DEFAULT_LOCALE);
-  return (
-    <SiteFrame home={home}>
-      <CartView />
-    </SiteFrame>
-  );
+  return renderSystemPage(await loadShop((await params).host), 'cart', <CartView />);
 }

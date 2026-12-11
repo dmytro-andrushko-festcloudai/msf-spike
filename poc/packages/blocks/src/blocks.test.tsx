@@ -50,7 +50,7 @@ describe('blocks', () => {
 
   it('ProductGrid renders a product without an image', () => {
     const html = render('ProductGrid', { collectionId: 'x', limit: 1, columns: 2, shop: true, products: [{ id: 'own-1', name: 'Mug', price: 5, imageUrl: '' }] });
-    expect(html).toContain('href="/p/own-1"');
+    expect(html).toContain('href="/products/own-1"');
     expect(html).not.toContain('<img');
   });
 
@@ -97,7 +97,7 @@ describe('buildPuckConfig', () => {
     for (const type of BLOCK_TYPES) {
       const c = config.components[type];
       expect(c, type).toBeDefined();
-      expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
+      if (type !== 'ShopContent') expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
       expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
     }
   });
@@ -114,7 +114,7 @@ describe('buildPuckConfig', () => {
     const config = buildPuckConfig({ products: () => products(2), shop: true });
     const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
     const html = renderToStaticMarkup(render({ id: 'x', collectionId: '', limit: 3, columns: 3 }));
-    expect(html).toContain('href="/p/p0"');
+    expect(html).toContain('href="/products/p0"');
     expect(html).not.toMatch(/<button[^>]*disabled/);
   });
 
@@ -440,18 +440,18 @@ describe('buildPuckConfig categories', () => {
     expect(new Set(listed).size).toBe(listed.length);
   });
 
-  it('hides every section from the Blocks tab and shows primitives and the legacy seven', () => {
+  it('hides every section from the Blocks tab and shows primitives and the legacy blocks', () => {
     const categories = Object.values(cats(true));
     const hidden = categories.filter((c) => c.visible === false).flatMap((c) => c.components ?? []);
     const shown = categories.filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
-    expect(hidden).toEqual([...SECTION_TYPES]);
-    expect([...shown].sort()).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES].sort());
+    expect(hidden).toEqual(['ShopContent', ...SECTION_TYPES]);
+    expect([...shown].sort()).toEqual([...BLOCK_TYPES.filter((t) => t !== 'ShopContent'), ...PRIMITIVE_TYPES].sort());
   });
 
   it('titles the visible categories in Ukrainian', () => {
     const c = cats(true);
     expect(c.elements).toMatchObject({ title: 'Elements', components: [...PRIMITIVE_TYPES] });
-    expect(c.blocks).toMatchObject({ title: 'Blocks', components: [...BLOCK_TYPES] });
+    expect(c.blocks).toMatchObject({ title: 'Blocks', components: BLOCK_TYPES.filter((t) => t !== 'ShopContent') });
     expect(c.sections?.visible).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ describe('POST /api/shop/orders', () => {
     const r = await place(host, { ...customer, lines: [{ productId: 'mr-1', quantity: 2, price: 1 }] });
     expect(r.status).toBe(201);
     expect(r.cache).toBe('no-store');
-    expect(r.body).toEqual({ number: 1, total: price * 2 });
+    expect(r.body).toEqual({ number: 1, total: price * 2, token: expect.any(String) });
   });
 
   it('answers 404 for a host no site has', async () => {

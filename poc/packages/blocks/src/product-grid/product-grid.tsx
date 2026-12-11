@@ -29,7 +29,7 @@ export function ProductGrid({ limit, columns, products = [], shop = false }: Pro
           {isSafeHref(p.imageUrl) && <img className={styles.image} src={p.imageUrl} alt={p.name} />}
           <h3 className={styles.name}>
             {shop ? (
-              <a className={styles.link} href={`/p/${encodeURIComponent(p.id)}`}>
+              <a className={styles.link} href={`/products/${encodeURIComponent(p.id)}`}>
                 {p.name}
               </a>
             ) : (

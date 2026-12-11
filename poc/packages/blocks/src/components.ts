@@ -7,6 +7,7 @@ import { RichText } from './rich-text/rich-text';
 import { ProductGrid } from './product-grid/product-grid';
 import { Faq } from './faq/faq';
 import { ContactForm } from './contact-form/contact-form';
+import { ShopContent } from './shop-content/shop-content';
 import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
 import { Button } from './primitives/button';
@@ -21,6 +22,7 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   ProductGrid,
   Faq,
   ContactForm,
+  ShopContent,
 };
 
 export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } = {

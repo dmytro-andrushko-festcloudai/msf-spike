@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isSystemSlug } from '@msf/data';
 import { notFound } from 'next/navigation';
 import { cachedPublished } from '../../../../lib/cache';
 import { loadPublishedPage, publishedMetadata, renderPublished } from '../../../../lib/published-page';
@@ -8,7 +9,8 @@ type Params = Promise<{ host: string; slug?: string[] }>;
 
 async function load({ host, slug }: Awaited<Params>) {
   const site = await resolveSite(host);
-  if (!site || (slug?.length ?? 0) > 1) return null;
+  // System pages have routes of their own; the ones with a parameter must not answer without it.
+  if (!site || (slug?.length ?? 0) > 1 || isSystemSlug(slug?.[0] ?? '')) return null;
   return loadPublishedPage(site.tenantId, site.storeId, slug?.[0] ?? 'home', cachedPublished);
 }
 

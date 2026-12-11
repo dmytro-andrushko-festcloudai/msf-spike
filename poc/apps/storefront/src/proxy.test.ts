@@ -21,7 +21,7 @@ describe('cart', () => {
   });
 
   it('a product page gets the site cache headers', async () => {
-    expect((await run('/p/p-1')).headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300');
+    expect((await run('/products/p-1')).headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300');
   });
 });
 

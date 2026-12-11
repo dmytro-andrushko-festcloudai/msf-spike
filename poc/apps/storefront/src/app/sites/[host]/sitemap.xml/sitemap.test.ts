@@ -16,26 +16,26 @@ describe('sitemap product pages', () => {
   it('lists the visible products of a site with a catalog', async () => {
     const list = await paths('store-a.localhost');
     expect(list).toContain('/');
-    expect(list).toContain('/p/mr-1');
+    expect(list).toContain('/products/mr-1');
   });
 
   it('leaves out a product hidden on this site', async () => {
     await getData().shop.updateProduct('tenant-a', 'store-a', 'mr-1', { hidden: true });
     const list = await paths('store-a.localhost');
-    expect(list).not.toContain('/p/mr-1');
-    expect(list).toContain('/p/mr-2');
+    expect(list).not.toContain('/products/mr-1');
+    expect(list).toContain('/products/mr-2');
   });
 
   it('drops every product page when the shop is turned off, keeping the pages', async () => {
     await getData().stores.update('tenant-a', 'store-a', { shopEnabled: false }, 'test');
     const list = await paths('store-a.localhost');
-    expect(list.some((path) => path.startsWith('/p/'))).toBe(false);
+    expect(list.some((path) => path.startsWith('/products/'))).toBe(false);
     expect(list).toContain('/');
   });
 
   it('a site without a shop has no product pages', async () => {
     const list = await paths('site-b4.localhost');
     expect(list).toContain('/');
-    expect(list.some((path) => path.startsWith('/p/'))).toBe(false);
+    expect(list.some((path) => path.startsWith('/products/'))).toBe(false);
   });
 });

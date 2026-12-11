@@ -219,7 +219,9 @@ describe('mock data', () => {
     expect(s.tenantId).toBe('tenant-a');
     expect(await d.domains.resolve('newshop.localhost')).toEqual({ storeId: s.id, tenantId: 'tenant-a' });
     const pages = await d.pages.list('tenant-a', s.id);
-    expect(pages.map((p) => p.slug).sort()).toEqual(['contact', 'delivery', 'home']);
+    expect(pages.map((p) => p.slug).sort()).toEqual(
+      ['cart', 'checkout', 'contact', 'delivery', 'home', 'order', 'privacy', 'product', 'products', 'returns', 'terms'],
+    );
     expect((await d.pages.getDraft('tenant-a', s.id, 'home', 'uk')).source).toBe('template');
   });
 
@@ -249,11 +251,11 @@ describe('mock data', () => {
 
   it('pages.create adds an empty draft that appears in pages.list but not in getPublished', async () => {
     const d = createMockData();
-    const rev = await d.pages.create('tenant-a', 'store-a', { slug: 'delivery', locale: 'uk', title: 'Delivery' });
+    const rev = await d.pages.create('tenant-a', 'store-a', { slug: 'news', locale: 'uk', title: 'News' });
     expect(rev.source).toBe('editor');
-    expect(rev.data).toEqual({ content: [], root: { props: { title: 'Delivery' } } });
-    expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).toContain('delivery');
-    expect(await d.pages.getPublished('store-a', 'delivery', 'uk')).toBeNull();
+    expect(rev.data).toEqual({ content: [], root: { props: { title: 'News' } } });
+    expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).toContain('news');
+    expect(await d.pages.getPublished('store-a', 'news', 'uk')).toBeNull();
   });
 
   it('pages.create rejects bad and duplicate slugs and changes nothing', async () => {
@@ -433,7 +435,10 @@ describe('page status and version', () => {
   it('follows publish, edit, add, delete and rollback', async () => {
     const d = createMockData();
     const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'status', templateId: 'tpl-fashion' }, 'user-a');
+    const shopPages = ['products', 'product', 'cart', 'checkout', 'order', 'terms', 'privacy', 'returns'];
+    const rest = (status: string) => Object.fromEntries(shopPages.map((slug) => [slug, status]));
     expect(await statuses(d, s.id)).toEqual({
+      ...rest('new:null'),
       home: 'new:null',
       delivery: 'new:null',
       contact: 'new:null',
@@ -442,6 +447,7 @@ describe('page status and version', () => {
     const v1 = await d.publish.create('tenant-a', s.id, 'user-a');
     expect(v1.number).toBe(1);
     expect(await statuses(d, s.id)).toEqual({
+      ...rest('published:1'),
       home: 'published:1',
       delivery: 'published:1',
       contact: 'published:1',
@@ -459,6 +465,7 @@ describe('page status and version', () => {
     expect(list.map((p) => [p.slug, p.status])).toEqual([
       ['home', 'published'],
       ['contact', 'published'],
+      ...shopPages.map((slug) => [slug, 'published']),
       ['news', 'new'],
       ['delivery', 'removed'],
     ]);
@@ -503,7 +510,7 @@ describe('page status and version', () => {
 
   it('a store that was never published lists every page new', async () => {
     expect(Object.values(await statuses(createMockData(), 'store-b3', 'tenant-b'))).toEqual(
-      Array(4).fill('new:null'),
+      Array(13).fill('new:null'),
     );
   });
 

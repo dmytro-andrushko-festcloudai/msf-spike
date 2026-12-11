@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getData } from '../../../lib/data';
-import ProductPage from './p/[productId]/page';
+import ProductPage from './products/[productId]/page';
 import CartPage from './cart/page';
 
 const host = 'store-a.localhost';
@@ -20,7 +20,7 @@ const page = (params: object) => Promise.resolve(params as never);
 beforeEach(() => {
   delete (globalThis as { __pocData?: unknown }).__pocData;
   published.mockReset();
-  published.mockResolvedValue(homePage);
+  published.mockImplementation((_storeId: string, slug: string) => Promise.resolve(slug === 'home' ? homePage : null));
 });
 
 describe('product page', () => {

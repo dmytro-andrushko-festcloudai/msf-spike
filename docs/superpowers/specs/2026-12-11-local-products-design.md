@@ -33,10 +33,10 @@ Chosen: **per-site product table**. It replaces the earlier `ProductContent` and
 | | `shopEnabled: true` | `shopEnabled: false` |
 | --- | --- | --- |
 | New site | `serveType: dynamic`, shared or dedicated pool, a starting catalog or an empty shop | `serveType: static`, `shared`, no products |
-| `/p/<id>`, `/cart`, `POST /api/shop/orders` | Work | 404 |
+| `/products`, `/products/<id>`, `/cart`, `/checkout`, `/order/<token>`, `POST /api/shop/orders` | Work | 404 |
 | Admin | `Shop` badge, Products and Orders | Products, pages and order history are kept |
 
-The "New site" switch is on by default for templates that support a shop. `PATCH /api/stores/:id { shopEnabled: true, catalogId? }` makes the site dynamic, adds the missing `ProductGrid`, `/delivery` and `/contact` (a page the owner removed stays removed) and imports the catalog; `{ shopEnabled: false }` only closes the shop routes. The page slugs `cart` and `p` are always refused.
+The "New site" switch is on by default for templates that support a shop. `PATCH /api/stores/:id { shopEnabled: true, catalogId? }` makes the site dynamic, adds the missing `ProductGrid`, the system pages and `/delivery`, `/contact`, `/terms`, `/privacy`, `/returns` (a page the owner removed stays removed) and imports the catalog; `{ shopEnabled: false }` only closes the shop routes. The page slugs `products`, `product`, `cart`, `checkout`, `order` and `p` are always refused. The system pages (`system: true`) keep their slug and their `ShopContent` block and cannot be removed.
 
 ## Data
 
