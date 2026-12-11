@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError, NotFoundError, createMockData, type DataStore } from './index';
+import { bodyOf } from './layout';
 
 const T = 'tenant-a';
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-restore-page-')), 'state.json');
@@ -124,7 +125,8 @@ describe('soft-deleted pages', () => {
     const d2 = createMockData({ statePath });
     await d2.pages.remove(T, id, 'delivery', 'uk');
     const restored = await d2.pages.restorePage(T, id, 'delivery', 'uk');
-    expect(restored.data).toEqual(page.data);
+    // The version holds the page's own blocks; a draft arrives between the site's header and footer
+    expect(bodyOf(restored.data)).toEqual(page.data);
     expect(restored.data).not.toHaveProperty('extra');
     expect(await summary(d2, id)).toMatchObject({ status: 'published' });
   });

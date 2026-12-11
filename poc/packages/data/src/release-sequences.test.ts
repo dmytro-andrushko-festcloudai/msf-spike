@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NotFoundError, ValidationError, createMockData, type DataStore } from './index';
+import { bodyOf } from './layout';
 
 const T = 'tenant-a';
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-sequences-')), 'state.json');
@@ -166,7 +167,7 @@ describe('restorePage on a state file from before soft delete', () => {
     expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('removed');
     const rev = await d.pages.restorePage(T, s.id, 'delivery', 'uk', 'user-c');
     expect(rev).toMatchObject({ source: 'restore', number: 1, status: 'draft' });
-    expect(rev.data).toEqual(v1.pages.find((p) => p.slug === 'delivery')!.data);
+    expect(bodyOf(rev.data)).toEqual(v1.pages.find((p) => p.slug === 'delivery')!.data);
     expect((await d.pages.list(T, s.id)).find((p) => p.slug === 'delivery')?.status).toBe('published');
     await expect(d.pages.restorePage(T, s.id, 'delivery', 'uk')).rejects.toBeInstanceOf(NotFoundError);
   });

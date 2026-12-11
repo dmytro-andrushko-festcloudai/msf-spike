@@ -16,6 +16,7 @@ import { DEVICES, DEVICE_WIDTHS, deviceOfWidth, type Device } from '@msf/blocks'
 import { fitScale, ZOOM_STEPS } from './canvas-zoom';
 import { ICONS } from './shell-icons';
 import { PageContext, ZoomContext, type CanvasPage } from './shell-context';
+import { GlobalMarks, Layers } from './shell-layers';
 
 const usePuck = createUsePuck();
 
@@ -33,8 +34,10 @@ export interface ShellPanel {
 export interface ShellLayoutProps {
   /** Rendered inside Puck, so these may use Puck's hooks. Keep their identity stable: a new one remounts them. */
   headerStart?: ComponentType;
-  headerCenter?: ComponentType;
+  /** The page's actions, apart from the canvas controls. */
   headerEnd?: ComponentType;
+  toolbarStart?: ComponentType;
+  toolbarCenter?: ComponentType;
   panels?: ShellPanel[];
   /** Shown in the address bar of the frame around the canvas. */
   path?: string;
@@ -118,7 +121,6 @@ function ZoomSelect() {
 function CanvasFrame({ path }: { path?: string }) {
   const page = useContext(PageContext)!;
   const { scale, setMode, setFit } = useContext(ZoomContext)!;
-  const { device, setDevice } = useDeviceSwitch();
   const width = usePuck((s) => s.appState.ui.viewports.current.width);
   const dispatch = usePuck((s) => s.dispatch);
   const deviceWidth = typeof width === 'number' ? width : undefined;
@@ -153,6 +155,7 @@ function CanvasFrame({ path }: { path?: string }) {
 
   return (
     <main ref={setStage} className="msf-shell__stage" onClick={deselect}>
+      <GlobalMarks />
       <div className="msf-shell__frame" style={{ width: scaled === undefined ? '100%' : scaled + scrollbar }}>
         <div className="msf-shell__browser">
           <span className="msf-shell__dots" aria-hidden>
@@ -162,13 +165,6 @@ function CanvasFrame({ path }: { path?: string }) {
           </span>
           <span className="msf-shell__path" data-testid="browser:path">
             {path}
-          </span>
-          <span className="msf-shell__quick" role="group" aria-label="Quick device switch">
-            {(['desktop', 'mobile'] as const).map((d) => (
-              <button key={d} type="button" data-testid={`browser-device:${d}`} aria-pressed={device === d} onClick={() => setDevice(d)}>
-                {DEVICE_NAMES[d]}
-              </button>
-            ))}
           </span>
         </div>
         <div ref={setScroll} className="msf-shell__scroll">
@@ -205,7 +201,7 @@ function Inspector({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ShellLayout({ headerStart: Start, headerCenter: Center, headerEnd: End, panels = [], path }: ShellLayoutProps) {
+export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: ToolbarStart, toolbarCenter: Center, panels = [], path }: ShellLayoutProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [inspector, setInspector] = useState(true);
   const tabs: ShellPanel[] = [
@@ -220,7 +216,7 @@ export function ShellLayout({ headerStart: Start, headerCenter: Center, headerEn
       ),
     },
     ...panels,
-    { name: 'outline', label: 'Outline', icon: ICONS.outline, render: () => <Puck.Outline /> },
+    { name: 'outline', label: 'Layers', icon: ICONS.outline, render: () => <Layers /> },
   ];
   const active = tabs.find((tab) => tab.name === open);
   const toggle = (name: string) => setOpen((current) => (current === name ? null : name));
@@ -228,8 +224,12 @@ export function ShellLayout({ headerStart: Start, headerCenter: Center, headerEn
   return (
     <div className="msf-shell">
       <header className="msf-shell__bar">
+        <div className="msf-shell__start">{Start && <Start />}</div>
+        <div className="msf-shell__end">{End && <End />}</div>
+      </header>
+      <div className="msf-shell__toolbar" role="toolbar" aria-label="Canvas controls">
         <div className="msf-shell__start">
-          {Start && <Start />}
+          {ToolbarStart && <ToolbarStart />}
           <button type="button" className="msf-shell__add" aria-expanded={open === 'add'} onClick={() => toggle('add')}>
             {ICONS.add}
             Add
@@ -242,9 +242,8 @@ export function ShellLayout({ headerStart: Start, headerCenter: Center, headerEn
         <div className="msf-shell__end">
           <HistoryButtons />
           <DeviceButtons />
-          {End && <End />}
         </div>
-      </header>
+      </div>
       <div className="msf-shell__body">
         <nav className="msf-shell__rail" aria-label="Editor panels">
           {tabs.map((tab) => (

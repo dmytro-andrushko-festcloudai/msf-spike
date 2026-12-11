@@ -342,7 +342,9 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         return data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE);
       });
       previous.set(page.slug, before.data);
-      await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor);
+      await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor, {
+        setsLayout: page.slug === 'home',
+      });
       generated.push(page.slug);
       s.status = 'done';
       state.status = 'draft';

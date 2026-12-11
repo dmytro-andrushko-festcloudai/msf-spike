@@ -5,6 +5,7 @@ import './canvas-reset.css';
 import './canvas.css';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react';
 import type { Config, Data } from '@puckeditor/core';
+import { visibleContent, type PageData } from '@msf/block-schema';
 // The renderer of the public site: the client one wraps the page in a div the site does not have
 import { Render } from '@puckeditor/core/rsc';
 import { fitScale } from './canvas-zoom';
@@ -52,7 +53,7 @@ export function PagePreview({ config, data, theme, width }: PagePreviewProps) {
           className={`${theme.className} msf-canvas`}
           style={{ ...theme.style, width, minHeight: viewport / scale, transform: `scale(${scale})`, transformOrigin: 'top left' } as CSSProperties}
         >
-          <Render config={config} data={data} />
+          <Render config={config} data={visibleContent(data as PageData) as Data} />
         </main>
       </div>
     </div>

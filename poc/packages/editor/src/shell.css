@@ -10,12 +10,13 @@
   font-size: 13px;
 }
 
-.msf-shell__bar {
+.msf-shell__bar,
+.msf-shell__toolbar {
   display: flex;
   flex: none;
   align-items: center;
   gap: 12px;
-  height: 50px;
+  height: 44px;
   padding: 0 10px;
   border-bottom: 1px solid var(--msf-shell-border);
   white-space: nowrap;
@@ -50,8 +51,8 @@
   min-width: 0;
 }
 
-@container (max-width: 1280px) {
-  .msf-shell__bar .msf-shell__optional {
+@container (max-width: 900px) {
+  .msf-shell__optional {
     display: none;
   }
 }
@@ -238,28 +239,6 @@
   white-space: nowrap;
 }
 
-.msf-shell__quick {
-  display: flex;
-  flex: none;
-  gap: 2px;
-}
-
-.msf-shell__quick button {
-  padding: 2px 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: #71717a;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.msf-shell__quick button[aria-pressed='true'] {
-  background: #e4e4e7;
-  color: #18181b;
-}
-
 .msf-shell__scroll {
   flex: 1;
   min-height: 0;
@@ -273,4 +252,72 @@
   border: 1px solid var(--msf-shell-border);
   border-radius: 8px;
   background: #fff;
+}
+
+.msf-shell__bar > .msf-shell__end {
+  margin-left: auto;
+}
+
+/* Puck's outline brings its own title, which the panel already has */
+.msf-layers [class*='OutlineHeader'] {
+  display: none;
+}
+
+.msf-layers__global {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 8px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--msf-shell-border);
+  border-radius: 8px;
+}
+
+.msf-layers__global[data-selected] {
+  border-color: var(--msf-shell-accent);
+  background: #eff6ff;
+}
+
+.msf-layers__name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.msf-layers__global[data-hidden] .msf-layers__name {
+  color: #a1a1aa;
+}
+
+.msf-layers__badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The marks `GlobalMarks` writes the text of */
+.msf-canvas [data-puck-component]::after {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #6d28d9;
+  color: #fff;
+  font: 600 11px/1.6 system-ui, sans-serif;
+  pointer-events: none;
 }

@@ -1,4 +1,4 @@
-import { themedPage } from '@msf/block-schema';
+import { themedPage, visibleContent } from '@msf/block-schema';
 import { Render } from '@puckeditor/core/rsc';
 import type { PageData } from '@msf/block-schema';
 import { buildPuckConfig, CartLink, type BlockContext, type ProductCardData } from '@msf/blocks';
@@ -20,7 +20,7 @@ export function renderPage(
   return (
     <>
       <main {...themedPage(theme)}>
-        <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, ...context })} data={data} />
+        <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, ...context })} data={visibleContent(data)} />
       </main>
       {site.shop && <CartLink />}
     </>

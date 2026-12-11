@@ -20,7 +20,7 @@ export interface PageNode {
 
 export interface PageData {
   content: PageNode[];
-  root: { props: { title?: string; description?: string } };
+  root: { props: { title?: string; description?: string; hideHeader?: boolean; hideFooter?: boolean } };
 }
 
 export interface ValidationIssue {
@@ -152,7 +152,12 @@ export function createPageSchema(limits: RootLimits = {}) {
   return z.strictObject({
     content: z.array(PageNodeSchema),
     root: z.strictObject({
-      props: z.strictObject({ title: text(limits.title).optional(), description: text(limits.description).optional() }),
+      props: z.strictObject({
+        title: text(limits.title).optional(),
+        description: text(limits.description).optional(),
+        hideHeader: z.boolean().optional(),
+        hideFooter: z.boolean().optional(),
+      }),
     }),
   });
 }
@@ -226,6 +231,8 @@ export function validatePage(input: unknown): ValidationResult {
   }
 
   const data = parsed.data as PageData;
+  // Shown is the default, so a page that says so equals one that says nothing
+  for (const flag of ['hideHeader', 'hideFooter'] as const) if (!data.root.props[flag]) delete data.root.props[flag];
   const seen = new Set<string>();
   const issues: ValidationIssue[] = [];
   walkNodes(data.content, (node, info) => {
@@ -241,4 +248,11 @@ export function validatePage(input: unknown): ValidationResult {
   if (issues.length > 0) return { ok: false, issues };
 
   return { ok: true, data };
+}
+
+/** The blocks a visitor sees: a page may hide the site's header or footer. */
+export function visibleContent(data: PageData): PageData {
+  const { hideHeader, hideFooter } = data.root.props;
+  if (!hideHeader && !hideFooter) return data;
+  return { ...data, content: data.content.filter((node) => !(hideHeader && node.type === 'Header') && !(hideFooter && node.type === 'Footer')) };
 }

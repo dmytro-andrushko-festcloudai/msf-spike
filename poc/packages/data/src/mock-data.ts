@@ -31,6 +31,7 @@ import {
   takenSkus,
 } from './shop';
 import { cleanShopTitle, isSystemSlug, productSection, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
+import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -174,6 +175,7 @@ function refreshSeedTemplates(state: State): void {
   const seed = seedState();
   for (const id of stale) {
     for (const key of Object.keys(state.pages)) if (key.startsWith(`${id}\u0000`)) delete state.pages[key];
+    delete state.stores[id]!.layout;
     for (const [key, revisions] of Object.entries(seed.pages)) {
       // Reads reload without saving, so these ids must come out the same on every load.
       if (key.startsWith(`${id}\u0000`)) state.pages[key] = revisions.map((r) => ({ ...r, id: `seed-${id}-${r.slug}-${r.number}` }));
@@ -276,6 +278,42 @@ function seededShops(): State {
   return state;
 }
 
+// A site from before the shared layout takes it from its home page, or from the first page that has one.
+function layoutFrom(pages: { slug: string; data: PageData }[]): SiteLayout {
+  const ordered = [...pages].sort((a, b) => Number(b.slug === 'home') - Number(a.slug === 'home'));
+  const first = (part: keyof SiteLayout) => ordered.map((p) => layoutOf(p.data.content)[part]).find((blocks) => blocks.length) ?? [];
+  return clone({ header: first('header'), footer: first('footer') });
+}
+
+const draftHeads = (state: State, storeId: string): Revision[] =>
+  Object.entries(state.pages)
+    .filter(([key]) => key.startsWith(`${storeId}\u0000`) && !Object.hasOwn(state.deletedPages, key))
+    .map(([, revisions]) => revisions.at(-1)!);
+
+const siteDefaults = (store: Store) => defaultLayout(store.name, new Date(store.updatedAt).getFullYear());
+
+// A site has both parts; a template may lack one, so that a site made from it gets one under its own name.
+function fillLayout(store: Store, layout: SiteLayout): SiteLayout {
+  if (store.isTemplate) return layout;
+  const fallback = siteDefaults(store);
+  return { header: layout.header.length ? layout.header : fallback.header, footer: layout.footer.length ? layout.footer : fallback.footer };
+}
+
+// Moves the header and footer off the pages: drafts take the site's layout, each published version its own.
+function shareLayouts(state: State) {
+  const strip = (data: PageData) => {
+    data.content = bodyOf(data).content;
+  };
+  for (const [id, store] of Object.entries(state.stores)) {
+    store.layout ??= fillLayout(store, layoutFrom(draftHeads(state, id)));
+    for (const version of own(state.versions, id)?.list ?? []) {
+      version.layout ??= fillLayout(store, layoutFrom(version.pages));
+      for (const page of version.pages) strip(page.data);
+    }
+  }
+  for (const revisions of Object.values(state.pages)) for (const r of revisions) strip(r.data);
+}
+
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
 // serve types or revision numbers still load.
 function normalize(state: State): State {
@@ -349,6 +387,7 @@ function normalize(state: State): State {
   }
   cleanShopTitles(state);
   splitProductPages(state);
+  shareLayouts(state);
   if (!state.runs) {
     state.runs = {};
     for (const [storeId, v] of Object.entries(state.versions)) {
@@ -474,6 +513,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       pages,
       theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
       settings: clone(opts.settings === false && live ? live.settings : store.settings),
+      layout: clone(opts.layout === false && live?.layout ? live.layout : siteLayout(storeId)),
       ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
     };
     v.list.push(version);
@@ -483,6 +523,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     else addRun(publishRun(tenantId, storeId, 'publish', actor, version.createdAt, { versionId: version.id }));
     return version;
   };
+
+  const siteLayout = (storeId: string): SiteLayout => {
+    const store = getStore(storeId);
+    return (store.layout ??= fillLayout(store, layoutFrom(draftHeads(state, storeId))));
+  };
+  const composed = (rev: Revision): Revision => ({ ...rev, data: composePage(siteLayout(rev.storeId), rev.data) });
+  const shownIn = (version: PublishVersion, data: PageData) => composePage(version.layout ?? { header: [], footer: [] }, data);
 
   const liveData = (storeId: string, slug: string, locale: string) => {
     const live = liveVersion(storeId);
@@ -587,7 +634,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const pages = turnsShopOn && !store.isTemplate ? ensureShopPages(store, actor, catalogId as string | undefined) : undefined;
     touch(store, actor, pages?.added ?? false, at);
     if (pages?.publishable.length && liveVersion(storeId)) {
-      publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false });
+      publishVersion(tenantId, storeId, actor, { pages: pages.publishable, theme: false, settings: false, layout: false });
     }
     return store;
   };
@@ -709,6 +756,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       updatedBy: actor,
       draftChangedAt: now,
     };
+    store.layout = fillLayout(store, from ? clone(siteLayout(from.id)) : { header: [], footer: [] });
     state.stores[store.id] = store;
     state.versions[store.id] = { list: [], currentId: null };
     return store;
@@ -732,7 +780,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       let number = live!.number;
       for (const x of chain) {
         const page = pageIn(x, slug, locale);
-        if (!page || !isDeepStrictEqual(page.data, data)) break;
+        if (!page || !isDeepStrictEqual(shownIn(x, page.data), data)) break;
         number = x.number;
       }
       return number;
@@ -744,8 +792,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         locale: r.locale,
         title: r.data.root.props.title ?? r.slug,
         ...(isSystemSlug(r.slug) ? { system: true as const } : {}),
-        status: !published ? 'new' : isDeepStrictEqual(published.data, r.data) ? 'published' : 'changed',
-        version: published ? since(r.slug, r.locale, published.data) : null,
+        status: !published
+          ? 'new'
+          : isDeepStrictEqual(shownIn(live!, published.data), composePage(siteLayout(storeId), r.data))
+            ? 'published'
+            : 'changed',
+        version: published ? since(r.slug, r.locale, shownIn(live!, published.data)) : null,
         updatedAt: r.createdAt,
         ...(r.createdBy ? { updatedBy: r.createdBy } : {}),
       };
@@ -759,7 +811,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           title: p.data.root.props.title ?? p.slug,
           ...(isSystemSlug(p.slug) ? { system: true as const } : {}),
           status: 'removed',
-          version: since(p.slug, p.locale, p.data),
+          version: since(p.slug, p.locale, shownIn(live!, p.data)),
           updatedAt: live!.createdAt,
           updatedBy: live!.createdBy,
         }),
@@ -941,7 +993,24 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           delete state.deletedPages[key];
           touch(store, actor, true);
           const data = { content: [], root: { props: { title: i.title } } };
-          return newRevision(storeId, i.slug, i.locale, data, 'editor', actor);
+          return composed(newRevision(storeId, i.slug, i.locale, data, 'editor', actor));
+        }),
+
+      duplicate: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (isSystemSlug(slug) || RESERVED_SLUGS.has(slug)) throw new ValidationError('A system page cannot be duplicated');
+          const source = latest(storeId, slug, locale);
+          // A deleted page keeps its key, so its slug is not free either
+          let copy = '';
+          for (let n = 1; !copy || state.pages[pageKey(storeId, copy, locale)]; n++) {
+            const suffix = n === 1 ? '-copy' : `-copy-${n}`;
+            copy = `${slug.slice(0, 60 - suffix.length)}${suffix}`;
+          }
+          const data = clone(source.data);
+          data.root.props.title = `${data.root.props.title ?? slug} (copy)`;
+          touch(store, actor, true);
+          return composed(newRevision(storeId, copy, locale, data, 'editor', actor));
         }),
 
       remove: (tenantId, storeId, slug, locale, actor = SYSTEM_ACTOR) =>
@@ -969,7 +1038,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           touch(store, actor, true, rev.createdAt);
           const revisionNumber = from ? { from: from.number, to: rev.number } : undefined;
           addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
-          return rev;
+          return composed(rev);
         }),
 
       list: (tenantId, storeId) =>
@@ -981,10 +1050,10 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       getDraft: (tenantId, storeId, slug, locale) =>
         read(() => {
           assertOwner(tenantId, storeId);
-          return latest(storeId, slug, locale);
+          return composed(latest(storeId, slug, locale));
         }),
 
-      saveDraft: (tenantId, storeId, slug, locale, data, source, actor = SYSTEM_ACTOR) =>
+      saveDraft: (tenantId, storeId, slug, locale, data, source, actor = SYSTEM_ACTOR, opts = {}) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
           latest(storeId, slug, locale);
@@ -992,8 +1061,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
           const missing = isSystemSlug(slug) ? missingBlocks(slug, result.data) : [];
           if (missing.length) throw new ValidationError(`This page cannot be saved without: ${missing.join(', ')}`);
+          // A save replaces the shared header and footer with the page's own, never removes them. A generated page does so
+          // only when asked: otherwise one generation would restyle the whole site.
+          const leads = source !== 'agent_generated' || opts.setsLayout === true;
+          const layout = siteLayout(storeId);
+          const frame = layoutOf(result.data.content);
+          for (const part of ['header', 'footer'] as const) {
+            if (frame[part].length && (leads || !layout[part].length)) layout[part] = clone(frame[part]);
+          }
           touch(store, actor, true);
-          return newRevision(storeId, slug, locale, result.data, source, actor);
+          return composed(newRevision(storeId, slug, locale, bodyOf(result.data), source, actor));
         }),
 
       listRevisions: (tenantId, storeId, slug, locale) =>
@@ -1030,7 +1107,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       getRevision: (tenantId, storeId, revisionId, page) =>
         read(() => {
           assertOwner(tenantId, storeId);
-          return findRevision(storeId, revisionId, page);
+          return composed(findRevision(storeId, revisionId, page));
         }),
 
       restoreRevision: (tenantId, storeId, revisionId, actor = SYSTEM_ACTOR, opts = {}) =>
@@ -1045,7 +1122,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           touch(store, actor, true, rev.createdAt);
           const revisionNumber = { from: from.number, to: rev.number };
           addRun(restoreRun(tenantId, storeId, actor, rev.createdAt, { revisionId: rev.id, revisionNumber }));
-          return rev;
+          return composed(rev);
         }),
 
       getPublished: (storeId, slug, locale) =>
@@ -1053,7 +1130,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const v = own(state.versions, storeId);
           const version = v?.list.find((x) => x.id === v.currentId);
           const page = version?.pages.find((p) => p.slug === slug && p.locale === locale);
-          return version && page ? { data: page.data, theme: version.theme, settings: version.settings, versionId: version.id } : null;
+          return version && page ? { data: shownIn(version, page.data), theme: version.theme, settings: version.settings, versionId: version.id } : null;
         }),
     },
 
@@ -1086,7 +1163,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           for (const p of to.pages) {
             const was = from && pageIn(from, p.slug, p.locale);
             if (!was) pages.push({ slug: p.slug, locale: p.locale, change: 'added' });
-            else if (!isDeepStrictEqual(was.data, p.data)) pages.push({ slug: p.slug, locale: p.locale, change: 'changed' });
+            else if (!isDeepStrictEqual(shownIn(from!, was.data), shownIn(to, p.data))) pages.push({ slug: p.slug, locale: p.locale, change: 'changed' });
           }
           for (const p of before) {
             if (!pageIn(to, p.slug, p.locale)) pages.push({ slug: p.slug, locale: p.locale, change: 'removed' });

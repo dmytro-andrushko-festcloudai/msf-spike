@@ -388,7 +388,9 @@ describe('POST /api/agent/generate through the CLI', () => {
     expect(r.status).toBe(200);
     const draft = await getData().pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
     expect(draft).toMatchObject({ id: r.body.revisionId, source: 'agent_generated' });
-    expect(draft.data).toEqual(validPage);
+    // The published site keeps its own header and footer
+    expect(draft.data.root).toEqual(validPage.root);
+    expect(draft.data.content.map((b) => b.type)).toEqual(['Header', 'Footer']);
     expect(await getData().publish.list('tenant-a', 'store-a')).toEqual(before);
     expect(calls()).toHaveLength(1);
   });

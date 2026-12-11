@@ -56,7 +56,7 @@ describe('page revisions over the API', () => {
 
     const one = await call(getRevision, 'a', { ...home, revisionId: list[0]!.id });
     expect(one.status).toBe(200);
-    expect(one.body).toMatchObject({ id: list[0]!.id, data: edited.data, slug: 'home', locale: 'uk' });
+    expect(one.body).toMatchObject({ id: list[0]!.id, data: { root: edited.data.root }, slug: 'home', locale: 'uk' });
   });
 
   it('reads another locale with ?locale=', async () => {

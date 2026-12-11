@@ -1,5 +1,6 @@
 import type { PageData, ValidationIssue } from '@msf/block-schema';
 import type { StepName, StepStatus } from './jobs';
+import type { SiteLayout } from './layout';
 
 export type { PageData, ValidationIssue };
 
@@ -11,6 +12,8 @@ export interface SiteSettings {
 }
 
 export interface Store {
+  /** Missing only in state from before the shared layout, which `normalize` fills. */
+  layout?: SiteLayout;
   id: string;
   tenantId: string;
   name: string;
@@ -95,6 +98,8 @@ export interface PublishVersion {
   pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
   theme: Record<string, string>;
   settings: SiteSettings;
+  /** The header and footer every page of this version wears. */
+  layout?: SiteLayout;
   /** The version that was live when this one was published; absent for the first and for older state files. */
   basedOnId?: string;
 }
@@ -106,6 +111,8 @@ export interface PublishOptions {
   theme?: boolean;
   /** False keeps the live version's settings; absent means the draft settings go live. */
   settings?: boolean;
+  /** False keeps the live version's header and footer; absent means the draft ones go live. */
+  layout?: boolean;
 }
 
 /** What switching from the current version to `to` would change. */
@@ -347,6 +354,10 @@ export interface DataStore {
      * live revision and the deletion mark is cleared. 404 for any other page, including one deleted and no longer live.
      */
     restorePage(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<Revision>;
+    /**
+     * Copies the page's blocks and settings to a free slug (`<slug>-copy`, `-copy-2`, ...). A system page cannot be copied.
+     */
+    duplicate(tenantId: string, storeId: string, slug: string, locale: string, actor?: string): Promise<Revision>;
     /** Draft pages in creation order, then pages deleted from the draft that are still live. */
     list(tenantId: string, storeId: string): Promise<PageSummary[]>;
     getDraft(tenantId: string, storeId: string, slug: string, locale: string): Promise<Revision>;
@@ -358,6 +369,8 @@ export interface DataStore {
       data: unknown,
       source: Revision['source'],
       actor?: string,
+      /** The page's header and footer become the site's. A generated page does not do that unless this says so. */
+      opts?: { setsLayout?: boolean },
     ): Promise<Revision>;
     /** Newest first, without page data. */
     listRevisions(tenantId: string, storeId: string, slug: string, locale: string): Promise<RevisionSummary[]>;

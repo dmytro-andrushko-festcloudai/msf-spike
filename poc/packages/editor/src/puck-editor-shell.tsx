@@ -34,13 +34,14 @@ function useZoomState(): ZoomState {
 
 // Puck only leaves Delete out of the bar; this says why.
 function RequiredActionBar({ label, children, parentAction }: { label?: string; children: ReactNode; parentAction: ReactNode }) {
+  const global = usePuck((s) => s.selectedItem?.type === 'Header' || s.selectedItem?.type === 'Footer');
   const required = usePuck((s) => (s.selectedItem ? s.config.components[s.selectedItem.type]?.permissions?.delete === false : false));
   return (
     <ActionBar>
       <ActionBar.Group>
         {parentAction}
         {label && <ActionBar.Label label={label} />}
-        {required && <ActionBar.Label label={'\u{1F512} Required'} />}
+        {required && <ActionBar.Label label={global ? 'Global' : '\u{1F512} Required'} />}
       </ActionBar.Group>
       <ActionBar.Group>{children}</ActionBar.Group>
     </ActionBar>

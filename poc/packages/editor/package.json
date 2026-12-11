@@ -8,13 +8,13 @@
     "e2e": "e2e/harness/run.sh"
   },
   "dependencies": {
+    "@msf/block-schema": "*",
     "@msf/blocks": "*",
     "@puckeditor/core": "0.23.0"
   },
   "devDependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@msf/block-schema": "*",
     "@mui/material": "^7.3.7",
     "@playwright/test": "^1.65.2",
     "@types/react": "19.3.3",

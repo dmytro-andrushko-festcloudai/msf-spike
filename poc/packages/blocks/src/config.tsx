@@ -139,6 +139,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       ...(type === 'ShopContent' || (REQUIRED_PRODUCT_BLOCKS as readonly string[]).includes(type)
         ? { permissions: { delete: false, duplicate: false, insert: false } }
         : {}),
+      // The site's header and footer: a page hides them instead of removing them
+      ...(type === 'Header' || type === 'Footer' ? { permissions: { delete: false, duplicate: false } } : {}),
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
@@ -207,5 +209,20 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     sections: { title: 'Sections', components: [...SECTION_TYPES], visible: false },
   };
 
-  return { components, categories } as unknown as Config;
+  const shown = (label: string) => ({
+    type: 'radio' as const,
+    label,
+    options: [
+      { label: 'Yes', value: false },
+      { label: 'No', value: true },
+    ],
+  });
+  const root = editor
+    ? {
+        fields: { title: { type: 'text', label: 'Title' }, hideHeader: shown('Show header'), hideFooter: shown('Show footer') },
+        defaultProps: { hideHeader: false, hideFooter: false },
+      }
+    : undefined;
+
+  return { components, categories, ...(root ? { root } : {}) } as unknown as Config;
 }

@@ -157,7 +157,7 @@ describe('shop pages', () => {
     const data = createMockData();
     const shop = await data.stores.create(tenant, input('empty-shop', 'tpl-empty', { shopEnabled: true, catalogId: 'col-drinks' }), 'user-b');
     expect(await slugs(data, shop.id)).toEqual(added);
-    expect(await types(data, shop.id, 'home')).toEqual(['ProductGrid']);
+    expect(await types(data, shop.id, 'home')).toEqual(['Header', 'ProductGrid', 'Footer']);
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {
