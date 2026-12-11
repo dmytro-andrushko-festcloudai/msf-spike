@@ -205,3 +205,14 @@ Stack ставить `row`/`col` (і `t-row`, `m-col`…) на елемент, �
 - Формат `id` вузла `^[A-Za-z0-9_-]{1,64}$`.
 - Запасні варіанти, якщо перевірки на початку плану не пройдуть: звичайний `<style>` на полотні, перегенерація `id` у `resolveData`, інлайнова схема без `$ref`.
 - Старі тести агента не міняються, секції покриває нова сторінка.
+
+## Open questions
+
+### Repeating a slot (Puck 0.23.0)
+
+A block can render its `children` slot several times, each inside its own React context provider. Checked in `poc/packages/blocks/src/product/repeat.test.tsx` with a test block that renders `<Slot />` three times under three providers:
+
+- Server (`@puckeditor/core/rsc` `Render`): works. The HTML holds three copies of the slot content, each reading its own provider's value.
+- Editor (`Puck`, `iframe: { enabled: false }`): the copies render with the right context, but Puck does not make the later ones read-only. Every copy is a full drop zone with the same `data-puck-dropzone` and `data-puck-component` ids, and only one (the last registered) is draggable. The first copy is therefore not the editable one.
+
+Consequence for a repeating block such as `ProductList`: the public site can use the slot as is. In the editor, copies after the first need a non-interactive rendering of the slot items, or the card template has to be kept as a separate `template` field instead of a slot.
