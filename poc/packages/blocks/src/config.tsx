@@ -219,7 +219,13 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   });
   const root = editor
     ? {
-        fields: { title: { type: 'text', label: 'Title' }, hideHeader: shown('Show header'), hideFooter: shown('Show footer') },
+        fields: {
+          title: { type: 'text', label: 'Page Title' },
+          hideHeader: shown('Show header'),
+          hideFooter: shown('Show footer'),
+          seoTitle: { type: 'text', label: 'SEO Title' },
+          description: { type: 'textarea', label: 'Meta Description' },
+        },
         defaultProps: { hideHeader: false, hideFooter: false },
       }
     : undefined;

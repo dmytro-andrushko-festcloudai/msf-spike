@@ -1056,7 +1056,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           let rev = latest(storeId, slug, locale);
           const title = patch.title?.trim();
           if (patch.title !== undefined && !title) throw new ValidationError('A page needs a title');
-          const next = patch.slug ?? slug;
+          const next = patch.slug === undefined ? slug : slugify(patch.slug);
           if (next !== slug) {
             if (slug === 'home' || slug === NOT_FOUND_SLUG || isSystemSlug(slug)) throw new ValidationError('This page keeps its address');
             if (own(state.versions, storeId)?.list.some((v) => pageIn(v, slug, locale))) {
@@ -1092,7 +1092,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             copy = `${slug.slice(0, 60 - suffix.length)}${suffix}`;
           }
           const data = clone(source.data);
-          data.root.props.title = `${data.root.props.title ?? slug} (copy)`;
+          data.root.props.title = `${data.root.props.title ?? slug} (Copy)`;
           touch(store, actor, true);
           return composed(newRevision(storeId, copy, locale, data, 'editor', actor));
         }),

@@ -29,7 +29,7 @@ export async function loadPublishedPage(
 export function publishedMetadata({ store, published }: PublishedPage): Metadata {
   const props = (published.data.root?.props ?? {}) as Record<string, unknown>;
   return buildMetadata({
-    pageTitle: typeof props.title === 'string' ? props.title : undefined,
+    pageTitle: [props.seoTitle, props.title].find((value): value is string => typeof value === 'string' && value.trim() !== ''),
     pageDescription: typeof props.description === 'string' ? props.description : undefined,
     siteName: store.name,
     seo: settingsOrDefault(published.settings).seo,

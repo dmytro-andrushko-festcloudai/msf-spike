@@ -20,7 +20,7 @@ export interface PageNode {
 
 export interface PageData {
   content: PageNode[];
-  root: { props: { title?: string; description?: string; hideHeader?: boolean; hideFooter?: boolean } };
+  root: { props: { title?: string; seoTitle?: string; description?: string; hideHeader?: boolean; hideFooter?: boolean } };
 }
 
 export interface ValidationIssue {
@@ -154,6 +154,8 @@ export function createPageSchema(limits: RootLimits = {}) {
     root: z.strictObject({
       props: z.strictObject({
         title: text(limits.title).optional(),
+        /** What search results show in place of `title`. */
+        seoTitle: text(limits.title).optional(),
         description: text(limits.description).optional(),
         hideHeader: z.boolean().optional(),
         hideFooter: z.boolean().optional(),
