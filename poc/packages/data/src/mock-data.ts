@@ -52,7 +52,7 @@ import {
   type VersionDiff,
 } from './types';
 
-import { PAGE_TEMPLATES, templateBlocks } from './page-templates';
+import { NOT_FOUND_SLUG, PAGE_TEMPLATES, templateBlocks } from './page-templates';
 import { freeSlug, MAX_SLUG, slugify } from './slug';
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -998,10 +998,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!title) throw new ValidationError('A page needs a title');
           const slug =
             i.slug ??
+            template?.slug ??
             freeSlug(slugify(title), (s) => RESERVED_SLUGS.has(s) || state.pages[pageKey(storeId, s, i.locale)] !== undefined);
           assertSlug(slug);
           const key = pageKey(storeId, slug, i.locale);
-          if (draftRevisions(key)) throw new ConflictError(`Page ${slug}/${i.locale} already exists`);
+          if (draftRevisions(key)) {
+            throw new ConflictError(slug === NOT_FOUND_SLUG ? 'This site already has a 404 page' : `Page ${slug}/${i.locale} already exists`);
+          }
           delete state.deletedPages[key];
           touch(store, actor, true);
           const data = { content: template ? templateBlocks(template) : [], root: { props: { title } } };
@@ -1016,7 +1019,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (patch.title !== undefined && !title) throw new ValidationError('A page needs a title');
           const next = patch.slug ?? slug;
           if (next !== slug) {
-            if (slug === 'home' || isSystemSlug(slug)) throw new ValidationError('This page keeps its address');
+            if (slug === 'home' || slug === NOT_FOUND_SLUG || isSystemSlug(slug)) throw new ValidationError('This page keeps its address');
             if (own(state.versions, storeId)?.list.some((v) => pageIn(v, slug, locale))) {
               throw new ValidationError('A published page keeps its address');
             }

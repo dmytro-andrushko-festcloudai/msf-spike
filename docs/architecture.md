@@ -132,7 +132,7 @@
 | `GET /api/jobs`, `GET /api/jobs/:id` | сесія | Задачі тенанта |
 | `POST /api/jobs/:id/retry`, `POST /api/jobs/:id/rollback` | сесія | Повтор; відкат (лише `provision`) |
 | `GET /api/runs` | сесія | Журнал тенанта |
-| `GET /api/page-templates` | сесія | Категорії та стартові шаблони сторінок (`id`, `title`, `category`, `description`, `blocks`) |
+| `GET /api/page-templates` | сесія | Категорії та стартові шаблони сторінок (`id`, `title`, `category`, `description`, `blocks`, необов'язковий `slug`). Шаблон `not-found` створює сторінку `/404`: після публікації вітрина показує її на невідомих адресах зі статусом 404; адресу вона не міняє, у sitemap її немає |
 | `GET /api/templates` | сесія | Шаблони `{ id, name, serveType, supportsShop, previewUrl }` |
 | `POST /api/templates` | роль `platform` | Новий порожній шаблон або `fromStoreId`: зберегти магазин як шаблон |
 | `GET /api/catalogs` | сесія | Каталоги `{ catalogs: [{ id, name, productCount }] }` для вибору при створенні сайту, увімкненні магазину й імпорті категорій |

@@ -8,15 +8,21 @@ export const PAGE_TEMPLATE_CATEGORIES = [
   'Contact',
   'Legal',
   'Landing / Promo',
+  '404',
 ] as const;
 
 export type PageTemplateCategory = (typeof PAGE_TEMPLATE_CATEGORIES)[number];
+
+/** The storefront answers unknown addresses with the published page at this slug. */
+export const NOT_FOUND_SLUG = '404';
 
 export interface PageTemplate {
   id: string;
   title: string;
   category: PageTemplateCategory;
   description: string;
+  /** Set when the page only works at this address; otherwise the slug comes from the title. */
+  slug?: string;
   /** The page's own blocks: the site's header and footer are added around them like on any page. Ids are given on use. */
   blocks: PageNode[];
 }
@@ -152,6 +158,16 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
     ]),
     cta('Do not miss it', 'Contact us'),
   ]),
+  {
+    ...template('not-found', '404', 'Page not found', 'Shown for addresses that do not exist, once published.', [
+      section('FeaturesSection', [
+        text('404', 'h2'),
+        text('This page does not exist or has moved.', 'body'),
+        block('Button', { label: 'Back to the home page', href: '/', variant: 'primary', size: 'lg', type: 'link' }),
+      ]),
+    ]),
+    slug: NOT_FOUND_SLUG,
+  },
 ];
 
 /** The template's blocks with ids unique within a page. */

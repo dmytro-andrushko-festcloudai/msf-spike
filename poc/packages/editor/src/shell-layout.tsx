@@ -43,6 +43,8 @@ export interface ShellLayoutProps {
   path?: string;
   /** For a host that has the page's actions itself: it replaces the action bar and renders nothing. */
   controller?: ComponentType;
+  /** What the toolbar's “Add” does instead of opening the blocks panel, which stays on the rail. */
+  onAdd?: () => void;
 }
 
 /** Puck does not size the canvas without an iframe, so the wrapper takes the current viewport width itself: a device wider than the panel keeps that layout width (the container queries see it) and is scaled down as a picture. */
@@ -203,7 +205,7 @@ function Inspector({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: ToolbarStart, toolbarCenter: Center, controller: Controller, panels = [], path }: ShellLayoutProps) {
+export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: ToolbarStart, toolbarCenter: Center, controller: Controller, onAdd, panels = [], path }: ShellLayoutProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [inspector, setInspector] = useState(true);
   const tabs: ShellPanel[] = [
@@ -236,7 +238,7 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
       <div className="msf-shell__toolbar" role="toolbar" aria-label="Canvas controls">
         <div className="msf-shell__start">
           {ToolbarStart && <ToolbarStart />}
-          <button type="button" className="msf-shell__add" aria-expanded={open === 'add'} onClick={() => toggle('add')}>
+          <button type="button" className="msf-shell__add" aria-expanded={onAdd ? undefined : open === 'add'} onClick={onAdd ?? (() => toggle('add'))}>
             {ICONS.add}
             Add
           </button>

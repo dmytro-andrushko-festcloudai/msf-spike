@@ -1,4 +1,4 @@
-import { isSystemSlug } from '@msf/data';
+import { isSystemSlug, NOT_FOUND_SLUG } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { siteShopOf } from '../../../../lib/shop-products';
 import { DEFAULT_LOCALE, originOf, resolveSite } from '../../../../lib/site';
@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   const pages = await getData().pages.list(site.tenantId, site.storeId);
   const published: string[] = [];
   for (const p of pages) {
-    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed' || isSystemSlug(p.slug)) continue;
+    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed' || isSystemSlug(p.slug) || p.slug === NOT_FOUND_SLUG) continue;
     if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
   }
   const shop = await siteShopOf(store);
