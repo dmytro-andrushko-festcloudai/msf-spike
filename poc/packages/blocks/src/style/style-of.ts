@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  ADAPTIVE_LAYOUT_KEYS,
-  ADAPTIVE_OWN_KEYS,
   AspectRatio,
   ColorValue,
   NodeId,
@@ -9,8 +7,12 @@ import {
   SpacingValue,
   containerQuery,
   emitCustomCss,
-  layoutFields,
   parseCustomCss,
+  adaptiveKeysOf,
+  alignProps,
+  blockDefinitions,
+  lookProps,
+  sizeProps,
   type CssRule,
   type PrimitiveType,
 } from '@msf/block-schema';
@@ -41,19 +43,10 @@ type Values = Record<string, unknown>;
 
 const Direction = z.enum(['row', 'column']);
 const FIELDS: Record<string, z.ZodType> = {
-  widthMode: layoutFields.widthMode,
-  heightMode: layoutFields.heightMode,
-  width: layoutFields.width,
-  height: layoutFields.height,
-  minWidth: layoutFields.minWidth,
-  maxWidth: layoutFields.maxWidth,
-  minHeight: layoutFields.minHeight,
-  maxHeight: layoutFields.maxHeight,
+  ...sizeProps,
+  ...alignProps,
   padding: SpacingValue,
   margin: SpacingValue,
-  horizontalAlign: layoutFields.horizontalAlign,
-  verticalAlign: layoutFields.verticalAlign,
-  hidden: layoutFields.hidden,
   direction: Direction,
   gap: SizeValue,
   wrap: z.boolean(),
@@ -62,9 +55,7 @@ const FIELDS: Record<string, z.ZodType> = {
   size: z.enum(['sm', 'md', 'lg']),
   fit: z.enum(['cover', 'contain']),
   aspectRatio: AspectRatio,
-  bgColor: ColorValue,
-  borderColor: ColorValue,
-  borderRadius: SizeValue,
+  ...lookProps,
 };
 const VARIANTS: Partial<Record<PrimitiveType, z.ZodType>> = {
   Text: z.enum(['h1', 'h2', 'h3', 'body', 'small']),
@@ -78,7 +69,17 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Input: [],
   Image: ['fit', 'aspectRatio'],
 };
-const VISUAL_KEYS = ['bgColor', 'borderColor', 'borderRadius'] as const;
+const VISUAL_KEYS = Object.keys(lookProps);
+
+const adaptiveKeysCache = new Map<PrimitiveType, readonly string[]>();
+function adaptiveKeys(type: PrimitiveType): readonly string[] {
+  let keys = adaptiveKeysCache.get(type);
+  if (!keys) {
+    keys = adaptiveKeysOf(blockDefinitions[type].schema as unknown as z.ZodObject);
+    adaptiveKeysCache.set(type, keys);
+  }
+  return keys;
+}
 
 // What a hidden node returns to when a later breakpoint shows it again; the block CSS must agree.
 const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
@@ -117,14 +118,13 @@ function parseLayer(type: PrimitiveType, raw: unknown, keys: readonly string[]):
 
 function layers(type: PrimitiveType, props: unknown): Record<Breakpoint, Values> {
   const raw = isObject(props) ? props : {};
-  const layoutKeys = ADAPTIVE_LAYOUT_KEYS as readonly string[];
   const own = OWN_KEYS[type] ?? [];
-  const adaptiveKeys = [...layoutKeys, ...((ADAPTIVE_OWN_KEYS[type] as readonly string[] | undefined) ?? [])];
+  const keys = adaptiveKeys(type);
   const adaptive = isObject(raw.adaptive) ? raw.adaptive : {};
 
-  const desktop = parseLayer(type, raw, [...layoutKeys, ...own, ...VISUAL_KEYS]);
-  const tablet = { ...desktop, ...parseLayer(type, adaptive.tablet, adaptiveKeys) };
-  const mobile = { ...tablet, ...parseLayer(type, adaptive.mobile, adaptiveKeys) };
+  const desktop = parseLayer(type, raw, [...keys, ...own, ...VISUAL_KEYS]);
+  const tablet = { ...desktop, ...parseLayer(type, adaptive.tablet, keys) };
+  const mobile = { ...tablet, ...parseLayer(type, adaptive.mobile, keys) };
   return { desktop, tablet, mobile };
 }
 

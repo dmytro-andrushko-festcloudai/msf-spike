@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions, ADAPTIVE_OWN_KEYS } from './primitives';
+import { PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions } from './primitives';
+import { adaptiveKeysOf } from './props';
+import type { z } from 'zod';
 import { BLOCK_TYPES, blockDefinitions } from './blocks';
 
 const parse = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
@@ -39,8 +41,8 @@ describe.each(PRIMITIVE_TYPES)('%s', (type) => {
         widthMode: 'fixed',
         width: '200px',
         padding: '8px 16px',
-        horizontalAlign: 'center',
         hidden: false,
+        displayName: 'Banner',
         customCss: '&:hover { opacity: .9 }',
         bgColor: '#fff',
         borderColor: 'var(--color-primary-light-muted)',
@@ -63,14 +65,31 @@ describe.each(PRIMITIVE_TYPES)('%s', (type) => {
   });
 });
 
-it('ADAPTIVE_OWN_KEYS per block', () => {
-  expect(ADAPTIVE_OWN_KEYS).toEqual({
-    Stack: ['direction', 'gap', 'wrap'],
-    Text: ['variant', 'align'],
-    Button: ['variant', 'size'],
-    Input: [],
-    Image: [],
+describe('adaptive keys', () => {
+  const layout = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight', 'padding', 'margin', 'hidden'];
+  const align = ['horizontalAlign', 'verticalAlign'];
+  const expected = {
+    Stack: [...layout, ...align, 'direction', 'gap', 'wrap'],
+    Text: [...layout, 'variant', 'align'],
+    Button: [...layout, 'variant', 'size'],
+    Input: layout,
+    Image: layout,
+  };
+  it.each(PRIMITIVE_TYPES)('%s', (type) => {
+    const schema = primitiveDefinitions[type].schema as unknown as z.ZodObject;
+    expect(adaptiveKeysOf(schema).sort()).toEqual([...expected[type]].sort());
   });
+});
+
+it('only a container has alignment props', () => {
+  for (const type of PRIMITIVE_TYPES) {
+    expect(valid(type, { ...MIN[type], horizontalAlign: 'center' }), type).toBe(type === 'Stack');
+  }
+});
+
+it.each(PRIMITIVE_TYPES)('%s takes a displayName without line breaks', (type) => {
+  expect(valid(type, { ...MIN[type], displayName: 'Homepage banner' })).toBe(true);
+  expect(valid(type, { ...MIN[type], displayName: 'a\nb' })).toBe(false);
 });
 
 describe('Stack', () => {

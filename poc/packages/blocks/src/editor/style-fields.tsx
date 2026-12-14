@@ -4,9 +4,8 @@ import {
   PRIMITIVE_TYPES,
   SECTION_TYPES,
   blockDefinitions,
-  layoutFields,
+  lookProps,
   parseCustomCss,
-  visualFields,
   type BlockType,
 } from '@msf/block-schema';
 import type { z } from 'zod';
@@ -63,6 +62,7 @@ export const FIELD_LABELS: Record<string, string> = {
   borderRadius: 'Border radius',
   hidden: 'Hide',
   customCss: 'Custom CSS',
+  displayName: 'Name',
 };
 
 export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
@@ -83,8 +83,8 @@ export interface StyleGroupDef {
 const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
 const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
 const SPACING_KEYS = ['padding', 'margin'];
-const LOOK_KEYS = [...Object.keys(visualFields), 'hidden'];
-const EXTRA_KEYS = ['customCss'];
+const LOOK_KEYS = [...Object.keys(lookProps), 'hidden'];
+const EXTRA_KEYS = ['customCss', 'displayName'];
 const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;

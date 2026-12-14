@@ -5,6 +5,7 @@ export * from './meta';
 export * from './href';
 export * from './layout';
 export * from './primitives';
+export * from './props';
 export * from './sections';
 export * from './custom-css';
 export * from './color';

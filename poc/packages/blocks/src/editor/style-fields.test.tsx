@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, layoutFields, visualFields, type BlockType } from '@msf/block-schema';
+import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
 import { FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 
@@ -33,8 +33,8 @@ describe('styleGroupsOf', () => {
     expect(keys('Stack', 'Alignment')).toEqual(['horizontalAlign', 'verticalAlign']);
     expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
     expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
-    expect(keys('Stack', 'Advanced')).toEqual(['customCss']);
-    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'color', 'align', 'source']);
+    expect(keys('Stack', 'Advanced')).toEqual(['customCss', 'displayName']);
+    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'source', 'color', 'align']);
     expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size', 'type']);
   });
 
@@ -46,7 +46,9 @@ describe('styleGroupsOf', () => {
   });
 
   it('uses only keys of the Task 2 field sets for size, spacing, look and extra', () => {
-    const known = new Set([...Object.keys(layoutFields), ...Object.keys(visualFields)]);
+    const known = new Set(
+      [sizeProps, alignProps, spacingProps, lookProps, advancedProps, identityProps].flatMap((set) => Object.keys(set)),
+    );
     for (const g of styleGroupsOf('Stack').slice(1)) for (const key of g.keys) expect(known.has(key), key).toBe(true);
   });
 });

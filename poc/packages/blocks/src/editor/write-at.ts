@@ -1,13 +1,13 @@
-import { ADAPTIVE_LAYOUT_KEYS, ADAPTIVE_OWN_KEYS } from '@msf/block-schema';
+import { PRIMITIVE_TYPES, adaptiveKeysOf, blockDefinitions } from '@msf/block-schema';
+import type { z } from 'zod';
 import type { Device } from './device';
 
 type Props = Record<string, unknown>;
 
 // Which node types a key belongs to is irrelevant here: a key is adaptive if any primitive makes it so.
-export const ADAPTIVE_KEYS: ReadonlySet<string> = new Set<string>([
-  ...ADAPTIVE_LAYOUT_KEYS,
-  ...Object.values(ADAPTIVE_OWN_KEYS).flat(),
-]);
+export const ADAPTIVE_KEYS: ReadonlySet<string> = new Set<string>(
+  PRIMITIVE_TYPES.flatMap((type) => adaptiveKeysOf(blockDefinitions[type].schema as unknown as z.ZodObject)),
+);
 
 export const isAdaptiveKey = (key: string): boolean => ADAPTIVE_KEYS.has(key);
 

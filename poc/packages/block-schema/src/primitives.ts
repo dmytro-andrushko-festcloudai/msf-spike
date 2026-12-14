@@ -1,35 +1,25 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { Href } from './href';
-import { ColorValue, SizeValue, adaptiveOf, layoutFields, visualFields } from './layout';
+import { SizeValue } from './layout';
+import { adaptive, blockSchema } from './props';
 
 export const PRIMITIVE_TYPES = ['Stack', 'Text', 'Button', 'Input', 'Image'] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
-export const ADAPTIVE_OWN_KEYS = {
-  Stack: ['direction', 'gap', 'wrap'],
-  Text: ['variant', 'align'],
-  Button: ['variant', 'size'],
-  Input: [],
-  Image: [],
-} as const satisfies Record<PrimitiveType, readonly string[]>;
-
-function primitive<S extends Record<string, z.ZodType>>(type: PrimitiveType, own: S) {
-  const shape = { ...own, ...layoutFields, ...visualFields };
-  return z.strictObject({ ...shape, adaptive: adaptiveOf(shape, ADAPTIVE_OWN_KEYS[type]).optional() });
-}
+const BASE = { size: true, spacing: true, look: true, advanced: true, identity: true } as const;
 
 export const AspectRatio = z
   .string()
   .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Aspect ratio: "16/9"' });
 
-export const StackSchema = primitive('Stack', {
+export const StackSchema = blockSchema({
   as: z.enum(['div', 'section', 'header', 'footer', 'nav', 'form']).default('div'),
-  direction: z.enum(['row', 'column']).default('column'),
-  gap: SizeValue.optional(),
-  wrap: z.boolean().optional(),
+  direction: adaptive(z.enum(['row', 'column']).default('column')),
+  gap: adaptive(SizeValue.optional()),
+  wrap: adaptive(z.boolean().optional()),
   children: z.array(z.unknown()),
-});
+}, { ...BASE, align: true });
 
 export const PRODUCT_TEXT_SOURCES = [
   'product.name',
@@ -40,37 +30,35 @@ export const PRODUCT_TEXT_SOURCES = [
   'product.stockStatus',
 ] as const;
 
-const TextSchema = primitive('Text', {
+const TextSchema = blockSchema({
   text: z.string().min(1).max(5000),
-  variant: z.enum(['h1', 'h2', 'h3', 'body', 'small']).default('body'),
-  color: ColorValue.optional(),
-  align: z.enum(['start', 'center', 'end']).optional(),
+  variant: adaptive(z.enum(['h1', 'h2', 'h3', 'body', 'small']).default('body')),
   source: z.enum(PRODUCT_TEXT_SOURCES).optional(),
-});
+}, { ...BASE, textStyle: true });
 
-const ButtonSchema = primitive('Button', {
+const ButtonSchema = blockSchema({
   label: z.string().min(1).max(120),
   href: Href.optional(),
-  variant: z.enum(['primary', 'secondary', 'outline']).default('primary'),
-  size: z.enum(['sm', 'md', 'lg']).default('md'),
+  variant: adaptive(z.enum(['primary', 'secondary', 'outline']).default('primary')),
+  size: adaptive(z.enum(['sm', 'md', 'lg']).default('md')),
   type: z.enum(['link', 'submit', 'addToCart']).default('link'),
-});
+}, BASE);
 
-const InputSchema = primitive('Input', {
+const InputSchema = blockSchema({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, { message: 'name: a letter, then letters, digits, "_" or "-", up to 64 characters' }),
   label: z.string().max(120).optional(),
   type: z.enum(['text', 'email', 'tel', 'textarea']).default('text'),
   placeholder: z.string().max(120).optional(),
   required: z.boolean().default(false),
-});
+}, BASE);
 
-const ImageSchema = primitive('Image', {
+const ImageSchema = blockSchema({
   src: Href,
   alt: z.string().max(200),
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
   source: z.literal('product.image').optional(),
-});
+}, BASE);
 
 function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): BlockDefinition {
   return d as unknown as BlockDefinition;
