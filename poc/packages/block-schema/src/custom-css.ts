@@ -117,7 +117,7 @@ const SPLIT_CHECKS: readonly (readonly [string, RegExp])[] = [
 const MAX_VALUE = 200;
 const MAX_BLOCK_DEPTH = 2;
 const VALUE_CHARS = /^[#a-z0-9.%,()\-\s/]*$/;
-const VALID_VAR = /var\(--color-[a-z0-9][a-z0-9-]{0,39}\)/g;
+const VALID_VAR = /var\(--(?:color|space|radius)-[a-z0-9][a-z0-9-]{0,39}\)/g;
 
 const snip = (s: string) => (s.length > 40 ? `${s.slice(0, 40)}…` : s);
 const hex = (code: number) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -165,7 +165,7 @@ function checkValue(prop: string, raw: unknown): Checked {
     if (!FUNCTIONS.has(m[1]!)) return { error: `Function "${m[1]}(" is not allowed in "${prop}"` };
   }
   if (v.replace(VALID_VAR, '').includes('var(')) {
-    return { error: `Only var(--color-<name>) is allowed, found "${snip(v)}" in "${prop}"` };
+    return { error: `Only theme variables (colour, space, radius) are allowed, found "${snip(v)}" in "${prop}"` };
   }
   let depth = 0;
   let maxDepth = 0;

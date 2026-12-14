@@ -1,35 +1,44 @@
 import { z } from 'zod';
+import { SHADE_STEPS } from './shades';
+import { GROUP_NAME_PATTERN } from './theme-rules';
 
 export const MAX_DEPTH = 12;
 export const MAX_NODES = 600;
 export const MAX_CUSTOM_CSS = 2000;
 
-const SIZE = String.raw`(?:0|auto|\d{1,6}(?:\.\d{1,4})?(?:px|rem|em|%|vw|vh))`;
+// The fixed tokens of tokens.css; a block can point at them instead of a number.
+const SPACE_RADIUS_TOKEN = String.raw`var\(--(?:space-[1-6]|radius-(?:sm|md|lg|full))\)`;
+const SIZE = String.raw`(?:0|auto|\d{1,6}(?:\.\d{1,4})?(?:px|rem|em|%|vw|vh)|${SPACE_RADIUS_TOKEN})`;
 
 export const SizeValue = z
   .string()
   .regex(new RegExp(`^${SIZE}$`), { message: 'Size: 0, auto or a number with px, rem, em, %, vw, vh' })
-  .describe('Size: 0, auto or a number with the unit px, rem, em, %, vw or vh');
+  .describe('Size: 0, auto, a number with the unit px, rem, em, %, vw or vh, or a theme token var(--space-1) to var(--space-6), var(--radius-sm|md|lg|full)')
+  .meta({ id: 'SizeValue' });
 
 export const SpacingValue = z
   .string()
   .regex(new RegExp(`^${SIZE}(?: ${SIZE}){0,3}$`), { message: 'Spacing: 1 to 4 sizes separated by single spaces' })
-  .describe('Spacing: 1 to 4 sizes separated by single spaces');
+  .describe('Spacing: 1 to 4 sizes separated by single spaces')
+  .meta({ id: 'SpacingValue' });
 
 const CHANNEL = String.raw`\d{1,3}(?:\.\d{1,4})?`;
 const ALPHA = String.raw`(?:0|1|0?\.\d{1,4}|1\.0{1,4})`;
 const COLOR = [
   '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})',
   `rgba?\\(${CHANNEL}, ?${CHANNEL}, ?${CHANNEL}(?:, ?${ALPHA})?\\)`,
-  'var\\(--color-[a-z0-9][a-z0-9-]{0,39}\\)',
+  `var\\(--color-(?:bg|surface|text|muted|on-${GROUP_NAME_PATTERN}|${GROUP_NAME_PATTERN}-(?:${SHADE_STEPS.join('|')}))\\)`,
 ].join('|');
 
 export const ColorValue = z
   .string()
   .regex(new RegExp(`^(?:${COLOR})$`), {
-    message: 'Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)',
+    message: 'Colour: use a theme colour, #rrggbb or rgb(...)',
   })
-  .describe('Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)');
+  .describe(
+    'Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or a theme colour: var(--color-<group>-<step>) (group primary, secondary, accent or a custom one; step light-soft, light-hover, light-focus, light-default, light-muted, soft, hover, default, focus, muted, extra), var(--color-on-<group>), var(--color-bg), var(--color-surface), var(--color-text), var(--color-muted)',
+  )
+  .meta({ id: 'ColorValue' });
 
 export const NodeId = z
   .string()

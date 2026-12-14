@@ -120,12 +120,12 @@ describe('styleOf atoms', () => {
       id: 'a',
       children: [],
       bgColor: '#fff',
-      borderColor: 'var(--color-border)',
+      borderColor: 'var(--color-primary-light-muted)',
       borderRadius: '8px',
     });
     expect(atomFor(r, 'background-color:#fff')).toBeDefined();
     for (const s of ['top', 'right', 'bottom', 'left']) {
-      expect(atomFor(r, `border-${s}-color:var(--color-border)`)).toBeDefined();
+      expect(atomFor(r, `border-${s}-color:var(--color-primary-light-muted)`)).toBeDefined();
     }
     for (const c of ['top-left', 'top-right', 'bottom-right', 'bottom-left']) {
       expect(atomFor(r, `border-${c}-radius:8px`)).toBeDefined();
@@ -424,7 +424,7 @@ describe('styleOf does not trust props', () => {
     };
     const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)]!;
     const sizes = ['0', 'auto', '12px', '1.5rem', '50%', '100vw', '8px 16px', '1px 2px 3px 4px', ...hostile];
-    const colors = ['#fff', '#aabbcc', '#aabbccdd', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'var(--color-primary)', ...hostile];
+    const colors = ['#fff', '#aabbcc', '#aabbccdd', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'var(--color-primary-default)', ...hostile];
     const modes = ['fill', 'hug', 'fixed', 'x'];
     const aligns = ['start', 'center', 'end', 'space-between', 'stretch', 'x'];
     const layer = () => ({

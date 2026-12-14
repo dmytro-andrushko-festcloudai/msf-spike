@@ -23,6 +23,30 @@ describe('SizeValue', () => {
   it.each(['12', '1e3px', 'calc(1px)', '12 px', '-', '', '10px;', '-4px', '1.px', 'px'])('rejects %j', (v) => {
     expect(ok(SizeValue, v)).toBe(false);
   });
+  it.each(['var(--space-1)', 'var(--space-3)', 'var(--space-6)', 'var(--radius-sm)', 'var(--radius-md)', 'var(--radius-lg)', 'var(--radius-full)'])(
+    'accepts the theme token %s',
+    (v) => {
+      expect(ok(SizeValue, v)).toBe(true);
+    },
+  );
+  it.each([
+    'var(--space-0)',
+    'var(--space-7)',
+    'var(--space-9)',
+    'var(--radius-xl)',
+    'var(--radius)',
+    'var(--font-body)',
+    'var(--color-text)',
+    'var(--x)',
+    'var(--space-3);color:red',
+    'var(--space-3 )',
+    ' var(--space-3)',
+    'var(--space-3) var(--space-3)',
+    'VAR(--space-3)',
+    'var(--space-3',
+  ])('rejects %j', (v) => {
+    expect(ok(SizeValue, v)).toBe(false);
+  });
 });
 
 describe('SpacingValue', () => {
@@ -32,6 +56,18 @@ describe('SpacingValue', () => {
   it.each(['1px 2px 3px 4px 5px', '8px  16px', ' 8px', '8px ', '', '8px;', '8', '8px 12'])('rejects %j', (v) => {
     expect(ok(SpacingValue, v)).toBe(false);
   });
+  it.each(['var(--space-3)', 'var(--space-2) var(--space-4)', '8px var(--space-3)', 'var(--space-1) 0 var(--space-5) auto'])(
+    'accepts the theme tokens in %s',
+    (v) => {
+      expect(ok(SpacingValue, v)).toBe(true);
+    },
+  );
+  it.each(['var(--space-9)', 'var(--font-body) 8px', 'var(--space-3) var(--x)', 'var(--space-3)var(--space-3)', 'var(--space-3);margin:0'])(
+    'rejects the tokens in %j',
+    (v) => {
+      expect(ok(SpacingValue, v)).toBe(false);
+    },
+  );
 });
 
 describe('ColorValue', () => {
@@ -43,12 +79,38 @@ describe('ColorValue', () => {
     'rgb(1, 2, 3)',
     'rgba(1, 2, 3, 0.5)',
     'rgba(1,2,3,.5)',
-    'var(--color-primary)',
-    'var(--color-text-2)',
+    'var(--color-primary-default)',
+    'var(--color-primary-light-soft)',
+    'var(--color-accent-extra)',
+    'var(--color-sale-hover)',
+    'var(--color-on-primary)',
+    'var(--color-text)',
+    'var(--color-bg)',
+    'var(--color-surface)',
+    'var(--color-muted)',
   ])('accepts %s', (v) => {
     expect(ok(ColorValue, v)).toBe(true);
   });
-  it.each(['red', 'url(x)', '#12', '#12345', '#ggg', 'rgb(1,2)', 'rgb(var(--x))', 'var(--Color)', 'var(--a;b)', 'var(--color-A)', 'var(--color-)', ''])(
+  it.each([
+    'red',
+    'url(x)',
+    '#12',
+    '#12345',
+    '#ggg',
+    'rgb(1,2)',
+    'rgb(var(--x))',
+    'var(--Color)',
+    'var(--a;b)',
+    'var(--color-A)',
+    'var(--color-)',
+    'var(--color-evil;x)',
+    'var(--color-primary)',
+    'var(--color-text-2)',
+    'var(--color-primary-default;x)',
+    'var(--font-body)',
+    'var(--space-3)',
+    '',
+  ])(
     'rejects %j',
     (v) => {
       expect(ok(ColorValue, v)).toBe(false);
@@ -74,10 +136,10 @@ describe('caps on digit runs and name length', () => {
     expect(ok(SpacingValue, '999999px 0.1234px')).toBe(true);
     expect(ok(SpacingValue, `1px ${'9'.repeat(7)}px`)).toBe(false);
   });
-  it('var(--color-name): name at most 40 characters', () => {
-    const name = (n: number) => `var(--color-${'a'.repeat(n)})`;
-    expect(ok(ColorValue, name(40))).toBe(true);
-    expect(ok(ColorValue, name(41))).toBe(false);
+  it('var(--color-<group>-<step>): group name at most 20 characters', () => {
+    const name = (n: number) => `var(--color-${'a'.repeat(n)}-default)`;
+    expect(ok(ColorValue, name(20))).toBe(true);
+    expect(ok(ColorValue, name(21))).toBe(false);
   });
   it('colour channels: at most 3 integer digits and 4 fraction digits', () => {
     expect(ok(ColorValue, 'rgb(255, 255.1234, 0)')).toBe(true);

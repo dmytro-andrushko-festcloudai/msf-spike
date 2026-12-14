@@ -16,7 +16,8 @@ export const FONT_STACKS: Record<ThemeFont, string> = {
 
 export const MAX_THEME_GROUPS = 8;
 export const REQUIRED_THEME_GROUPS = ['primary', 'secondary', 'accent'] as const;
-export const GROUP_NAME = /^[a-z][a-z0-9-]{0,19}$/;
+export const GROUP_NAME_PATTERN = '[a-z][a-z0-9-]{0,19}';
+export const GROUP_NAME = new RegExp(`^${GROUP_NAME_PATTERN}$`);
 
 export interface ThemeGroup {
   source: string;

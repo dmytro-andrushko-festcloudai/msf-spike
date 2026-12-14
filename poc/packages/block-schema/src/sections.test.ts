@@ -29,7 +29,7 @@ describe('section node types', () => {
 
   it('validates the section props like a Stack (colours, links, custom CSS, unknown keys)', () => {
     expect(validatePage(page(section('CtaSection', 'a', [], { bgColor: 'red' }))).ok).toBe(false);
-    expect(validatePage(page(section('CtaSection', 'a', [], { bgColor: 'var(--color-primary)' }))).ok).toBe(true);
+    expect(validatePage(page(section('CtaSection', 'a', [], { bgColor: 'var(--color-primary-default)' }))).ok).toBe(true);
     expect(validatePage(page(section('CtaSection', 'a', [], { extra: 1 }))).ok).toBe(false);
     expect(validatePage(page(section('CtaSection', 'a', [], { customCss: '& { background-image: url(x) }' }))).ok).toBe(false);
     expect(validatePage(page(section('CtaSection', 'a', [{ type: 'Button', props: { id: 'b', label: 'x', href: 'javascript:1' } }]))).ok).toBe(false);

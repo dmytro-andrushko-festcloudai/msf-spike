@@ -102,11 +102,24 @@ describe('accepted input', () => {
 
   it('accepts theme colours, gradients and transforms', () => {
     const text =
-      'color: var(--color-primary); background-image: linear-gradient(90deg, #fff, var(--color-bg)); ' +
+      'color: var(--color-primary-default); background-image: linear-gradient(90deg, #fff, var(--color-bg)); ' +
       'transform: translateY(-2px) rotate(3deg); transition: opacity 0.2s ease-in-out; width: calc(100% - 8px); ' +
       'box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2); z-index: 10; position: sticky; display: inline-flex';
     expect(parseCustomCss(text).issues).toEqual([]);
   });
+
+  it('accepts the space and radius tokens', () => {
+    expect(parseCustomCss('padding: var(--space-3) var(--space-5); border-radius: var(--radius-md); gap: var(--space-2)').issues).toEqual([]);
+  });
+
+  it.each(['color: var(--font-body)', 'padding: var(--x)', 'width: var(--puck-color-grey-07)', 'margin: var(--)'])(
+    'refuses %j with a message about theme variables',
+    (text) => {
+      const { issues } = parseCustomCss(text);
+      expect(issues.length).toBeGreaterThan(0);
+      expect(issues[0]!.message).toContain('Only theme variables (colour, space, radius) are allowed');
+    },
+  );
 
   it('a rule beside valid ones is kept when another declaration is bad', () => {
     const r = parseCustomCss('color: red; position: fixed; &:hover { opacity: 1 }');

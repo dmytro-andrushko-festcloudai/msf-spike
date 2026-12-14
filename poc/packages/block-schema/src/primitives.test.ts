@@ -43,7 +43,7 @@ describe.each(PRIMITIVE_TYPES)('%s', (type) => {
         hidden: false,
         customCss: '&:hover { opacity: .9 }',
         bgColor: '#fff',
-        borderColor: 'var(--color-border)',
+        borderColor: 'var(--color-primary-light-muted)',
         borderRadius: '4px',
         adaptive: { mobile: { padding: '4px' } },
       }),

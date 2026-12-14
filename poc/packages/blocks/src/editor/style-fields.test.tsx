@@ -76,12 +76,12 @@ describe('applyEdit', () => {
 
   it('shows the message of the Task 2 schema, not a generic one', () => {
     expect(applyEdit('Stack', stack(), 'desktop', 'bgColor', 'red').error).toBe(
-      'Colour: #rgb, #rrggbb, #rrggbbaa, rgb()/rgba() with numbers, or var(--color-<name>)',
+      'Colour: use a theme colour, #rrggbb or rgb(...)',
     );
   });
 
   it('accepts var(--color-*), rgb() and hex', () => {
-    for (const raw of ['var(--color-primary)', 'rgb(1, 2, 3)', '#abc', '#aabbccdd']) {
+    for (const raw of ['var(--color-primary-default)', 'rgb(1, 2, 3)', '#abc', '#aabbccdd']) {
       expect(applyEdit('Stack', stack(), 'desktop', 'bgColor', raw).error, raw).toBeUndefined();
     }
   });
