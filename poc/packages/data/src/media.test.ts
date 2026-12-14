@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { ForbiddenError } from './errors';
+import { MEDIA_LIMITS, MEDIA_MESSAGES, UploadGoneError, signUploadToken, sniffImage, verifyUploadToken } from './media';
+import { avif, bytes, jpeg, png, webpExtended, webpLossless, webpLossy } from './media-fixtures';
+
+describe('MEDIA_LIMITS', () => {
+  it('limits the file by its size only: 5 MB, four image types, no limit on pixels', () => {
+    expect(MEDIA_LIMITS.maxBytes).toBe(5 * 1024 * 1024);
+    expect([...MEDIA_LIMITS.mimeTypes]).toEqual(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
+    expect(Object.keys(MEDIA_LIMITS).sort()).toEqual(['maxBytes', 'mimeTypes']);
+  });
+  it('tells the person what to do in plain words', () => {
+    expect(MEDIA_MESSAGES.type).toBe('This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB');
+    expect(MEDIA_MESSAGES.tooLarge).toBe('This file is too large. Use a file up to 5 MB');
+    expect(MEDIA_MESSAGES.empty).toBe('This file is empty');
+  });
+});
+
+describe('sniffImage', () => {
+  it.each([
+    ['png', png(640, 480), 'image/png', 640, 480],
+    ['jpeg', jpeg(1920, 1080), 'image/jpeg', 1920, 1080],
+    ['lossy webp', webpLossy(300, 200), 'image/webp', 300, 200],
+    ['lossless webp', webpLossless(300, 200), 'image/webp', 300, 200],
+    ['extended webp', webpExtended(4000, 3000), 'image/webp', 4000, 3000],
+    ['avif', avif(800, 600), 'image/avif', 800, 600],
+  ])('reads the type and size of a %s from its header', (_, file, mime, width, height) => {
+    expect(sniffImage(file)).toEqual({ mime, width, height });
+  });
+
+  it('does not limit the pixel size: a huge header is read, never decoded', () => {
+    expect(sniffImage(png(60000, 60000))).toEqual({ mime: 'image/png', width: 60000, height: 60000 });
+  });
+
+  it.each([
+    ['an SVG', bytes('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')],
+    ['an SVG with a prolog', bytes('<?xml version="1.0"?><svg/>')],
+    ['HTML', bytes('<!doctype html><script>alert(1)</script>')],
+    ['a PDF', bytes('%PDF-1.7\n')],
+    ['a GIF', bytes('GIF89a\u0001\u0000\u0001\u0000')],
+    ['an empty file', new Uint8Array()],
+    ['a text file', bytes('hello')],
+  ])('refuses %s', (_, file) => {
+    expect(sniffImage(file)).toBeUndefined();
+  });
+
+  it.each([
+    ['a PNG cut inside its header', png(10, 10).slice(0, 20)],
+    ['a PNG whose first chunk is not a header', new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 0x74, 0x45, 0x58, 0x74, 0, 0, 0, 1, 0, 0, 0, 1])],
+    ['a PNG of zero width', png(0, 5)],
+    ['a JPEG with no frame header', new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2])],
+    ['a JPEG cut after the signature', new Uint8Array([0xff, 0xd8, 0xff])],
+    ['a RIFF that is not WebP', new Uint8Array([...bytes('RIFF'), 0, 0, 0, 0, ...bytes('WAVEfmt ')])],
+    ['an MP4', new Uint8Array([0, 0, 0, 24, ...bytes('ftypisom'), 0, 0, 0, 0, ...bytes('isomiso2')])],
+    ['an AVIF without a size', new Uint8Array([0, 0, 0, 24, ...bytes('ftypavif'), 0, 0, 0, 0, ...bytes('avifmif1')])],
+  ])('refuses %s', (_, file) => {
+    expect(sniffImage(file)).toBeUndefined();
+  });
+
+  it('trusts the content, not a name: a PNG body that is really HTML is refused, an HTML body behind a PNG signature too short to be one is refused', () => {
+    expect(sniffImage(bytes('<html></html>'))).toBeUndefined();
+    expect(sniffImage(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]))).toBeUndefined();
+  });
+
+  it('survives random garbage and truncations of every format without throwing', () => {
+    const files = [png(5, 5), jpeg(5, 5), webpLossy(5, 5), webpLossless(5, 5), webpExtended(5, 5), avif(5, 5)];
+    for (const file of files) for (let n = 0; n <= file.length; n++) expect(() => sniffImage(file.slice(0, n))).not.toThrow();
+    const noise = new Uint8Array(512).map((_, i) => (i * 37 + 11) & 255);
+    expect(() => sniffImage(noise)).not.toThrow();
+  });
+});
+
+describe('upload token', () => {
+  const secret = 'test-secret-of-sixteen-chars-or-more';
+  const claims = { assetId: '8f0a1b2c-1111-4222-8333-944455556666', maxBytes: MEDIA_LIMITS.maxBytes, expiresAt: 2_000_000 };
+
+  it('comes back as it was signed', () => {
+    expect(verifyUploadToken(secret, signUploadToken(secret, claims), 1_000_000)).toEqual(claims);
+  });
+  it('is refused after it expired', () => {
+    expect(() => verifyUploadToken(secret, signUploadToken(secret, claims), 2_000_001)).toThrow(UploadGoneError);
+  });
+  it('is refused when any part is changed, one character at a time', () => {
+    const token = signUploadToken(secret, claims);
+    for (let i = 0; i < token.length; i++) {
+      const flipped = token.slice(0, i) + (token[i] === 'a' ? 'b' : 'a') + token.slice(i + 1);
+      expect(() => verifyUploadToken(secret, flipped, 1_000_000), `char ${i}`).toThrow(ForbiddenError);
+    }
+  });
+  it('is refused with another secret, with a raised size limit and with a swapped asset', () => {
+    const token = signUploadToken(secret, claims);
+    expect(() => verifyUploadToken('another-secret-of-sixteen-chars', token, 1)).toThrow(ForbiddenError);
+    const [id, , exp, sig] = token.split('.');
+    expect(() => verifyUploadToken(secret, [id, String(claims.maxBytes * 10), exp, sig].join('.'), 1)).toThrow(ForbiddenError);
+    expect(() => verifyUploadToken(secret, ['other', claims.maxBytes, exp, sig].join('.'), 1)).toThrow(ForbiddenError);
+  });
+  it.each(['', 'x', 'a.b', 'a.b.c.d.e', '....', 'a.1.2.', '\u0000'])('refuses the malformed token %j', (token) => {
+    expect(() => verifyUploadToken(secret, token, 1)).toThrow(ForbiddenError);
+  });
+  it('refuses to sign with a short secret', () => {
+    expect(() => signUploadToken('short', claims)).toThrow();
+  });
+});

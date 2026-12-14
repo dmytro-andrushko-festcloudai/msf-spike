@@ -22,6 +22,10 @@ export class ConflictError extends PocError {
   static readonly kind = 'ConflictError';
   readonly kind = 'ConflictError';
 }
+export class GoneError extends PocError {
+  static readonly kind = 'GoneError';
+  readonly kind = 'GoneError';
+}
 export class ValidationError extends PocError {
   static readonly kind = 'ValidationError';
   readonly kind = 'ValidationError';

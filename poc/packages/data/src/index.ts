@@ -11,3 +11,6 @@ export { slugify } from './slug';
 export * from './prices';
 export { toShopProduct } from './shop';
 export { defaultLocaleOf } from './locale';
+
+export * from './media';
+export { createLocalMedia, type LocalMedia, type LocalMediaOptions } from './media-local';
