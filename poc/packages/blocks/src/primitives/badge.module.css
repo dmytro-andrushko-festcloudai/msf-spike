@@ -1,0 +1,23 @@
+.badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary-default);
+  color: var(--color-on-primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.sm { padding: 2px 8px; font-size: 0.75rem }
+.md { padding: 4px 12px; font-size: 0.875rem }
+
+.dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+}

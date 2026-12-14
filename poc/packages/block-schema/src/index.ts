@@ -5,6 +5,8 @@ export * from './meta';
 export * from './href';
 export * from './layout';
 export * from './primitives';
+export * from './icons';
+export * from './base-blocks';
 export * from './props';
 export * from './actions';
 export * from './tree-rules';

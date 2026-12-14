@@ -222,3 +222,36 @@ describe('Grid in the tree', () => {
     expect(validatePage(page(tree)).ok).toBe(false);
   });
 });
+
+describe('Link and Icon in the tree', () => {
+  const page = (content: PageNode[]) => ({ content, root: { props: {} } });
+  const link = (id: string, props: Props = {}): PageNode => ({ type: 'Link', props: { id, text: 'More', ...props } }) as PageNode;
+  const icon = (id: string, props: Props = {}): PageNode => ({ type: 'Icon', props: { id, icon: 'cart', ...props } }) as PageNode;
+
+  it('a link scrolls to a block on the page and is refused when the block is missing', () => {
+    expect(validatePage(page([stack('hero'), link('l', { href: '#hero' })])).ok).toBe(true);
+    expect(validatePage(page([link('l', { href: '#none' })])).ok).toBe(false);
+  });
+  it('a link or an icon cannot add to the cart or save to the wishlist', () => {
+    for (const action of ['addToCart', 'toggleWishlist']) {
+      expect(issues([link('l', { action })]).map((i) => i.message)).toContain('Only a button or an image can do this');
+      expect(issues([icon('i', { action, ariaLabel: 'x' })]).map((i) => i.message)).toContain('Only a button or an image can do this');
+    }
+  });
+  it('a link or an icon cannot submit a form', () => {
+    const tree = [stack('f', { as: 'form' }, [link('l', { action: 'submit' })])];
+    expect(issues(tree).map((i) => i.message)).toContain('Only a button can submit a form');
+  });
+  it('a clickable icon needs a label for screen readers, a plain one does not', () => {
+    expect(issues([icon('i', { href: '/cart' })])).toEqual([
+      { path: 'content.0.props.ariaLabel', message: 'Add a label so screen readers can describe this icon' },
+    ]);
+    expect(issues([icon('i', { href: '/cart', ariaLabel: 'Cart' })])).toEqual([]);
+    expect(issues([icon('i')])).toEqual([]);
+  });
+  it('a clickable link or icon cannot sit inside a clickable container', () => {
+    expect(issues([stack('c', { href: '/x' }, [link('l', { href: '/y' })])])).toHaveLength(1);
+    expect(issues([stack('c', { href: '/x' }, [icon('i', { href: '/y', ariaLabel: 'x' })])])).toHaveLength(1);
+    expect(issues([stack('c', { href: '/x' }, [link('l')])])).toEqual([]);
+  });
+});

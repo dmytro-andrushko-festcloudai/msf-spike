@@ -1,5 +1,9 @@
 export { blockComponents, primitiveComponents } from './components';
+export { Badge } from './primitives/badge';
+export { Divider } from './primitives/divider';
 export { Grid } from './primitives/grid';
+export { Icon } from './primitives/icon';
+export { TextLink } from './primitives/link';
 export { Stack } from './primitives/stack';
 export { Text } from './primitives/text';
 export { Button } from './primitives/button';

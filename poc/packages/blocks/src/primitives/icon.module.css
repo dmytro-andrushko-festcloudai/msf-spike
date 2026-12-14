@@ -1,0 +1,20 @@
+.icon {
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: 24px;
+  vertical-align: middle;
+}
+
+/* The wrapper only carries the click; the icon keeps every style and the layout stays as it was. */
+.link {
+  display: contents;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

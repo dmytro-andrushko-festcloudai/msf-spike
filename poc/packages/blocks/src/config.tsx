@@ -177,7 +177,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        const bound = type === 'Text' || type === 'Image' || type === 'Button' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Text' || type === 'Image' || type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -210,7 +210,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
   // Faq waits in Layout for the Accordion; the product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
-    basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image'] },
+    basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Badge', 'Divider'] },
     forms: { title: 'Form Inputs', components: ['Input'] },
     layout: { title: 'Layout', components: ['Stack', 'Grid', 'Faq'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },

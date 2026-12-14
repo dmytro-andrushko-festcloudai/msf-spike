@@ -8,7 +8,7 @@ export interface TreeOptions {
   repeating?: ReadonlySet<string>;
 }
 
-const CLICKABLE_TYPES: ReadonlySet<string> = new Set(['Button', 'Image', 'Stack']);
+const CLICKABLE_TYPES: ReadonlySet<string> = new Set(['Button', 'Image', 'Stack', 'Link', 'Icon']);
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
 
@@ -39,6 +39,10 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
       report('ariaLabel', 'Add a label so screen readers can describe this button');
     }
 
+    if (node.type === 'Icon' && isClickable(node) && !text(props.ariaLabel)?.trim()) {
+      report('ariaLabel', 'Add a label so screen readers can describe this icon');
+    }
+
     if (CLICKABLE_TYPES.has(node.type)) {
       for (const issue of clickIssues(props as ClickProps)) report(issue.field, issue.message);
       checkClick(node, report);
@@ -60,7 +64,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     const { props } = node;
     const action = text(props.action);
     const href = text(props.href);
-    if (isAction(action) && (action === 'addToCart' || action === 'toggleWishlist') && node.type === 'Stack') {
+    if (isAction(action) && (action === 'addToCart' || action === 'toggleWishlist') && node.type !== 'Button' && node.type !== 'Image') {
       report('action', 'Only a button or an image can do this');
     }
     if (action === 'submit') {

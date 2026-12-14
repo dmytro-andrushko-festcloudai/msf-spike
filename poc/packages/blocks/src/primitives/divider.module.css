@@ -1,0 +1,19 @@
+.divider {
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  color: var(--color-muted);
+}
+
+.horizontal {
+  width: 100%;
+  height: 0;
+  border-top: var(--msf-thickness, 1px) solid currentColor;
+}
+
+.vertical {
+  align-self: stretch;
+  width: 0;
+  min-height: 1.5em;
+  border-left: var(--msf-thickness, 1px) solid currentColor;
+}

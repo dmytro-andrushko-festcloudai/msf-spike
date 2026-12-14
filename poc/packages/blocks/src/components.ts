@@ -11,7 +11,11 @@ import { ShopContent } from './shop-content/shop-content';
 import { BuyButton } from './product/buy-button';
 import { ProductDescription, ProductMeta, ProductPrice, ProductSection, ProductTitle, StockStatus } from './product/elements';
 import { ProductGallery } from './product/gallery';
+import { Badge } from './primitives/badge';
+import { Divider } from './primitives/divider';
 import { Grid } from './primitives/grid';
+import { Icon } from './primitives/icon';
+import { TextLink } from './primitives/link';
 import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
 import { Button } from './primitives/button';
@@ -40,6 +44,10 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
 export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } = {
   Stack,
   Grid,
+  Divider,
+  Badge,
+  Link: TextLink,
+  Icon,
   Text,
   Button,
   Input,

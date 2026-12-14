@@ -50,6 +50,10 @@ const FIELDS: Record<string, z.ZodType> = {
   direction: Direction,
   gap: SizeValue,
   columns: z.number().int().min(1).max(12),
+  thickness: SizeValue,
+  lineColor: ColorValue,
+  iconColor: ColorValue,
+  iconSize: SizeValue,
   wrap: z.boolean(),
   color: ColorValue,
   align: z.enum(['start', 'center', 'end']),
@@ -70,6 +74,10 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Input: [],
   Image: ['fit', 'aspectRatio'],
   Grid: [],
+  Divider: ['thickness', 'lineColor'],
+  Badge: ['color'],
+  Link: ['color'],
+  Icon: ['iconColor'],
 };
 const VISUAL_KEYS = Object.keys(lookProps);
 
@@ -91,6 +99,10 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Input: 'block',
   Image: 'block',
   Grid: 'grid',
+  Divider: 'block',
+  Badge: 'inline-flex',
+  Link: 'inline',
+  Icon: 'inline-block',
 };
 
 const RESET: Record<string, string | undefined> = {
@@ -188,7 +200,10 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
   }
   if (typeof eff.columns === 'number') out.set('grid-template-columns', `repeat(${eff.columns}, minmax(0, 1fr))`);
   if (typeof eff.wrap === 'boolean') out.set('flex-wrap', eff.wrap ? 'wrap' : 'nowrap');
-  if (str('color')) out.set('color', str('color')!);
+  const textColor = str('color') ?? str('lineColor') ?? str('iconColor');
+  if (textColor) out.set('color', textColor);
+  if (str('thickness')) out.set('--msf-thickness', str('thickness')!);
+  if (str('iconSize')) out.set('font-size', str('iconSize')!);
   if (str('align')) out.set('text-align', str('align')!);
   if (str('fit')) out.set('object-fit', str('fit')!);
   if (str('aspectRatio')) out.set('aspect-ratio', str('aspectRatio')!);

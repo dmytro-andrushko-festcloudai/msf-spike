@@ -1,16 +1,13 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { actionProps, linkProps } from './actions';
+import { ARIA_LABEL, BASE, BASE_TYPES, baseDefinitions, type BaseType } from './base-blocks';
 import { Href } from './href';
 import { SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
-export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image'] as const;
+export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
-
-const ARIA_LABEL = z.string().max(120).optional();
-
-const BASE = { size: true, spacing: true, look: true, advanced: true, identity: true } as const;
 
 export const AspectRatio = z
   .string()
@@ -80,7 +77,7 @@ const ImageSchema = blockSchema({
   ...actionProps,
 }, BASE);
 
-function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): BlockDefinition {
+function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType> }): BlockDefinition {
   return d as unknown as BlockDefinition;
 }
 
@@ -143,4 +140,5 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     defaults: { src: '/placeholder.png', alt: 'Image', fit: 'cover' },
     examples: [{ src: 'https://example.com/photo.jpg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
   }),
+  ...baseDefinitions,
 };

@@ -14,10 +14,14 @@ const MIN = {
   Button: { label: 'Buy' },
   Input: { name: 'email' },
   Image: { src: '/a.png', alt: 'Photo' },
+  Divider: {},
+  Badge: { text: 'New' },
+  Link: { text: 'More' },
+  Icon: { icon: 'cart' },
 } as const;
 
-it('PRIMITIVE_TYPES lists the six blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image']);
+it('PRIMITIVE_TYPES lists the ten blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -76,6 +80,10 @@ describe('adaptive keys', () => {
     Button: [...layout, 'variant', 'size'],
     Input: layout,
     Image: layout,
+    Divider: layout,
+    Badge: layout,
+    Link: layout,
+    Icon: [...layout, 'iconSize'],
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {
     const schema = primitiveDefinitions[type].schema as unknown as z.ZodObject;

@@ -42,7 +42,7 @@ describe('styleGroupsOf', () => {
   it('puts On click on the blocks that can be clicked, and nowhere else', () => {
     for (const type of TYPES) {
       const has = styleGroupsOf(type).flatMap((g) => g.keys).includes('onClick');
-      expect(has, type).toBe(type === 'Stack' || type === 'Button' || type === 'Image' || (SECTION_TYPES as readonly string[]).includes(type));
+      expect(has, type).toBe(type === 'Stack' || type === 'Button' || type === 'Image' || type === 'Link' || type === 'Icon' || (SECTION_TYPES as readonly string[]).includes(type));
     }
   });
 
