@@ -113,6 +113,40 @@
      "meta.persistence.relationship.cardinality.type": "ManyToOne"
     },
     {
+     "name": "legal_entity",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.mdm.legal_entity.LegalEntity"
+     ],
+     "meta.description": "Reference to the MDM legal entity the website belongs to and sells on behalf of; null only for a template. The sales channel seller must be this legal entity.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "legal_entity_fcp_id",
+     "meta.persistence.application.db.name": "legal_entity_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "legal_entity_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
+     "name": "workgroup",
+     "type": [
+      "null",
+      "ai.festcloud.model.tenant.fest.mdm.workgroup.Workgroup"
+     ],
+     "meta.description": "Reference to the MDM workgroup that manages the website: its members edit and publish it, and OMS prices and catalogs are chosen by this workgroup; null only for a template.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.eda.eventstore.name": "workgroup_fcp_id",
+     "meta.persistence.application.db.name": "workgroup_fcp_id",
+     "meta.persistence.application.db.enabled": true,
+     "meta.persistence.relationship.join.field": "fcp_id",
+     "meta.persistence.application.db.graphql.name": "workgroup_fcp_id",
+     "meta.persistence.application.db.index.enabled": true,
+     "meta.persistence.relationship.cardinality.type": "ManyToOne"
+    },
+    {
      "name": "locales",
      "type": {
       "type": "array",
@@ -180,7 +214,7 @@
        "logicalType": "json"
       }
      ],
-     "meta.description": "Website-level settings copied into every publish version (e.g., {\"seo\":{\"titleTemplate\":\"%s | Shop\"},\"gtmId\":\"GTM-XXXX\",\"currency\":\"UAH\"}).",
+     "meta.description": "Website-level settings copied into every publish version (e.g., {\"seo\":{\"titleTemplate\":\"%s | Shop\"},\"analytics\":{\"gtmId\":\"GTM-XXXX\"},\"currency\":\"UAH\",\"contact\":{\"email\":\"hello@example.com\"},\"timeZone\":\"Europe/Kyiv\",\"maintenance\":{\"enabled\":false}}).",
      "meta.eda.enabled": true,
      "meta.eda.attribute": false,
      "meta.persistence.application.db.enabled": true
@@ -303,7 +337,7 @@
   "name": "WebsiteTheme",
   "type": "record",
   "meta_tags": {
-   "meta.description": "Draft brand kit of a website (colors, fonts, radius, logo); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
+   "meta.description": "Draft brand kit of a website (color groups, neutrals, fonts, logo, favicon); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
    "meta.knl.enabled": true,
    "meta.data.component.name": "storefront",
    "meta.persistence.application.db.cdc": true,
@@ -349,11 +383,11 @@
      "type": [
       "null",
       {
-       "type": "map",
-       "values": "string"
+       "type": "string",
+       "logicalType": "json"
       }
      ],
-     "meta.description": "Color tokens keyed by name without prefix (e.g., {\"primary\":\"#0a7cff\",\"background\":\"#ffffff\"}); rendered as --color-<key>.",
+     "meta.description": "Color groups and neutrals (e.g., {\"groups\":{\"primary\":{\"source\":\"#6F4E37\"},\"accent\":{\"source\":\"#16A34A\",\"lightness\":{\"soft\":92}}},\"neutrals\":{\"bg\":\"#FBF7F2\",\"surface\":\"#F3E9DC\",\"text\":\"#2B1D14\"}}); each group renders 11 steps as --color-<group>-<step>, neutrals as --color-bg, --color-surface, --color-text.",
      "meta.eda.enabled": true,
      "meta.eda.attribute": false,
      "meta.persistence.application.db.enabled": true
@@ -376,17 +410,6 @@
       "string"
      ],
      "meta.description": "Heading font family token; falls back to font_family.",
-     "meta.eda.enabled": true,
-     "meta.eda.attribute": false,
-     "meta.persistence.application.db.enabled": true
-    },
-    {
-     "name": "radius",
-     "type": [
-      "null",
-      "string"
-     ],
-     "meta.description": "Corner radius length token (e.g., 8px).",
      "meta.eda.enabled": true,
      "meta.eda.attribute": false,
      "meta.persistence.application.db.enabled": true
@@ -526,7 +549,7 @@
     }
    ],
    "namespace": "ai.festcloud.model.tenant.fest.storefront.storefront",
-   "meta.description": "Draft brand kit of a website (colors, fonts, radius, logo); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
+   "meta.description": "Draft brand kit of a website (color groups, neutrals, fonts, logo, favicon); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
    "meta.knl.enabled": true,
    "meta.data.component.name": "storefront",
    "meta.persistence.application.db.cdc": true,
@@ -1330,7 +1353,7 @@
       "type": "string",
       "logicalType": "json"
      },
-     "meta.description": "Snapshot of the website theme at publish time ({colors, fontFamily, headingFontFamily, radius, tokens, logo:{fcpId,url}, favicon:{fcpId,url}}).",
+     "meta.description": "Snapshot of the website theme at publish time ({colors, fontFamily, headingFontFamily, tokens, logo:{fcpId,url}, favicon:{fcpId,url}}).",
      "meta.eda.enabled": true,
      "meta.eda.attribute": false,
      "meta.persistence.application.db.enabled": true
@@ -3066,9 +3089,31 @@
      "meta.persistence.application.db.enabled": true
     },
     {
+     "name": "form_name",
+     "type": "string",
+     "meta.description": "Readable name of the form (the block displayName at submit time), shown in the CMS to tell forms apart.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": true,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
+     "name": "metadata",
+     "type": [
+      "null",
+      {
+       "type": "string",
+       "logicalType": "json"
+      }
+     ],
+     "meta.description": "Service data of the request: referrer, utm tags, user agent; personal data, never logged.",
+     "meta.eda.enabled": true,
+     "meta.eda.attribute": false,
+     "meta.persistence.application.db.enabled": true
+    },
+    {
      "name": "status",
      "type": "string",
-     "meta.description": "NEW, PROCESSED, SPAM or ARCHIVED.",
+     "meta.description": "NEW, READ, ARCHIVED or SPAM.",
      "meta.eda.enabled": true,
      "meta.eda.attribute": true,
      "meta.persistence.application.db.enabled": true,

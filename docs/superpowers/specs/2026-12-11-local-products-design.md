@@ -78,7 +78,7 @@ All of them act on one site and revalidate that site.
 - `Add products` modal with four tabs: `Categories` (new products per catalog, or `All N already on site`), `Platform products` (search, catalog), `From other sites`, `Create new`. In the two middle tabs a product already on the site has a green check in a circle (tooltip `Already on this site`), the price has a fixed right-aligned column, and every row has an icon-only `Clone` button, which switches to `Create new` prefilled, with the note `Cloned from "<Title>" — adjust any fields and save`.
 - Row actions, icons with tooltips: Edit, Clone, Hide or Show, Remove (linked) or Delete (own). An own product is marked `Own`.
 - Edit modal, one form. Linked: title, description, image URL with "Reset to platform default", read-only SKU and price, Unlink from platform, Remove from site. Own: title, description, image URL, price, read-only SKU, Delete.
-- Settings → Shop turns the shop on and off.
+- The Products tab turns the shop on and off: a "Shop" card above the product list, with a confirmation before turning it off; while the shop is off the tab shows only that card with the starting catalog to import when it is turned on. (Moved from Settings on 2026-12-14, see the screen design artifact.)
 
 The admin pages live in `fest/meta4`, `apps/storefront-cms/lowcode`.
 

@@ -37,6 +37,8 @@
 erDiagram
   TENANT ||--o{ Website : "tenant_id"
   SalesChannel_OMS ||--o| Website : "sales_channel_fcp_id"
+  LegalEntity_MDM ||--o{ Website : "legal_entity_fcp_id"
+  Workgroup_MDM ||--o{ Website : "workgroup_fcp_id"
   Website |o--o{ Website : "template_website_fcp_id"
   Website ||--|| WebsiteTheme : "website_fcp_id"
   Website ||--o{ Domain : "website_fcp_id"
@@ -77,12 +79,14 @@ erDiagram
 | `template_category` | string | так | `storefront_template_categories`; лише в шаблону |
 | `template_website` → `template_website_fcp_id` | Website | так | з якого шаблону клоновано (як `template_artifact_fcp_id`) |
 | `sales_channel` → `sales_channel_fcp_id` | OMS SalesChannel | так | унікальне: один сайт на канал; null у шаблону й сайту без продажів |
+| `legal_entity` → `legal_entity_fcp_id` | MDM LegalEntity (`mdm_legal_entity_v1_legal_entities`) | так | юрособа, від імені якої сайт продає; null лише у шаблону; продавець (SELLER) каналу `sales_channel` має бути цією юрособою |
+| `workgroup` → `workgroup_fcp_id` | MDM Workgroup (`mdm_workgroup_v1_workgroups`) | так | робоча група, що керує сайтом: її учасники редагують і публікують; за нею OMS обирає ціни й каталоги; null лише у шаблону |
 | `locales` | array&lt;string&gt; | ні | |
 | `default_locale` | string | ні | `storefront_locales` |
 | `current_publish_version` → `current_publish_version_fcp_id` | PublishVersion | так | живий знімок; відкат міняє лише його |
 | `draft_changed_date` | timestamp | так | остання зміна сторінок чи теми |
 | `is_active` | boolean | ні | false блокує публічний сайт |
-| `settings` | jsonb | так | SEO, GTM, валюта; копіюється в кожну версію |
+| `settings` | jsonb | так | SEO, аналітика (ID), валюта, контакти, часовий пояс, режим обслуговування; копіюється в кожну версію |
 | `external` | map&lt;string&gt; | так | ключі `storefront_website_external` |
 
 Унікальність `subdomain` живе в Domain, не тут.
@@ -92,9 +96,8 @@ erDiagram
 | Поле | Тип | Null | Примітки |
 | --- | --- | --- | --- |
 | `website` → `website_fcp_id` | Website | ні | унікальне (1:1) |
-| `colors` | map&lt;string&gt; | так | `primary` → `--color-primary` |
+| `colors` | jsonb | так | групи (`primary`, `secondary`, `accent`, власні) з одного `source` → 11 ступенів `--color-<група>-<ступінь>`; `neutrals` (`bg`, `surface`, `text`) |
 | `font_family`, `heading_font_family` | string | так | токени шрифтів |
-| `radius` | string | так | довжина |
 | `logo_media_asset` → `logo_media_asset_fcp_id` | MediaAsset | так | |
 | `favicon_media_asset` → `favicon_media_asset_fcp_id` | MediaAsset | так | |
 | `tokens` | map&lt;string&gt; | так | інші CSS-змінні під санітайзером |
@@ -255,9 +258,9 @@ erDiagram
 
 `website`, `from_path` (унікальний на сайт), `to_path`, `status_code` int (301/302/307/308), `is_active`.
 
-### FormSubmission (`form_submissions`), опційно
+### FormSubmission (`form_submissions`)
 
-`website`, `page` (null), `form_key` (id блоку Puck), `locale`, `content` jsonb (значення полів; персональні дані, не логувати), `status` (`storefront_form_submission_statuses`).
+`website`, `page` (null), `form_key` (id блоку Puck), `form_name` (читабельна назва форми з `displayName`), `locale`, `content` jsonb (значення полів; персональні дані, не логувати), `metadata` jsonb (referrer, utm, userAgent; персональні дані), `status` (`storefront_form_submission_statuses`). Запис робить лише сервер вітрини із серверними правами; публічна роль не має ні читання, ні запису (змінює правило insert у §6: форма йде через маршрут вітрини, а не напряму в Hasura). Вкладка Submissions у CMS читає таблицю для членів робочої групи сайту.
 
 ## 3. Словники
 
@@ -278,7 +281,7 @@ erDiagram
 | `storefront_step_identifiers` | create_website, clone_pages, assign_subdomain, publish, prepare_pool, switch_routing, release_pool, release_subdomain, convert, restore_revision, verify_dns, issue_tls, activate_domain, release_domain, generate_page, validate_page, export_static, delete_website, purge_website |
 | `storefront_media_statuses` | UPLOADING, PROCESSING, READY, FAILED |
 | `storefront_preview_scopes` | PAGE, WEBSITE, BLOCKS |
-| `storefront_form_submission_statuses` | NEW, PROCESSED, SPAM, ARCHIVED |
+| `storefront_form_submission_statuses` | NEW, READ, ARCHIVED, SPAM |
 | `storefront_website_external` (ключі) | strapiSpaceId, strapiProjectId, dedicatedPoolId |
 | `storefront_domain_external` (ключі) | certificateId, dnsRecordId, cdnHostId |
 | `storefront_media_asset_external` (ключі) | strapiMediaId, gcsGeneration |
@@ -363,6 +366,7 @@ erDiagram
 | 9 | Job/Run/Step названо й побудовано як provisioning → log → log_detail з тими самими значеннями: `status` IN_PROGRESS/OK/FAILED, `state` етап (WEBSITE…ROUTING, DEPROVISION, HARD_DEPROVISION), вид у `workflow_name`, крок у `identifier`, повідомлення в `content {message}`; відкат це запуск DEPROVISION | Рішення користувача «такий самий неймінг як і в Hasura»: спільні екрани журналу, знання команди, жодних паралельних значень | Черга й виконання не розрізняються статусом (лише `start_date` запуску null); «відкочено» видно з `state = DEPROVISION`, а не зі статусу, тож екран і правило повтору дивляться на `state`. `workflow_name` у задачі це наше розширення (у meta4dev задача одного виду), прийняте |
 | 10 | Піддомен живе в Domain (`domain_type = SUBDOMAIN`), а не полем Website | Один шлях резолвінгу хоста для піддоменів і власних доменів; звільнення мітки = soft delete | `Website.subdomain` PoC стає похідним (join); partial unique index на `hostname` обовʼязковий |
 | 11 | Головний запис зветься Website (`websites`, `website_fcp_id`); застосунок і компонент лишаються `storefront` | Рішення користувача (ревізія 3): в інтерфейсі це «сайт», а не лише магазин; «store» плутався зі storefront-застосунком; у Hasura немає наявної сутності store чи site | Перейменування до першої міграції нічого не коштує; PoC API (`/api/stores`, `storeId`) перейменовується окремим кроком, до того адаптер мапить `storeId` → `website_fcp_id` |
+| 12 | Website належить юрособі (`legal_entity_fcp_id`) і робочій групі (`workgroup_fcp_id`) з MDM, обидва nullable лише через шаблон | Продаж, замовлення й податки ведуться від юрособи; робоча група визначає, хто керує сайтом і за якими прайсами й каталогами OMS працює (так і в каталозі: ціни й колекції мають `workgroup`) | Якщо один сайт має кілька юросіб чи груп, потрібна таблиця зв'язку замість двох FK; поки Q12 відкрите, одна юрособа на сайт |
 
 ### Звірка з дошками «Hasura» і «Mapping» (артефакт «MSF: структура даних»)
 
@@ -391,7 +395,7 @@ erDiagram
 
 ## 6. Ізоляція й права Hasura
 
-Кожен рядок має `tenant_id`; для ролі члена тенанта всі записи мають правило select/update/delete `{tenant_id: {_eq: X-Hasura-Tenant-Id}}`, insert ставить `tenant_id` з сесії (`tenant_id()`), а колонки `tenant_id`, `is_template`, `current_publish_version_fcp_id`, `status`, `version` недоступні на запис тенанту: їх пише лише сервісна роль оркестратора й публікації. Виняток для шаблонів лише на читання: Website `{_or: [{tenant_id: {_eq: X-Hasura-Tenant-Id}}, {is_template: {_eq: true}, deleted: {_neq: true}}]}`, Page/PageRevision/WebsiteTheme/MediaAsset шаблону через звʼязок на `website.is_template`; запис у шаблони лише ролі `platform`. Публічна роль `storefront_public` ніколи не отримує id від браузера: runtime резолвить `Host` через Domain (лише `hostname`, `website_fcp_id`, `is_primary`, `redirect_to_primary` не видалених доменів активного сайту з не null `current_publish_version`) і далі ходить з `X-Hasura-Website-Id`, виставленим сервером; їй видно лише Website (колонки без `external`, `settings` через версію), PublishVersion `{website_fcp_id: {_eq: X-Hasura-Website-Id}, website_current_publish_version_fcp_id_array: {fcp_id: {_eq: X-Hasura-Website-Id}}}`, PublishVersionPage через цю версію, PageRevision `{publishversionpage_page_revision_fcp_id_array: {publish_version: <те саме правило>}}` (лише `content`), MediaAsset у статусі READY цього сайту, Redirect активні; insert лише FormSubmission з `website_fcp_id = X-Hasura-Website-Id`. Колонки `audit_*_by` публічній ролі закриті. Негативні тести на підміну `website_fcp_id` і `tenant_id` обовʼязкові до першого сайту (ADR 0002).
+Кожен рядок має `tenant_id`; для ролі члена тенанта всі записи мають правило select/update/delete `{tenant_id: {_eq: X-Hasura-Tenant-Id}}`, insert ставить `tenant_id` з сесії (`tenant_id()`), а колонки `tenant_id`, `is_template`, `current_publish_version_fcp_id`, `status`, `version` недоступні на запис тенанту: їх пише лише сервісна роль оркестратора й публікації. Виняток для шаблонів лише на читання: Website `{_or: [{tenant_id: {_eq: X-Hasura-Tenant-Id}}, {is_template: {_eq: true}, deleted: {_neq: true}}]}`, Page/PageRevision/WebsiteTheme/MediaAsset шаблону через звʼязок на `website.is_template`; запис у шаблони лише ролі `platform`. Публічна роль `storefront_public` ніколи не отримує id від браузера: runtime резолвить `Host` через Domain (лише `hostname`, `website_fcp_id`, `is_primary`, `redirect_to_primary` не видалених доменів активного сайту з не null `current_publish_version`) і далі ходить з `X-Hasura-Website-Id`, виставленим сервером; їй видно лише Website (колонки без `external`, `settings` через версію), PublishVersion `{website_fcp_id: {_eq: X-Hasura-Website-Id}, website_current_publish_version_fcp_id_array: {fcp_id: {_eq: X-Hasura-Website-Id}}}`, PublishVersionPage через цю версію, PageRevision `{publishversionpage_page_revision_fcp_id_array: {publish_version: <те саме правило>}}` (лише `content`), MediaAsset у статусі READY цього сайту, Redirect активні; FormSubmission публічна роль не бачить і не пише (заявку записує сервер вітрини сервісною роллю після перевірки схеми форми). Колонки `audit_*_by` публічній ролі закриті. Негативні тести на підміну `website_fcp_id` і `tenant_id` обовʼязкові до першого сайту (ADR 0002).
 
 ## 7. Мапінг PoC → схема
 
@@ -403,6 +407,7 @@ erDiagram
 | `Store.id`, `storeId` у всіх типах | `Website.fcp_id`, FK `website_fcp_id` |
 | `Store.tenantId` (`'tenant-a'`, `'platform'`) | `*.tenant_id` (Int тенанта Meta4; платформа це окремий Int з конфігу) |
 | `Store.name` | `Website.name` |
+| `Store.legalEntityId`, `Store.workgroupId` (нові поля PoC) | `Website.legal_entity_fcp_id`, `Website.workgroup_fcp_id` |
 | `Store.layout` (`{ header, footer }`), `PublishVersion.layout` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
 | `Store.homePageId` | `Page.is_home` (одна головна на сайт серед не видалених, §9) |
 | `PublishVersion.homeSlug` | `PublishVersionPage.is_home` |
@@ -411,7 +416,7 @@ erDiagram
 | `Store.isTemplate` | `Website.is_template` |
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
 | `Store.settings` (`seo.titleTemplate`, `seo.description`; порожнє означає вбудоване) | `Website.settings` (jsonb); копіюється зі створеного з шаблону сайту |
-| `Store.theme` (`--color-*`) | `WebsiteTheme.colors` (+ `font_family`, `radius`, `logo_media_asset`) |
+| `Store.theme` (`--color-*`) | `WebsiteTheme.colors` (+ `font_family`, `heading_font_family`, `logo_media_asset`); радіуси й відступи фіксовані токени, у темі їх немає |
 | `Store.locales` | `Website.locales`, + `Website.default_locale` |
 | `Catalog` (`catalogs`) | OMS `product_collections` через `SalesChannelCatalog.product_collection` каналу сайту |
 | `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
@@ -537,6 +542,8 @@ query PageRevisions($page: String!) {
 - одна задача IN_PROGRESS на сайт (`website_provisionings (website_fcp_id) where status = 'IN_PROGRESS'`)
 
 ## 10. Відкриті питання
+
+0. **Юрособа й робоча група сайту.** Назви компонентів MDM (`ai.festcloud.model.tenant.fest.mdm.legal_entity.LegalEntity`, `…workgroup.Workgroup`) виведені з коренів GraphQL, не з живого опису: звірити. Правило «non-template: обидва поля задані» і «продавець каналу = юрособа сайту» не виражаються мета-тегами, тому це перевірка застосунку чи міграція. Права: чи видно сайт лише учасникам його робочої групи (додатково до `tenant_id`) і як це узгоджується з ролями Hasura; рішення до першої міграції.
 
 Питання ревізії 2 закрито в ревізії 3: назва запису (Website), jsonb (підтверджено), корінь GraphQL і імена звʼязків (прийнято), `workflow_name` у WebsiteProvisioning (прийнято).
 

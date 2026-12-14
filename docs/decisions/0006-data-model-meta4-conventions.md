@@ -10,7 +10,7 @@ PoC зберігає дані в JSON-файлі з власними імена�
 
 - Модель описується компонентом даних `storefront` у форматі Meta4; таблиці `fest_storefront_storefront_v0_<множина>`.
 - Імена й набори значень як у Hasura (meta4dev): `fcp_id`, `tenant_id`, `audit_*`, `deleted`, `is_active`, `external`; зовнішні ключі `<ціль>_fcp_id`; дати `*_date`; значення словників великими літерами.
-- Головний запис зветься **Website** (`websites`, `website_fcp_id`). Він посилається на канал продажу OMS і бере колекцію товарів з каталогу каналу.
+- Головний запис зветься **Website** (`websites`, `website_fcp_id`). Він посилається на канал продажу OMS і бере колекцію товарів з каталогу каналу. Також Website належить юрособі й робочій групі MDM (`legal_entity_fcp_id`, `workgroup_fcp_id`; обидва nullable лише через шаблони).
 - Ревізії сторінки (`PageRevision`) за зразком артефакту, версії публікації (`PublishVersion`) за зразком маніфесту: `version` «0.0.N», `revision`, `status` `DRAFT | PROVISION | IMPORTED`, `based_on_<x>_fcp_id`. Поточна версія це вказівник `Website.current_publish_version_fcp_id`.
 - Задачі й журнал за зразком провіженінгу: `WebsiteProvisioning` → `WebsiteProvisioningLog` → `WebsiteProvisioningLogDetail`; статуси лише `IN_PROGRESS | OK | FAILED`; `state` це етап, тип операції у `workflow_name`; імена через `_` (`storefront_publish`, `create_website`).
 - Відновлення ревізії створює нову ревізію (`source = RESTORE`), історія лише доповнюється.

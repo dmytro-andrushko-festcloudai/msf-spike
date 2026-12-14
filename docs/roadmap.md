@@ -19,9 +19,9 @@
 
 Що PoC не доводить і що треба зробити, щоб дійти до [цільової архітектури](architecture.md#9-цільова-архітектура-не-збудовано):
 
-- **Hasura** замість мок-шару: інтерфейс `DataStore` як контракт, напрям мапінгу в [«MSF: структура даних»](https://claude.ai/artifact/A6KAyeXNfarLZ2o4suV2zh); права на рівні рядків і негативні тести на підміну `store_id` до першого магазину.
+- **Hasura** замість мок-шару: інтерфейс `DataStore` як контракт, напрям мапінгу в [«MSF: data structure and endpoints»](https://claude.ai/artifact/Lc95faJaov3VhGYv7VwnQ1); права на рівні рядків і негативні тести на підміну `store_id` до першого магазину.
 - **Meta4 JWT** instead of the HS256 dev tokens, for the native editor and preview blocks (the `postMessage` bridge was removed on 2026-12-10, see ADR 0010).
-- **Адмінка**: домени й SEO; перенести на low-code сторінки каталог блоків і сторінку агента з remote `storefront-cms`.
+- **Адмінка**: вкладки Design і Submissions, магазин у вкладці Products, розділи Settings за [планом адмінки v2](superpowers/plans/2026-12-14-site-admin-v2.md) і [екранами](https://claude.ai/artifact/WPEFcWacrZMVGSAkXAW4YX); домени; сторінку агента з remote `storefront-cms` на low-code.
 - **Пули** ([ADR 0004](decisions/0004-deployment-tiers.md)): маршрутизація й обмеження магазинів на інстанс, реєстр із `Store.tier`, інвалідація між інстансами.
 - **Спільний `cacheHandler`** (Redis чи GCS), щойно runtime працює більш ніж на одному екземплярі.
 - **Catalog cache granularity** (phase 3, not needed yet: no catalog event exists). Today only the published page tree is cached; products are read on every render, and publish, rollback, delete, `convert` and jobs drop `store:<id>`. When the OMS catalog arrives:
@@ -72,7 +72,7 @@
 | Q6 | Де розгортається runtime і яка CDN | GCP + Cloud CDN, уточнити з інфраструктурою; від CDN залежить, чи працює `Cache-Tag` |
 | Q7 | Акаунти покупців чи гостьовий checkout у v1 | Гостьовий checkout у v1 |
 | Q8 | Remotes у репозиторії `meta4`? | Так: `RemoteName` закритий ([meta4-reference.md §11](reference/meta4-reference.md#11-що-це-означає-для-multi-storefront)); адмінка тепер переважно low-code сторінки |
-| Q9 | Звʼязок тенанта Meta4 з магазином, `mplId`, CRM; де реєстр звʼязків | Новий реєстр в Hasura; зʼясувати tenant-manager і `workgroup` |
+| Q9 | Звʼязок тенанта Meta4 з магазином, `mplId`, CRM; де реєстр звʼязків | Сайт прив'язаний до юрособи й робочої групи MDM (`websites.legal_entity_fcp_id`, `workgroup_fcp_id`, [data-model.md](data-model.md)); лишається зʼясувати tenant-manager і `mplId`, CRM |
 | Q10 | Що вже покриває OMS: каталог-контент, замовлення, платежі, доставка | Дослідити Hasura-схему OMS до фази 3 |
 | Q11 | Як виносити клієнтську логіку Pianavyshnia | Конфіг магазину + опційні блоки; чисте ядро |
 | Q12 | Хто тенанти: франчайзі одного бренду чи незалежні продавці? | **Відкрито, впливає на платежі, юридичну частину й каталог** |

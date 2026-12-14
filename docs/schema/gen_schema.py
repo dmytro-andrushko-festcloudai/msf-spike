@@ -8,6 +8,9 @@ COMPONENT = "storefront"
 SCHEMA = "storefront"
 UUID_RE = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 SALES_CHANNEL = "ai.festcloud.model.tenant.fest.oms.sales_channel_setup.SalesChannel"
+# Namespaces of the MDM components are inferred from their GraphQL roots (mdm_legal_entity_v1_legal_entities, mdm_workgroup_v1_workgroups); confirm against the live component definitions.
+LEGAL_ENTITY = "ai.festcloud.model.tenant.fest.mdm.legal_entity.LegalEntity"
+WORKGROUP = "ai.festcloud.model.tenant.fest.mdm.workgroup.Workgroup"
 
 TS = {"type": "string", "logicalType": "timestamp"}
 # Meta4 examples show no jsonb column in Avro form; the platform confirmed this form maps to jsonb.
@@ -143,23 +146,24 @@ R.append(record("Website", "websites",
         col("template_category", "string", "Template catalog category; null for a website that is not a template.", nullable=True, attr=True, dictionary="storefront_template_categories"),
         fk("template_website", "Website", "Reference to the template the website was cloned from; null for a website created empty or a template created from scratch.", nullable=True, db_name="template_website_fcp_id"),
         fk("sales_channel", SALES_CHANNEL, "Reference to the OMS sales channel (channel_type CMS) this website sells through; the product collection and price list come from its catalogs. Null for a website without commerce and for templates.", nullable=True, unique=True),
+        fk("legal_entity", LEGAL_ENTITY, "Reference to the MDM legal entity the website belongs to and sells on behalf of; null only for a template. The sales channel seller must be this legal entity.", nullable=True),
+        fk("workgroup", WORKGROUP, "Reference to the MDM workgroup that manages the website: its members edit and publish it, and OMS prices and catalogs are chosen by this workgroup; null only for a template.", nullable=True),
         col("locales", ARR, "Locales the website is published in (e.g., [\"uk\",\"en\"]).", attr=False),
         col("default_locale", "string", "Locale served when the request does not name one.", attr=True, dictionary="storefront_locales"),
         fk("current_publish_version", "PublishVersion", "Reference to the live publish version; null when the website was never published. A rollback only moves this pointer.", nullable=True),
         col("draft_changed_date", TS, "Timestamp of the last change to pages or theme; the draft differs from the live version when this is newer than the live version's creation.", nullable=True),
         col("is_active", "boolean", "Indicates whether the website is served publicly; false blocks the website without deleting it.", attr=True),
-        col("settings", JSONB, "Website-level settings copied into every publish version (e.g., {\"seo\":{\"titleTemplate\":\"%s | Shop\"},\"gtmId\":\"GTM-XXXX\",\"currency\":\"UAH\"}).", nullable=True),
+        col("settings", JSONB, "Website-level settings copied into every publish version (e.g., {\"seo\":{\"titleTemplate\":\"%s | Shop\"},\"analytics\":{\"gtmId\":\"GTM-XXXX\"},\"currency\":\"UAH\",\"contact\":{\"email\":\"hello@example.com\"},\"timeZone\":\"Europe/Kyiv\",\"maintenance\":{\"enabled\":false}}).", nullable=True),
         external("storefront_website_external", "{\"strapiSpaceId\":\"12\",\"dedicatedPoolId\":\"pool-a\"}"),
     ]))
 
 R.append(record("WebsiteTheme", "website_themes",
-    "Draft brand kit of a website (colors, fonts, radius, logo); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
+    "Draft brand kit of a website (color groups, neutrals, fonts, logo, favicon); a publish copies it into the publish version, so the live theme changes only through publish or rollback.",
     [
         fk("website", "Website", "Reference to the website this theme belongs to; one theme per website.", unique=True),
-        col("colors", MAP, "Color tokens keyed by name without prefix (e.g., {\"primary\":\"#0a7cff\",\"background\":\"#ffffff\"}); rendered as --color-<key>.", nullable=True),
+        col("colors", JSONB, "Color groups and neutrals (e.g., {\"groups\":{\"primary\":{\"source\":\"#6F4E37\"},\"accent\":{\"source\":\"#16A34A\",\"lightness\":{\"soft\":92}}},\"neutrals\":{\"bg\":\"#FBF7F2\",\"surface\":\"#F3E9DC\",\"text\":\"#2B1D14\"}}); each group renders 11 steps as --color-<group>-<step>, neutrals as --color-bg, --color-surface, --color-text.", nullable=True),
         col("font_family", "string", "Body font family token (e.g., Inter).", nullable=True),
         col("heading_font_family", "string", "Heading font family token; falls back to font_family.", nullable=True),
-        col("radius", "string", "Corner radius length token (e.g., 8px).", nullable=True),
         fk("logo_media_asset", "MediaAsset", "Reference to the logo image.", nullable=True, db_name="logo_media_asset_fcp_id", index=False),
         fk("favicon_media_asset", "MediaAsset", "Reference to the favicon image.", nullable=True, db_name="favicon_media_asset_fcp_id", index=False),
         col("tokens", MAP, "Other CSS custom properties keyed by full name (e.g., {\"--space-section\":\"64px\"}); sanitized before render.", nullable=True),
@@ -217,7 +221,7 @@ R.append(record("PublishVersion", "publish_versions",
         col("revision", "int", "Sequential number of the version within the website, from 1; a rollback reuses a version and takes no number."),
         col("status", "string", "Manifest status as in Meta4: DRAFT (pages still being attached), PROVISION (complete and provisioned, eligible to be current), IMPORTED (migrated from Strapi). Which version is live is Website.current_publish_version, not the status.", attr=True, dictionary="storefront_publish_version_statuses"),
         fk("based_on_publish_version", "PublishVersion", "Version that was live when this one was published; null for the first publish.", nullable=True, db_name="based_on_publish_version_fcp_id", index=False),
-        col("theme", JSONB, "Snapshot of the website theme at publish time ({colors, fontFamily, headingFontFamily, radius, tokens, logo:{fcpId,url}, favicon:{fcpId,url}})."),
+        col("theme", JSONB, "Snapshot of the website theme at publish time ({colors, fontFamily, headingFontFamily, tokens, logo:{fcpId,url}, favicon:{fcpId,url}})."),
         col("settings", JSONB, "Snapshot of Website.settings at publish time.", nullable=True),
     ], soft_delete=False))
 
@@ -323,7 +327,9 @@ R.append(record("FormSubmission", "form_submissions",
         col("form_key", "string", "Puck block id of the form, stable across revisions.", attr=True),
         col("locale", "string", "Locale the form was submitted in.", attr=True, dictionary="storefront_locales"),
         col("content", JSONB, "Submitted field values (e.g., {\"name\":\"…\",\"email\":\"…\",\"message\":\"…\"}); personal data, never logged."),
-        col("status", "string", "NEW, PROCESSED, SPAM or ARCHIVED.", attr=True, dictionary="storefront_form_submission_statuses"),
+        col("form_name", "string", "Readable name of the form (the block displayName at submit time), shown in the CMS to tell forms apart.", attr=True),
+        col("metadata", JSONB, "Service data of the request: referrer, utm tags, user agent; personal data, never logged.", nullable=True),
+        col("status", "string", "NEW, READ, ARCHIVED or SPAM.", attr=True, dictionary="storefront_form_submission_statuses"),
     ]))
 
 out = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "storefront.data-component.json")
