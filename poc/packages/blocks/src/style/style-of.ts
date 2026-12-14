@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   AspectRatio,
   ColorValue,
+  MediaUrl,
   NodeId,
   SizeValue,
   SpacingValue,
@@ -10,6 +11,7 @@ import {
   parseCustomCss,
   adaptiveKeysOf,
   alignProps,
+  backgroundProps,
   blockDefinitions,
   lookProps,
   sizeProps,
@@ -61,6 +63,8 @@ const FIELDS: Record<string, z.ZodType> = {
   fit: z.enum(['cover', 'contain']),
   aspectRatio: AspectRatio,
   ...lookProps,
+  backgroundImage: MediaUrl,
+  overlay: ColorValue,
 };
 const VARIANTS: Partial<Record<PrimitiveType, z.ZodType>> = {
   Text: z.enum(['h1', 'h2', 'h3', 'body', 'small']),
@@ -81,7 +85,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Breadcrumbs: [],
   Iframe: [],
 };
-const VISUAL_KEYS = Object.keys(lookProps);
+const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
 
 const adaptiveKeysCache = new Map<PrimitiveType, readonly string[]>();
 function adaptiveKeys(type: PrimitiveType): readonly string[] {
@@ -212,6 +216,13 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
   if (str('fit')) out.set('object-fit', str('fit')!);
   if (str('aspectRatio')) out.set('aspect-ratio', str('aspectRatio')!);
   if (str('bgColor')) out.set('background-color', str('bgColor')!);
+  const image = str('backgroundImage');
+  if (image) {
+    const overlay = str('overlay');
+    out.set('background-image', overlay ? `linear-gradient(${overlay}, ${overlay}), url("${image}")` : `url("${image}")`);
+    out.set('background-size', 'cover');
+    out.set('background-position', 'center');
+  }
   const border = str('borderColor');
   if (border) for (const side of ['top', 'right', 'bottom', 'left']) out.set(`border-${side}-color`, border);
   const radius = str('borderRadius');

@@ -80,6 +80,41 @@ describe('bound Image', () => {
   });
 });
 
+describe('Image from the media library', () => {
+  const LIB = '/media/t/websites/s/a1.png';
+
+  it('shows a library image with only its address when the page has no size for it', () => {
+    const html = renderToStaticMarkup(<Image id="i" src={LIB} alt="A" />);
+    expect(html).toContain(`src="${LIB}"`);
+    expect(html).not.toContain('width=');
+  });
+
+  it('gives the browser the size of the file, so the page does not jump while it loads', () => {
+    const html = renderToStaticMarkup(<Image id="i" src={LIB} alt="A" mediaId="a1" media={{ width: 800, height: 600 }} />);
+    expect(html).toContain('width="800"');
+    expect(html).toContain('height="600"');
+  });
+
+  it('describes the image with the text the block has, else with the one of the file', () => {
+    const media = { width: 8, height: 6, alt: 'From the library' };
+    expect(renderToStaticMarkup(<Image id="i" src={LIB} alt="Own" media={media} />)).toContain('alt="Own"');
+    expect(renderToStaticMarkup(<Image id="i" src={LIB} alt="" media={media} />)).toContain('alt="From the library"');
+    expect(renderToStaticMarkup(<Image id="i" src={LIB} media={media} />)).toContain('alt="From the library"');
+  });
+
+  it.each(['https://evil.com/a.png', 'javascript:alert(1)', '//evil.com/a.png', '/media/../etc/a.png', '/uploads/a.png'])(
+    'renders nothing for the address %j that is not in the library',
+    (src) => {
+      expect(renderToStaticMarkup(<Image id="i" src={src} alt="A" />)).toBe('');
+    },
+  );
+
+  it('keeps the product photo address, which comes from the catalog and not from the page', () => {
+    const external = { ...product, images: ['https://cdn.example.com/p.jpg'] };
+    expect(withProduct(<Image id="i" src="" source="product.image" />, external)).toContain('src="https://cdn.example.com/p.jpg"');
+  });
+});
+
 describe('addToCart Button', () => {
   it('needs no href and renders nothing without a product', () => {
     expect(renderToStaticMarkup(<Button id="b" label="Buy" action="addToCart" />)).toBe('');

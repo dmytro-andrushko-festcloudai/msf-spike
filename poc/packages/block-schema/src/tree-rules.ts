@@ -39,6 +39,10 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
       report('ariaLabel', 'Add a label so screen readers can describe this button');
     }
 
+    if (node.type === 'Image' && text(props.src) === undefined && text(props.source) === undefined) {
+      report('src', 'Choose an image from the media library');
+    }
+
     if (node.type === 'Icon' && isClickable(node) && !text(props.ariaLabel)?.trim()) {
       report('ariaLabel', 'Add a label so screen readers can describe this icon');
     }

@@ -4,6 +4,7 @@ import {
   MAX_CUSTOM_CSS,
   PRIMITIVE_TYPES,
   blockDefinitions,
+  backgroundProps,
   lookProps,
   parseCustomCss,
   type BlockType,
@@ -58,6 +59,8 @@ export const FIELD_LABELS: Record<string, string> = {
   placeholder: 'Placeholder',
   required: 'Required',
   src: 'Image address',
+  backgroundImage: 'Background image',
+  overlay: 'Overlay colour',
   alt: 'Alternative text',
   source: 'Product data',
   fit: 'Fit',
@@ -105,11 +108,13 @@ export interface StyleGroupDef {
 const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
 const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
 const SPACING_KEYS = ['padding', 'margin'];
-const LOOK_KEYS = [...Object.keys(lookProps), 'hidden'];
+const LOOK_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps), 'hidden'];
+// Set by the media picker, never typed.
+const INTERNAL_KEYS: ReadonlySet<string> = new Set(['mediaId']);
 const EXTRA_KEYS = ['customCss', 'displayName'];
 // The On click choice writes these; the panel never shows them as fields of their own.
 const CLICK_FIELDS: ReadonlySet<string> = new Set(CLICK_KEYS);
-const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
+const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, ...INTERNAL_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
 
@@ -122,7 +127,7 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
     ['size', SIZE_KEYS],
     ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
-    ['look', LOOK_KEYS],
+    ['look', LOOK_KEYS.filter((k) => k in shape)],
     ['extra', EXTRA_KEYS],
   ];
   return groups

@@ -31,8 +31,7 @@ type Props = Record<string, unknown>;
 
 const block = (type: PageNode['type'], props: Props): PageNode => ({ type, props: props as PageNode['props'] });
 
-const photo = (id: string) => `https://images.unsplash.com/photo-${id}?w=800`;
-const PHOTOS = ['1595981267035-7b04ca84a82d', '1517701550927-30cf4ba1dba5', '1514228742587-6b1558fcca3d'].map(photo);
+const PHOTOS = ['/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg'];
 
 const banner = (title: string, subtitle: string, ctaLabel?: string, ctaHref = '/contact') =>
   block('Banner', { title, subtitle, ...(ctaLabel ? { ctaLabel, ctaHref } : {}) });

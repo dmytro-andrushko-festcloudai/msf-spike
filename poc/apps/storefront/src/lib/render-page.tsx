@@ -15,7 +15,7 @@ export function renderPage(
   data: PageData,
   theme: SiteTheme,
   site: SiteShop = NO_SHOP,
-  context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent' | 'locale'>> = {},
+  context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent' | 'locale' | 'media'>> = {},
 ) {
   return (
     <>

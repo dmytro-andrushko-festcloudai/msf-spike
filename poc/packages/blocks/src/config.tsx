@@ -4,6 +4,7 @@ import type { Config, Field, Fields } from '@puckeditor/core';
 import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, REQUIRED_PRODUCT_BLOCKS, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-grid/product-grid';
 import { blockComponents, primitiveComponents } from './components';
+import type { MediaFacts } from './primitives/image';
 import type { ShopView } from './shop-content/shop-content';
 import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
@@ -22,6 +23,8 @@ export interface BlockContext {
   shopContent?: (view: ShopView) => ReactNode;
   /** The product the page is about. The editor shows a demo one without it. */
   product?: ProductContext;
+  /** What the page's library images are, by `mediaId`; an image without an entry shows without a size. */
+  media?: Record<string, MediaFacts>;
   /** The language of the visitor-facing texts and of prices; the site's default one. */
   locale: string;
   /** Offers the Shop Elements in the editor's Blocks tab. */
@@ -125,7 +128,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean): Fi
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, media, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -178,7 +181,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        const bound = type === 'Text' || type === 'Image' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
+        const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };

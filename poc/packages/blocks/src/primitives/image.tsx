@@ -1,3 +1,4 @@
+import { isMediaUrl } from '@msf/block-schema';
 import type { ProductContext } from '../product/context';
 import { isSafeHref } from '../link';
 import { NodeStyles } from '../style/node-styles';
@@ -6,23 +7,32 @@ import { clickPropsOf, clickRoot } from './click';
 import { refOf, type PrimitiveProps } from './shared';
 import styles from './image.module.css';
 
-export interface ImageProps extends PrimitiveProps {
-  src: string;
+export interface MediaFacts {
+  width: number;
+  height: number;
   alt?: string;
+}
+
+export interface ImageProps extends PrimitiveProps {
+  src?: string;
+  alt?: string;
+  mediaId?: string;
+  media?: MediaFacts;
   ariaLabel?: string;
   source?: 'product.image';
   product?: ProductContext;
 }
 
-export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product, editor, dragRef, ...props }: ImageProps) {
+export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product, media, mediaId: _mediaId, editor, dragRef, ...props }: ImageProps) {
   if (source && !product) return null;
   const src = source ? product?.images[0] : ownSrc;
-  const alt = source ? product?.name : ownAlt;
-  if (!isSafeHref(src)) return null;
+  const alt = source ? product?.name : ownAlt || media?.alt;
+  // A product photo comes from the catalog; a page's own image only from the library.
+  if (source ? !isSafeHref(src) : !isMediaUrl(src)) return null;
   const click = clickRoot(clickPropsOf(props), product);
   if (!click) return null;
   const { className, atoms, custom } = styleOf('Image', { id, ...props }, { editor });
-  const img = <img id={id} className={`${styles.image} ${className}`} src={src} alt={alt ?? ''} ref={refOf(editor, dragRef)} />;
+  const img = <img id={id} className={`${styles.image} ${className}`} src={src} alt={alt ?? ''} {...(!source && media ? { width: media.width, height: media.height } : {})} ref={refOf(editor, dragRef)} />;
   const label = ariaLabel || undefined;
 
   return (

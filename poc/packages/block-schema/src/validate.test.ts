@@ -141,7 +141,7 @@ describe('trees of blocks', () => {
           text('t'),
           { type: 'Button', props: { id: 'b', label: 'Go', href: '/x' } },
           { type: 'Input', props: { id: 'i', name: 'email' } },
-          { type: 'Image', props: { id: 'im', src: '/a.png', alt: 'a' } },
+          { type: 'Image', props: { id: 'im', src: '/block-assets/placeholder-square.svg', alt: 'a' } },
           stack('inner', [text('deep')]),
         ]),
       ),

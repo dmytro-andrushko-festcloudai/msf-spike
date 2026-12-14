@@ -9,7 +9,7 @@ it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   expect(Object.keys(schemas)).toHaveLength(34);
 });
 
-it('exports the primitives with the Href pattern on src and href', () => {
+it('exports the primitives with the media pattern on src and the Href pattern on href', () => {
   const schemas = blocksJsonSchema() as Record<string, any>;
   for (const type of PRIMITIVE_TYPES) expect(schemas[type]).toBeDefined();
   expect(typeof schemas.Image.properties.src.pattern).toBe('string');

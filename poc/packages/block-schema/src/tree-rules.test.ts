@@ -263,3 +263,17 @@ describe('Breadcrumbs in the tree', () => {
     expect(issues([crumbs('#none')])).toEqual([{ path: 'content.0.props.items.0.href', message: 'The block to scroll to is not on this page' }]);
   });
 });
+
+describe('Image in the tree', () => {
+  const page = (content: PageNode[]) => ({ content, root: { props: {} } });
+  const pic = (props: Props): PageNode => ({ type: 'Image', props: { id: 'img', alt: 'A', ...props } }) as PageNode;
+
+  it('needs a picture unless it shows the product', () => {
+    expect(issues([pic({})])).toEqual([{ path: 'content.0.props.src', message: 'Choose an image from the media library' }]);
+    expect(issues([pic({ src: '/block-assets/placeholder-square.svg' })])).toEqual([]);
+    expect(issues([pic({ source: 'product.image' })])).toEqual([]);
+  });
+  it('is refused as a whole page when it has none', () => {
+    expect(validatePage(page([pic({})])).ok).toBe(false);
+  });
+});

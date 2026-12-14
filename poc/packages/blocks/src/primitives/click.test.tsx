@@ -109,21 +109,21 @@ describe('Button', () => {
 
 describe('a clickable Image', () => {
   it('is an image inside an anchor', () => {
-    const out = html(<Image id="i" src="/a.png" alt="A" href="/catalog" ariaLabel="Open the catalog" />);
+    const out = html(<Image id="i" src="/media/t/library/a1.png" alt="A" href="/catalog" ariaLabel="Open the catalog" />);
     expect(out).toMatch(/^<a [^>]*href="\/catalog"[^>]*aria-label="Open the catalog"[^>]*><img [^>]*alt="A"/);
   });
 
   it('is an image inside a button for an action', () => {
-    const out = html(<Image id="i" src="/a.png" alt="A" action="toggleWishlist" product={product} />);
+    const out = html(<Image id="i" src="/media/t/library/a1.png" alt="A" action="toggleWishlist" product={product} />);
     expect(out).toMatch(/^<button [^>]*data-msf-action="toggleWishlist"[^>]*><img /);
   });
 
   it('stays a bare image without a click', () => {
-    expect(html(<Image id="i" src="/a.png" alt="A" />)).toMatch(/^<img /);
+    expect(html(<Image id="i" src="/media/t/library/a1.png" alt="A" />)).toMatch(/^<img /);
   });
 
   it('renders nothing for a product action without a product', () => {
-    expect(html(<Image id="i" src="/a.png" alt="A" action="addToCart" />)).toBe('');
+    expect(html(<Image id="i" src="/media/t/library/a1.png" alt="A" action="addToCart" />)).toBe('');
   });
 });
 
@@ -170,9 +170,9 @@ describe('every primitive writes its id into the page', () => {
     ['Text', <Text key="2" id="n1" text="Hi" />],
     ['Button', <Button key="3" id="n1" label="Go" />],
     ['Input', <Input key="4" id="n1" name="email" />],
-    ['Image', <Image key="5" id="n1" src="/a.png" alt="A" />],
+    ['Image', <Image key="5" id="n1" src="/media/t/library/a1.png" alt="A" />],
     ['Button link', <Button key="6" id="n1" label="Go" href="/a" />],
-    ['Image link', <Image key="7" id="n1" src="/a.png" alt="A" href="/a" />],
+    ['Image link', <Image key="7" id="n1" src="/media/t/library/a1.png" alt="A" href="/a" />],
   ])('%s', (_name, node) => {
     expect(html(node)).toContain('id="n1"');
   });

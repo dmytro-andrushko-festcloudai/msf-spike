@@ -7,13 +7,14 @@ import { BLOCK_TYPES, blockDefinitions } from './blocks';
 const parse = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
 const valid = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => parse(type, props).success;
 
+const PH = '/block-assets/placeholder-square.svg';
 const MIN = {
   Stack: { children: [] },
   Grid: { children: [] },
   Text: { text: 'Hello' },
   Button: { label: 'Buy' },
   Input: { name: 'email' },
-  Image: { src: '/a.png', alt: 'Photo' },
+  Image: { src: '/block-assets/placeholder-square.svg', alt: 'Photo' },
   Divider: {},
   Badge: { text: 'New' },
   Link: { text: 'More' },
@@ -237,16 +238,22 @@ describe('Image', () => {
     expect(parse('Image', MIN.Image).data).toMatchObject({ fit: 'cover' });
   });
   it('alt is required', () => {
-    expect(valid('Image', { src: '/a.png' })).toBe(false);
-    expect(valid('Image', { src: '/a.png', alt: '' })).toBe(true);
-    expect(valid('Image', { src: '/a.png', alt: 'a'.repeat(201) })).toBe(false);
+    expect(valid('Image', { src: PH })).toBe(false);
+    expect(valid('Image', { src: PH, alt: '' })).toBe(true);
+    expect(valid('Image', { src: PH, alt: 'a'.repeat(201) })).toBe(false);
   });
-  it('src uses the Href rule', () => {
-    expect(valid('Image', { src: 'https://x.y/a.png', alt: 'a' })).toBe(true);
-    for (const src of ['javascript:alert(1)', '//evil.com/a.png', '/\\evil.com', 'data:image/png;base64,AA', '']) {
-      expect(valid('Image', { src, alt: 'a' })).toBe(false);
+  it('src comes from the media library only, never from an address the tenant types', () => {
+    expect(valid('Image', { src: '/media/t/websites/s/a1.png', alt: 'a' })).toBe(true);
+    for (const src of ['https://x.y/a.png', 'javascript:alert(1)', '//evil.com/a.png', '/\\evil.com', 'data:image/png;base64,AA', '', '/a.png']) {
+      expect(valid('Image', { src, alt: 'a' }), src).toBe(false);
     }
-    expect(valid('Image', { alt: 'a' })).toBe(false);
+  });
+  it('src may be left out only because the image shows the product, which the page checks', () => {
+    expect(valid('Image', { alt: 'a' })).toBe(true);
+  });
+  it('mediaId points at a file of the library and nothing else', () => {
+    expect(valid('Image', { ...MIN.Image, mediaId: '8f0a1b2c-1111-4222-8333-944455556666' })).toBe(true);
+    for (const mediaId of ['', '../x', 'a b', 'a'.repeat(65), '<b>']) expect(valid('Image', { ...MIN.Image, mediaId }), mediaId).toBe(false);
   });
   it('fit and aspectRatio', () => {
     expect(valid('Image', { ...MIN.Image, fit: 'contain' })).toBe(true);
@@ -256,12 +263,34 @@ describe('Image', () => {
   });
 });
 
+describe('background image', () => {
+  const BG = { backgroundImage: '/media/t/websites/s/a1.png', overlay: 'rgba(0, 0, 0, 0.4)' };
+  it.each(['Stack', 'Grid'] as const)('%s takes a library image and an overlay colour', (type) => {
+    expect(valid(type, { ...MIN[type], ...BG })).toBe(true);
+  });
+  it('is only for containers', () => {
+    for (const type of ['Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe'] as const) {
+      expect(valid(type, { ...MIN[type], backgroundImage: BG.backgroundImage }), type).toBe(false);
+    }
+  });
+  it.each(['url(x)', '"; background: red; "', 'https://evil.com/a.png', '//evil.com/a.png', 'data:image/png;base64,AA', "/media/t/websites/s/a.png');x:url('"])('refuses the image %j', (backgroundImage) => {
+    expect(valid('Stack', { ...MIN.Stack, backgroundImage })).toBe(false);
+  });
+  it('refuses an overlay that is not a colour', () => {
+    expect(valid('Stack', { ...MIN.Stack, overlay: 'red; x: y' })).toBe(false);
+    expect(valid('Stack', { ...MIN.Stack, overlay: 'url(x)' })).toBe(false);
+  });
+  it('cannot change per device', () => {
+    expect(valid('Stack', { ...MIN.Stack, adaptive: { mobile: { backgroundImage: BG.backgroundImage } } })).toBe(false);
+  });
+});
+
 describe('product binding', () => {
   it('accepts a product source on Text and Image, and rejects others', () => {
     for (const source of PRODUCT_TEXT_SOURCES) expect(valid('Text', { ...MIN.Text, source })).toBe(true);
     expect(valid('Text', { ...MIN.Text, source: 'product.image' })).toBe(false);
-    expect(valid('Image', { src: '/a.png', alt: '', source: 'product.image' })).toBe(true);
-    expect(valid('Image', { src: '/a.png', alt: '', source: 'product.name' })).toBe(false);
+    expect(valid('Image', { src: PH, alt: '', source: 'product.image' })).toBe(true);
+    expect(valid('Image', { src: PH, alt: '', source: 'product.name' })).toBe(false);
   });
 
   it('accepts the addToCart action without href', () => {

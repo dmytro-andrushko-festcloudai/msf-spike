@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
+import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
 import { CUSTOM_CSS_HINT, FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 
@@ -18,7 +18,7 @@ describe('styleGroupsOf', () => {
       // The click fields are written by the On click control, which takes the place of all of them.
       const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
       const shape = Object.keys((blockDefinitions[type].schema as unknown as { shape: P }).shape).filter(
-        (k) => k !== 'adaptive' && k !== 'children' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
+        (k) => k !== 'adaptive' && k !== 'children' && k !== 'mediaId' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
           !['href', 'newTab', 'action', 'target', 'method', 'arg'].includes(k),
       );
       const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick');
@@ -33,7 +33,9 @@ describe('styleGroupsOf', () => {
     expect(keys('Stack', 'Size')).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
     expect(keys('Stack', 'Alignment')).toEqual(['horizontalAlign', 'verticalAlign']);
     expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
-    expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
+    expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'backgroundImage', 'overlay', 'hidden']);
+    expect(keys('Text', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
+    expect(sectionsOf('Image').flatMap((s) => s.keys)).not.toContain('mediaId');
     expect(keys('Stack', 'Advanced')).toEqual(['customCss', 'displayName']);
     expect(keys('Text', 'General')).toEqual(['text', 'variant', 'source', 'color', 'align']);
     expect(keys('Button', 'General')).toEqual(['label', 'ariaLabel', 'variant', 'size', 'onClick']);
@@ -55,7 +57,7 @@ describe('styleGroupsOf', () => {
 
   it('uses only keys of the Task 2 field sets for size, spacing, look and extra', () => {
     const known = new Set(
-      [sizeProps, alignProps, spacingProps, lookProps, advancedProps, identityProps].flatMap((set) => Object.keys(set)),
+      [sizeProps, alignProps, spacingProps, lookProps, backgroundProps, advancedProps, identityProps].flatMap((set) => Object.keys(set)),
     );
     for (const g of styleGroupsOf('Stack').slice(1)) for (const key of g.keys) expect(known.has(key), key).toBe(true);
   });

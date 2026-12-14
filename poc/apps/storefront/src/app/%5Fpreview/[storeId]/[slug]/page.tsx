@@ -4,6 +4,7 @@ import { DEMO_PRODUCT } from '@msf/blocks';
 import { connection } from 'next/server';
 import { NotFoundError, defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from '../../../../lib/data';
+import { mediaMapOf } from '../../../../lib/media-map';
 import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';
 import { renderPage } from '../../../../lib/render-page';
@@ -60,7 +61,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   if (!loaded) notFound();
   const { store, draft, site } = loaded;
   const locale = defaultLocaleOf(store);
-  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale });
+  const media = await mediaMapOf(draft.data, store.tenantId, store.id);
+  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media });
   const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
-  return renderPage(draft.data, store.theme, site, { locale, product: first ? await productContextOf(first) : DEMO_PRODUCT });
+  return renderPage(draft.data, store.theme, site, { locale, media, product: first ? await productContextOf(first) : DEMO_PRODUCT });
 }

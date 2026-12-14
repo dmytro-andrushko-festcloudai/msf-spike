@@ -102,6 +102,49 @@ describe('styleOf atoms', () => {
     expect(css(styleOf('Grid', { id: 'g', children: [], hidden: true, adaptive: { mobile: { hidden: false } } }))).toContain('{display:grid}');
   });
 
+  describe('background image', () => {
+    const IMG = '/media/t/websites/s/a1.png';
+    const bg = (props: object) => styleOf('Stack', { id: 'a', children: [], ...props });
+
+    it('puts the library image behind the block as url("...") covering it, composed here and nowhere else', () => {
+      const out = css(bg({ backgroundImage: IMG }));
+      expect(out).toContain(`{background-image:url("${IMG}")}`);
+      expect(out).toContain('{background-size:cover}');
+      expect(out).toContain('{background-position:center}');
+    });
+
+    it('lays the overlay colour over the image as a gradient of one colour', () => {
+      expect(css(bg({ backgroundImage: IMG, overlay: 'rgba(0, 0, 0, 0.4)' }))).toContain(
+        `{background-image:linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)), url("${IMG}")}`,
+      );
+    });
+
+    it('adds nothing for an overlay without an image', () => {
+      expect(css(bg({ overlay: '#000000' }))).not.toContain('background');
+    });
+
+    it.each(['url(x)', 'https://evil.com/a.png', '"); x: url("', '/media/t/websites/s/a.png");color:red;("', 'javascript:alert(1)', '//evil.com/a.png'])(
+      'drops the image %j, so nothing of it reaches a stylesheet',
+      (backgroundImage) => {
+        const out = css(bg({ backgroundImage, overlay: '#000000' }));
+        expect(out).not.toContain('background-image');
+        expect(out).not.toContain('url(');
+        expect(out).not.toContain('evil');
+      },
+    );
+
+    it('drops an overlay that is not a colour and keeps the image', () => {
+      const out = css(bg({ backgroundImage: IMG, overlay: 'red; x: y' }));
+      expect(out).toContain(`{background-image:url("${IMG}")}`);
+      expect(out).not.toContain('gradient');
+    });
+
+    it('is the same on every device: a device cannot override it', () => {
+      const out = css(bg({ backgroundImage: IMG, adaptive: { mobile: { backgroundImage: '/media/t/websites/s/b2.png' } } }));
+      expect(out).not.toContain('b2.png');
+    });
+  });
+
   it('(f) fixed width gives the static class plus a width atom; other modes ignore width', () => {
     const r = styleOf('Image', { id: 'a', src: '/x.png', alt: '', widthMode: 'fixed', width: '320px' });
     expect(classes(r)).toContain(styles.wFixed);

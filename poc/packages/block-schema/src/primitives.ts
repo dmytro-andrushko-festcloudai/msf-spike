@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { actionProps, linkProps } from './actions';
 import { ARIA_LABEL, BASE, BASE_TYPES, baseDefinitions, type BaseType } from './base-blocks';
-import { Href } from './href';
 import { SizeValue } from './layout';
+import { MediaId, MediaUrl } from './media-url';
 import { adaptive, blockSchema } from './props';
 
 export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES] as const;
@@ -22,7 +22,7 @@ export const StackSchema = blockSchema({
   ...linkProps,
   ...actionProps,
   children: z.array(z.unknown()),
-}, { ...BASE, align: true });
+}, { ...BASE, align: true, background: true });
 
 export const GRID_MAX_COLUMNS = 12;
 
@@ -32,7 +32,7 @@ export const GridSchema = blockSchema({
   ),
   gap: adaptive(SizeValue.optional()),
   children: z.array(z.unknown()),
-}, BASE);
+}, { ...BASE, background: true });
 
 export const PRODUCT_TEXT_SOURCES = [
   'product.name',
@@ -67,7 +67,8 @@ const InputSchema = blockSchema({
 }, BASE);
 
 const ImageSchema = blockSchema({
-  src: Href,
+  src: MediaUrl.optional(),
+  mediaId: MediaId.optional(),
   alt: z.string().max(200),
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
@@ -135,10 +136,10 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     label: 'Image',
     category: 'content',
     description:
-      'Image from a link (relative or https) with required alternative text; cover or contain fit and aspect ratio. With source "product.image" it shows the product photo.',
+      'Image from the media library with required alternative text; cover or contain fit and aspect ratio. Pick the file in the library: only library images are accepted. With source "product.image" it shows the product photo.',
     schema: ImageSchema,
-    defaults: { src: '/placeholder.png', alt: 'Image', fit: 'cover' },
-    examples: [{ src: 'https://example.com/photo.jpg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
+    defaults: { src: '/block-assets/placeholder-16x9.svg', alt: 'Image', fit: 'cover' },
+    examples: [{ src: '/block-assets/placeholder-16x9.svg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
   }),
   ...baseDefinitions,
 };

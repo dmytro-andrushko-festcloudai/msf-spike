@@ -10,7 +10,7 @@ export { Stack } from './primitives/stack';
 export { Text } from './primitives/text';
 export { Button } from './primitives/button';
 export { Input } from './primitives/input';
-export { Image } from './primitives/image';
+export { Image, type MediaFacts } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export type { ProductCardData } from './product-grid/product-grid';
 export * from './shop/cart';

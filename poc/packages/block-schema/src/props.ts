@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ColorValue, MAX_CUSTOM_CSS, SizeValue, SpacingValue } from './layout';
+import { MediaUrl } from './media-url';
 
 export const MAX_DISPLAY_NAME = 80;
 
@@ -41,6 +42,11 @@ export const lookProps = {
   borderRadius: SizeValue.optional(),
 };
 
+export const backgroundProps = {
+  backgroundImage: MediaUrl.optional(),
+  overlay: ColorValue.optional(),
+};
+
 export const advancedProps = {
   customCss: z.string().max(MAX_CUSTOM_CSS).optional(),
 };
@@ -67,6 +73,7 @@ export type PropSets = {
   align?: boolean;
   spacing?: boolean;
   look?: boolean;
+  background?: boolean;
   advanced?: boolean;
   identity?: boolean;
   textStyle?: boolean;
@@ -77,6 +84,7 @@ const SETS: Record<keyof PropSets, Record<string, z.ZodType>> = {
   align: alignProps,
   spacing: spacingProps,
   look: lookProps,
+  background: backgroundProps,
   advanced: advancedProps,
   identity: identityProps,
   textStyle: textStyleProps,
@@ -86,6 +94,7 @@ type SetShape<U extends PropSets> = (U['size'] extends true ? typeof sizeProps :
   (U['align'] extends true ? typeof alignProps : unknown) &
   (U['spacing'] extends true ? typeof spacingProps : unknown) &
   (U['look'] extends true ? typeof lookProps : unknown) &
+  (U['background'] extends true ? typeof backgroundProps : unknown) &
   (U['advanced'] extends true ? typeof advancedProps : unknown) &
   (U['identity'] extends true ? typeof identityProps : unknown) &
   (U['textStyle'] extends true ? typeof textStyleProps : unknown);

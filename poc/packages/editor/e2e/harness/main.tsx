@@ -25,7 +25,7 @@ function allTree() {
     nd('Input', { name: 'a', label: 'Text', type: 'text', placeholder: 'type here' }),
     nd('Input', { name: 'b', label: 'Email', type: 'email', required: true }),
     nd('Input', { name: 'c', label: 'Area', type: 'textarea' }),
-    nd('Image', { src: '/placeholder.png', alt: 'Picture', fit: 'cover' }),
+    nd('Image', { src: '/block-assets/placeholder-square.svg', alt: 'Picture', fit: 'cover' }),
     ...['section', 'header', 'footer', 'nav', 'form', 'div'].map((as) => nd('Stack', { as, direction: 'row', gap: '8px', padding: '8px', bgColor: '#eee' }, [text('body'), nd('Button', { label: as, href: '/y' })])),
   ]);
   const legacy = Object.entries(blockDefinitions).filter(([type]) => !(SECTION_TYPES as readonly string[]).includes(type) && (blockDefinitions as any)[type].examples?.[0] && ['Header', 'Footer', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm'].includes(type)).map(([type, d]) => nd(type, (d as any).examples[0]));

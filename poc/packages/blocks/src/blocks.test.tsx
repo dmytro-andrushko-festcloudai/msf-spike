@@ -298,8 +298,8 @@ describe('primitives', () => {
   });
 
   it('Image renders src and alt with object-fit and aspect-ratio atoms', () => {
-    const html = renderToStaticMarkup(<Image id="m" src="/p.png" alt="Photo" fit="contain" aspectRatio="16/9" />);
-    expect(noStyle(html)).toMatch(/^<img id="[^"]*" class="[^"]*" src="\/p.png" alt="Photo"\/>$/);
+    const html = renderToStaticMarkup(<Image id="m" src="/media/t/library/p1.png" alt="Photo" fit="contain" aspectRatio="16/9" />);
+    expect(noStyle(html)).toMatch(/^<img id="[^"]*" class="[^"]*" src="\/media\/t\/library\/p1.png" alt="Photo"\/>$/);
     expect(html).toContain('object-fit:contain');
     expect(html).toContain('aspect-ratio:16/9');
   });
@@ -375,6 +375,18 @@ describe('buildPuckConfig with primitives', () => {
     expect(f.padding!.type).toBe('text');
     expect(f.direction!.type).toBe('select');
     expect(Object.values(f).some((x) => x.type === 'custom')).toBe(false);
+  });
+
+  it('gives a library image the size of its file from the page context, by mediaId', () => {
+    const render = (ctx: object, props: object) => {
+      const image = buildPuckConfig(ctx).components.Image as unknown as { render: (p: object) => React.ReactElement };
+      return renderToStaticMarkup(image.render({ id: 'i', src: '/media/t/library/a1.png', alt: 'A', ...props }));
+    };
+    const media = { m1: { width: 640, height: 480 } };
+    expect(render({ media }, { mediaId: 'm1' })).toContain('width="640"');
+    expect(render({ media }, { mediaId: 'other' })).not.toContain('width=');
+    expect(render({}, { mediaId: 'm1' })).not.toContain('width=');
+    expect(render({ editor: true, media }, { mediaId: 'm1' })).toContain('height="480"');
   });
 
   it('editor mode still hands every prop, including adaptive ones, to the component', () => {
