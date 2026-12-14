@@ -46,6 +46,10 @@ const LIBRARY = [
 ];
 const mediaApi = {
   list: async (query?: string) => LIBRARY.filter((m) => !query || m.originalFilename.includes(query)),
+  remove: async (id: string, confirmed: boolean) => {
+    if (id === 'm1' && !confirmed) return { message: 'This image is used on 1 page. Delete it anyway?', usedIn: [{ title: 'Home', live: true }] };
+    return { removed: true as const };
+  },
   upload: async () => {
     throw new Error('Uploads are not part of this page');
   },

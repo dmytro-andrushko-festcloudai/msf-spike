@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_LIMITS } from '@msf/data';
 import { signToken } from '../../../../../lib/auth';
+import { getData } from '../../../../../lib/data';
 import { GET as serve } from '../../../../media/[...key]/route';
 import { PUT as send } from '../../../media/upload/[token]/route';
 import { DELETE as remove } from './[assetId]/route';
@@ -287,5 +288,55 @@ describe('GET /media/<key>', () => {
     for (const ext of ['png', 'upload']) {
       expect((await call(serve, null, { params: { key: ['tenant-a', 'websites', 'store-a', `${ticket.assetId}.${ext}`] } })).status).toBe(404);
     }
+  });
+});
+
+describe('deleting a file that pages show', () => {
+  const del = (who: Who, assetId: string, query = '', storeId = 'store-a') => call(remove, who, { params: { storeId, assetId }, method: 'DELETE', query });
+
+  async function usedOnHome(draftOnly = false) {
+    const { ticket, done } = await uploaded();
+    const asset = (done.body as { asset: { id: string; url: string } }).asset;
+    const data = getData();
+    const draft = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
+    const page = { ...draft.data, content: [...draft.data.content, { type: 'Image', props: { id: 'pic', src: asset.url, mediaId: asset.id, alt: 'x' } }] };
+    await data.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', page as never, 'editor', 'user-a');
+    if (!draftOnly) await data.publish.create('tenant-a', 'store-a', 'user-a');
+    return { ticket, asset, data };
+  }
+
+  it('deletes a file no page shows, without asking', async () => {
+    const { ticket } = await uploaded();
+    expect((await del('a', ticket.assetId)).status).toBe(204);
+  });
+
+  it('refuses a file a page shows, says where, and keeps the file', async () => {
+    const { asset } = await usedOnHome();
+    const r = await del('a', asset.id);
+    expect(r.status).toBe(409);
+    const body = r.body as { error: string; usedIn: { slug: string; title: string; live: boolean }[] };
+    expect(body.error).toBe('This image is used on 1 page. Delete it anyway?');
+    expect(body.usedIn).toEqual([expect.objectContaining({ slug: 'home', live: true })]);
+    expect(((await call(list, 'a', { params: { storeId: 'store-a' } })).body as { assets: unknown[] }).assets).toHaveLength(1);
+  });
+
+  it('counts a page that only has it in the draft, and says it is not live', async () => {
+    const { asset } = await usedOnHome(true);
+    const body = (await del('a', asset.id)).body as { usedIn: { slug: string; live: boolean }[] };
+    expect(body.usedIn).toEqual([expect.objectContaining({ slug: 'home', live: false })]);
+  });
+
+  it('deletes it once the person confirms', async () => {
+    const { asset } = await usedOnHome();
+    expect((await del('a', asset.id, '?confirm=1')).status).toBe(204);
+    expect(((await call(list, 'a', { params: { storeId: 'store-a' } })).body as { assets: unknown[] }).assets).toHaveLength(0);
+  });
+
+  it('never tells another tenant where a file is used', async () => {
+    const { asset } = await usedOnHome();
+    const r = await del('b', asset.id);
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(r.body)).not.toContain('home');
+    expect((await del('b', asset.id, '', 'store-b1')).status).toBe(404);
   });
 });

@@ -83,3 +83,38 @@
   color: #b42318;
   font-size: 12px;
 }
+
+.grid li {
+  position: relative;
+}
+
+.grid .erase {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ask {
+  padding: 8px;
+  border: 1px solid #b42318;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.ask p {
+  margin: 0 0 4px;
+}
+
+.ask ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}

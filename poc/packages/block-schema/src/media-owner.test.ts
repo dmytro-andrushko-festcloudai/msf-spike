@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foreignMediaIssues } from './media-owner';
+import { foreignMediaIssues, usesMedia } from './media-owner';
 import type { PageNode } from './validate';
 
 const node = (type: string, props: Record<string, unknown>): PageNode => ({ type, props }) as unknown as PageNode;
@@ -38,5 +38,33 @@ describe('foreignMediaIssues', () => {
 
   it('does not take a product image address for a library one', () => {
     expect(foreignMediaIssues([node('Text', { id: 't', text: '/media/tenant-b/library/a1.png' })], 'tenant-a', 'site-a')).toEqual([]);
+  });
+});
+
+describe('usesMedia', () => {
+  const FILE = { id: 'a1', url: '/media/tenant-a/websites/site-a/a1.png' };
+
+  it('finds an Image that shows the file, by its address or by its file id', () => {
+    expect(usesMedia([image(FILE.url)], FILE)).toBe(true);
+    expect(usesMedia([node('Image', { id: 'i2', src: '/block-assets/placeholder-square.svg', mediaId: 'a1' })], FILE)).toBe(true);
+  });
+
+  it('finds the file as the background of any block, deep in the page', () => {
+    const page = [node('Stack', { id: 's', children: [node('Grid', { id: 'g', backgroundImage: FILE.url, children: [] })] })];
+    expect(usesMedia(page, FILE)).toBe(true);
+  });
+
+  it('finds the file behind a CDN host', () => {
+    expect(usesMedia([image(`https://cdn.example.com${FILE.url}`)], FILE)).toBe(true);
+  });
+
+  it('does not take another file, or a file whose name only starts like this one, for it', () => {
+    expect(usesMedia([image('/media/tenant-a/websites/site-a/a2.png')], FILE)).toBe(false);
+    expect(usesMedia([image('/media/tenant-a/websites/site-a/a1.png.png')], FILE)).toBe(false);
+    expect(usesMedia([node('Image', { id: 'i', src: '/block-assets/placeholder-square.svg', mediaId: 'a10' })], FILE)).toBe(false);
+  });
+
+  it('does not take text for a picture', () => {
+    expect(usesMedia([node('Text', { id: 't', text: FILE.url })], FILE)).toBe(false);
   });
 });

@@ -30,3 +30,20 @@ export function foreignMediaIssues(content: PageNode[], tenantId: string, websit
   });
   return issues;
 }
+
+/** Whether a page shows this file: by its address (on the site or behind a CDN host), or by the file id an Image keeps. */
+export function usesMedia(content: PageNode[], file: { id: string; url: string }): boolean {
+  let found = false;
+  walkNodes(content, (node) => {
+    if (found) return;
+    const props = node.props as Record<string, unknown>;
+    if (node.type === 'Image' && props.mediaId === file.id) found = true;
+    for (const key of KEYS) {
+      const value = props[key];
+      if (typeof value === 'string' && (value === file.url || value.endsWith(`://${hostOf(value)}${file.url}`))) found = true;
+    }
+  });
+  return found;
+}
+
+const hostOf = (value: string) => value.slice(value.indexOf('://') + 3).split('/')[0];

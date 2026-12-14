@@ -19,6 +19,16 @@ export interface MediaApi {
   list(query?: string): Promise<MediaItem[]>;
   /** Sends the file and returns the finished one; a failure is an `Error` whose message is for a person. */
   upload(file: File): Promise<MediaItem>;
+  /**
+   * Deletes the file. When pages still show it and `confirmed` is false nothing is deleted: the host answers with the
+   * question to ask and the pages it found. Left out where the editor cannot delete.
+   */
+  remove?(id: string, confirmed: boolean): Promise<{ removed: true } | MediaInUse>;
+}
+
+export interface MediaInUse {
+  message: string;
+  usedIn: { title: string; live: boolean }[];
 }
 
 export interface MediaPickerProps {
@@ -29,6 +39,7 @@ export interface MediaPickerProps {
 
 const UPLOAD_FAILED = 'The file could not be uploaded. Try again';
 const LOAD_FAILED = 'The images could not be loaded. Try again';
+const DELETE_FAILED = 'The image could not be deleted. Try again';
 
 function problemWith(file: File): string | undefined {
   if (file.size === 0) return MEDIA_MESSAGES.empty;
@@ -45,6 +56,8 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
   const [loadError, setLoadError] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [asking, setAsking] = useState<{ item: MediaItem; use: MediaInUse } | undefined>();
   const request = useRef(0);
 
   const load = useCallback(
@@ -87,6 +100,23 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
       setUploadError(isHumanMessage(message) ? message : UPLOAD_FAILED);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const erase = async (item: MediaItem, confirmed: boolean) => {
+    if (!api.remove) return;
+    setDeleteError('');
+    try {
+      const result = await api.remove(item.id, confirmed);
+      if ('removed' in result) {
+        setAsking(undefined);
+        await load(query);
+      } else {
+        setAsking({ item, use: result });
+      }
+    } catch {
+      setAsking(undefined);
+      setDeleteError(DELETE_FAILED);
     }
   };
 
@@ -159,6 +189,31 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
               {loadError}
             </p>
           )}
+          {deleteError && (
+            <p className={styles.error} role="alert">
+              {deleteError}
+            </p>
+          )}
+          {asking && (
+            <div className={styles.ask} role="alertdialog" aria-label="Delete image">
+              <p>{asking.use.message}</p>
+              <ul>
+                {asking.use.usedIn.map((page, i) => (
+                  <li key={i}>
+                    {page.title} ({page.live ? 'on the site' : 'draft only'})
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.actions}>
+                <button type="button" onClick={() => void erase(asking.item, true)}>
+                  Delete anyway
+                </button>
+                <button type="button" onClick={() => setAsking(undefined)}>
+                  Keep image
+                </button>
+              </div>
+            </div>
+          )}
           {items?.length === 0 && !loadError && <p className={styles.hint}>{query === '' ? 'No images yet. Drop a file here to add one' : 'No images match this search'}</p>}
           <ul className={styles.grid}>
             {items?.map((item) => (
@@ -166,6 +221,11 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
                 <button type="button" data-media-id={item.id} aria-pressed={value?.mediaId === item.id} onClick={() => choose(item)}>
                   <img src={item.url} alt={item.alt || item.originalFilename} />
                 </button>
+                {api.remove && (
+                  <button type="button" className={styles.erase} aria-label={`Delete ${item.originalFilename}`} onClick={() => void erase(item, false)}>
+                    ×
+                  </button>
+                )}
               </li>
             ))}
           </ul>

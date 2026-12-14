@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { usesMedia } from '@msf/block-schema';
 import { createLocalMedia, ForbiddenError, MEDIA_LIMITS, NotFoundError, type LocalMedia, type MediaAsset, type Store } from '@msf/data';
 import type { Claims } from './auth';
 import { getData } from './data';
@@ -49,6 +50,29 @@ export async function mediaAssetOf(claims: Claims, storeId: string, assetId: str
   const asset = await getMedia().get(claims.tenantId, assetId);
   if (asset.websiteId !== storeId) throw new NotFoundError('File not found');
   return asset;
+}
+
+export interface MediaUsage {
+  slug: string;
+  title: string;
+  /** The published site shows the file, not only the draft. */
+  live: boolean;
+}
+
+/** The pages of the site that show the file, in the draft or in the live version. */
+export async function mediaUsage(claims: Claims, storeId: string, asset: MediaAsset): Promise<MediaUsage[]> {
+  const data = getData();
+  const file = { id: asset.id, url: getMedia().publicUrl(asset) };
+  const liveId = await data.publish.current(claims.tenantId, storeId);
+  const live = liveId ? (await data.publish.list(claims.tenantId, storeId)).find((v) => v.id === liveId) : undefined;
+  const found: MediaUsage[] = [];
+  for (const page of await data.pages.list(claims.tenantId, storeId)) {
+    const draft = (await data.pages.getDraft(claims.tenantId, storeId, page.slug, page.locale)).data.content;
+    const published = live?.pages.find((p) => p.slug === page.slug && p.locale === page.locale)?.data.content;
+    const isLive = published ? usesMedia(published, file) : false;
+    if (isLive || usesMedia(draft, file)) found.push({ slug: page.slug, title: page.title, live: isLive });
+  }
+  return found;
 }
 
 export const mediaView = (asset: MediaAsset) => ({

@@ -40,4 +40,18 @@ test.describe('choosing an image from the library', () => {
     expect(background).toContain('/block-assets/placeholder-square.svg');
     await expect(field.getByRole('button', { name: 'Remove image' })).toBeVisible();
   });
+
+  test('deleting an image a page shows asks first and says where', async ({ page }) => {
+    const open = await openEditor(page, TREE);
+    await open.canvas.locator('[data-puck-component="pic"]').click();
+    await page.locator('[data-field="src"]').getByRole('button', { name: 'Change image' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Media' });
+    await dialog.getByLabel('Delete wide.png').click();
+    const ask = dialog.getByRole('alertdialog');
+    await expect(ask).toContainText('This image is used on 1 page. Delete it anyway?');
+    await expect(ask).toContainText('Home (on the site)');
+    await ask.getByRole('button', { name: 'Keep image' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(dialog.locator('[data-media-id="m1"]')).toBeVisible();
+  });
 });

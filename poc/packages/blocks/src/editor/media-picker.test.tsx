@@ -22,7 +22,11 @@ const DOG = item('b2', 'dog.png');
 let host: HTMLElement;
 let root: Root;
 let onChange: ReturnType<typeof vi.fn<(next: { src: string; mediaId: string } | undefined) => void>>;
-let api: { list: ReturnType<typeof vi.fn<MediaApi['list']>>; upload: ReturnType<typeof vi.fn<MediaApi['upload']>> };
+let api: {
+  list: ReturnType<typeof vi.fn<MediaApi['list']>>;
+  upload: ReturnType<typeof vi.fn<MediaApi['upload']>>;
+  remove: ReturnType<typeof vi.fn<NonNullable<MediaApi['remove']>>>;
+};
 
 const flush = () => act(async () => {});
 const render = async (value?: { src: string; mediaId?: string }, over: Partial<MediaApi> = {}) => {
@@ -59,7 +63,7 @@ const file = (name: string, type: string, size = 10) => new File([new Uint8Array
 
 beforeEach(() => {
   onChange = vi.fn();
-  api = { list: vi.fn(async () => [CAT, DOG]), upload: vi.fn(async (f: File) => item('c3', f.name)) };
+  api = { list: vi.fn(async () => [CAT, DOG]), upload: vi.fn(async (f: File) => item('c3', f.name)), remove: vi.fn(async () => ({ removed: true as const })) };
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -217,5 +221,71 @@ describe('MediaPicker', () => {
     await open({ src: CAT.url, mediaId: 'a1' });
     const spoken = [host.textContent, ...[...host.querySelectorAll('[aria-label],[placeholder],[title],[alt]')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('title'), e.getAttribute('alt')])].join(' ');
     expect(spoken).not.toMatch(/\b(src|mediaId|storage|MIME|URL|href|upload ticket|asset)\b/i);
+  });
+});
+
+describe('MediaPicker: deleting an image', () => {
+  const del = (name: string) => click(host.querySelector(`[aria-label="Delete ${name}"]`));
+
+  it('deletes an image nobody uses, and the list no longer shows it', async () => {
+    await open();
+    api.list.mockResolvedValueOnce([DOG]);
+    await del('cat.png');
+    expect(api.remove).toHaveBeenCalledWith('a1', false);
+    await flush();
+    expect([...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
+  });
+
+  it('asks first when pages show the image, says which, and keeps it until the person agrees', async () => {
+    await open();
+    api.remove.mockResolvedValueOnce({
+      message: 'This image is used on 2 pages. Delete it anyway?',
+      usedIn: [
+        { title: 'Home', live: true },
+        { title: 'About', live: false },
+      ],
+    });
+    await del('cat.png');
+    const ask = host.querySelector('[role="alertdialog"]')!;
+    expect(ask.textContent).toContain('This image is used on 2 pages. Delete it anyway?');
+    expect(ask.textContent).toContain('Home');
+    expect(ask.textContent).toContain('on the site');
+    expect(ask.textContent).toContain('About');
+    expect(ask.textContent).toContain('draft only');
+    expect(api.remove).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-media-id="a1"]')).not.toBeNull();
+  });
+
+  it('deletes it for good after "Delete anyway", and not before', async () => {
+    await open();
+    api.remove.mockResolvedValueOnce({ message: 'This image is used on 1 page. Delete it anyway?', usedIn: [{ title: 'Home', live: true }] });
+    await del('cat.png');
+    await click(buttonWith('Delete anyway'));
+    expect(api.remove).toHaveBeenLastCalledWith('a1', true);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the image when the person changes their mind', async () => {
+    await open();
+    api.remove.mockResolvedValueOnce({ message: 'This image is used on 1 page. Delete it anyway?', usedIn: [{ title: 'Home', live: true }] });
+    await del('cat.png');
+    await click(buttonWith('Keep image'));
+    expect(api.remove).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(host.querySelector('[data-media-id="a1"]')).not.toBeNull();
+  });
+
+  it('says so when the image could not be deleted', async () => {
+    await open();
+    api.remove.mockRejectedValueOnce(new Error('TypeError: Failed to fetch'));
+    await del('cat.png');
+    expect(host.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe('The image could not be deleted. Try again');
+  });
+
+  it('offers no delete when the editor cannot delete', async () => {
+    await render(undefined, { remove: undefined });
+    await click(buttonWith('Choose image'));
+    await flush();
+    expect(host.querySelector('[aria-label^="Delete "]')).toBeNull();
   });
 });
