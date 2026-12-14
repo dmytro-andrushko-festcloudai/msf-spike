@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { primitiveDefinitions } from './primitives';
 import { ICON_NAMES } from './icons';
 
-type T = 'Divider' | 'Badge' | 'Link' | 'Icon' | 'Breadcrumbs';
+type T = 'Divider' | 'Badge' | 'Link' | 'Icon' | 'Breadcrumbs' | 'Iframe';
 const parse = (type: T, props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
 const valid = (type: T, props: unknown) => parse(type, props).success;
 const message = (type: T, props: unknown) => {
@@ -112,5 +112,24 @@ describe('Breadcrumbs', () => {
   it('takes the product trail as its only source', () => {
     expect(valid('Breadcrumbs', { items: steps(1), source: 'product.trail' })).toBe(true);
     expect(valid('Breadcrumbs', { items: steps(1), source: 'product.category' })).toBe(false);
+  });
+});
+
+describe('Iframe', () => {
+  const MAP = 'https://www.google.com/maps/embed?pb=x';
+  it('needs an allowed address and a title of 1 to 120 characters', () => {
+    expect(valid('Iframe', { url: MAP, title: 'Our shop' })).toBe(true);
+    expect(valid('Iframe', { url: MAP, title: '' })).toBe(false);
+    expect(valid('Iframe', { url: MAP, title: 'a'.repeat(121) })).toBe(false);
+    expect(valid('Iframe', { url: MAP })).toBe(false);
+  });
+  it('refuses a site that is not on the list with a plain message', () => {
+    expect(message('Iframe', { url: 'https://evil.com/x', title: 'x' })).toBe('This site cannot be embedded. Use a link from Google Maps, YouTube or Vimeo');
+    expect(valid('Iframe', { url: 'javascript:alert(1)', title: 'x' })).toBe(false);
+  });
+  it('has no way to loosen the frame', () => {
+    for (const extra of [{ sandbox: 'allow-top-navigation' }, { allow: 'camera' }, { srcDoc: '<script>' }]) {
+      expect(valid('Iframe', { url: MAP, title: 'x', ...extra })).toBe(false);
+    }
   });
 });

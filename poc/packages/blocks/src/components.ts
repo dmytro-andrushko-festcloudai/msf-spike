@@ -16,6 +16,7 @@ import { Breadcrumbs } from './primitives/breadcrumbs';
 import { Divider } from './primitives/divider';
 import { Grid } from './primitives/grid';
 import { Icon } from './primitives/icon';
+import { Iframe } from './primitives/iframe';
 import { TextLink } from './primitives/link';
 import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
@@ -50,6 +51,7 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Link: TextLink,
   Icon,
   Breadcrumbs,
+  Iframe,
   Text,
   Button,
   Input,

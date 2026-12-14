@@ -19,10 +19,11 @@ const MIN = {
   Link: { text: 'More' },
   Icon: { icon: 'cart' },
   Breadcrumbs: { items: [{ label: 'Home' }] },
+  Iframe: { url: 'https://player.vimeo.com/video/1', title: 'Video' },
 } as const;
 
-it('PRIMITIVE_TYPES lists the eleven blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs']);
+it('PRIMITIVE_TYPES lists the twelve blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -86,6 +87,7 @@ describe('adaptive keys', () => {
     Link: layout,
     Icon: [...layout, 'iconSize'],
     Breadcrumbs: layout,
+    Iframe: layout,
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {
     const schema = primitiveDefinitions[type].schema as unknown as z.ZodObject;

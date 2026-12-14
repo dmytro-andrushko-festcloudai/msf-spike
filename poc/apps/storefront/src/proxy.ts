@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { publicCacheHeaders } from './lib/cache-policy';
+import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
@@ -91,7 +92,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   const framed = FRAMEABLE.test(path);
   res.headers.set(
     'Content-Security-Policy',
-    `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}`,
+    `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
   );
   res.headers.set('X-Content-Type-Options', 'nosniff');
   // Preview tokens travel in the query string.

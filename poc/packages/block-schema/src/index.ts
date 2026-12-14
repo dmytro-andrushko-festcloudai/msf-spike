@@ -6,6 +6,7 @@ export * from './href';
 export * from './layout';
 export * from './primitives';
 export * from './icons';
+export * from './embed';
 export * from './base-blocks';
 export * from './props';
 export * from './actions';

@@ -2,11 +2,12 @@ import { z } from 'zod';
 import { actionProps, linkProps } from './actions';
 import type { BlockDefinition } from './blocks';
 import { AnchorHref, Href } from './href';
+import { EmbedUrl } from './embed';
 import { IconValue } from './icons';
 import { ColorValue, SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
-export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs'] as const;
+export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe'] as const;
 export type BaseType = (typeof BASE_TYPES)[number];
 
 export const ARIA_LABEL = z.string().max(120).optional();
@@ -27,6 +28,11 @@ export const BreadcrumbsSchema = blockSchema({
   separator: z.enum(['chevron', 'slash']).default('chevron'),
   collapseAfter: z.number().int().min(2).max(BREADCRUMB_MAX_STEPS).optional(),
   source: z.literal('product.trail').optional(),
+}, BASE);
+
+export const IframeSchema = blockSchema({
+  url: EmbedUrl,
+  title: z.string().min(1).max(120),
 }, BASE);
 
 export const DividerSchema = blockSchema({
@@ -111,5 +117,15 @@ export const baseDefinitions: Record<BaseType, BlockDefinition> = {
     schema: BreadcrumbsSchema,
     defaults: { items: [{ label: 'Home', href: '/' }, { label: 'Catalog', href: '/catalog' }, { label: 'Page' }], separator: 'chevron' },
     examples: [{ items: [{ label: 'Home', href: '/' }, { label: 'Shop', href: '/shop' }, { label: 'Mug' }], separator: 'slash', collapseAfter: 4 }],
+  }),
+  Iframe: def({
+    type: 'Iframe',
+    label: 'Embed',
+    category: 'content',
+    description:
+      'Embeds a Google Maps map, a YouTube video or a Vimeo video by its embed link; no other site is accepted. The title tells screen readers what the frame shows. The height is set like any block height.',
+    schema: IframeSchema,
+    defaults: { url: 'https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d2540!2d30.52!3d50.45!2m3!1f0!2f0!3f0', title: 'Map', widthMode: 'fill', heightMode: 'fixed', height: '360px' },
+    examples: [{ url: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'Intro video', widthMode: 'fill', heightMode: 'fixed', height: '360px' }],
   }),
 };

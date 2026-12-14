@@ -79,6 +79,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Link: ['color'],
   Icon: ['iconColor'],
   Breadcrumbs: [],
+  Iframe: [],
 };
 const VISUAL_KEYS = Object.keys(lookProps);
 
@@ -105,6 +106,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Link: 'inline',
   Icon: 'inline-block',
   Breadcrumbs: 'block',
+  Iframe: 'block',
 };
 
 const RESET: Record<string, string | undefined> = {

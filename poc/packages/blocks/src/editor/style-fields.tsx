@@ -34,6 +34,8 @@ export const FIELD_LABELS: Record<string, string> = {
   columns: 'Columns',
   orientation: 'Direction',
   items: 'Steps',
+  url: 'Embed link',
+  title: 'Description for screen readers',
   separator: 'Separator',
   collapseAfter: 'Fold long trails after',
   thickness: 'Thickness',

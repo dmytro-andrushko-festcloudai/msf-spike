@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken } from './lib/auth';
 import { getData } from './lib/data';
+import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { proxy } from './proxy';
 
 beforeEach(() => vi.stubEnv('META4_ORIGIN', 'http://127.0.0.1:3101,https://meta4.example'));
@@ -11,8 +12,9 @@ afterEach(() => vi.unstubAllEnvs());
 const run = (path: string, host = 'store-a.localhost:3100') =>
   proxy(new NextRequest(`http://localhost:3100${path}`, { headers: { host } }));
 
-const ALLOWED = 'frame-ancestors http://127.0.0.1:3101 https://meta4.example';
-const NONE = "frame-ancestors 'none'";
+const FRAMES = `frame-src ${EMBED_FRAME_SOURCES.join(' ')}`;
+const ALLOWED = `frame-ancestors http://127.0.0.1:3101 https://meta4.example; ${FRAMES}`;
+const NONE = `frame-ancestors 'none'; ${FRAMES}`;
 
 describe('cart', () => {
   it('is never cached by the CDN, even for a shop site', async () => {
@@ -39,6 +41,16 @@ describe('shop orders', () => {
   });
 });
 
+describe('frame-src', () => {
+  it('lets every page and the preview frame only the embed hosts, from the same list as the Iframe block', async () => {
+    for (const path of ['/', '/products/p-1', '/api/blocks']) {
+      const csp = (await run(path)).headers.get('content-security-policy')!;
+      expect(csp, path).toContain(FRAMES);
+      expect(csp, path).not.toMatch(/frame-src[^;]*(\*|http:|data:)/);
+    }
+  });
+});
+
 describe('frame-ancestors', () => {
   it('lets Meta4 frame /_preview and /_blocks', async () => {
     const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
@@ -50,7 +62,7 @@ describe('frame-ancestors', () => {
   it('reads META4_ORIGIN per request', async () => {
     vi.stubEnv('META4_ORIGIN', 'https://other.example');
     expect((await run('/_blocks')).headers.get('content-security-policy')).toBe(
-      'frame-ancestors https://other.example',
+      `frame-ancestors https://other.example; ${FRAMES}`,
     );
   });
 

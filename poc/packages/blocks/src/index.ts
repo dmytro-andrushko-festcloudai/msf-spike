@@ -4,6 +4,7 @@ export { Breadcrumbs } from './primitives/breadcrumbs';
 export { Divider } from './primitives/divider';
 export { Grid } from './primitives/grid';
 export { Icon } from './primitives/icon';
+export { Iframe } from './primitives/iframe';
 export { TextLink } from './primitives/link';
 export { Stack } from './primitives/stack';
 export { Text } from './primitives/text';
