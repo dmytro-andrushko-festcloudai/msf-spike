@@ -318,4 +318,5 @@ export function humanMessage(issue: { path: string; message: string }): string;
 
 ## Результати перевірок
 
-(заповнюється під час виконання: Puck-поле бачить дерево сторінки; повний прогін 0.11)
+- Puck-поле бачить дерево сторінки (0.10): `createUsePuck()` у кастомному полі читає `appState.data.content`, а вміст слотів лежить вкладеними масивами в `props` (тест `packages/blocks/src/editor/puck-tree.test.tsx`, Puck змонтовано в happy-dom). Вибір блока за назвою працює без запасного текстового поля.
+- Повний прогін 0.11: ще не робився.

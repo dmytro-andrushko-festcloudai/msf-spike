@@ -1,5 +1,6 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
+  CLICK_KEYS,
   MAX_CUSTOM_CSS,
   PRIMITIVE_TYPES,
   SECTION_TYPES,
@@ -10,13 +11,17 @@ import {
 } from '@msf/block-schema';
 import type { z } from 'zod';
 import type { Device } from './device';
+import { humanMessage } from './messages';
 import { isAdaptiveKey, overridesAt, readAt, writeAt } from './write-at';
 import styles from './style-fields.module.css';
 
 type Props = Record<string, unknown>;
 
+export const TABS = ['properties', 'styles'] as const;
+export type Tab = (typeof TABS)[number];
+
 export const GROUP_TITLES = {
-  properties: 'Properties',
+  properties: 'General',
   size: 'Size',
   align: 'Alignment',
   spacing: 'Spacing',
@@ -63,7 +68,11 @@ export const FIELD_LABELS: Record<string, string> = {
   hidden: 'Hide',
   customCss: 'Custom CSS',
   displayName: 'Name',
+  ariaLabel: 'Description for screen readers',
+  onClick: 'On click',
 };
+
+export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
 export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
 
@@ -76,6 +85,7 @@ export type GroupId = keyof typeof GROUP_TITLES;
 
 export interface StyleGroupDef {
   id: GroupId;
+  tab: Tab;
   title: string;
   keys: string[];
 }
@@ -85,8 +95,8 @@ const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
 const SPACING_KEYS = ['padding', 'margin'];
 const LOOK_KEYS = [...Object.keys(lookProps), 'hidden'];
 const EXTRA_KEYS = ['customCss', 'displayName'];
-// The On click choice replaces these in the panel redesign; until then only a button keeps its raw link field.
-const CLICK_ONLY_KEYS = new Set(['newTab', 'action', 'target', 'method', 'arg', 'ariaLabel']);
+// The On click choice writes these; the panel never shows them as fields of their own.
+const CLICK_FIELDS: ReadonlySet<string> = new Set(CLICK_KEYS);
 const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
@@ -94,17 +104,23 @@ const isContainer = (type: BlockType) => type === 'Stack' || (SECTION_TYPES as r
 
 /** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
 export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
-  const own = Object.keys(shapeOf(type)).filter((k) => !SHARED.has(k) && !CLICK_ONLY_KEYS.has(k) && !(k === 'href' && type !== 'Button'));
+  const shape = shapeOf(type);
+  const own = Object.keys(shape).filter((k) => !SHARED.has(k) && !CLICK_FIELDS.has(k));
   const groups: [GroupId, string[]][] = [
-    ['properties', own],
+    ['properties', 'action' in shape ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],
     ['align', isContainer(type) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
     ['look', LOOK_KEYS],
     ['extra', EXTRA_KEYS],
   ];
-  return groups.filter(([, keys]) => keys.length > 0).map(([id, keys]) => ({ id, title: GROUP_TITLES[id], keys }));
+  return groups
+    .filter(([, keys]) => keys.length > 0)
+    .map(([id, keys]) => ({ id, tab: id === 'properties' ? 'properties' : 'styles', title: GROUP_TITLES[id], keys }));
 }
+
+/** The sections of the panel, each under the tab it belongs to. */
+export const sectionsOf = (type: BlockType): { tab: Tab; id: GroupId; title: string; keys: string[] }[] => styleGroupsOf(type);
 
 export type EditResult = { props: Props; error?: string };
 
@@ -125,7 +141,7 @@ export function applyEdit(type: BlockType, props: Props, device: Device, key: st
     return { props, error: `At most ${MAX_CUSTOM_CSS} characters` };
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) return { props, error: parsed.error.issues[0]?.message ?? 'Invalid value' };
+  if (!parsed.success) return { props, error: humanMessage({ path: key, message: parsed.error.issues[0]?.message ?? '' }) };
 
   if (device !== 'desktop' && isAdaptiveKey(key)) {
     // A value equal to the one the device inherits, schema default included, is not stored.
@@ -165,19 +181,22 @@ export interface StyleGroupViewProps {
   overridden: readonly string[];
   // The Puck control of one field; injected so the view needs no editor to render.
   Control: ComponentType<ControlProps>;
+  // A field that is more than a value, such as On click; given the key, returns its own control.
+  special?(key: string): ReactNode;
   onChange(key: string, raw: unknown): void;
   onReset(key: string): void;
   onBlur?(key: string): void;
   onEnter?(key: string): void;
 }
 
-export function StyleGroupView({ group, device, values, errors, overridden, Control, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
+export function StyleGroupView({ group, device, values, errors, overridden, Control, special, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
   const issues = group.keys.includes('customCss') ? cssIssues(String(values.customCss ?? '')) : [];
 
   return (
     <details className={styles.group} data-style-group={group.id} open={group.id !== 'extra'}>
       <summary className={styles.title}>{group.title}</summary>
       <div className={styles.rows}>
+        {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
         {group.keys.map((key) => {
           const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
           const error = errors[key];
@@ -201,7 +220,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
                   </button>
                 )}
               </span>
-              <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />
+              {special?.(key) ?? <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />}
               {error && (
                 <p className={styles.error} role="alert">
                   {error}

@@ -108,13 +108,13 @@ function fieldsOfBlock(type: BlockType): Fields {
 
 // Each right-panel section is one custom field registered under its first prop: the field renders every key of
 // the section itself (routed to the canvas device) and Puck only needs one entry per section. The slot stays a plain field.
-function groupedFields(type: BlockType, plain: Fields): Fields {
+function groupedFields(type: BlockType, plain: Fields, productPage: boolean): Fields {
   const fields: Record<string, Field> = {};
   for (const group of styleGroupsOf(type)) {
     fields[group.keys[0]!] = {
       type: 'custom',
       label: group.title,
-      render: () => <AdaptiveGroup type={type} groupId={group.id} fields={plain as Record<string, Field>} />,
+      render: () => <AdaptiveGroup type={type} groupId={group.id} fields={plain as Record<string, Field>} productPage={productPage} />,
     };
   }
   for (const [key, field] of Object.entries(plain)) if ((field as Field).type === 'slot') fields[key] = field as Field;
@@ -171,7 +171,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
     components[type] = {
       label: def.label,
-      fields: editor ? groupedFields(type, plain) : plain,
+      fields: editor ? groupedFields(type, plain, Boolean(productPage)) : plain,
       defaultProps: def.defaults,
       inline: true,
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
@@ -193,7 +193,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
     components[type] = {
       label: def.label,
-      fields: editor ? groupedFields(type, plain) : plain,
+      fields: editor ? groupedFields(type, plain, Boolean(productPage)) : plain,
       defaultProps: rootProps,
       inline: true,
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {

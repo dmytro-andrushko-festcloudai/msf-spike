@@ -1,0 +1,100 @@
+import { CLICK_KEYS, propsOfOnClick, walkNodes, type OnClick, type PageNode } from '@msf/block-schema';
+
+export type ClickOptionId = 'none' | 'link' | 'scroll' | 'show' | 'hide' | 'toggle' | 'addToCart' | 'toggleWishlist' | 'submit';
+
+export interface OnClickOption {
+  id: ClickOptionId;
+  label: string;
+  disabled?: true;
+  hint?: string;
+}
+
+export interface BlockChoice {
+  id: string;
+  label: string;
+}
+
+const LABELS: Record<ClickOptionId, string> = {
+  none: 'Do nothing',
+  link: 'Open a link',
+  scroll: 'Scroll to a section',
+  show: 'Show another block',
+  hide: 'Hide another block',
+  toggle: 'Show or hide another block',
+  addToCart: 'Add to cart',
+  toggleWishlist: 'Add to wishlist',
+  submit: 'Send the form',
+};
+
+export const NO_NAMED_BLOCKS = 'This page has no named blocks yet: give a block a name first';
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value : undefined);
+
+/** The blocks a click can point at: the ones the owner has given a name, not the block being edited. */
+export function blockChoices(page: PageNode[], selfId: string): BlockChoice[] {
+  const out: BlockChoice[] = [];
+  walkNodes(page, (node) => {
+    const label = text(node.props.displayName);
+    if (label && node.props.id !== selfId) out.push({ id: node.props.id, label });
+  });
+  return out;
+}
+
+/** Only the choices that make sense for this block on this page; the ones that need a named block wait until there is one. */
+export function optionsFor(page: PageNode[], selfId: string, hasProduct: boolean): OnClickOption[] {
+  let selfType: string | undefined;
+  let inForm = false;
+  const ancestors: PageNode[] = [];
+  walkNodes(page, (node, info) => {
+    ancestors.length = info.depth - 1;
+    if (node.props.id === selfId) {
+      selfType = node.type;
+      inForm = ancestors.some((a) => a.type === 'Stack' && a.props.as === 'form');
+    }
+    ancestors.push(node);
+  });
+
+  const needsBlock = blockChoices(page, selfId).length === 0;
+  const pick = (id: ClickOptionId): OnClickOption => ({ id, label: LABELS[id] });
+  const blockOption = (id: ClickOptionId): OnClickOption => (needsBlock ? { ...pick(id), disabled: true, hint: NO_NAMED_BLOCKS } : pick(id));
+
+  const options: OnClickOption[] = [pick('none'), pick('link'), blockOption('scroll'), blockOption('show'), blockOption('hide'), blockOption('toggle')];
+  if (hasProduct && (selfType === 'Button' || selfType === 'Image')) options.push(pick('addToCart'), pick('toggleWishlist'));
+  if (selfType === 'Button' && inForm) options.push(pick('submit'));
+  return options;
+}
+
+export function optionIdOf(click: OnClick): ClickOptionId {
+  if (click.kind === 'invoke') return click.method === 'show' ? 'show' : click.method === 'hide' ? 'hide' : 'toggle';
+  return click.kind;
+}
+
+export interface ClickDraft {
+  href?: string;
+  newTab?: boolean;
+  block?: string;
+}
+
+/** The click for a choice and what was filled in, or nothing while something is still missing. */
+export function clickOf(option: ClickOptionId, draft: ClickDraft): OnClick | undefined {
+  switch (option) {
+    case 'none':
+      return { kind: 'none' };
+    case 'link':
+      return draft.href ? { kind: 'link', href: draft.href, newTab: draft.newTab === true } : undefined;
+    case 'scroll':
+      return draft.block ? { kind: 'scroll', id: draft.block } : undefined;
+    case 'show':
+    case 'hide':
+    case 'toggle':
+      return draft.block ? { kind: 'invoke', target: draft.block, method: option } : undefined;
+    default:
+      return { kind: option };
+  }
+}
+
+/** Writes a choice over the previous one: nothing of the old choice is left in the props. */
+export function applyClick(props: Record<string, unknown>, click: OnClick): Record<string, unknown> {
+  const kept = Object.fromEntries(Object.entries(props).filter(([key]) => !(CLICK_KEYS as readonly string[]).includes(key)));
+  return { ...kept, ...propsOfOnClick(click) };
+}

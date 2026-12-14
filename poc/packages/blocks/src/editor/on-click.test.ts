@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import type { PageNode } from '@msf/block-schema';
+import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor } from './on-click';
+
+const node = (type: string, props: Record<string, unknown>, children?: PageNode[]): PageNode =>
+  ({ type, props: { ...props, ...(children ? { children } : {}) } }) as PageNode;
+
+const page = (...extra: PageNode[]): PageNode[] => [
+  node('Stack', { id: 'hero', displayName: 'Hero banner' }, [node('Button', { id: 'cta', label: 'Go' }), node('Text', { id: 'copy', text: 'Hi' })]),
+  node('Stack', { id: 'popup', displayName: 'Subscribe popup' }, []),
+  node('Stack', { id: 'plain' }, []),
+  ...extra,
+];
+
+const ids = (options: { id: string }[]) => options.map((o) => o.id);
+const FORBIDDEN = /\b(href|invoke|target|method|arg|action|url)\b/i;
+
+describe('blockChoices', () => {
+  it('lists the named blocks of the page, without the block being edited', () => {
+    expect(blockChoices(page(), 'cta')).toEqual([
+      { id: 'hero', label: 'Hero banner' },
+      { id: 'popup', label: 'Subscribe popup' },
+    ]);
+    expect(blockChoices(page(), 'popup')).toEqual([{ id: 'hero', label: 'Hero banner' }]);
+  });
+
+  it('ignores a name that is blank', () => {
+    expect(blockChoices([node('Stack', { id: 'a', displayName: '  ' }, [])], 'x')).toEqual([]);
+  });
+});
+
+describe('optionsFor', () => {
+  it('offers only what fits a button on a page that is not about a product', () => {
+    expect(ids(optionsFor(page(), 'cta', false))).toEqual(['none', 'link', 'scroll', 'show', 'hide', 'toggle']);
+  });
+
+  it('offers add to cart and add to wishlist only with a product, and only to a button or an image', () => {
+    expect(ids(optionsFor(page(node('Image', { id: 'img', src: '/a.png', alt: '' })), 'img', true))).toEqual([
+      'none', 'link', 'scroll', 'show', 'hide', 'toggle', 'addToCart', 'toggleWishlist',
+    ]);
+    expect(ids(optionsFor(page(), 'cta', true))).toContain('addToCart');
+    expect(ids(optionsFor(page(), 'hero', true))).not.toContain('addToCart');
+    expect(ids(optionsFor(page(), 'hero', true))).not.toContain('toggleWishlist');
+    expect(ids(optionsFor(page(), 'cta', false))).not.toContain('toggleWishlist');
+  });
+
+  it('offers to send the form only to a button inside a form', () => {
+    const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
+    expect(ids(optionsFor(withForm, 'send', false))).toContain('submit');
+    expect(ids(optionsFor(withForm, 'cta', false))).not.toContain('submit');
+  });
+
+  it('switches off the choices that need a named block, and says what to do', () => {
+    const unnamed = [node('Stack', { id: 'a' }, [node('Button', { id: 'b', label: 'Go' })])];
+    const options = optionsFor(unnamed, 'b', false);
+    for (const id of ['scroll', 'show', 'hide', 'toggle']) {
+      const option = options.find((o) => o.id === id)!;
+      expect(option.disabled, id).toBe(true);
+      expect(option.hint).toBe('This page has no named blocks yet: give a block a name first');
+    }
+    expect(options.find((o) => o.id === 'link')!.disabled).toBeUndefined();
+  });
+
+  it('never uses a technical word in a label or a hint', () => {
+    const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
+    for (const options of [optionsFor(withForm, 'send', true), optionsFor([node('Button', { id: 'b', label: 'x' })], 'b', true)]) {
+      for (const o of options) expect(`${o.label} ${o.hint ?? ''}`, o.id).not.toMatch(FORBIDDEN);
+    }
+  });
+});
+
+describe('optionIdOf and clickOf', () => {
+  it('name each kind of click', () => {
+    expect(optionIdOf({ kind: 'none' })).toBe('none');
+    expect(optionIdOf({ kind: 'link', href: '/a', newTab: false })).toBe('link');
+    expect(optionIdOf({ kind: 'scroll', id: 'x' })).toBe('scroll');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'toggle' })).toBe('toggle');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'show' })).toBe('show');
+    expect(optionIdOf({ kind: 'addToCart' })).toBe('addToCart');
+  });
+
+  it('build a click once its details are there, and nothing before', () => {
+    expect(clickOf('none', {})).toEqual({ kind: 'none' });
+    expect(clickOf('link', { href: '/a', newTab: true })).toEqual({ kind: 'link', href: '/a', newTab: true });
+    expect(clickOf('link', { href: '' })).toBeUndefined();
+    expect(clickOf('scroll', { block: 'hero' })).toEqual({ kind: 'scroll', id: 'hero' });
+    expect(clickOf('scroll', { block: '' })).toBeUndefined();
+    expect(clickOf('hide', { block: 'popup' })).toEqual({ kind: 'invoke', target: 'popup', method: 'hide' });
+    expect(clickOf('toggleWishlist', {})).toEqual({ kind: 'toggleWishlist' });
+  });
+});
+
+describe('applyClick', () => {
+  it('replaces the previous choice completely', () => {
+    const before = { id: 'b', label: 'Go', ariaLabel: 'Go on', action: 'invoke', target: 'popup', method: 'toggle', arg: 'x', href: '/old', newTab: true };
+    expect(applyClick(before, { kind: 'addToCart' })).toEqual({ id: 'b', label: 'Go', ariaLabel: 'Go on', action: 'addToCart' });
+    expect(applyClick(before, { kind: 'link', href: '/new', newTab: false })).toEqual({ id: 'b', label: 'Go', ariaLabel: 'Go on', href: '/new' });
+    expect(applyClick(before, { kind: 'none' })).toEqual({ id: 'b', label: 'Go', ariaLabel: 'Go on' });
+  });
+
+  it('does not touch what is not part of the choice', () => {
+    expect(applyClick({ id: 'b', padding: '8px', adaptive: { mobile: { padding: '4px' } } }, { kind: 'scroll', id: 'hero' })).toEqual({
+      id: 'b',
+      padding: '8px',
+      adaptive: { mobile: { padding: '4px' } },
+      href: '#hero',
+    });
+  });
+});

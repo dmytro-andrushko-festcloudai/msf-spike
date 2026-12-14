@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
-import { FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
+import { CUSTOM_CSS_HINT, FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 
 type P = Record<string, unknown>;
@@ -9,20 +9,19 @@ const TYPES: BlockType[] = [...PRIMITIVE_TYPES, ...SECTION_TYPES];
 
 describe('styleGroupsOf', () => {
   it('has the six groups in order with their English titles', () => {
-    expect(Object.values(GROUP_TITLES)).toEqual(['Properties', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
-    expect(styleGroupsOf('Stack').map((g) => g.title)).toEqual(['Properties', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
+    expect(Object.values(GROUP_TITLES)).toEqual(['General', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
+    expect(styleGroupsOf('Stack').map((g) => g.title)).toEqual(['General', 'Size', 'Alignment', 'Spacing', 'Look', 'Advanced']);
   });
 
   it('puts every offered key of the block in exactly one group (no key lost, none twice), children and adaptive excluded', () => {
     for (const type of TYPES) {
-      // The click fields wait for the On click control (stage 0.10); until then only a button offers its link.
+      // The click fields are written by the On click control, which takes the place of all of them.
       const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
       const shape = Object.keys((blockDefinitions[type].schema as unknown as { shape: P }).shape).filter(
         (k) => k !== 'adaptive' && k !== 'children' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
-          !['newTab', 'action', 'target', 'method', 'arg', 'ariaLabel'].includes(k) &&
-          !(k === 'href' && type !== 'Button'),
+          !['href', 'newTab', 'action', 'target', 'method', 'arg'].includes(k),
       );
-      const grouped = styleGroupsOf(type).flatMap((g) => g.keys);
+      const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick');
       expect([...grouped].sort(), type).toEqual([...shape].sort());
       expect(new Set(grouped).size).toBe(grouped.length);
     }
@@ -30,14 +29,21 @@ describe('styleGroupsOf', () => {
 
   it('maps the Meta4 sections: own fields, size, alignment, spacing, look, extra', () => {
     const keys = (type: BlockType, title: string) => styleGroupsOf(type).find((g) => g.title === title)?.keys;
-    expect(keys('Stack', 'Properties')).toEqual(['as', 'direction', 'gap', 'wrap']);
+    expect(keys('Stack', 'General')).toEqual(['as', 'direction', 'gap', 'wrap', 'ariaLabel', 'onClick']);
     expect(keys('Stack', 'Size')).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
     expect(keys('Stack', 'Alignment')).toEqual(['horizontalAlign', 'verticalAlign']);
     expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
     expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
     expect(keys('Stack', 'Advanced')).toEqual(['customCss', 'displayName']);
-    expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'source', 'color', 'align']);
-    expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size']);
+    expect(keys('Text', 'General')).toEqual(['text', 'variant', 'source', 'color', 'align']);
+    expect(keys('Button', 'General')).toEqual(['label', 'ariaLabel', 'variant', 'size', 'onClick']);
+  });
+
+  it('puts On click on the blocks that can be clicked, and nowhere else', () => {
+    for (const type of TYPES) {
+      const has = styleGroupsOf(type).flatMap((g) => g.keys).includes('onClick');
+      expect(has, type).toBe(type === 'Stack' || type === 'Button' || type === 'Image' || (SECTION_TYPES as readonly string[]).includes(type));
+    }
   });
 
   it('shows the alignment group only for containers, and sections use the Stack groups', () => {
@@ -248,5 +254,46 @@ describe('effective defaults and reset of radio fields', () => {
     const props = { id: 's', widthMode: 'fill', adaptive: { tablet: { widthMode: 'hug' } } };
     expect(overriddenKeys(props, 'tablet', ['widthMode'])).toEqual(['widthMode']);
     expect(overriddenKeys(props, 'mobile', ['widthMode'])).toEqual([]);
+  });
+});
+
+describe('sectionsOf', () => {
+  const view = (type: BlockType) => sectionsOf(type).map((s) => `${s.tab}:${s.title}`);
+
+  it('has the tabs Properties and Styles', () => {
+    expect(TABS).toEqual(['properties', 'styles']);
+  });
+
+  it('puts General under Properties, and the rest under Styles', () => {
+    expect(view('Button')).toEqual(['properties:General', 'styles:Size', 'styles:Spacing', 'styles:Look', 'styles:Advanced']);
+    expect(view('Stack')).toEqual(['properties:General', 'styles:Size', 'styles:Alignment', 'styles:Spacing', 'styles:Look', 'styles:Advanced']);
+  });
+
+  it('gives each block only its own sets: a button has no alignment, an input has no On click', () => {
+    expect(sectionsOf('Input').flatMap((s) => s.keys)).not.toContain('onClick');
+    expect(sectionsOf('Input').flatMap((s) => s.keys)).not.toContain('horizontalAlign');
+    expect(sectionsOf('Text').flatMap((s) => s.keys)).toEqual(expect.arrayContaining(['color', 'align', 'padding']));
+  });
+});
+
+describe('the Advanced section', () => {
+  it('tells the owner that custom CSS is for fine-tuning only', () => {
+    expect(CUSTOM_CSS_HINT).toBe('Only for fine-tuning; prefer the settings above');
+  });
+
+  it('shows the hint above the custom CSS field', () => {
+    const group = styleGroupsOf('Stack').find((g) => g.id === 'extra')!;
+    const html = renderToStaticMarkup(
+      <StyleGroupView group={group} device="desktop" values={{}} errors={{}} overridden={[]} Control={() => null} onChange={() => {}} onReset={() => {}} />,
+    );
+    expect(html).toContain(CUSTOM_CSS_HINT);
+  });
+});
+
+describe('field messages', () => {
+  it('say what to do, in plain words, when a value is refused', () => {
+    const stack = { id: 's', as: 'div', direction: 'column', children: [] };
+    expect(applyEdit('Stack', stack, 'desktop', 'padding', '8').error).toBe('Spacing: 1 to 4 sizes separated by single spaces');
+    expect(applyEdit('Stack', stack, 'desktop', 'direction', 'diagonal').error).toBe('This value is not valid. Check it and try again.');
   });
 });

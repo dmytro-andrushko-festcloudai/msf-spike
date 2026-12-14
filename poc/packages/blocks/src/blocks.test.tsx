@@ -337,7 +337,7 @@ describe('buildPuckConfig with primitives', () => {
     expect(Object.keys(stack)).toEqual(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss', 'children']);
     expect(stack.children!.type).toBe('slot');
     expect(['as', 'widthMode', 'horizontalAlign', 'padding', 'bgColor', 'customCss'].map((k) => [stack[k]!.type, stack[k]!.label])).toEqual([
-      ['custom', 'Properties'],
+      ['custom', 'General'],
       ['custom', 'Size'],
       ['custom', 'Alignment'],
       ['custom', 'Spacing'],

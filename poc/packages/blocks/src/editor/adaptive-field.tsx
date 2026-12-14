@@ -2,8 +2,11 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { blockDefinitions, type BlockType } from '@msf/block-schema';
+import { blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
+import { clickPropsOf } from '../primitives/click';
+import { applyClick } from './on-click';
+import { OnClickField } from './on-click-field';
 import { StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
 
@@ -41,9 +44,20 @@ interface Drafts {
  * written at the canvas device (`adaptive.<device>` for tablet and mobile); a value the schema refuses is shown with
  * its message and kept only in the field, never in the page.
  */
-export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; groupId: GroupId; fields: Record<string, Field> }) {
+export function AdaptiveGroup({
+  type,
+  groupId,
+  fields,
+  productPage = false,
+}: {
+  type: BlockType;
+  groupId: GroupId;
+  fields: Record<string, Field>;
+  productPage?: boolean;
+}) {
   const device = useDevice();
   const item = usePuck((s) => s.selectedItem);
+  const page = usePuck((s) => s.appState.data.content) as unknown as PageNode[];
   const getPuck = useGetPuck();
   const id = typeof item?.props.id === 'string' ? item.props.id : undefined;
   const scope = `${id}:${device}`;
@@ -142,6 +156,17 @@ export function AdaptiveGroup({ type, groupId, fields }: { type: BlockType; grou
         errors={errors}
         overridden={overriddenKeys(props, device, group.keys)}
         Control={Control}
+        special={(key) =>
+          key === 'onClick' && id ? (
+            <OnClickField
+              value={onClickOf(clickPropsOf(props))}
+              onChange={(click) => commit((current) => applyClick(current, click))}
+              page={page}
+              selfId={id}
+              hasProduct={productPage}
+            />
+          ) : undefined
+        }
         onChange={onChange}
         onReset={onReset}
         onBlur={onBlur}
