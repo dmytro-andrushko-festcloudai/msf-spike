@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
+
+function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
+  const calls: { cart: unknown[]; wishlist: string[] } = { cart: [], wishlist: [] };
+  const value: DispatchDeps = {
+    addToCart: (item) => calls.cart.push(item),
+    toggleWishlist: (id) => calls.wishlist.push(id),
+    element: (id) => (Object.hasOwn(elements, id) ? elements[id]! : null),
+    ...overrides,
+  };
+  return { deps: value, calls };
+}
+
+const add = (extra: Record<string, string> = {}) => ({ action: 'addToCart', product: 'p1', name: 'Mug', price: '100', ...extra });
+
+describe('addToCart', () => {
+  it('adds the product described by the attributes', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(add(), d)).toEqual({ handled: true, action: 'addToCart' });
+    expect(calls.cart).toEqual([{ productId: 'p1', name: 'Mug', price: 100 }]);
+  });
+
+  it('accepts a price with decimals and zero', () => {
+    const { deps: d, calls } = deps();
+    dispatch(add({ price: '19.99' }), d);
+    dispatch(add({ price: '0' }), d);
+    expect(calls.cart).toEqual([
+      { productId: 'p1', name: 'Mug', price: 19.99 },
+      { productId: 'p1', name: 'Mug', price: 0 },
+    ]);
+  });
+
+  it.each(['abc', '-1', '1e999', '1e3', '', ' 5', '5 ', 'NaN', 'Infinity', '0x10', '1,5', '1'.repeat(30)])('ignores the price %j', (price) => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(add({ price }), d)).toEqual({ handled: false });
+    expect(calls.cart).toEqual([]);
+  });
+
+  it('ignores a missing, empty or too long product id or name', () => {
+    const { deps: d, calls } = deps();
+    const long = 'x'.repeat(201);
+    for (const bad of [{ product: '' }, { product: long }, { name: '' }, { name: long }]) {
+      expect(dispatch(add(bad as unknown as Record<string, string>), d)).toEqual({ handled: false });
+    }
+    const { product: _p, ...noProduct } = add();
+    const { name: _n, ...noName } = add();
+    expect(dispatch(noProduct, d)).toEqual({ handled: false });
+    expect(dispatch(noName, d)).toEqual({ handled: false });
+    expect(calls.cart).toEqual([]);
+  });
+
+  it('accepts a name and an id of exactly 200 characters', () => {
+    const { deps: d, calls } = deps();
+    dispatch(add({ product: 'p'.repeat(200), name: 'n'.repeat(200) }), d);
+    expect(calls.cart).toHaveLength(1);
+  });
+});
+
+describe('toggleWishlist', () => {
+  it('toggles the product id', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch({ action: 'toggleWishlist', product: 'p1' }, d)).toEqual({ handled: true, action: 'toggleWishlist' });
+    expect(calls.wishlist).toEqual(['p1']);
+  });
+
+  it('ignores a missing or too long id', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch({ action: 'toggleWishlist' }, d)).toEqual({ handled: false });
+    expect(dispatch({ action: 'toggleWishlist', product: 'x'.repeat(201) }, d)).toEqual({ handled: false });
+    expect(calls.wishlist).toEqual([]);
+  });
+});
+
+describe('invoke', () => {
+  const invoke = (method: string, target = 'popup') => ({ action: 'invoke', target, method });
+
+  it('toggles, shows and hides the block with that id', () => {
+    const popup = { hidden: false };
+    const { deps: d } = deps({}, { popup });
+    expect(dispatch(invoke('toggle'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(popup.hidden).toBe(true);
+    dispatch(invoke('toggle'), d);
+    expect(popup.hidden).toBe(false);
+    dispatch(invoke('hide'), d);
+    expect(popup.hidden).toBe(true);
+    dispatch(invoke('hide'), d);
+    expect(popup.hidden).toBe(true);
+    dispatch(invoke('show'), d);
+    expect(popup.hidden).toBe(false);
+  });
+
+  it.each(['open', 'close', 'TOGGLE', 'toString', '__proto__', 'constructor', ''])('ignores the method %j', (method) => {
+    const popup = { hidden: false };
+    const { deps: d } = deps({}, { popup });
+    expect(dispatch(invoke(method), d)).toEqual({ handled: false });
+    expect(popup.hidden).toBe(false);
+  });
+
+  it.each(['a b', 'a"b', "a'b", 'a.b', '#a', 'a>b', '', '..', 'x'.repeat(65)])('ignores the target %j without looking for it', (target) => {
+    let looked = false;
+    const { deps: d } = deps({ element: () => ((looked = true), { hidden: false }) });
+    expect(dispatch(invoke('toggle', target), d)).toEqual({ handled: false });
+    expect(looked).toBe(false);
+  });
+
+  it('does nothing when the block is not on the page', () => {
+    const { deps: d } = deps();
+    expect(dispatch(invoke('toggle', 'gone'), d)).toEqual({ handled: false });
+  });
+});
+
+describe('everything else', () => {
+  it('ignores an action it does not know', () => {
+    const { deps: d, calls } = deps();
+    for (const action of ['eval', 'ADDTOCART', 'constructor', '__proto__', 'none', '', undefined]) {
+      expect(dispatch({ ...add(), action: action as string }, d), String(action)).toEqual({ handled: false });
+    }
+    expect(calls.cart).toEqual([]);
+  });
+
+  it('lets submit through untouched so the form sends itself', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch({ action: 'submit' }, d)).toEqual({ handled: true, action: 'submit' });
+    expect(calls).toEqual({ cart: [], wishlist: [] });
+  });
+
+  it('does nothing in the editor', () => {
+    const popup = { hidden: false };
+    const { deps: d, calls } = deps({ editor: true }, { popup });
+    dispatch(add(), d);
+    dispatch({ action: 'toggleWishlist', product: 'p1' }, d);
+    dispatch({ action: 'invoke', target: 'popup', method: 'toggle' }, d);
+    expect(calls).toEqual({ cart: [], wishlist: [] });
+    expect(popup.hidden).toBe(false);
+  });
+});
+
+interface Fake {
+  attrs: Record<string, string>;
+  parentElement: Fake | null;
+  getAttribute(name: string): string | null;
+}
+
+const fake = (attrs: Record<string, string>, parent: Fake | null = null): Fake => ({
+  attrs,
+  parentElement: parent,
+  getAttribute: (name) => attrs[name] ?? null,
+});
+
+describe('closestAction', () => {
+  it('finds the action on an ancestor of the clicked element and reads only the known attributes', () => {
+    const button = fake({ 'data-msf-action': 'addToCart', 'data-msf-product': 'p1', 'data-msf-name': 'Mug', 'data-msf-price': '5', 'data-msf-evil': 'x', onclick: 'x()' });
+    const inner = fake({}, fake({}, button));
+    expect(closestAction(inner)).toEqual({ action: 'addToCart', product: 'p1', name: 'Mug', price: '5' });
+  });
+
+  it('prefers the nearest action', () => {
+    const outer = fake({ 'data-msf-action': 'submit' });
+    const inner = fake({ 'data-msf-action': 'invoke', 'data-msf-target': 'a', 'data-msf-method': 'toggle' }, outer);
+    expect(closestAction(inner)?.action).toBe('invoke');
+  });
+
+  it('is undefined when nothing on the way up carries an action', () => {
+    expect(closestAction(fake({}, fake({})))).toBeUndefined();
+    expect(closestAction(null)).toBeUndefined();
+  });
+
+  it('names exactly the seven attributes the markup may carry', () => {
+    expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price']);
+  });
+});

@@ -60,3 +60,8 @@
 body {
   margin: 0;
 }
+
+/* A block's own display would otherwise win over the browser's rule for hidden blocks. */
+[hidden] {
+  display: none !important;
+}
