@@ -1,4 +1,4 @@
-import { isMediaUrl } from '@msf/block-schema';
+import { isMediaUrl, withMediaBase } from '@msf/block-schema';
 import type { ProductContext } from '../product/context';
 import { isSafeHref } from '../link';
 import { NodeStyles } from '../style/node-styles';
@@ -18,12 +18,13 @@ export interface ImageProps extends PrimitiveProps {
   alt?: string;
   mediaId?: string;
   media?: MediaFacts;
+  mediaBase?: string;
   ariaLabel?: string;
   source?: 'product.image';
   product?: ProductContext;
 }
 
-export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product, media, mediaId: _mediaId, editor, dragRef, ...props }: ImageProps) {
+export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product, media, mediaBase, mediaId: _mediaId, editor, dragRef, ...props }: ImageProps) {
   if (source && !product) return null;
   const src = source ? product?.images[0] : ownSrc;
   const alt = source ? product?.name : ownAlt || media?.alt;
@@ -31,8 +32,8 @@ export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product
   if (source ? !isSafeHref(src) : !isMediaUrl(src)) return null;
   const click = clickRoot(clickPropsOf(props), product);
   if (!click) return null;
-  const { className, atoms, custom } = styleOf('Image', { id, ...props }, { editor });
-  const img = <img id={id} className={`${styles.image} ${className}`} src={src} alt={alt ?? ''} {...(!source && media ? { width: media.width, height: media.height } : {})} ref={refOf(editor, dragRef)} />;
+  const { className, atoms, custom } = styleOf('Image', { id, ...props }, { editor, mediaBase });
+  const img = <img id={id} className={`${styles.image} ${className}`} src={source ? src : withMediaBase(src!, mediaBase)} alt={alt ?? ''} {...(!source && media ? { width: media.width, height: media.height } : {})} ref={refOf(editor, dragRef)} />;
   const label = ariaLabel || undefined;
 
   return (

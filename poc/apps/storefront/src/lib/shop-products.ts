@@ -15,8 +15,5 @@ export async function siteShopOf(store: Pick<Store, 'id' | 'tenantId' | 'shopEna
   };
 }
 
-/** What the blocks of a product page show: the product as the site sells it, with the name of the catalog it comes from. */
-export async function productContextOf(product: AdminProduct): Promise<ProductContext> {
-  const catalog = product.catalogId ? (await getData().catalog.list()).find((c) => c.id === product.catalogId) : undefined;
-  return toProductContext({ ...toShopProduct(product), ...(catalog ? { collectionName: catalog.name } : {}) });
-}
+/** What the blocks of a product page show: the product as the site sells it. */
+export const productContextOf = (product: AdminProduct): ProductContext => toProductContext(toShopProduct(product));

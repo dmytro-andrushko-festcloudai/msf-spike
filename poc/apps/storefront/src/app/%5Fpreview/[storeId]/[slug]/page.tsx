@@ -64,5 +64,5 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   const media = await mediaMapOf(draft.data, store.tenantId, store.id);
   if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media });
   const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
-  return renderPage(draft.data, store.theme, site, { locale, media, product: first ? await productContextOf(first) : DEMO_PRODUCT });
+  return renderPage(draft.data, store.theme, site, { locale, media, product: first ? productContextOf(first) : DEMO_PRODUCT });
 }

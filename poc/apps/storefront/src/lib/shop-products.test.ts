@@ -28,16 +28,11 @@ describe('siteShopOf', () => {
 });
 
 describe('productContextOf', () => {
-  it('names the collection of a linked product after its catalog', async () => {
+  it('is the product as the site sells it, and names no platform catalog', async () => {
     const data = getData();
     const linked = (await data.shop.products(tenant, storeId)).find((p) => p.catalogId !== '')!;
-    const catalog = (await data.catalog.list()).find((c) => c.id === linked.catalogId)!;
-    expect((await productContextOf(linked)).collectionName).toBe(catalog.name);
-  });
-
-  it('has no collection for an own product', async () => {
-    const data = getData();
-    const own = await data.shop.createProduct(tenant, storeId, { title: 'Own', price: 5 });
-    expect(await productContextOf(own)).not.toHaveProperty('collectionName');
+    const context = productContextOf(linked);
+    expect(context.id).toBe(linked.id);
+    expect(context).not.toHaveProperty('collectionName');
   });
 });

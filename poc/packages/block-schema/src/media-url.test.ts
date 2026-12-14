@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MediaUrl, isMediaUrl, mediaHosts } from './media-url';
+import { MediaUrl, isMediaUrl, mediaHosts, withMediaBase } from './media-url';
 
 const KEY = 'tenant-a/websites/store-a/8f0a1b2c-1111-4222-8333-944455556666.png';
 
@@ -104,4 +104,26 @@ describe('media hosts', () => {
     vi.stubEnv('MEDIA_HOSTS', 'good.example.com,*.evil.com,http://x.com,a b,x.com/path,,localhost:3000,');
     expect(mediaHosts()).toEqual(['good.example.com']);
   });
+});
+
+describe('withMediaBase', () => {
+  it.each([
+    ['/media/t/library/a1.png', 'https://shop.example.com', 'https://shop.example.com/media/t/library/a1.png'],
+    ['/block-assets/placeholder-square.svg', 'http://localhost:3100', 'http://localhost:3100/block-assets/placeholder-square.svg'],
+  ])('puts the address of the storefront before the path %s', (path, base, expected) => {
+    expect(withMediaBase(path, base)).toBe(expected);
+  });
+
+  it('leaves everything else as it is, so an address of the page itself is never rewritten', () => {
+    expect(withMediaBase('/media/t/library/a1.png', undefined)).toBe('/media/t/library/a1.png');
+    expect(withMediaBase('https://cdn.example.com/media/t/library/a1.png', 'https://shop.example.com')).toBe('https://cdn.example.com/media/t/library/a1.png');
+    expect(withMediaBase('/products/mug', 'https://shop.example.com')).toBe('/products/mug');
+  });
+
+  it.each(['javascript:alert(1)', 'https://shop.example.com/path', '//evil.com', 'https://a"b.com', 'https://shop.example.com\\evil.com', "https://x.com'", 'ftp://shop.example.com', ''])(
+    'ignores the base %j, which is not a plain address of a site',
+    (base) => {
+      expect(withMediaBase('/media/t/library/a1.png', base)).toBe('/media/t/library/a1.png');
+    },
+  );
 });

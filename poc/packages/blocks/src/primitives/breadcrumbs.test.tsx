@@ -41,18 +41,18 @@ describe('Breadcrumbs', () => {
     expect(html).not.toContain('S3');
     expect(render({ items, collapseAfter: 6 })).not.toContain('…');
   });
-  it('builds the trail of the product from the home page, its collection and its name', () => {
-    const html = render({ source: 'product.trail', product: product({ collectionName: 'Drinks' }), items: [{ label: 'Ignored' }] });
+  it('builds the trail of the product from the home page and its name, never from the name of a platform catalog', () => {
+    const html = render({ source: 'product.trail', product: product({ collectionName: 'Platform catalog' } as never), items: [{ label: 'Ignored' }] });
     expect(html).toContain('<a href="/">Home</a>');
-    expect(html).toContain('Drinks');
     expect(html).toMatch(/aria-current="page"[^>]*>Mug</);
     expect(html).not.toContain('Ignored');
+    expect(html).not.toContain('Platform catalog');
   });
-  it('escapes the names of the product and its collection', () => {
-    const html = render({ source: 'product.trail', product: product({ name: '<i>M</i>', collectionName: '<u>C</u>' }) });
-    expect(html).not.toMatch(/<[iu]>/);
+  it('escapes the name of the product', () => {
+    const html = render({ source: 'product.trail', product: product({ name: '<i>M</i>' }) });
+    expect(html).not.toMatch(/<i>/);
   });
-  it('leaves out the collection step when the product has none, and says Home in the page language', () => {
+  it('says Home in the page language, with two steps in all', () => {
     const html = render({ source: 'product.trail', product: product(), locale: 'en' });
     expect(html.match(/<li/g)).toHaveLength(2);
   });

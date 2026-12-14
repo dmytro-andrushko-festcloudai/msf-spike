@@ -5,11 +5,12 @@ import { refOf, type PrimitiveProps } from './shared';
 import styles from './grid.module.css';
 
 export interface GridProps extends PrimitiveProps {
+  mediaBase?: string;
   children?: ReactNode | ComponentType<Record<string, unknown>>;
 }
 
-export function Grid({ id, children, editor, dragRef, ...props }: GridProps) {
-  const { className, atoms, custom } = styleOf('Grid', { id, ...props }, { editor });
+export function Grid({ id, children, editor, dragRef, mediaBase, ...props }: GridProps) {
+  const { className, atoms, custom } = styleOf('Grid', { id, ...props }, { editor, mediaBase });
   const classes = `${styles.grid} ${className}`;
   const ref = refOf(editor, dragRef);
 

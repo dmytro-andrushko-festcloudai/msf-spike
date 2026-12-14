@@ -24,6 +24,8 @@ export interface MediaApi {
    * question to ask and the pages it found. Left out where the editor cannot delete.
    */
   remove?(id: string, confirmed: boolean): Promise<{ removed: true } | MediaInUse>;
+  /** Where the browser can load a stored `/media/...` address from; left out where the editor shares the storefront's origin. */
+  previewUrl?(url: string): string;
 }
 
 export interface MediaInUse {
@@ -127,7 +129,7 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
 
   return (
     <div className={styles.picker} data-media-picker>
-      {value?.src && <img className={styles.current} src={value.src} alt="" />}
+      {value?.src && <img className={styles.current} src={api.previewUrl?.(value.src) ?? value.src} alt="" />}
       <div className={styles.actions}>
         <button type="button" onClick={() => setOpen(true)}>
           {value?.src ? 'Change image' : 'Choose image'}
@@ -219,7 +221,7 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
             {items?.map((item) => (
               <li key={item.id}>
                 <button type="button" data-media-id={item.id} aria-pressed={value?.mediaId === item.id} onClick={() => choose(item)}>
-                  <img src={item.url} alt={item.alt || item.originalFilename} />
+                  <img src={api.previewUrl?.(item.url) ?? item.url} alt={item.alt || item.originalFilename} />
                 </button>
                 {api.remove && (
                   <button type="button" className={styles.erase} aria-label={`Delete ${item.originalFilename}`} onClick={() => void erase(item, false)}>

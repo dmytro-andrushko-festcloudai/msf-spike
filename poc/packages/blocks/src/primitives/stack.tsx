@@ -8,18 +8,19 @@ import styles from './stack.module.css';
 const TAGS = ['div', 'section', 'header', 'footer', 'nav', 'form'] as const;
 
 export interface StackProps extends PrimitiveProps {
+  mediaBase?: string;
   as?: string;
   ariaLabel?: string;
   // In Puck this is the slot component; outside it (tests, plain React) ordinary nodes.
   children?: ReactNode | ComponentType<Record<string, unknown>>;
 }
 
-export function Stack({ id, as, ariaLabel, children, editor, dragRef, ...props }: StackProps) {
+export function Stack({ id, as, ariaLabel, children, editor, dragRef, mediaBase, ...props }: StackProps) {
   const own = TAGS.find((t) => t === as) ?? 'div';
   const click = editor || own === 'form' ? undefined : (clickRoot(clickPropsOf(props), undefined) ?? undefined);
   const clickable = click?.tag === 'a' || click?.tag === 'button';
   const tag = clickable ? click.tag! : own;
-  const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor });
+  const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor, mediaBase });
   const classes = `${styles.stack} ${className}`;
   const ref = refOf(editor, dragRef);
   const attrs: Record<string, unknown> = {

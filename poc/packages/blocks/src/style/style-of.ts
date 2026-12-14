@@ -4,6 +4,7 @@ import {
   ColorValue,
   MediaUrl,
   NodeId,
+  withMediaBase,
   SizeValue,
   SpacingValue,
   containerQuery,
@@ -34,6 +35,8 @@ export interface StyleResult {
 
 export interface StyleOptions {
   editor?: boolean;
+  /** Origin of the storefront, for an editor that lives on another origin and cannot reach `/media/...` itself. */
+  mediaBase?: string;
   parentDirection?: never;
 }
 
@@ -161,7 +164,7 @@ function expandSpacing(value: string): [string, string, string, string] {
   return [a, b, c, d];
 }
 
-function declarations(eff: Values, editor: boolean): Map<string, string> {
+function declarations(eff: Values, editor: boolean, mediaBase: string | undefined): Map<string, string> {
   const out = new Map<string, string>();
   const str = (k: string) => (typeof eff[k] === 'string' ? (eff[k] as string) : undefined);
 
@@ -216,8 +219,9 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
   if (str('fit')) out.set('object-fit', str('fit')!);
   if (str('aspectRatio')) out.set('aspect-ratio', str('aspectRatio')!);
   if (str('bgColor')) out.set('background-color', str('bgColor')!);
-  const image = str('backgroundImage');
-  if (image) {
+  const stored = str('backgroundImage');
+  if (stored) {
+    const image = withMediaBase(stored, mediaBase);
     const overlay = str('overlay');
     out.set('background-image', overlay ? `linear-gradient(${overlay}, ${overlay}), url("${image}")` : `url("${image}")`);
     out.set('background-size', 'cover');
@@ -303,7 +307,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
   const seen = new Set<string>();
   let prev: Map<string, string> | undefined;
   for (const bp of ORDER) {
-    const current = declarations(eff[bp], editor);
+    const current = declarations(eff[bp], editor, opts.mediaBase);
     const emit = (prop: string, value: string) => {
       const atom = atomOf(bp, prop, value);
       if (seen.has(atom.href)) return;

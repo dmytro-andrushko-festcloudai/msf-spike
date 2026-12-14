@@ -389,6 +389,17 @@ describe('buildPuckConfig with primitives', () => {
     expect(render({ editor: true, media }, { mediaId: 'm1' })).toContain('height="480"');
   });
 
+  it('hands the address of the storefront to the blocks that draw pictures', () => {
+    const html = (type: string, props: object) => {
+      const block = buildPuckConfig({ editor: true, mediaBase: 'https://shop.example.com' }).components[type] as unknown as { render: (p: object) => React.ReactElement };
+      return renderToStaticMarkup(block.render({ id: 'x', children: () => null, ...props }));
+    };
+    const lib = '/media/t/library/a1.png';
+    expect(html('Image', { src: lib, alt: 'A' })).toContain(`src="https://shop.example.com${lib}"`);
+    expect(html('Stack', { backgroundImage: lib })).toContain(`url(&quot;https://shop.example.com${lib}&quot;)`.replace('&quot;', '"').replace('&quot;', '"'));
+    expect(html('Grid', { backgroundImage: lib })).toContain(`https://shop.example.com${lib}`);
+  });
+
   it('editor mode still hands every prop, including adaptive ones, to the component', () => {
     const text = buildPuckConfig({ editor: true }).components.Text as unknown as { render: (p: object) => React.ReactElement };
     const html = renderToStaticMarkup(text.render({ id: 't', text: 'x', padding: '3px', adaptive: { mobile: { padding: '9px' } } }));

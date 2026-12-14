@@ -26,6 +26,8 @@ export interface BlockContext {
   product?: ProductContext;
   /** The editor's way to the site's image library; without it the panel says the library is not available. */
   mediaApi?: MediaApi;
+  /** Origin of the storefront, for an editor on another origin that cannot reach `/media/...` itself. */
+  mediaBase?: string;
   /** What the page's library images are, by `mediaId`; an image without an entry shows without a size. */
   media?: Record<string, MediaFacts>;
   /** The language of the visitor-facing texts and of prices; the site's default one. */
@@ -131,7 +133,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, media, mediaApi, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, media, mediaApi, mediaBase, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -185,7 +187,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -206,7 +208,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       inline: true,
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        return <Component {...own} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
+        return <Component {...own} id={id} mediaBase={mediaBase} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
   }

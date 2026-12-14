@@ -55,3 +55,14 @@ export const MEDIA_MESSAGES = {
   tooLarge: 'This file is too large. Use a file up to 5 MB',
   empty: 'This file is empty',
 } as const;
+
+const ORIGIN = /^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(?::\d{1,5})?$/;
+
+/**
+ * Where the editor of another site draws the pictures: the page keeps `/media/...` and `/block-assets/...`, which only the
+ * storefront serves, so a host on another origin names that origin. A base that is not a plain origin is ignored.
+ */
+export function withMediaBase(path: string, base: string | undefined): string {
+  if (!base || !ORIGIN.test(base)) return path;
+  return path.startsWith('/media/') || path.startsWith('/block-assets/') ? `${base}${path}` : path;
+}

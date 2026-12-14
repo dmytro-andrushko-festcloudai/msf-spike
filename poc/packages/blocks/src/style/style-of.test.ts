@@ -119,6 +119,17 @@ describe('styleOf atoms', () => {
       );
     });
 
+    it('draws the image from the storefront when the editor lives on another origin', () => {
+      const out = styleOf('Stack', { id: 'a', children: [], backgroundImage: IMG, overlay: '#000000' }, { editor: true, mediaBase: 'https://shop.example.com' }).atoms.map((x) => x.css).join('');
+      expect(out).toContain(`url("https://shop.example.com${IMG}")`);
+    });
+
+    it('ignores a base that is not a plain origin', () => {
+      const out = styleOf('Stack', { id: 'a', children: [], backgroundImage: IMG }, { editor: true, mediaBase: 'x");color:red;("' }).atoms.map((x) => x.css).join('');
+      expect(out).toContain(`url("${IMG}")`);
+      expect(out).not.toContain('color:red');
+    });
+
     it('adds nothing for an overlay without an image', () => {
       expect(css(bg({ overlay: '#000000' }))).not.toContain('background');
     });

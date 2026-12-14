@@ -91,6 +91,18 @@ describe('MediaPicker', () => {
     expect(imgs[0]!.getAttribute('src')).toBe(CAT.url);
   });
 
+  it('draws the pictures from the address the host gives when the editor lives on another origin', async () => {
+    const previewUrl = (url: string) => `https://shop.example.com${url}`;
+    await render({ src: CAT.url, mediaId: CAT.id }, { previewUrl });
+    expect(host.querySelector('img')!.getAttribute('src')).toBe(`https://shop.example.com${CAT.url}`);
+    await click(buttonWith('Change image'));
+    await flush();
+    const thumbs = [...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('src'));
+    expect(thumbs).toEqual([`https://shop.example.com${CAT.url}`, `https://shop.example.com${DOG.url}`]);
+    await click(host.querySelector('[role="dialog"] img')!.closest('button'));
+    expect(onChange).toHaveBeenCalledWith({ src: CAT.url, mediaId: CAT.id });
+  });
+
   it('searches by name', async () => {
     await open();
     api.list.mockResolvedValueOnce([DOG]);

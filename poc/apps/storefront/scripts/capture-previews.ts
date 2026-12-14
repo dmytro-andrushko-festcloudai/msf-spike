@@ -5,7 +5,7 @@
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { BLOCK_TYPES } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES } from '@msf/block-schema';
 import { signToken } from '../src/lib/auth';
 
 const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';
@@ -32,11 +32,16 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: MAX_HEIGHT }, deviceScaleFactor: 1 });
-  for (const type of BLOCK_TYPES) {
+  for (const type of ALL_BLOCK_TYPES) {
     await page.goto(`${BASE}/_blocks/${type}?variant=0&pt=${encodeURIComponent(pt)}`, { waitUntil: 'load' });
+    // A video or a map paints after the page has loaded.
+    if (type === 'Iframe') await page.waitForTimeout(4000);
     const main = page.locator('main');
     const box = await main.boundingBox();
-    if (!box) throw new Error(`${type}: nothing rendered`);
+    if (!box || box.height < 8) {
+      console.warn(`skipped ${type}: nothing rendered`);
+      continue;
+    }
     await page.screenshot({
       path: `${OUT}${type}.png`,
       clip: { x: 0, y: 0, width: WIDTH, height: Math.min(Math.ceil(box.y + box.height), MAX_HEIGHT) },

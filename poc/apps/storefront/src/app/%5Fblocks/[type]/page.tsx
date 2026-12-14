@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { blockDefinitions } from '@msf/block-schema';
-import { DEMO_COLLECTION, asBlockType, parseVariant, themeOfStore } from '../../../lib/blocks';
+import { DEMO_PRODUCT } from '@msf/blocks';
+import { DEMO_COLLECTION, asBlockType, needsProduct, parseVariant, previewTree, themeOfStore } from '../../../lib/blocks';
 import { blocksTokenValid } from '../../../lib/preview';
 import { getData } from '../../../lib/data';
 import { renderPage } from '../../../lib/render-page';
@@ -29,6 +30,6 @@ export default async function BlockPage({ params, searchParams }: { params: Para
   const catalog = type === 'ProductGrid' ? await getData().catalog.products(DEMO_COLLECTION) : [];
   const products = catalog.map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl }));
   const theme = await themeOfStore(one(q.theme));
-  const data = { content: [{ type, props: { id: `${type}-${variant}`, ...example } }], root: { props: {} } };
-  return renderPage(data, theme, { products, shop: false });
+  const data = { content: previewTree(type, example, `${type}-${variant}`), root: { props: {} } };
+  return renderPage(data, theme, { products, shop: false }, needsProduct(type) ? { product: DEMO_PRODUCT } : {});
 }

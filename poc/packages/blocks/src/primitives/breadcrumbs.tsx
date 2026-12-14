@@ -26,7 +26,6 @@ const ELLIPSIS = '…';
 function trailOf(product: ProductContext, locale: string): Step[] {
   return [
     { label: t('home', locale), href: '/' },
-    ...(product.collectionName ? [{ label: product.collectionName }] : []),
     { label: product.name },
   ];
 }

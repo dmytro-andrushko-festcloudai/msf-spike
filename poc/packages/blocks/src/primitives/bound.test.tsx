@@ -102,6 +102,16 @@ describe('Image from the media library', () => {
     expect(renderToStaticMarkup(<Image id="i" src={LIB} media={media} />)).toContain('alt="From the library"');
   });
 
+  it('draws the image from the storefront when the editor lives on another origin', () => {
+    const html = renderToStaticMarkup(<Image id="i" src={LIB} alt="A" mediaBase="https://shop.example.com" />);
+    expect(html).toContain(`src="https://shop.example.com${LIB}"`);
+  });
+
+  it('does not move a product photo, which has its own address', () => {
+    const external = { ...product, images: ['https://cdn.example.com/p.jpg'] };
+    expect(withProduct(<Image id="i" src="" source="product.image" mediaBase="https://shop.example.com" />, external)).toContain('src="https://cdn.example.com/p.jpg"');
+  });
+
   it.each(['https://evil.com/a.png', 'javascript:alert(1)', '//evil.com/a.png', '/media/../etc/a.png', '/uploads/a.png'])(
     'renders nothing for the address %j that is not in the library',
     (src) => {
