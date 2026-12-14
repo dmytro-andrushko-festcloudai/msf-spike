@@ -4,3 +4,14 @@
   max-width: 100%;
   object-fit: cover;
 }
+
+/* The wrapper only carries the click; the image keeps every style and the layout stays as it was. */
+.link {
+  display: contents;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

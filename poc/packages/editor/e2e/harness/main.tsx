@@ -21,7 +21,7 @@ function allTree() {
   const primitives = nd('Stack', { direction: 'column', gap: '12px', padding: '16px' }, [
     ...['h1', 'h2', 'h3', 'body', 'small'].map(text),
     ...['primary', 'secondary', 'outline'].flatMap((variant) => ['sm', 'md', 'lg'].map((size) => nd('Button', { label: `${variant} ${size}`, href: '/x', variant, size }))),
-    nd('Button', { label: 'Submit', type: 'submit', variant: 'primary', size: 'md' }),
+    nd('Button', { label: 'Submit', action: 'submit', variant: 'primary', size: 'md' }),
     nd('Input', { name: 'a', label: 'Text', type: 'text', placeholder: 'type here' }),
     nd('Input', { name: 'b', label: 'Email', type: 'email', required: true }),
     nd('Input', { name: 'c', label: 'Area', type: 'textarea' }),

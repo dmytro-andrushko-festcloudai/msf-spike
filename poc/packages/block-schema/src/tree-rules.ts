@@ -35,6 +35,10 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     const { props } = node;
     const report = (field: string, message: string) => issues.push({ path: `${info.path}.props.${field}`, message });
 
+    if (node.type === 'Button' && !text(props.label)?.trim() && !text(props.ariaLabel)?.trim()) {
+      report('ariaLabel', 'Add a label so screen readers can describe this button');
+    }
+
     if (CLICKABLE_TYPES.has(node.type)) {
       for (const issue of clickIssues(props as ClickProps)) report(issue.field, issue.message);
       checkClick(node, report);

@@ -31,7 +31,7 @@ export function Input({ id, name, label, type, placeholder, required, editor, dr
   return (
     <>
       <NodeStyles atoms={[...atoms, ...field.atoms]} custom={custom} editor={editor} />
-      <label className={`${styles.field} ${className}`} ref={refOf(editor, dragRef)}>
+      <label id={id} className={`${styles.field} ${className}`} ref={refOf(editor, dragRef)}>
         {label && <span className={styles.label}>{label}</span>}
         {type === 'textarea' ? (
           <textarea className={`${styles.control} ${styles.textarea} ${fieldClass}`.trim()} {...common} />

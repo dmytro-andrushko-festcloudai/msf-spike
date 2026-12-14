@@ -69,7 +69,7 @@ describe('section contents', () => {
     const names = nodes.filter((n) => n.type === 'Input').map((n) => n.props.name);
     expect(names).toHaveLength(3);
     expect(new Set(names).size).toBe(3);
-    expect(nodes.some((n) => n.type === 'Button' && n.props.type === 'submit')).toBe(true);
+    expect(nodes.some((n) => n.type === 'Button' && n.props.action === 'submit')).toBe(true);
   });
 
   it('HeroSection is a coloured section with light text and a Button with a safe href', () => {

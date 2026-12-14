@@ -16,8 +16,8 @@ const tree = (): PageNode[] => [
       children: [
         { type: 'Text', props: { id: 't1', text: 'x', source: 'product.name' } },
         { type: 'Text', props: { id: 't2', text: 'plain' } },
-        { type: 'Button', props: { id: 'b1', label: 'Buy', type: 'addToCart' } },
-        { type: 'Button', props: { id: 'b2', label: 'Go', type: 'link', href: '/' } },
+        { type: 'Button', props: { id: 'b1', label: 'Buy', action: 'addToCart' } },
+        { type: 'Button', props: { id: 'b2', label: 'Go', href: '/' } },
       ],
     },
   } as PageNode,

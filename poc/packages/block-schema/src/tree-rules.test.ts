@@ -149,6 +149,16 @@ describe('submit', () => {
   });
 });
 
+describe('a button without text', () => {
+  it('needs an accessible label', () => {
+    expect(issues([button('b', { label: '  ' })])).toEqual([
+      { path: 'content.0.props.ariaLabel', message: 'Add a label so screen readers can describe this button' },
+    ]);
+    expect(issues([button('b', { label: '  ', ariaLabel: 'Close' })])).toEqual([]);
+    expect(issues([button('b', { label: 'Go' })])).toEqual([]);
+  });
+});
+
 describe('validatePage', () => {
   const page = (content: PageNode[]) => ({ content, root: { props: {} } });
 

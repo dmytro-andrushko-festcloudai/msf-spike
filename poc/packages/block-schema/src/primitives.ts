@@ -8,6 +8,8 @@ import { adaptive, blockSchema } from './props';
 export const PRIMITIVE_TYPES = ['Stack', 'Text', 'Button', 'Input', 'Image'] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
+const ARIA_LABEL = z.string().max(120).optional();
+
 const BASE = { size: true, spacing: true, look: true, advanced: true, identity: true } as const;
 
 export const AspectRatio = z
@@ -19,6 +21,7 @@ export const StackSchema = blockSchema({
   direction: adaptive(z.enum(['row', 'column']).default('column')),
   gap: adaptive(SizeValue.optional()),
   wrap: adaptive(z.boolean().optional()),
+  ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,
   children: z.array(z.unknown()),
@@ -41,11 +44,11 @@ const TextSchema = blockSchema({
 
 const ButtonSchema = blockSchema({
   label: z.string().min(1).max(120),
+  ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,
   variant: adaptive(z.enum(['primary', 'secondary', 'outline']).default('primary')),
   size: adaptive(z.enum(['sm', 'md', 'lg']).default('md')),
-  type: z.enum(['link', 'submit', 'addToCart']).default('link'),
 }, BASE);
 
 const InputSchema = blockSchema({
@@ -62,6 +65,7 @@ const ImageSchema = blockSchema({
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
   source: z.literal('product.image').optional(),
+  ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,
 }, BASE);
@@ -95,10 +99,10 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     type: 'Button',
     label: 'Button',
     category: 'content',
-    description: 'Link button (type "link" with href), form submit button (type "submit") or add-to-cart button for the product (type "addToCart"). Variants primary, secondary, outline; sizes sm, md, lg.',
+    description: 'Button with a label. On click it opens a link (href: a page, https or #block-id), or runs one action: addToCart or toggleWishlist for the product, invoke (show, hide or toggle another block by its id), submit (inside a form). Variants primary, secondary, outline; sizes sm, md, lg.',
     schema: ButtonSchema,
-    defaults: { label: 'Click here', href: '/', variant: 'primary', size: 'md', type: 'link' },
-    examples: [{ label: 'To the catalog', href: '/catalog', variant: 'primary', size: 'lg', type: 'link' }],
+    defaults: { label: 'Click here', href: '/', variant: 'primary', size: 'md' },
+    examples: [{ label: 'To the catalog', href: '/catalog', variant: 'primary', size: 'lg' }],
   }),
   Input: def({
     type: 'Input',

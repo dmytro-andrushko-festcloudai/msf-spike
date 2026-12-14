@@ -141,17 +141,17 @@ describe('Text', () => {
 
 describe('Button', () => {
   it('applies defaults', () => {
-    expect(parse('Button', MIN.Button).data).toMatchObject({ variant: 'primary', size: 'md', type: 'link' });
+    expect(parse('Button', MIN.Button).data).toMatchObject({ variant: 'primary', size: 'md' });
   });
   it('rejects bad enums', () => {
     expect(valid('Button', { ...MIN.Button, variant: 'ghost' })).toBe(false);
     expect(valid('Button', { ...MIN.Button, size: 'xl' })).toBe(false);
-    expect(valid('Button', { ...MIN.Button, type: 'reset' })).toBe(false);
+    expect(valid('Button', { ...MIN.Button, type: 'submit' })).toBe(false);
   });
   it('accepts every enum value', () => {
     for (const variant of ['primary', 'secondary', 'outline']) expect(valid('Button', { ...MIN.Button, variant })).toBe(true);
     for (const size of ['sm', 'md', 'lg']) expect(valid('Button', { ...MIN.Button, size })).toBe(true);
-    for (const type of ['link', 'submit']) expect(valid('Button', { ...MIN.Button, type })).toBe(true);
+    for (const action of ['none', 'addToCart', 'toggleWishlist', 'invoke', 'submit']) expect(valid('Button', { ...MIN.Button, action })).toBe(true);
   });
   it('href uses the Href rule', () => {
     expect(valid('Button', { ...MIN.Button, href: '/x' })).toBe(true);
@@ -222,7 +222,7 @@ describe('product binding', () => {
     expect(valid('Image', { src: '/a.png', alt: '', source: 'product.name' })).toBe(false);
   });
 
-  it('accepts the addToCart button type without href', () => {
-    expect(valid('Button', { ...MIN.Button, type: 'addToCart' })).toBe(true);
+  it('accepts the addToCart action without href', () => {
+    expect(valid('Button', { ...MIN.Button, action: 'addToCart' })).toBe(true);
   });
 });

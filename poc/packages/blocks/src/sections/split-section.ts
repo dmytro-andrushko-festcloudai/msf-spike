@@ -10,7 +10,7 @@ export const splitSection = () =>
         node('Stack', { direction: 'column', gap: '16px', widthMode: 'fill' }, [
           node('Text', { text: 'About our store', variant: 'h2' }),
           node('Text', { text: 'Tell your story, your values and what sets you apart.', variant: 'body' }),
-          node('Button', { label: 'Learn more', href: '/about', variant: 'primary', size: 'md', type: 'link' }),
+          node('Button', { label: 'Learn more', href: '/about', variant: 'primary', size: 'md' }),
         ]),
       ],
     ),

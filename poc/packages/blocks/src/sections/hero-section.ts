@@ -7,6 +7,6 @@ export const heroSection = () =>
     node('Stack', { direction: 'column', gap: '16px', widthMode: 'fill', horizontalAlign: 'center' }, [
       node('Text', { text: 'Welcome to our store', variant: 'h1', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
       node('Text', { text: 'Quality goods delivered across the country.', variant: 'body', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
-      node('Button', { label: 'To the catalog', href: '/catalog', variant: 'secondary', size: 'lg', type: 'link', bgColor: 'var(--color-bg)', customCss: 'color: var(--color-text);' }),
+      node('Button', { label: 'To the catalog', href: '/catalog', variant: 'secondary', size: 'lg', bgColor: 'var(--color-bg)', customCss: 'color: var(--color-text);' }),
     ]),
   ]);

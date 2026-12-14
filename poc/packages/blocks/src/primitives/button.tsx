@@ -1,9 +1,8 @@
 import type { ProductContext } from '../product/context';
-import { Link } from '../link';
 import { NodeStyles } from '../style/node-styles';
 import { effectiveProps, styleOf } from '../style/style-of';
+import { clickPropsOf, clickRoot } from './click';
 import { adaptiveClasses, refOf, type PrimitiveProps } from './shared';
-import { AddToCartButton } from './add-to-cart-button';
 import styles from './button.module.css';
 
 const VARIANTS = ['primary', 'secondary', 'outline'] as const;
@@ -11,14 +10,14 @@ const SIZES = ['sm', 'md', 'lg'] as const;
 
 export interface ButtonProps extends PrimitiveProps {
   label: string;
-  href?: string;
-  type?: string;
+  ariaLabel?: string;
   product?: ProductContext;
 }
 
-export function Button({ id, label, href, type, product, editor, dragRef, ...props }: ButtonProps) {
+export function Button({ id, label, ariaLabel, product, editor, dragRef, ...props }: ButtonProps) {
+  const click = clickRoot(clickPropsOf(props), product);
+  if (!click) return null;
   const own = { id, ...props };
-  if (type === 'addToCart' && !product) return null;
   const { className, atoms, custom } = styleOf('Button', own, { editor });
   const eff = effectiveProps('Button', own);
   const classes = [
@@ -28,20 +27,20 @@ export function Button({ id, label, href, type, product, editor, dragRef, ...pro
     className,
   ].join(' ');
   const ref = refOf(editor, dragRef);
+  const common = { id, className: classes, ...click.attrs, 'aria-label': ariaLabel || undefined, ref };
+  const text = click.disabled ? 'Out of stock' : label;
 
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
-      {type === 'addToCart' && product ? (
-        <AddToCartButton className={classes} label={label} product={{ id: product.id, name: product.name, price: product.price, stock: product.stock }} editor={editor} />
-      ) : type === 'submit' ? (
-        <button className={classes} type="submit" ref={ref}>
-          {label}
-        </button>
+      {click.tag === 'a' ? (
+        <a {...common}>{text}</a>
+      ) : click.tag === 'span' ? (
+        <span {...common}>{text}</span>
       ) : (
-        <Link className={classes} href={href} ref={ref}>
-          {label}
-        </Link>
+        <button {...common} type={click.type ?? 'button'} disabled={click.disabled || undefined}>
+          {text}
+        </button>
       )}
     </>
   );

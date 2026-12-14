@@ -160,14 +160,14 @@ describe('primitives', () => {
         </Stack>,
       ),
     );
-    expect(html).toMatch(/^<section class="[^"]*"><p>a<\/p><p>b<\/p><\/section>$/);
+    expect(html).toMatch(/^<section id="[^"]*" class="[^"]*"><p>a<\/p><p>b<\/p><\/section>$/);
     expect(cls(html)).toContain(layout.row);
   });
 
   it('Stack puts atoms on the node and hoists their rules, none in the markup', () => {
     const html = renderToStaticMarkup(<Stack id="s1" padding="8px" bgColor="#fff" />);
     expect(html).toContain('padding-top:8px');
-    expect(noStyle(html)).toMatch(/^<div class="[^"]*a-[a-z0-9]+/);
+    expect(noStyle(html)).toMatch(/^<div id="[^"]*" class="[^"]*a-[a-z0-9]+/);
   });
 
   it('Stack as a slot: the slot element is the root and carries the classes and dragRef', () => {
@@ -201,7 +201,7 @@ describe('primitives', () => {
     ['small', 'small'],
   ])('Text variant %s renders <%s>', (variant, tag) => {
     const html = noStyle(renderToStaticMarkup(<Text id="t" text="Hello" variant={variant as never} />));
-    expect(html).toMatch(new RegExp(`^<${tag} class="[^"]*">Hello</${tag}>$`));
+    expect(html).toMatch(new RegExp(`^<${tag} id="t" class="[^"]*">Hello</${tag}>$`));
   });
 
   it('Text escapes its content and takes colour as an atom', () => {
@@ -212,27 +212,32 @@ describe('primitives', () => {
 
   it('Button link renders an anchor through Link', () => {
     const html = noStyle(renderToStaticMarkup(<Button id="b" label="Catalog" href="/catalog" />));
-    expect(html).toMatch(/^<a href="\/catalog" class="[^"]*">Catalog<\/a>$/);
+    expect(html).toMatch(/^<a id="b" class="[^"]*" href="\/catalog">Catalog<\/a>$/);
   });
 
   it('Button link with an unsafe href renders an inert span', () => {
-    for (const href of ['javascript:alert(1)', '//evil.com', undefined]) {
+    for (const href of ['javascript:alert(1)', '//evil.com']) {
       const html = noStyle(renderToStaticMarkup(<Button id="b" label="x" href={href} />));
-      expect(html).toMatch(/^<span class="[^"]*">x<\/span>$/);
+      expect(html).toMatch(/^<span id="b" class="[^"]*">x<\/span>$/);
       expect(html).not.toMatch(/href=/);
     }
   });
 
+  it('Button without a link or an action renders <button type="button">', () => {
+    const html = noStyle(renderToStaticMarkup(<Button id="b" label="x" />));
+    expect(html).toMatch(/^<button id="b" class="[^"]*" type="button">x<\/button>$/);
+  });
+
   it('Button submit renders <button type="submit">', () => {
-    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Send" type="submit" />));
-    expect(html).toMatch(/^<button class="[^"]*" type="submit">Send<\/button>$/);
+    const html = noStyle(renderToStaticMarkup(<Button id="b" label="Send" action="submit" />));
+    expect(html).toMatch(/^<button id="b" class="[^"]*" data-msf-action="submit" type="submit">Send<\/button>$/);
   });
 
   it('Input renders a label around an input with name, required and placeholder', () => {
     const html = noStyle(
       renderToStaticMarkup(<Input id="i" name="email" label="Email" type="email" required placeholder="a@b.c" />),
     );
-    expect(html).toMatch(/^<label class="[^"]*"><span class="[^"]*">Email<\/span><input [^>]*\/?><\/label>$/);
+    expect(html).toMatch(/^<label id="[^"]*" class="[^"]*"><span class="[^"]*">Email<\/span><input [^>]*\/?><\/label>$/);
     expect(html).toContain('name="email"');
     expect(html).toContain('type="email"');
     expect(html).toContain('placeholder="a@b.c"');
@@ -241,14 +246,14 @@ describe('primitives', () => {
 
   it('Input textarea renders a <textarea> and a missing label renders no label text', () => {
     const html = noStyle(renderToStaticMarkup(<Input id="i" name="msg" type="textarea" />));
-    expect(html).toMatch(/^<label class="[^"]*"><textarea [^>]*name="msg"[^>]*><\/textarea><\/label>$/);
+    expect(html).toMatch(/^<label id="[^"]*" class="[^"]*"><textarea [^>]*name="msg"[^>]*><\/textarea><\/label>$/);
   });
 
   it('Input puts bgColor, borderColor and borderRadius on the field and keeps the layout on the label', () => {
     const html = renderToStaticMarkup(
       <Input id="i" name="n" label="L" padding="4px" widthMode="fill" bgColor="#ff0000" borderColor="#00ff00" borderRadius="6px" />,
     );
-    const label = html.match(/<label class="([^"]*)"/)![1]!.split(' ');
+    const label = html.match(/<label id="[^"]*" class="([^"]*)"/)![1]!.split(' ');
     const control = html.match(/<input class="([^"]*)"/)![1]!.split(' ');
     const rule = (prop: string) => html.match(new RegExp(`\\.(a-[a-z0-9]+)\\.\\1\\{${prop}:`))![1]!;
     for (const prop of ['background-color', 'border-top-color', 'border-top-left-radius']) {
@@ -272,7 +277,7 @@ describe('primitives', () => {
 
   it('Image renders src and alt with object-fit and aspect-ratio atoms', () => {
     const html = renderToStaticMarkup(<Image id="m" src="/p.png" alt="Photo" fit="contain" aspectRatio="16/9" />);
-    expect(noStyle(html)).toMatch(/^<img class="[^"]*" src="\/p.png" alt="Photo"\/>$/);
+    expect(noStyle(html)).toMatch(/^<img id="[^"]*" class="[^"]*" src="\/p.png" alt="Photo"\/>$/);
     expect(html).toContain('object-fit:contain');
     expect(html).toContain('aspect-ratio:16/9');
   });
@@ -392,13 +397,13 @@ describe('buildPuckConfig with primitives', () => {
     expect(html).toContain('Product 0');
     expect(html).toContain('Product 1');
     expect(html).not.toContain('Product 2');
-    expect(noStyle(html)).toMatch(/^<div class="[^"]*"><section/);
+    expect(noStyle(html)).toMatch(/^<div id="[^"]*" class="[^"]*"><section/);
   });
 
   it('RSC render never receives or forwards functions', () => {
     const data = { content: [{ type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't', text: 'x' } }] } }], root: { props: {} } };
     const html = renderToStaticMarkup(<Render config={buildPuckConfig()} data={data as never} />);
-    expect(noStyle(html)).toMatch(/^<div class="[^"]*"><p class="[^"]*">x<\/p><\/div>$/);
+    expect(noStyle(html)).toMatch(/^<div id="[^"]*" class="[^"]*"><p id="[^"]*" class="[^"]*">x<\/p><\/div>$/);
   });
 
   it('forwards puck.dragRef and the editor flag only in editor mode', () => {

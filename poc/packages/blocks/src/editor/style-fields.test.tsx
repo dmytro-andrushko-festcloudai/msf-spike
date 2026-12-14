@@ -19,7 +19,7 @@ describe('styleGroupsOf', () => {
       const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
       const shape = Object.keys((blockDefinitions[type].schema as unknown as { shape: P }).shape).filter(
         (k) => k !== 'adaptive' && k !== 'children' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
-          !['newTab', 'action', 'target', 'method', 'arg'].includes(k) &&
+          !['newTab', 'action', 'target', 'method', 'arg', 'ariaLabel'].includes(k) &&
           !(k === 'href' && type !== 'Button'),
       );
       const grouped = styleGroupsOf(type).flatMap((g) => g.keys);
@@ -37,7 +37,7 @@ describe('styleGroupsOf', () => {
     expect(keys('Stack', 'Look')).toEqual(['bgColor', 'borderColor', 'borderRadius', 'hidden']);
     expect(keys('Stack', 'Advanced')).toEqual(['customCss', 'displayName']);
     expect(keys('Text', 'Properties')).toEqual(['text', 'variant', 'source', 'color', 'align']);
-    expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size', 'type']);
+    expect(keys('Button', 'Properties')).toEqual(['label', 'href', 'variant', 'size']);
   });
 
   it('shows the alignment group only for containers, and sections use the Stack groups', () => {

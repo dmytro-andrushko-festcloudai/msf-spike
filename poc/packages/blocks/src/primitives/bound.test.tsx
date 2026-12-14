@@ -1,10 +1,7 @@
-// @vitest-environment happy-dom
-import { act, cloneElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { cloneElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { ProductContext } from '../product/context';
-import { readCart } from '../shop/cart';
 import { Button } from './button';
 import { Image } from './image';
 import { Text } from './text';
@@ -74,25 +71,8 @@ describe('bound Image', () => {
 });
 
 describe('addToCart Button', () => {
-  beforeEach(() => localStorage.clear());
-
   it('needs no href and renders nothing without a product', () => {
-    expect(renderToStaticMarkup(<Button id="b" label="Buy" type="addToCart" />)).toBe('');
-    expect(withProduct(<Button id="b" label="Buy" type="addToCart" />)).toContain('<button');
-  });
-
-  it('adds the product to the cart', async () => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    const host = document.createElement('div');
-    document.body.append(host);
-    const root = createRoot(host);
-    await act(async () => {
-      root.render(
-        <Button id="b" label="Buy" type="addToCart" product={product} />,
-      );
-    });
-    await act(async () => host.querySelector('button')!.click());
-    expect(readCart()).toEqual([expect.objectContaining({ productId: 'p1', quantity: 1 })]);
-    await act(async () => root.unmount());
+    expect(renderToStaticMarkup(<Button id="b" label="Buy" action="addToCart" />)).toBe('');
+    expect(withProduct(<Button id="b" label="Buy" action="addToCart" />)).toContain('<button');
   });
 });

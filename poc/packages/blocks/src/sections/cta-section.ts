@@ -6,6 +6,6 @@ export const ctaSection = () =>
     { gap: '16px', padding: '64px 24px', horizontalAlign: 'center', bgColor: 'var(--color-primary-default)', borderRadius: '8px' },
     [
       node('Text', { text: 'Ready to start?', variant: 'h2', align: 'center', widthMode: 'fill', color: 'var(--color-on-primary)' }),
-      node('Button', { label: 'Go to the catalog', href: '/catalog', variant: 'secondary', size: 'lg', type: 'link' }),
+      node('Button', { label: 'Go to the catalog', href: '/catalog', variant: 'secondary', size: 'lg' }),
     ],
   );

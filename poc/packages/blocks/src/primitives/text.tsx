@@ -48,7 +48,7 @@ export function Text({ id, text, source, product, editor, dragRef, ...props }: T
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
-      {createElement(TAG[desktop], { className: classes, ref: refOf(editor, dragRef) }, content)}
+      {createElement(TAG[desktop], { id, className: classes, ref: refOf(editor, dragRef) }, content)}
     </>
   );
 }

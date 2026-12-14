@@ -8,6 +8,6 @@ export const formSection = () =>
       node('Input', { name: 'name', label: 'Your name', type: 'text', required: true }),
       node('Input', { name: 'email', label: 'Email', type: 'email', placeholder: 'name@example.com', required: true }),
       node('Input', { name: 'message', label: 'Message', type: 'textarea', required: false }),
-      node('Button', { label: 'Send', variant: 'primary', size: 'md', type: 'submit' }),
+      node('Button', { label: 'Send', variant: 'primary', size: 'md', action: 'submit' }),
     ]),
   ]);

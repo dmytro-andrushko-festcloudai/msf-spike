@@ -57,7 +57,7 @@ const gallery = (heading: string) =>
 const cta = (heading: string, label: string) =>
   section('CtaSection', [
     text(heading, 'h2'),
-    block('Button', { label, href: '/contact', variant: 'primary', size: 'lg', type: 'link' }),
+    block('Button', { label, href: '/contact', variant: 'primary', size: 'lg' }),
   ]);
 
 const template = (id: string, category: PageTemplateCategory, title: string, description: string, blocks: PageNode[]): PageTemplate => ({
@@ -163,7 +163,7 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
       section('FeaturesSection', [
         text('404', 'h2'),
         text('This page does not exist or has moved.', 'body'),
-        block('Button', { label: 'Back to the home page', href: '/', variant: 'primary', size: 'lg', type: 'link' }),
+        block('Button', { label: 'Back to the home page', href: '/', variant: 'primary', size: 'lg' }),
       ]),
     ]),
     slug: NOT_FOUND_SLUG,
