@@ -35,8 +35,8 @@
 ## Що є зараз (перевірено в коді)
 - **Системні сторінки вітрини:** `products`, `product`, `cart`, `checkout`, `order` мають власні маршрути (`SYSTEM_PAGE_PATHS` у `data/src/shop-pages.ts`), а `delivery`, `contact`, `terms`, `privacy`, `returns` це звичайні сторінки з seed. Сторінка 404 редагована: `not-found.tsx` рендерить опубліковану сторінку зі slug `NOT_FOUND_SLUG` (без неї показує запасний текст), а її власна адреса відповідає 404. Системні сторінки збираються на `ShopContent` (види `catalog`, `cart`, `checkout`, `order`), окрім товару.
 
-- Примітиви в `block-schema/src/primitives.ts`: Stack (`as`: div, section, header, footer, nav, form), Text, Button, Input, Image. Спільні поля `layoutFields`, `visualFields`, `adaptive`.
-- Прив'язка до товару вже є: Text має `source` з `PRODUCT_TEXT_SOURCES` (`product.name`, `price`, `compareAtPrice`, `description`, `sku`, `stockStatus`), Image має `product.image`, Button має тип `addToCart`. Товар підставляє `bindProduct` (`blocks/src/product/bind-product.ts`) на сторінці товару.
+- Примітиви в `block-schema/src/primitives.ts`: Stack (`as`: div, section, header, footer, nav, form), Text, Button, Input, Image, складені через `blockSchema(own, використані набори)` з `props.ts` (набори `sizeProps`, `alignProps`, `spacingProps`, `lookProps`, `advancedProps`, `identityProps`, `textStyleProps`; ключі `adaptive` беруться з позначених полів). Посилання й дії: `actions.ts` (`linkProps`, `actionProps`, `onClickOf`), правила дерева сторінки: `tree-rules.ts`.
+- Прив'язка до товару вже є: Text має `source` з `PRODUCT_TEXT_SOURCES` (`product.name`, `price`, `compareAtPrice`, `description`, `sku`, `stockStatus`), Image має `product.image`, Button і Image мають дію `addToCart` чи `toggleWishlist`. Товар підставляє `bindProduct` (`blocks/src/product/bind-product.ts`) на сторінці товару.
 - Дані товару (`data/src/types.ts`, `Product`): `sku`, `name`, `description`, `price`, `compareAtPrice`, `images`, `stock`, `imageUrl`. **Немає:** категорії, бейджа, характеристик, варіантів, переглянутих.
 - Плоскі блоки в `block-schema/src/blocks.ts`: Header, Footer, Banner, RichText, ProductGrid, Faq, ContactForm, ShopContent і товарні елементи. Секції в `sections.ts` це шаблони зі Stack.
 - Компонент `Link` є (`blocks/src/link.tsx`), блоком не оголошений.
@@ -107,8 +107,8 @@ theme = {
   - У редакторі Puck диспетчер лише показує, що дія спрацювала б, і не змінює стан сторінки, щоб клік не збивав виділення блока.
 - **Тригери** закритий список. Зараз один: `click` на елементі з `action`. `submit` це дія Button, яка надсилає найближчий блок Form (фаза 8); окремого тригера `submit` на формі немає. Нові тригери (`change`) додаються в реєстр разом із першим блоком, якому вони потрібні, без зміни формату сторінки: у `actionProps` з'явиться необов'язкове `on` зі значенням `click` за замовчуванням.
 - **Валідація на сервері**, клієнт нічого не перевіряє схемою: сервер при рендері відкидає невідому дію, дію без обов'язкового параметра й `target` на неіснуючий `id`. Диспетчер на клієнті працює як `switch` по відомих іменах і трактує параметри лише як рядки (`id`), ніколи як код чи селектор.
-- **Події між блоками** внутрішні, іменовані й закриті: `msf:cart-changed` (кошик змінився; на нього підписані лічильник у хедері та блок Cart). Їх викликає лише код блоків і диспетчера, а сторінка на них не підписується і не публікує власних.
-- **Контракт атрибутів** один для сервера й диспетчера: `data-msf-action`, `data-msf-target`, `data-msf-method`, `data-msf-arg`, `data-msf-product`. Інших атрибутів диспетчер не читає.
+- **Події між блоками** внутрішні, іменовані й закриті: `msf:cart` (кошик змінився; назва в коді `CART_EVENT`; на нього підписані лічильник у хедері та блок Cart). Їх викликає лише код блоків і диспетчера, а сторінка на них не підписується і не публікує власних.
+- **Контракт атрибутів** один для сервера й диспетчера: `data-msf-action`, `data-msf-target`, `data-msf-method`, `data-msf-arg`, `data-msf-product`, `data-msf-name`, `data-msf-price` (останні два потрібні рядку кошика, диспетчер парсить ціну як скінченне невід'ємне число). Інших атрибутів диспетчер не читає.
 - **Товар для `addToCart` і `toggleWishlist`:** сервер пише `data-msf-product` з найближчого контексту (`ProductContext` на сторінці товару, `ItemContext` усередині картки ProductList чи List). Кнопка в картці так знає, який саме товар додавати.
 - **Вкладені інтерактивні елементи:** клікабельний Stack (з `href` чи `action`) рендериться як `<a>` чи `<button>`, а в HTML їх не можна вкладати один в одного (ламає гідрацію). Схема забороняє класти всередину клікабельного Stack інтерактивні блоки (Button, Link, Input, Select, Checkbox, Switcher, Form, клікабельні Image і Stack).
 - Заборонено: довільні імена подій і обробників у даних сторінки, рядки з кодом, `javascript:` та інші небезпечні `href` (перевіряє `isSafeHref`), інлайнові обробники `on*` в HTML.
@@ -147,7 +147,7 @@ theme = {
 | **Мова** | Перемикач мов у редакторі | Немає | Фаза 9 |
 | **Site settings** | Shopify Preferences, Webflow Site settings | `SiteSettings` має лише `seo` і `currency`; невідомі ключі відхиляються (тест `settings.test.ts` перевіряє `analytics`). В артефакті вкладка Settings із розділами General, SEO and social, Domains, Analytics, Localization, Maintenance and 404, Danger zone | Фаза 10 і [план адмінки](2026-12-14-site-admin-v2.md) |
 | **Чернетка, публікація, відкат** | Webflow/Shopify: Revert to published, Version history | Є в даних і в low-code: діалог «What to publish?», версії з відкатом, історія ревізій з відновленням ([ADR 0007](../../decisions/0007-selective-publish-and-rollback.md)). Бракує «Discard draft changes» для всієї чернетки | Окремо, поза фазами блоків |
-| **Помилки валідації** | Підказки біля поля | Є `format-issues.ts` для схеми | Фаза 0: кожне відхилення має зрозуміле повідомлення біля поля (Iframe-хост, `customCss`, `submit` поза формою, `invoke` без цілі) |
+| **Помилки валідації** | Підказки біля поля | Є `format-issues.ts` і `humanMessage` (редактор) | Зроблено для фази 0: повідомлення схеми й правил дерева людські (`submit` поза формою, `invoke` без цілі, клікабельний контейнер); Iframe-хост додає фаза 2 |
 
 - Тести й перевірка: для кожного рядка, що отримує екран, є тест або сценарій e2e, який виконує зміну лише через UI; перевірка Meta4 `storefront-cms` (теми, медіа, layout) це завдання фази 0 до її старту.
 
@@ -227,6 +227,15 @@ theme = {
 8. Перепис п'яти наявних примітивів (Stack, Text, Button, Input, Image) на нову схему як еталон. Нові блоки фаз 2–5 пишуться вже на ній. Категорії палітри у фазі 0 не змінюються, тож тести палітри між фазами 0 і 1 лишаються зеленими.
 - Тести: пункти «On click» зберігаються в очікуваний формат і навпаки читаються назад; недоречні пункти не пропонуються (немає Modal, немає товару); кожен блок містить спільні набори, які йому належать; жоден спільний проп не оголошений двічі; `href` і `action` разом відхиляються; `invoke` з відсутнім `target`, методом поза білим списком чи неправильним `arg` відхиляється; виклик до монтування цілі виконується після реєстрації; диспетчер виконує лише дії зі списку й не виконує нічого з довільного значення; панель Button збігається з таблицею вище (Properties: General; Styles: Size, Spacing, Look, Advanced; Alignment лише для контейнерів); `adaptive` приймає лише прапорцеві ключі.
 - Перевірка: `vitest`, `npm run typecheck`, `npm run check:english`.
+
+### Статус фази 0 (2026-12-14, виконано в `poc/`)
+Зроблено кроки 1–8. Відхилення від тексту вище, щоб не шукати їх у коді:
+- `lookProps` підключається прапорцем `look: boolean`, а `overlay` і `backgroundImage` відкладені до фази 2 (потрібна бібліотека медіа).
+- `defaultLocale` у `Store` не додано: мовою за замовчуванням є `locales[0]`, функція `defaultLocaleOf(store)`. `currency` у `BlockContext` не додано: ціна товару вже несе валюту сайту.
+- Правила, що дивляться на кілька полів (`href` разом з `action`, `invoke` без цілі), живуть у `validateTree`, а не в zod-схемі блока: їм потрібна вся сторінка, а `.extend()` у `validate.ts` не працює зі схемою з перевірками. Код, що перевіряє лише схему блока, їх не побачить; єдиний вхід сторінки це `validatePage`.
+- Перехідне правило `submit`: дозволено лише в Button усередині Stack з `as: 'form'` (FormSection, ContactForm). У фазі 8 його замінює правило «усередині блока Form», а `as: 'form'` зникає.
+- Не зроблено в панелі редактора (відкрито): пресети теми для кольорів, відступів і радіусів із «Custom» останнім і перемикач «All sides / Each side» (потрібна тема в контексті редактора, тобто екран Design); справжні вкладки Properties і Styles (Puck 0.23 не має вкладок для полів: секції поки йдуть одним стовпцем у порядку вкладок); підписи полів із `.meta({ label })` замість `FIELD_LABELS`.
+- Рядки словника: лише англійська; `t(key, locale)` падає на `en`.
 
 ## Фаза 1. Категорії палітри
 

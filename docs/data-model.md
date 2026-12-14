@@ -416,8 +416,8 @@ erDiagram
 | `Store.isTemplate` | `Website.is_template` |
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
 | `Store.settings` (`seo.titleTemplate`, `seo.description`; порожнє означає вбудоване) | `Website.settings` (jsonb); копіюється зі створеного з шаблону сайту |
-| `Store.theme` (`--color-*`) | `WebsiteTheme.colors` (+ `font_family`, `heading_font_family`, `logo_media_asset`); радіуси й відступи фіксовані токени, у темі їх немає |
-| `Store.locales` | `Website.locales`, + `Website.default_locale` |
+| `Store.theme` (`SiteTheme`: `colors` групи з `source`, `neutrals`, `fonts`) | `WebsiteTheme.colors` і `neutrals` (+ `font_family`, `heading_font_family`, `logo_media_asset`); радіуси й відступи фіксовані токени, у темі їх немає |
+| `Store.locales` | `Website.locales`, + `Website.default_locale` (у PoC мовою за замовчуванням є `locales[0]`, `defaultLocaleOf`) |
 | `Catalog` (`catalogs`) | OMS `product_collections` через `SalesChannelCatalog.product_collection` каналу сайту |
 | `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
 | `StoreProduct` (`storeProducts`), `retiredProducts` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
