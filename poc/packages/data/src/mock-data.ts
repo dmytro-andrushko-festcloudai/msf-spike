@@ -832,7 +832,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
   const copyTemplatePages = (storeId: string, templateId: string, actor: string) => {
     const store = getStore(storeId);
-    const hadHome = Boolean(draftHome(state, store));
+    // A shop that was read again meanwhile already has its standard pages (delivery, contact...), and one of them would
+    // otherwise count as the home; only a page called `home` is one the site had before the template came.
+    const hadHome = homeCandidates(state, store).some((p) => p.slug === 'home');
     for (const rev of storePages(templateId)) {
       if (state.pages[pageKey(storeId, rev.slug, rev.locale)]) continue;
       newRevision(storeId, rev.slug, rev.locale, clone(rev.data), 'template', actor);
