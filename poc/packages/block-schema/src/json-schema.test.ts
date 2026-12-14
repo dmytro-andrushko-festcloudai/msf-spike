@@ -13,7 +13,9 @@ it('exports the primitives with the Href pattern on src and href', () => {
   const schemas = blocksJsonSchema() as Record<string, any>;
   for (const type of PRIMITIVE_TYPES) expect(schemas[type]).toBeDefined();
   expect(typeof schemas.Image.properties.src.pattern).toBe('string');
-  expect(typeof schemas.Button.properties.href.pattern).toBe('string');
+  const hrefPatterns = (schemas.Button.properties.href.anyOf as { pattern?: string }[]).map((s) => s.pattern);
+  expect(hrefPatterns).toHaveLength(2);
+  for (const pattern of hrefPatterns) expect(typeof pattern).toBe('string');
   expect(schemas.Stack.properties.as.enum).toEqual(['div', 'section', 'header', 'footer', 'nav', 'form']);
 });
 

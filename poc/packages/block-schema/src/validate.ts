@@ -4,6 +4,7 @@ import { parseCustomCss } from './custom-css';
 import { MAX_DEPTH, MAX_NODES, NodeId } from './layout';
 import { PRIMITIVE_TYPES } from './primitives';
 import { SECTION_TYPES, SectionSchema } from './sections';
+import { validateTree } from './tree-rules';
 
 export const MAX_PAGE_BYTES = 200_000;
 
@@ -247,6 +248,7 @@ export function validatePage(input: unknown): ValidationResult {
       for (const issue of parseCustomCss(css).issues) issues.push({ path: `${info.path}.props.customCss`, message: issue.message });
     }
   });
+  issues.push(...validateTree(data.content));
   if (issues.length > 0) return { ok: false, issues };
 
   return { ok: true, data };

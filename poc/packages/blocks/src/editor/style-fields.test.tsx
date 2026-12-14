@@ -15,10 +15,12 @@ describe('styleGroupsOf', () => {
 
   it('puts every offered key of the block in exactly one group (no key lost, none twice), children and adaptive excluded', () => {
     for (const type of TYPES) {
-      // Non-containers accept the alignment keys but ignore them (styleOf), so their panel does not offer them.
+      // The click fields wait for the On click control (stage 0.10); until then only a button offers its link.
       const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
       const shape = Object.keys((blockDefinitions[type].schema as unknown as { shape: P }).shape).filter(
-        (k) => k !== 'adaptive' && k !== 'children' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)),
+        (k) => k !== 'adaptive' && k !== 'children' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
+          !['newTab', 'action', 'target', 'method', 'arg'].includes(k) &&
+          !(k === 'href' && type !== 'Button'),
       );
       const grouped = styleGroupsOf(type).flatMap((g) => g.keys);
       expect([...grouped].sort(), type).toEqual([...shape].sort());

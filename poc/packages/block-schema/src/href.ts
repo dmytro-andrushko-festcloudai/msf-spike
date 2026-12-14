@@ -6,10 +6,13 @@ export const MAX_HREF_LENGTH = 2000;
 const FORBIDDEN =
   /[\u0000-\u001f\u007f-\u009f\s\u00ad\u034f\u061c\u115f\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2065-\u2069\u206a-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0001}\u{e0020}-\u{e007f}\\]/u;
 
+const ANCHOR = /^#[A-Za-z0-9_-]{1,64}$/;
+
 // Shared by the schema and by the render-time guard in @msf/blocks so the two cannot drift apart.
 export function isSafeHrefValue(href: unknown): href is string {
   if (typeof href !== 'string' || href.length === 0 || href.length > MAX_HREF_LENGTH) return false;
   if (FORBIDDEN.test(href)) return false;
+  if (href.startsWith('#')) return ANCHOR.test(href);
   if (href.startsWith('/')) return href[1] !== '/';
   if (!href.startsWith('https://')) return false;
   const authority = href.slice('https://'.length).split(/[/?#]/, 1)[0]!;
@@ -41,3 +44,8 @@ export const Href = z
   .regex(/^(\/(?![\/\\])|https:\/\/)/, { message: 'Link must start with "/" or "https://"' })
   .refine(isSafeHrefValue, { message: 'Link contains spaces, control characters or an empty host' })
   .describe('Link: either relative, starting with a single "/" (not "//" and not "/\\"), or absolute with "https://"; no spaces or control characters');
+
+export const AnchorHref = z
+  .string()
+  .regex(ANCHOR, { message: 'Block link: "#" and the block id, using letters, digits, "_" and "-"' })
+  .describe('Link to a block on the same page: "#" and the id of the block');

@@ -1,0 +1,98 @@
+import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
+import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
+
+/** Blocks that render their children once per item; a control inside one cannot name a single block to control. */
+const REPEATING_TYPES: ReadonlySet<string> = new Set();
+
+export interface TreeOptions {
+  repeating?: ReadonlySet<string>;
+}
+
+const CLICKABLE_TYPES: ReadonlySet<string> = new Set(['Button', 'Image', 'Stack']);
+
+const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+function isClickable(node: PageNode): boolean {
+  if (!CLICKABLE_TYPES.has(node.type)) return false;
+  const action = text(node.props.action);
+  return text(node.props.href) !== undefined || (action !== undefined && action !== 'none');
+}
+
+/** Rules that need the whole page: targets, anchors, nesting of clickable blocks, forms. */
+export function validateTree(content: PageNode[], options: TreeOptions = {}): ValidationIssue[] {
+  const repeating = options.repeating ?? REPEATING_TYPES;
+  const typeOfId = new Map<string, string>();
+  walkNodes(content, (node) => {
+    typeOfId.set(node.props.id, node.type);
+  });
+
+  const issues: ValidationIssue[] = [];
+  const ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[] = [];
+  const reported = new Set<PageNode>();
+
+  walkNodes(content, (node, info) => {
+    ancestors.length = info.depth - 1;
+    const { props } = node;
+    const report = (field: string, message: string) => issues.push({ path: `${info.path}.props.${field}`, message });
+
+    if (CLICKABLE_TYPES.has(node.type)) {
+      for (const issue of clickIssues(props as ClickProps)) report(issue.field, issue.message);
+      checkClick(node, report);
+    }
+
+    const holder = nearestClickable(node, ancestors);
+    if (holder && !reported.has(holder.node)) {
+      reported.add(holder.node);
+      const field = text(holder.node.props.href) ? 'href' : 'action';
+      issues.push({ path: `${holder.info.path}.props.${field}`, message: 'A clickable container cannot hold buttons, links or inputs' });
+    }
+
+    ancestors.push({ node, info, clickable: isClickable(node) });
+  });
+
+  return issues;
+
+  function checkClick(node: PageNode, report: (field: string, message: string) => void) {
+    const { props } = node;
+    const action = text(props.action);
+    const href = text(props.href);
+    if (isAction(action) && (action === 'addToCart' || action === 'toggleWishlist') && node.type === 'Stack') {
+      report('action', 'Only a button or an image can do this');
+    }
+    if (action === 'submit') {
+      if (node.type !== 'Button') report('action', 'Only a button can submit a form');
+      else if (!ancestors.some((a) => a.node.type === 'Stack' && a.node.props.as === 'form')) {
+        report('action', 'A submit button must be inside a form');
+      }
+    }
+    if (href?.startsWith('#') && !typeOfId.has(href.slice(1))) {
+      report('href', 'The block to scroll to is not on this page');
+    }
+    if (action === 'invoke') {
+      const target = text(props.target);
+      const method = text(props.method);
+      if (target !== undefined && !typeOfId.has(target)) report('target', 'The block to control is not on this page');
+      else if (target !== undefined && method !== undefined && !canDo(typeOfId.get(target)!, method)) {
+        report('method', 'This block cannot do that');
+      }
+      if (ancestors.some((a) => repeating.has(a.node.type))) {
+        report('action', 'A control inside a repeated block cannot control another block');
+      }
+    }
+  }
+}
+
+function canDo(type: string, method: string): boolean {
+  if ((GENERAL_METHODS as readonly string[]).includes(method)) return true;
+  const own = (methodRegistry as Record<string, Record<string, unknown> | undefined>)[type];
+  return own !== undefined && Object.hasOwn(own, method);
+}
+
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input']);
+
+function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
+  const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);
+  if (!inside) return undefined;
+  for (let i = ancestors.length - 1; i >= 0; i--) if (ancestors[i]!.clickable) return ancestors[i]!;
+  return undefined;
+}

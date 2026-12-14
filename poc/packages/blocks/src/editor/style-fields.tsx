@@ -85,6 +85,8 @@ const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
 const SPACING_KEYS = ['padding', 'margin'];
 const LOOK_KEYS = [...Object.keys(lookProps), 'hidden'];
 const EXTRA_KEYS = ['customCss', 'displayName'];
+// The On click choice replaces these in the panel redesign; until then only a button keeps its raw link field.
+const CLICK_ONLY_KEYS = new Set(['newTab', 'action', 'target', 'method', 'arg']);
 const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
@@ -92,7 +94,7 @@ const isContainer = (type: BlockType) => type === 'Stack' || (SECTION_TYPES as r
 
 /** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
 export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
-  const own = Object.keys(shapeOf(type)).filter((k) => !SHARED.has(k));
+  const own = Object.keys(shapeOf(type)).filter((k) => !SHARED.has(k) && !CLICK_ONLY_KEYS.has(k) && !(k === 'href' && type !== 'Button'));
   const groups: [GroupId, string[]][] = [
     ['properties', own],
     ['size', SIZE_KEYS],

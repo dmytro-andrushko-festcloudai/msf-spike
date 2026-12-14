@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
+import { actionProps, linkProps } from './actions';
 import { Href } from './href';
 import { SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
@@ -18,6 +19,8 @@ export const StackSchema = blockSchema({
   direction: adaptive(z.enum(['row', 'column']).default('column')),
   gap: adaptive(SizeValue.optional()),
   wrap: adaptive(z.boolean().optional()),
+  ...linkProps,
+  ...actionProps,
   children: z.array(z.unknown()),
 }, { ...BASE, align: true });
 
@@ -38,7 +41,8 @@ const TextSchema = blockSchema({
 
 const ButtonSchema = blockSchema({
   label: z.string().min(1).max(120),
-  href: Href.optional(),
+  ...linkProps,
+  ...actionProps,
   variant: adaptive(z.enum(['primary', 'secondary', 'outline']).default('primary')),
   size: adaptive(z.enum(['sm', 'md', 'lg']).default('md')),
   type: z.enum(['link', 'submit', 'addToCart']).default('link'),
@@ -58,6 +62,8 @@ const ImageSchema = blockSchema({
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
   source: z.literal('product.image').optional(),
+  ...linkProps,
+  ...actionProps,
 }, BASE);
 
 function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: PrimitiveType }): BlockDefinition {
