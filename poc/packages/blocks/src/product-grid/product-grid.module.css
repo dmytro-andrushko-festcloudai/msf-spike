@@ -8,7 +8,7 @@
 }
 
 .card {
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
   padding: var(--space-3);
 }
@@ -17,7 +17,7 @@
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
 }
 
 .name {
@@ -28,7 +28,7 @@
 .price {
   margin: 0;
   font-weight: 700;
-  color: var(--color-secondary);
+  color: var(--color-secondary-default);
 }
 
 .compareAt {

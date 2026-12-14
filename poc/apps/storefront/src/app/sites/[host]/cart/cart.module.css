@@ -35,11 +35,11 @@
 }
 
 .error {
-  color: var(--color-secondary);
+  color: var(--color-secondary-default);
 }
 
 .checkout {
   justify-self: start;
-  color: var(--color-primary);
+  color: var(--color-primary-default);
   font-weight: 600;
 }

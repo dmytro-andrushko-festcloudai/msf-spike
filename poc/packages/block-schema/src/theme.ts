@@ -1,29 +1,23 @@
-import { parseColor, pickOnColor } from './color';
+import { pickOnColor } from './color';
 import { BREAKPOINTS } from './custom-css';
-import { DEFAULT_THEME_COLORS, isSafeThemeValue } from './theme-rules';
+import { generateShades, SHADE_STEPS } from './shades';
+import { FONT_STACKS, themeOrDefault, type SiteTheme } from './theme-rules';
 
-const KEY = /^--[a-z0-9-]+$/;
-
-export function sanitizeTheme(theme: Record<string, string>): Record<string, string> {
+/** The CSS variables of a theme. Whatever does not parse is replaced by the default theme, so a stored value never reaches a style unchecked. */
+export function themeStyle(theme: SiteTheme): Record<string, string> {
+  const safe = themeOrDefault(theme);
   const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(theme)) {
-    if (KEY.test(key) && typeof value === 'string' && isSafeThemeValue(value)) out[key] = value.trim();
+  for (const [name, group] of Object.entries(safe.colors)) {
+    const shades = generateShades(group.source, group.lightness)!;
+    for (const step of SHADE_STEPS) out[`--color-${name}-${step}`] = shades[step];
+    out[`--color-on-${name}`] = pickOnColor(shades.default);
   }
+  out['--color-bg'] = safe.neutrals.bg;
+  out['--color-surface'] = safe.neutrals.surface;
+  out['--color-text'] = safe.neutrals.text;
+  out['--font-heading'] = FONT_STACKS[safe.fonts.heading];
+  out['--font-body'] = FONT_STACKS[safe.fonts.body];
   return out;
-}
-
-const effective = (value: string | undefined, fallback: string) =>
-  value !== undefined && parseColor(value) ? value : fallback;
-
-export function themeStyle(theme: Record<string, string>): Record<string, string> {
-  const prefixed: Record<string, string> = {};
-  for (const [k, v] of Object.entries(theme)) prefixed[`--color-${k}`] = v;
-  const safe = sanitizeTheme(prefixed);
-  return {
-    ...safe,
-    '--color-on-primary': pickOnColor(effective(safe['--color-primary'], DEFAULT_THEME_COLORS.primary)),
-    '--color-on-secondary': pickOnColor(effective(safe['--color-secondary'], DEFAULT_THEME_COLORS.secondary)),
-  };
 }
 
 const PAGE_LAYOUT = {
@@ -37,6 +31,6 @@ const PAGE_LAYOUT = {
 } as const;
 
 /** The one wrapper (class and inline style) a page is rendered in: live site, preview and the editor canvas. */
-export function themedPage(theme: Record<string, string>): { className: string; style: Record<string, string> } {
+export function themedPage(theme: SiteTheme): { className: string; style: Record<string, string> } {
   return { className: 'theme-root', style: { ...themeStyle(theme), ...PAGE_LAYOUT } };
 }

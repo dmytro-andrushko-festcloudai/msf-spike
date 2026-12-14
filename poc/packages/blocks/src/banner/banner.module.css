@@ -1,7 +1,7 @@
 .banner {
   position: relative;
   overflow: hidden;
-  background: var(--color-primary);
+  background: var(--color-primary-default);
   color: var(--color-on-primary);
   font-family: var(--font-body);
 }
@@ -35,23 +35,23 @@
 .cta {
   display: inline-block;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--color-secondary);
+  border-radius: var(--radius-md);
+  background: var(--color-secondary-default);
   color: var(--color-on-secondary);
   font-weight: 600;
   text-decoration: none;
 }
 
 .cta:hover {
-  background: var(--color-secondary-hover);
+  background: var(--color-secondary-focus);
 }
 
 .cta:active {
-  background: var(--color-secondary-pressed);
+  background: var(--color-secondary-muted);
 }
 
 .cta:focus-visible {
-  outline: 3px solid var(--color-secondary-focus);
+  outline: 3px solid var(--color-secondary-light-default);
   outline-offset: 2px;
 }
 

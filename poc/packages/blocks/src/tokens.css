@@ -1,10 +1,46 @@
 :root {
+  --color-primary-light-soft: #f5f8ff;
+  --color-primary-light-hover: #ebf2ff;
+  --color-primary-light-focus: #dbe8ff;
+  --color-primary-light-default: #b8d0ff;
+  --color-primary-light-muted: #8ab2ff;
+  --color-primary-soft: #5c94ff;
+  --color-primary-hover: #2973ff;
+  --color-primary-default: #0b5fff;
+  --color-primary-focus: #0044c7;
+  --color-primary-muted: #00369e;
+  --color-primary-extra: #002770;
+  --color-secondary-light-soft: #fffbf5;
+  --color-secondary-light-hover: #fef7eb;
+  --color-secondary-light-focus: #fef1dd;
+  --color-secondary-light-default: #fce4bb;
+  --color-secondary-light-muted: #fad28f;
+  --color-secondary-soft: #f8c163;
+  --color-secondary-hover: #f6ad32;
+  --color-secondary-default: #ce8509;
+  --color-secondary-focus: #bf7b08;
+  --color-secondary-muted: #976207;
+  --color-secondary-extra: #6c4505;
+  --color-accent-light-soft: #f6fefa;
+  --color-accent-light-hover: #ecfdf5;
+  --color-accent-light-focus: #defcee;
+  --color-accent-light-default: #bef9dc;
+  --color-accent-light-muted: #94f5c6;
+  --color-accent-soft: #6af1af;
+  --color-accent-hover: #3bec96;
+  --color-accent-default: #0f9d58;
+  --color-accent-focus: #11b666;
+  --color-accent-muted: #0e9051;
+  --color-accent-extra: #0a6639;
   --color-bg: #ffffff;
+  --color-surface: #f5f6f8;
   --color-text: #1a1a1a;
-  --color-primary: #0b5fff;
-  --color-secondary: #ce8509;
+  --font-heading: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
@@ -15,16 +51,9 @@
 
 :root,
 .theme-root {
-  --color-on-primary: #fff;
-  --color-on-secondary: #111;
-  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, black);
-  --color-primary-pressed: color-mix(in srgb, var(--color-primary) 78%, black);
-  --color-primary-disabled: color-mix(in srgb, var(--color-primary) 60%, var(--color-bg));
-  --color-primary-focus: color-mix(in srgb, var(--color-primary) 40%, transparent);
-  --color-secondary-hover: color-mix(in srgb, var(--color-secondary) 88%, black);
-  --color-secondary-pressed: color-mix(in srgb, var(--color-secondary) 78%, black);
-  --color-secondary-disabled: color-mix(in srgb, var(--color-secondary) 60%, var(--color-bg));
-  --color-secondary-focus: color-mix(in srgb, var(--color-secondary) 40%, transparent);
+  --color-on-primary: #ffffff;
+  --color-on-secondary: #111111;
+  --color-on-accent: #111111;
   --color-muted: color-mix(in srgb, var(--color-text) 65%, var(--color-bg));
 }
 

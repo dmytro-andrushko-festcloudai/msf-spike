@@ -24,16 +24,16 @@
 }
 
 .link {
-  color: var(--color-primary);
+  color: var(--color-primary-default);
   text-decoration: none;
 }
 
 .link:hover {
-  color: var(--color-primary-hover);
+  color: var(--color-primary-focus);
 }
 
 .link:focus-visible {
-  outline: 3px solid var(--color-primary-focus);
+  outline: 3px solid var(--color-primary-light-default);
   outline-offset: 2px;
 }
 

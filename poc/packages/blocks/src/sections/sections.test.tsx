@@ -74,7 +74,7 @@ describe('section contents', () => {
 
   it('HeroSection is a coloured section with light text and a Button with a safe href', () => {
     const nodes = all(sectionTree('HeroSection')).map((n) => n.node);
-    expect(nodes[0]!.props.bgColor).toBe('var(--color-primary)');
+    expect(nodes[0]!.props.bgColor).toBe('var(--color-primary-default)');
     expect(nodes.filter((n) => n.type === 'Text').every((n) => n.props.color === 'var(--color-on-primary)')).toBe(true);
     expect(nodes.find((n) => n.type === 'Button')!.props.href).toSatisfy(isSafeHrefValue);
     expect(nodes.filter((n) => n.type === 'Text').map((n) => n.props.variant)).toEqual(['h1', 'body']);

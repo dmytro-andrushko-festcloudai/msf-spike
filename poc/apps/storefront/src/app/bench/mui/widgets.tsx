@@ -18,7 +18,7 @@ import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { useState } from 'react';
 import { CITIES, FAQ, MODAL, TABS } from '../content';
 
-// Literal copies of --color-primary / --color-text / --color-bg / --radius / --font-body from tokens.css:
+// Literal copies of --color-primary-default / --color-text / --color-bg / --radius-md / --font-body from tokens.css:
 // MUI derives hover and alpha colours from palette values, which it cannot do with var().
 const theme = createTheme({
   palette: { primary: { main: '#0b5fff' }, text: { primary: '#1a1a1a' }, background: { default: '#ffffff' } },
@@ -32,7 +32,7 @@ const button = {
   font: 'inherit',
   px: 'var(--space-3)',
   py: 'var(--space-2)',
-  borderRadius: 'var(--radius)',
+  borderRadius: 'var(--radius-md)',
 } as const;
 
 export function Widgets() {

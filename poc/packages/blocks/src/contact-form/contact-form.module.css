@@ -29,7 +29,7 @@
 .input {
   padding: var(--space-2);
   border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   font: inherit;
 }
 
@@ -37,8 +37,8 @@
   align-self: flex-start;
   padding: var(--space-2) var(--space-4);
   border: 0;
-  border-radius: var(--radius);
-  background: var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-default);
   color: var(--color-on-primary);
   font: inherit;
   font-weight: 600;
@@ -46,19 +46,19 @@
 }
 
 .submit:hover {
-  background: var(--color-primary-hover);
+  background: var(--color-primary-focus);
 }
 
 .submit:active {
-  background: var(--color-primary-pressed);
+  background: var(--color-primary-muted);
 }
 
 .submit:disabled {
-  background: var(--color-primary-disabled);
+  background: var(--color-primary-light-muted);
   cursor: not-allowed;
 }
 
 .submit:focus-visible {
-  outline: 3px solid var(--color-primary-focus);
+  outline: 3px solid var(--color-primary-light-default);
   outline-offset: 2px;
 }

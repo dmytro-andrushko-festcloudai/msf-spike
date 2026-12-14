@@ -17,7 +17,7 @@
   width: 100%;
   padding: var(--space-2);
   border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--color-bg);
   color: inherit;
   font: inherit;
@@ -28,8 +28,8 @@
 }
 
 .control:focus-visible {
-  border-color: var(--color-primary);
-  outline: 3px solid var(--color-primary-focus);
+  border-color: var(--color-primary-default);
+  outline: 3px solid var(--color-primary-light-default);
   outline-offset: 1px;
 }
 

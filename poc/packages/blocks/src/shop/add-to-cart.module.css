@@ -3,8 +3,8 @@
   margin-top: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius);
-  background-color: var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-default);
   color: var(--color-on-primary);
   font: inherit;
   font-family: var(--font-body);
@@ -13,7 +13,7 @@
 }
 
 .button:focus-visible {
-  outline: 3px solid var(--color-primary-focus);
+  outline: 3px solid var(--color-primary-light-default);
   outline-offset: 2px;
 }
 
