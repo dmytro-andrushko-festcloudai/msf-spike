@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { adaptiveClasses } from '../primitives/shared';
 import buttonStyles from '../primitives/button.module.css';
+import { t } from '../i18n/t';
 import { addLine, readCart, writeCart } from '../shop/cart';
 import type { ProductContext } from './context';
 import styles from './product.module.css';
@@ -12,10 +13,11 @@ export interface BuyButtonProps {
   label: string;
   variant: 'primary' | 'secondary' | 'outline';
   showQuantity: boolean;
+  locale?: string;
   editor?: boolean;
 }
 
-export function BuyButton({ product, label, variant, showQuantity, editor }: BuyButtonProps) {
+export function BuyButton({ product, label, variant, showQuantity, locale, editor }: BuyButtonProps) {
   const [quantity, setQuantity] = useState(1);
   if (!product) return null;
   const soldOut = product.stock === 0;
@@ -34,7 +36,7 @@ export function BuyButton({ product, label, variant, showQuantity, editor }: Buy
         <input
           type="number"
           className={styles.quantity}
-          aria-label="Quantity"
+          aria-label={t('quantity', locale)}
           min={1}
           max={99}
           value={quantity}
@@ -43,7 +45,7 @@ export function BuyButton({ product, label, variant, showQuantity, editor }: Buy
         />
       )}
       <button type="button" className={`${buttonStyles.button} ${buttonStyles.md} ${colors.join(' ')}`} disabled={soldOut} onClick={editor ? undefined : buy}>
-        {soldOut ? 'Out of stock' : label}
+        {soldOut ? t('outOfStock', locale) : label}
       </button>
     </div>
   );

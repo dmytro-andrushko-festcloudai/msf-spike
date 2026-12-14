@@ -9,6 +9,8 @@ export type { ProductCardData } from './product-grid/product-grid';
 export * from './shop/cart';
 export { AddToCart } from './shop/add-to-cart';
 export { CartLink } from './shop/cart-link';
+export { t, translate } from './i18n/t';
+export { DICTIONARY, type Locale, type MessageKey } from './i18n/dictionary';
 export { ActionDispatcher } from './actions/dispatcher';
 export { dispatch, closestAction, type DispatchDeps, type DispatchResult } from './actions/dispatch';
 export * from './shop/wishlist';

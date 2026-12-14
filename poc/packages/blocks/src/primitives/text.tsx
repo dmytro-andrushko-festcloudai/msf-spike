@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { formatMoney, PRODUCT_TEXT_SOURCES } from '@msf/block-schema';
 import type { ProductContext } from '../product/context';
+import { t } from '../i18n/t';
 import { NodeStyles } from '../style/node-styles';
 import { effectiveProps, styleOf } from '../style/style-of';
 import { adaptiveClasses, refOf, type PrimitiveProps } from './shared';
@@ -13,30 +14,31 @@ export interface TextProps extends PrimitiveProps {
   text: string;
   source?: (typeof PRODUCT_TEXT_SOURCES)[number];
   product?: ProductContext;
+  locale?: string;
 }
 
-function boundContent(source: NonNullable<TextProps['source']>, p: ProductContext): ReactNode {
+function boundContent(source: NonNullable<TextProps['source']>, p: ProductContext, locale: string): ReactNode {
   switch (source) {
     case 'product.name':
       return p.name;
     case 'product.price':
-      return formatMoney({ amount: p.price, currency: p.currency });
+      return formatMoney({ amount: p.price, currency: p.currency }, locale);
     case 'product.compareAtPrice':
-      return p.compareAtPrice !== undefined && p.compareAtPrice > p.price ? <s>{formatMoney({ amount: p.compareAtPrice, currency: p.currency })}</s> : null;
+      return p.compareAtPrice !== undefined && p.compareAtPrice > p.price ? <s>{formatMoney({ amount: p.compareAtPrice, currency: p.currency }, locale)}</s> : null;
     case 'product.description':
       return p.description;
     case 'product.sku':
       return p.sku;
     case 'product.stockStatus':
-      return p.stock === 0 ? 'Out of stock' : 'In stock';
+      return p.stock === 0 ? t('outOfStock', locale) : t('inStock', locale);
   }
 }
 
-export function Text({ id, text, source, product, editor, dragRef, ...props }: TextProps) {
+export function Text({ id, text, source, product, locale = 'en', editor, dragRef, ...props }: TextProps) {
   let content: ReactNode = text;
   if (source) {
     if (!product) return null;
-    content = boundContent(source, product);
+    content = boundContent(source, product, locale);
     if (content === null || content === '') return null;
   }
   const own = { id, ...props };

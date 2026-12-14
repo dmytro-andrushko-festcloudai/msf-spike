@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { DEMO_PRODUCT, toProductContext } from '@msf/blocks';
 import { connection } from 'next/server';
-import { NotFoundError, settingsOrDefault, toShopProduct } from '@msf/data';
+import { NotFoundError, defaultLocaleOf, settingsOrDefault, toShopProduct } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';
@@ -59,7 +59,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   const loaded = await loadDraft(storeId, slug);
   if (!loaded) notFound();
   const { store, draft, site } = loaded;
-  if (slug !== 'product') return renderPage(draft.data, store.theme, site);
+  const locale = defaultLocaleOf(store);
+  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale });
   const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
-  return renderPage(draft.data, store.theme, site, { product: first ? toProductContext(toShopProduct(first)) : DEMO_PRODUCT });
+  return renderPage(draft.data, store.theme, site, { locale, product: first ? toProductContext(toShopProduct(first)) : DEMO_PRODUCT });
 }

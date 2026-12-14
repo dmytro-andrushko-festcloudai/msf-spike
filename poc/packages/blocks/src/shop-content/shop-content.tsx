@@ -16,10 +16,11 @@ export interface ShopContentProps {
   shop?: boolean;
   /** What the host renders for this view; without it the block only marks its place. */
   content?: ReactNode;
+  locale?: string;
 }
 
-export function ShopContent({ view, products = [], shop, content }: ShopContentProps) {
+export function ShopContent({ view, products = [], shop, content, locale }: ShopContentProps) {
   if (content) return <>{content}</>;
-  if (view === 'catalog') return <ProductGrid collectionId="" products={products} shop={shop} limit={products.length} columns={4} />;
+  if (view === 'catalog') return <ProductGrid collectionId="" products={products} shop={shop} locale={locale} limit={products.length} columns={4} />;
   return <p style={{ padding: '48px 24px', textAlign: 'center', opacity: 0.6 }}>{PLACEHOLDERS[view]}</p>;
 }

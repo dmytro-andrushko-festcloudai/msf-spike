@@ -15,7 +15,7 @@ export function renderPage(
   data: PageData,
   theme: SiteTheme,
   site: SiteShop = NO_SHOP,
-  context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent'>> = {},
+  context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent' | 'locale'>> = {},
 ) {
   return (
     <>
@@ -23,7 +23,7 @@ export function renderPage(
         <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, ...context })} data={visibleContent(data)} />
       </main>
       <ActionDispatcher />
-      {site.shop && <CartLink />}
+      {site.shop && <CartLink locale={context.locale} />}
     </>
   );
 }

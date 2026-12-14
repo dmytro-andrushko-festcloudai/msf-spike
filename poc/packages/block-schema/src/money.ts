@@ -3,7 +3,7 @@ export interface Money {
   currency: string;
 }
 
-export function formatMoney({ amount, currency }: Money, locale = 'uk-UA'): string {
+export function formatMoney({ amount, currency }: Money, locale: string): string {
   try {
     return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
   } catch {

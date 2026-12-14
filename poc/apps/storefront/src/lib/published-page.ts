@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { settingsOrDefault } from '@msf/data';
+import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
@@ -37,5 +37,5 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
 }
 
 export async function renderPublished({ store, published }: PublishedPage) {
-  return renderPage(published.data, published.theme, await siteShopOf(store));
+  return renderPage(published.data, published.theme, await siteShopOf(store), { locale: defaultLocaleOf(store) });
 }

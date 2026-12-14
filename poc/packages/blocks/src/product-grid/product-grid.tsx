@@ -20,9 +20,10 @@ export interface ProductGridProps {
   products?: ProductCardData[];
   /** A site with a catalog links each card to its product page and enables add to cart. */
   shop?: boolean;
+  locale?: string;
 }
 
-export function ProductGrid({ limit, columns, products = [], shop = false }: ProductGridProps) {
+export function ProductGrid({ limit, columns, products = [], shop = false, locale }: ProductGridProps) {
   const style = { '--columns': columns } as CSSProperties;
   return (
     <section className={styles.grid} style={style}>
@@ -42,7 +43,7 @@ export function ProductGrid({ limit, columns, products = [], shop = false }: Pro
             {p.price.toFixed(2)}
             {p.compareAtPrice !== undefined && p.compareAtPrice > p.price && <s className={styles.compareAt}>{p.compareAtPrice.toFixed(2)}</s>}
           </p>
-          <AddToCart product={p} enabled={shop && p.stock !== 0} />
+          <AddToCart product={p} enabled={shop && p.stock !== 0} locale={locale} />
         </article>
       ))}
     </section>

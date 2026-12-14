@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { BlockContext } from '@msf/blocks';
-import { DEFAULT_THEME, SHOP_PAGE_TITLES, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
+import { DEFAULT_THEME, SHOP_PAGE_TITLES, defaultLocaleOf, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { publishedMetadata } from './published-page';
@@ -37,7 +37,7 @@ export async function renderSystemPage(
 ) {
   const { data, theme } = (await cachedPublished(store.id, slug, DEFAULT_LOCALE)) ?? (await unpublished(store, slug));
   const view = slug === 'product' ? undefined : SHOP_VIEWS[slug];
-  return renderPage(data, theme, await siteShopOf(store), { product, shopContent: (v) => (v === view ? content : null) });
+  return renderPage(data, theme, await siteShopOf(store), { locale: defaultLocaleOf(store), product, shopContent: (v) => (v === view ? content : null) });
 }
 
 export async function systemMetadata(host: string, slug: SystemPageSlug): Promise<Metadata> {

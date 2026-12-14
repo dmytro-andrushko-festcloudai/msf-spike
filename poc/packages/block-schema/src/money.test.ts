@@ -9,11 +9,14 @@ describe('formatMoney', () => {
     expect(plain(formatMoney({ amount: 1234, currency: 'USD' }, 'en-US'))).toBe('$1,234.00');
   });
 
-  it('defaults to the Ukrainian locale', () => {
-    expect(plain(formatMoney({ amount: 1234.5, currency: 'UAH' }))).toMatch(/^1 234,50 (\u20B4|\u0433\u0440\u043d\.?)$/);
+  it('formats by the locale it is given, not by a fixed one', () => {
+    const money = { amount: 1234.5, currency: 'UAH' };
+    expect(plain(formatMoney(money, 'uk-UA'))).toMatch(/^1 234,50 (\u20B4|\u0433\u0440\u043d\.?)$/);
+    expect(plain(formatMoney(money, 'en'))).not.toBe(plain(formatMoney(money, 'uk-UA')));
+    expect(plain(formatMoney(money, 'en'))).toContain('1,234.50');
   });
 
   it('falls back to a plain string for a currency Intl does not know', () => {
-    expect(formatMoney({ amount: 3, currency: 'zz' })).toBe('3.00 zz');
+    expect(formatMoney({ amount: 3, currency: 'zz' }, 'en')).toBe('3.00 zz');
   });
 });

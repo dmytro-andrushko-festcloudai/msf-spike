@@ -22,6 +22,8 @@ export interface BlockContext {
   shopContent?: (view: ShopView) => ReactNode;
   /** The product the page is about. The editor shows a demo one without it. */
   product?: ProductContext;
+  /** The language of the visitor-facing texts and of prices; the site's default one. */
+  locale: string;
   /** Offers the Shop Elements in the editor's Blocks tab. */
   productPage?: boolean;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
@@ -119,10 +121,10 @@ function groupedFields(type: BlockType, plain: Fields): Fields {
   return fields as Fields;
 }
 
-const noProducts: BlockContext = { products: () => [], shop: false, editor: false };
+const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -147,15 +149,16 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
         if (type === 'ProductGrid') {
           own.products = products(String(props.collectionId ?? ''));
           own.shop = shop;
+          own.locale = locale;
         }
         if (type === 'ShopContent') {
           const view = props.view as ShopView;
-          Object.assign(own, { view, products: products(''), shop, content: shopContent?.(view) });
+          Object.assign(own, { view, products: products(''), shop, content: shopContent?.(view), locale });
         }
         if (type === 'ProductSection') return <Component {...own} editor={editor} />;
         // A new product starts the gallery and the quantity afresh.
-        if (isProductType(type)) return <Component key={product?.id} {...own} product={product} editor={editor} />;
-        return <Component {...own} />;
+        if (isProductType(type)) return <Component key={product?.id} {...own} product={product} locale={locale} editor={editor} />;
+        return <Component {...own} {...(type === 'ContactForm' ? { locale } : {})} />;
       },
     };
   }
@@ -174,7 +177,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        const bound = type === 'Text' || type === 'Image' || type === 'Button' ? { product: props.product ?? product } : {};
+        const bound = type === 'Text' || type === 'Image' || type === 'Button' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };

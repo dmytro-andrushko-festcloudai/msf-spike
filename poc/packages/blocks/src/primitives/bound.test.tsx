@@ -21,10 +21,20 @@ const withProduct = (node: React.ReactElement<{ product?: ProductContext }>, p: 
 
 describe('bound Text', () => {
   it('shows the formatted price', () => {
-    const html = withProduct(<Text id="t" text="x" source="product.price" />);
+    const html = withProduct(<Text id="t" text="x" source="product.price" locale="uk" />);
     expect(html).toContain('100');
     expect(html).toContain('₴');
     expect(html).not.toContain('>x<');
+  });
+
+  it('formats the price by the locale of the page', () => {
+    expect(withProduct(<Text id="t" text="x" source="product.price" locale="en" />)).toContain('UAH');
+    expect(withProduct(<Text id="t" text="x" source="product.price" locale="uk" />)).not.toContain('UAH');
+  });
+
+  it('says the stock status in the language of the page, English when it has no texts yet', () => {
+    const sold = { ...product, stock: 0 };
+    expect(withProduct(<Text id="t" text="x" source="product.stockStatus" locale="uk" />, sold)).toContain('Out of stock');
   });
 
   it('shows the name, description, sku and stock status', () => {

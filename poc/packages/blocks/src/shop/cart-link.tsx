@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { t } from '../i18n/t';
 import { CART_EVENT, readCart } from './cart';
 import styles from './cart-link.module.css';
 
-export function CartLink() {
+export function CartLink({ locale }: { locale?: string }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     const sync = () => setCount(readCart().reduce((n, l) => n + l.quantity, 0));
@@ -18,7 +19,7 @@ export function CartLink() {
   }, []);
   return (
     <a className={styles.link} href="/cart">
-      Cart ({count})
+      {t('cart', locale)} ({count})
     </a>
   );
 }

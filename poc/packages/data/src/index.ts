@@ -10,3 +10,4 @@ export * from './page-templates';
 export { slugify } from './slug';
 export * from './prices';
 export { toShopProduct } from './shop';
+export { defaultLocaleOf } from './locale';
