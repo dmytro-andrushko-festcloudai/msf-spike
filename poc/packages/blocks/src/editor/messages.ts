@@ -9,6 +9,9 @@ export interface Issue {
   message: string;
 }
 
+/** Whether a message was written for a person, as opposed to an error text of a library or the network. */
+export const isHumanMessage = (message: string): boolean => message.trim() !== '' && !TECHNICAL.test(message);
+
 /** A message from the schema or the page rules, as the panel shows it next to a field. */
 export function humanMessage(issue: Issue): string {
   const message = issue.message.trim();

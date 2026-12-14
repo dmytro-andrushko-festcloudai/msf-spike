@@ -43,3 +43,15 @@ export const MediaId = z
   .string()
   .regex(/^[A-Za-z0-9-]{1,64}$/, { message: MEDIA_URL_MESSAGE })
   .describe('Id of the file in the media library; set by the picker');
+
+/** One place for what a file may be: the size is the only limit, pixels are read from the header and never limited. */
+export const MEDIA_LIMITS = {
+  maxBytes: 5 * 1024 * 1024,
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+} as const;
+
+export const MEDIA_MESSAGES = {
+  type: 'This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB',
+  tooLarge: 'This file is too large. Use a file up to 5 MB',
+  empty: 'This file is empty',
+} as const;

@@ -1,0 +1,85 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.current {
+  max-width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  border: 1px solid var(--puck-color-border, #dcdcdc);
+  border-radius: 4px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--puck-color-border, #dcdcdc);
+  border-radius: 4px;
+  background: var(--puck-color-white, #fff);
+}
+
+.bar {
+  display: flex;
+  gap: 8px;
+}
+
+.bar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.zone {
+  padding: 8px;
+  border: 1px dashed var(--puck-color-border, #dcdcdc);
+  border-radius: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid button {
+  width: 100%;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.grid button[aria-pressed='true'] {
+  border-color: var(--puck-color-interactive, #0158ad);
+}
+
+.grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--puck-color-text-secondary, #5a5a5a);
+  font-size: 12px;
+}
+
+.error {
+  margin: 4px 0 0;
+  color: #b42318;
+  font-size: 12px;
+}

@@ -6,6 +6,8 @@ import { blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
 import { applyClick } from './on-click';
+import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
+import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
 import { StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
@@ -49,11 +51,13 @@ export function AdaptiveGroup({
   groupId,
   fields,
   productPage = false,
+  mediaApi,
 }: {
   type: BlockType;
   groupId: GroupId;
   fields: Record<string, Field>;
   productPage?: boolean;
+  mediaApi?: MediaApi;
 }) {
   const device = useDevice();
   const item = usePuck((s) => s.selectedItem);
@@ -157,7 +161,14 @@ export function AdaptiveGroup({
         overridden={overriddenKeys(props, device, group.keys)}
         Control={Control}
         special={(key) =>
-          key === 'onClick' && id ? (
+          key in MEDIA_KEYS ? (
+            <MediaField
+              fieldKey={key}
+              props={props}
+              api={mediaApi}
+              onApply={(next) => commit((current) => applyMedia(type, current, device, key, next).props)}
+            />
+          ) : key === 'onClick' && id ? (
             <OnClickField
               value={onClickOf(clickPropsOf(props))}
               onChange={(click) => commit((current) => applyClick(current, click))}

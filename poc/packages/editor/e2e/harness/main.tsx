@@ -40,6 +40,16 @@ function ExposeApi() {
   (window as any).__api = usePuck();
   return null;
 }
+const LIBRARY = [
+  { id: 'm1', url: '/block-assets/placeholder-16x9.svg', originalFilename: 'wide.png', alt: 'Wide picture' },
+  { id: 'm2', url: '/block-assets/placeholder-square.svg', originalFilename: 'square.png' },
+];
+const mediaApi = {
+  list: async (query?: string) => LIBRARY.filter((m) => !query || m.originalFilename.includes(query)),
+  upload: async () => {
+    throw new Error('Uploads are not part of this page');
+  },
+};
 const overrides = { drawerItem: DrawerCard };
 const panels = [SECTIONS_PANEL];
 
@@ -49,7 +59,7 @@ if (q.get('mode') === 'site') {
 } else {
   function App() {
     const [data, setData] = useState<Data>(initial);
-    const config = useMemo(() => buildPuckConfig({ editor: true, products: () => [] }), []);
+    const config = useMemo(() => buildPuckConfig({ editor: true, products: () => [], mediaApi }), []);
     return (
       <Host>
         <PuckEditorShell config={config} data={data} theme={theme} onChange={setData} headerEnd={ExposeApi} overrides={overrides} panels={panels} />

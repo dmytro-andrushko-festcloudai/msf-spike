@@ -12,6 +12,7 @@ export { Button } from './primitives/button';
 export { Input } from './primitives/input';
 export { Image, type MediaFacts } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
+export { MediaPicker, type MediaApi, type MediaItem, type MediaPickerProps } from './editor/media-picker';
 export type { ProductCardData } from './product-grid/product-grid';
 export * from './shop/cart';
 export { AddToCart } from './shop/add-to-cart';

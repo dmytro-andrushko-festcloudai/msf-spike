@@ -58,7 +58,7 @@ export const FIELD_LABELS: Record<string, string> = {
   name: 'Field name',
   placeholder: 'Placeholder',
   required: 'Required',
-  src: 'Image address',
+  src: 'Image',
   backgroundImage: 'Background image',
   overlay: 'Overlay colour',
   alt: 'Alternative text',

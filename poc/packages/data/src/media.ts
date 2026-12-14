@@ -1,14 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { MEDIA_LIMITS, MEDIA_MESSAGES } from '@msf/block-schema';
 import { ForbiddenError } from './errors';
 
 export { GoneError as UploadGoneError } from './errors';
 import { GoneError } from './errors';
-
-/** One place for what a file may be: the size is the only limit, pixels are read from the header and never limited. */
-export const MEDIA_LIMITS = {
-  maxBytes: 5 * 1024 * 1024,
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
-} as const;
 
 export type ImageMime = (typeof MEDIA_LIMITS.mimeTypes)[number];
 
@@ -19,11 +14,7 @@ export const MEDIA_EXTENSIONS: Record<ImageMime, string> = {
   'image/avif': 'avif',
 };
 
-export const MEDIA_MESSAGES = {
-  type: 'This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB',
-  tooLarge: 'This file is too large. Use a file up to 5 MB',
-  empty: 'This file is empty',
-} as const;
+export { MEDIA_LIMITS, MEDIA_MESSAGES };
 
 export interface MediaAsset {
   id: string;
