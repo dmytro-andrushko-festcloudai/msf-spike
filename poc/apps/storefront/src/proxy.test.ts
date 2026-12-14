@@ -41,6 +41,25 @@ describe('shop orders', () => {
   });
 });
 
+describe('media files', () => {
+  it('are served from every site host without a rewrite, so the file route answers', async () => {
+    const res = await run('/media/tenant-a/websites/store-a/x.png');
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+  });
+  it('keep a policy that lets nothing run, and are never framed', async () => {
+    const res = await run('/media/tenant-a/websites/store-a/x.png');
+    expect(res.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'; frame-ancestors 'none'");
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('are not claimed by a page slug that only starts with media', async () => {
+    expect((await run('/mediakit')).headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/mediakit');
+  });
+  it('the upload address of a ticket is an API path and passes through', async () => {
+    expect((await run('/api/media/upload/abc.1.2.sig')).headers.get('x-middleware-next')).toBe('1');
+  });
+});
+
 describe('frame-src', () => {
   it('lets every page and the preview frame only the embed hosts, from the same list as the Iframe block', async () => {
     for (const path of ['/', '/products/p-1', '/api/blocks']) {

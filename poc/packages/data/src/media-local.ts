@@ -47,7 +47,7 @@ const cleanName = (name: string) => {
 
 const publicOf = ({ pendingKey: _p, receivedAt: _r, ...asset }: StoredAsset): MediaAsset => ({ ...asset });
 
-export function createLocalMedia({ root, secret, now = Date.now, websiteExists }: LocalMediaOptions): LocalMedia {
+export function createLocalMedia({ root, secret, now = () => Date.now(), websiteExists }: LocalMediaOptions): LocalMedia {
   const base = resolve(root);
   const registry = join(base, 'assets.json');
   const records = new Map<string, StoredAsset>();

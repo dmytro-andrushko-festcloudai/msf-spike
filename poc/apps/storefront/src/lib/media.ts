@@ -1,0 +1,72 @@
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createLocalMedia, ForbiddenError, MEDIA_LIMITS, NotFoundError, type LocalMedia, type MediaAsset, type Store } from '@msf/data';
+import type { Claims } from './auth';
+import { getData } from './data';
+
+const g = globalThis as { __pocMedia?: LocalMedia };
+
+const DEV_SECRET = 'poc-dev-media-secret-not-for-production';
+
+function secret(): string {
+  const fromEnv = process.env.MEDIA_SIGNING_SECRET;
+  if (fromEnv) return fromEnv;
+  if (process.env.NODE_ENV === 'production') throw new Error('MEDIA_SIGNING_SECRET must be set in production');
+  return DEV_SECRET;
+}
+
+export function mediaRoot(env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): string {
+  if (env.MEDIA_DIR) return env.MEDIA_DIR;
+  if (env.NODE_ENV === 'development') return resolve(cwd, '../../.data/media');
+  return join(tmpdir(), 'msf-media');
+}
+
+export function getMedia(): LocalMedia {
+  g.__pocMedia ??= createLocalMedia({
+    root: mediaRoot(),
+    secret: secret(),
+    websiteExists: async (tenantId, websiteId) => {
+      try {
+        return !(await getData().stores.get(tenantId, websiteId)).isTemplate;
+      } catch {
+        return false;
+      }
+    },
+  });
+  return g.__pocMedia;
+}
+
+/** The site of the caller's own tenant, which is the only site whose library the caller may touch; a template has none. */
+export async function mediaSiteOf(claims: Claims, storeId: string): Promise<Store> {
+  const store = await getData().stores.get(claims.tenantId, storeId);
+  if (store.isTemplate) throw new ForbiddenError('A template has no media library');
+  return store;
+}
+
+/** A file of this site: another tenant's file and another site's file of the same tenant look the same as a file that does not exist. */
+export async function mediaAssetOf(claims: Claims, storeId: string, assetId: string): Promise<MediaAsset> {
+  await mediaSiteOf(claims, storeId);
+  const asset = await getMedia().get(claims.tenantId, assetId);
+  if (asset.websiteId !== storeId) throw new NotFoundError('File not found');
+  return asset;
+}
+
+export const mediaView = (asset: MediaAsset) => ({
+  id: asset.id,
+  url: getMedia().publicUrl(asset),
+  originalFilename: asset.originalFilename,
+  mimeType: asset.mimeType,
+  sizeBytes: asset.sizeBytes,
+  ...(asset.width === undefined ? {} : { width: asset.width }),
+  ...(asset.height === undefined ? {} : { height: asset.height }),
+  ...(asset.alt === undefined ? {} : { alt: asset.alt }),
+  createdDate: asset.createdDate,
+});
+
+export const MEDIA_FILE_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Content-Security-Policy': "sandbox; default-src 'none'",
+  'Content-Disposition': 'inline',
+} as const;
+
+export { MEDIA_LIMITS };

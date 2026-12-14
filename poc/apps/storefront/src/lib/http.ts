@@ -1,5 +1,5 @@
 import { MAX_PAGE_BYTES } from '@msf/block-schema';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@msf/data';
+import { ConflictError, ForbiddenError, GoneError, NotFoundError, ValidationError } from '@msf/data';
 import { AuthError } from './auth';
 
 const ENVELOPE_ALLOWANCE = 1_000;
@@ -25,6 +25,7 @@ export function errorResponse(e: unknown): Response {
   if (e instanceof NotFoundError) return json({ error: 'Not found' }, 404);
   if (e instanceof ValidationError) return json({ error: e.message, issues: e.issues }, 400);
   if (e instanceof ConflictError) return json({ error: e.message }, 409);
+  if (e instanceof GoneError) return json({ error: e.message }, 410);
   if (e instanceof BadRequest) return json({ error: e.message }, 400);
   console.error(e);
   return json({ error: 'Internal error' }, 500);

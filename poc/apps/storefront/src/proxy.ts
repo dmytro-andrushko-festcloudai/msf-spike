@@ -6,7 +6,8 @@ import { normalizeHost } from './lib/host';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
-const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|block-previews\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|block-previews\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
+const MEDIA = /^\/media\//;
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
@@ -90,9 +91,12 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   const res = answered ?? (await route(req));
   if (isApi && !answered) applyCors(req, res);
   const framed = FRAMEABLE.test(path);
+  // A file of the library never runs and is never framed, whatever its bytes turn out to be.
   res.headers.set(
     'Content-Security-Policy',
-    `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
+    MEDIA.test(path)
+      ? "sandbox; default-src 'none'; frame-ancestors 'none'"
+      : `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
   );
   res.headers.set('X-Content-Type-Options', 'nosniff');
   // Preview tokens travel in the query string.
