@@ -445,19 +445,40 @@ describe('buildPuckConfig categories', () => {
     expect(new Set(listed).size).toBe(listed.length);
   });
 
-  it('lists blocks, sections and widgets in one palette and hides the layout and replaced blocks', () => {
-    const categories = Object.values(cats(true));
-    const hidden = categories.filter((c) => c.visible === false).flatMap((c) => c.components ?? []);
-    const shown = categories.filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
-    expect(hidden).toEqual(['ProductSection', ...PRODUCT_ELEMENT_TYPES, 'ShopContent', 'Header', 'Footer', 'Banner', 'RichText', 'ContactForm']);
-    expect(shown).toEqual([...PRIMITIVE_TYPES, ...SECTION_TYPES, 'ProductGrid', 'Faq']);
+  it('lists the five categories of the palette in order, then hides the layout and replaced blocks', () => {
+    const c = cats(true);
+    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system', 'hidden']);
+    expect(Object.entries(c).filter(([, v]) => v.visible !== false).map(([k]) => k)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks']);
   });
 
-  it('titles the categories', () => {
+  it('puts every block that exists into the category of the palette table', () => {
     const c = cats(true);
-    expect(c.blocks).toMatchObject({ title: 'Blocks', components: [...PRIMITIVE_TYPES] });
+    expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image'] });
+    expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Faq'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
-    expect(c.widgets).toMatchObject({ title: 'Widgets', components: ['ProductGrid', 'Faq'] });
+    expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
+  });
+
+  it('keeps the product elements out of sight except on the product page, where they join ShopBlocks', () => {
+    const elements = ['ProductSection', ...PRODUCT_ELEMENT_TYPES];
+    expect(cats(true).shopElements).toMatchObject({ visible: false, components: elements });
+    const onProductPage = cats(true);
+    const withProduct = (buildPuckConfig({ editor: true, productPage: true }).categories ?? {}) as Cats;
+    expect(withProduct.shopBlocks!.components).toEqual(['ProductGrid', ...elements]);
+    expect(withProduct.shopElements?.components ?? []).toEqual([]);
+    expect(onProductPage.shopBlocks!.components).not.toContain('ProductTitle');
+  });
+
+  it('hides the site layout and the blocks that sections replace', () => {
+    const c = cats(true);
+    expect(c.system).toMatchObject({ visible: false, components: ['ShopContent'] });
+    expect(c.hidden).toMatchObject({ visible: false, components: ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'] });
+  });
+
+  it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {
+    const shown = Object.values(cats(true)).filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
+    for (const type of [...PRIMITIVE_TYPES, ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
   });
 });
 

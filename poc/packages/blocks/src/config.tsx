@@ -206,14 +206,16 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // Every component must be listed: Puck puts the rest into an "other" category.
   // Header and Footer belong to the site layout, and Banner, RichText and ContactForm are covered by sections: they stay hidden so pages that already use them still render.
   const hiddenTypes: string[] = ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'];
-  const categories = {
-    blocks: { title: 'Blocks', components: [...PRIMITIVE_TYPES] },
+  const productTypes: string[] = ['ProductSection', ...PRODUCT_ELEMENT_TYPES];
+  // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
+  // Faq waits in Layout for the Accordion; the product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
+  const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
+    basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image'] },
+    forms: { title: 'Form Inputs', components: ['Input'] },
+    layout: { title: 'Layout', components: ['Stack', 'Faq'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
-    widgets: {
-      title: 'Widgets',
-      components: BLOCK_TYPES.filter((type) => type !== 'ShopContent' && type !== 'ProductSection' && !isProductType(type) && !hiddenTypes.includes(type)),
-    },
-    shopElements: { title: 'Shop Elements', components: ['ProductSection', ...PRODUCT_ELEMENT_TYPES], visible: Boolean(productPage) },
+    shopBlocks: { title: 'ShopBlocks', components: ['ProductGrid', ...(productPage ? productTypes : [])] },
+    shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
     system: { title: 'System', components: ['ShopContent'], visible: false },
     hidden: { title: 'Hidden', components: hiddenTypes, visible: false },
   };
