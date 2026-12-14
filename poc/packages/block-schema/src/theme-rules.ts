@@ -91,3 +91,10 @@ export function themeOrDefault(input: unknown): SiteTheme {
   const result = parseTheme(input);
   return result.ok ? result.theme : DEFAULT_THEME;
 }
+
+/** The default theme with another primary colour; each call returns a new object. */
+export function themeFromPrimary(primary: string): SiteTheme {
+  const theme = structuredClone(DEFAULT_THEME);
+  theme.colors.primary = { source: primary };
+  return theme;
+}

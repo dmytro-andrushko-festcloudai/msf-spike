@@ -92,8 +92,8 @@ test.describe('canvas isolation from the host application', () => {
 
   test('the harness really leaves the :root tokens out in that mode', async ({ page }) => {
     const { page: editorPage } = await openEditor(page, 'all', '?tokens=scoped');
-    expect(await editorPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary'))).toBe('');
-    expect(await editorPage.evaluate(() => getComputedStyle(document.querySelector('.msf-canvas')!).getPropertyValue('--color-primary'))).toBe('#0b5fff');
+    expect(await editorPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary-default'))).toBe('');
+    expect(await editorPage.evaluate(() => getComputedStyle(document.querySelector('.msf-canvas')!).getPropertyValue('--color-primary-default'))).toBe('#0b5fff');
   });
 
   // The harness adds host rules the reset cannot beat; the counts are measured limits, recorded in the findings document.

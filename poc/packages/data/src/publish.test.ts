@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError, createMockData, type DataStore } from './index';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError, createMockData, themeFromPrimary, type DataStore } from './index';
 
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-publish-')), 'state.json');
 
@@ -91,14 +91,14 @@ describe('selective publish', () => {
     const statePath = tmpState();
     const { d, s, v1 } = await setup(statePath);
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
-    raw.stores[s.id].theme = { primary: '#000000' };
+    raw.stores[s.id].theme = themeFromPrimary('#000000');
     writeFileSync(statePath, JSON.stringify(raw));
     const same = await d.publish.create(T, s.id, 'user-a', { pages: [HOME], theme: false });
     expect(same.theme).toEqual(v1.theme);
     const noPages = await d.publish.create(T, s.id, 'user-a', { theme: false });
     expect(noPages.theme).toEqual(v1.theme);
     const changed = await d.publish.create(T, s.id, 'user-a', { pages: [HOME] });
-    expect(changed.theme).toEqual({ primary: '#000000' });
+    expect(changed.theme).toEqual(themeFromPrimary('#000000'));
   });
 
   it('with nothing live and pages given publishes only those pages', async () => {
@@ -138,7 +138,7 @@ describe('themeChanged on the store summary', () => {
     const { d, s } = await setup(statePath);
     expect((await d.stores.summaries(T))[s.id]?.themeChanged).toBe(false);
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
-    raw.stores[s.id].theme = { primary: '#111111' };
+    raw.stores[s.id].theme = themeFromPrimary('#111111');
     writeFileSync(statePath, JSON.stringify(raw));
     expect((await d.stores.summaries(T))[s.id]?.themeChanged).toBe(true);
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME], theme: false });
@@ -185,7 +185,7 @@ describe('publish.diff', () => {
     const statePath = tmpState();
     const { d, s, v1 } = await setup(statePath);
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
-    raw.stores[s.id].theme = { primary: '#222222' };
+    raw.stores[s.id].theme = themeFromPrimary('#222222');
     writeFileSync(statePath, JSON.stringify(raw));
     await d.publish.create(T, s.id, 'user-a');
     expect((await d.publish.diff(T, s.id, v1.id)).theme).toBe('changed');

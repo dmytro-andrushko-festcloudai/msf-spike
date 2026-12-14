@@ -1,4 +1,4 @@
-import { themedPage, visibleContent } from '@msf/block-schema';
+import { themedPage, visibleContent, type SiteTheme } from '@msf/block-schema';
 import { Render } from '@puckeditor/core/rsc';
 import type { PageData } from '@msf/block-schema';
 import { buildPuckConfig, CartLink, type BlockContext, type ProductCardData } from '@msf/blocks';
@@ -13,7 +13,7 @@ export const NO_SHOP: SiteShop = { products: [], shop: false };
 
 export function renderPage(
   data: PageData,
-  theme: Record<string, string>,
+  theme: SiteTheme,
   site: SiteShop = NO_SHOP,
   context: Pick<BlockContext, 'product'> & Partial<Pick<BlockContext, 'shopContent'>> = {},
 ) {

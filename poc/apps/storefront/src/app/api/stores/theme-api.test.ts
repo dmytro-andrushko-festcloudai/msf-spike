@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 
 import { revalidateTag } from 'next/cache';
+import { themeFromPrimary } from '@msf/data';
 import { signToken } from '../../../lib/auth';
 import { GET as listStores } from './route';
 import { PATCH as patchStore } from './[storeId]/route';
@@ -35,13 +36,16 @@ beforeEach(() => {
   vi.mocked(revalidateTag).mockClear();
 });
 
+const theme = (primary: string, over: Record<string, unknown> = {}) => ({ ...themeFromPrimary(primary), ...over });
+
 describe('PATCH /api/stores/:id { theme }', () => {
   it('replaces the theme, marks it changed and writes a theme run', async () => {
     const before = await summary('store-b1');
     expect(before.themeChanged).toBe(false);
-    const r = await setTheme('b', { theme: { primary: '#6f4e37', 'font-body': "system-ui, 'Segoe UI'" } });
+    const next = theme('#6f4e37', { fonts: { heading: 'Georgia', body: 'Inter' } });
+    const r = await setTheme('b', { theme: next });
     expect(r.status).toBe(200);
-    expect(r.body.theme).toEqual({ primary: '#6f4e37', 'font-body': "system-ui, 'Segoe UI'" });
+    expect(r.body.theme).toEqual(next);
     const after = await summary('store-b1');
     expect(after.themeChanged).toBe(true);
     expect(after.updatedAt > before.updatedAt).toBe(true);
@@ -51,36 +55,41 @@ describe('PATCH /api/stores/:id { theme }', () => {
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it('drops the keys that are not sent, unless merge is true', async () => {
-    await setTheme('b', { theme: { primary: '#111111', accent: '#222222' } });
-    expect((await setTheme('b', { theme: { primary: '#333333' } })).body.theme).toEqual({ primary: '#333333' });
-    expect((await setTheme('b', { theme: { accent: '#444444' }, merge: true })).body.theme).toEqual({ primary: '#333333', accent: '#444444' });
+  it('keeps the whole theme as sent: the next GET returns it unchanged', async () => {
+    const next = theme('#111111', { colors: { ...themeFromPrimary('#111111').colors, sale: { source: '#e11d48', label: 'Sale' } } });
+    await setTheme('b', { theme: next });
+    expect((await setTheme('b', { theme: theme('#333333') })).body.theme).toEqual(theme('#333333'));
   });
 
-  it('is 400 for a bad key, a bad value or too many keys, and changes nothing', async () => {
-    const bad = await setTheme('b', { theme: { primary: '#111111', '--x': '#222222' } });
-    expect(bad.status).toBe(400);
-    expect(bad.body.error).toContain('--x');
-    for (const value of ['red;position:fixed', 'url(//evil)', '{}', '', 5, null]) {
-      const r = await setTheme('b', { theme: { primary: value } });
-      expect(r.status, String(value)).toBe(400);
-      expect(r.body.error).toContain('primary');
-    }
-    const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`c${i}`, '#111111']));
-    expect((await setTheme('b', { theme: many })).status).toBe(400);
-    expect((await setTheme('b', { theme: 'x' })).status).toBe(400);
-    expect((await setTheme('b', { theme: ['#111'] })).status).toBe(400);
-    expect((await setTheme('b', { theme: {}, merge: 'yes' })).status).toBe(400);
-    expect((await setTheme('b', { theme: {}, name: 'X' })).status).toBe(400);
+  it('is 400 with the field and the rule for an invalid theme, and changes nothing', async () => {
+    const hex = await setTheme('b', { theme: theme('red;position:fixed') });
+    expect(hex.status).toBe(400);
+    expect(hex.body.error).toContain('colors.primary.source');
+    expect(hex.body.error).toContain('Colour must be #rrggbb');
+    const font = await setTheme('b', { theme: theme('#111111', { fonts: { heading: 'Comic Sans', body: 'Inter' } }) });
+    expect(font.status).toBe(400);
+    expect(font.body.error).toContain('fonts.heading');
+    const flat = await setTheme('b', { theme: { primary: '#111111' } });
+    expect(flat.status).toBe(400);
+    for (const value of ['x', ['#111'], null, 5]) expect((await setTheme('b', { theme: value })).status, String(value)).toBe(400);
     expect((await summary('store-b1')).themeChanged).toBe(false);
     const runs = (await call(history, 'b', { storeId: 'store-b1' })).body.runs;
     expect(runs.filter((x: { kind: string }) => x.kind === 'theme')).toEqual([]);
   });
 
-  it('is 403 for another tenant and for a template, 401 without a token', async () => {
-    expect((await setTheme('a', { theme: { primary: '#111111' } })).status).toBe(403);
-    expect((await setTheme('b', { theme: { primary: '#111111' } }, 'tpl-business')).status).toBe(403);
-    expect((await setTheme(null, { theme: { primary: '#111111' } })).status).toBe(401);
-    expect((await setTheme('b', { theme: { primary: '#111111' } }, 'nope')).status).toBe(404);
+  it('is 400 with merge, and with a name sent along', async () => {
+    const merged = await setTheme('b', { theme: theme('#111111'), merge: true });
+    expect(merged.status).toBe(400);
+    expect(merged.body.error).toContain('whole theme');
+    expect((await setTheme('b', { theme: theme('#111111'), name: 'X' })).status).toBe(400);
+    expect((await summary('store-b1')).themeChanged).toBe(false);
+  });
+
+  it('is 403 for another tenant and for a template, 401 without a token, 404 for an unknown store', async () => {
+    const body = { theme: theme('#111111') };
+    expect((await setTheme('a', body)).status).toBe(403);
+    expect((await setTheme('b', body, 'tpl-business')).status).toBe(403);
+    expect((await setTheme(null, body)).status).toBe(401);
+    expect((await setTheme('b', body, 'nope')).status).toBe(404);
   });
 });

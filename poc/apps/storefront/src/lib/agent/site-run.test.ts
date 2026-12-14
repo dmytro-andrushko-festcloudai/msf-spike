@@ -13,7 +13,7 @@ import { POST as cancel } from '../../app/api/agent/sites/[runId]/cancel/route';
 import { POST as startRun } from '../../app/api/agent/sites/[runId]/start/route';
 import { resetCliContractForTests } from './claude-cli-model';
 import { validatePage } from '@msf/block-schema';
-import { DEFAULT_THEME_COLORS, ValidationError } from '@msf/data';
+import { DEFAULT_THEME, ValidationError } from '@msf/data';
 import { AgentUnavailableError, setAgentModelForTests, type AgentModel } from './index';
 import { MAX_ACTIVE_RUNS, PLAN_TTL_MS } from './site-run';
 import { mockAgentModel } from './mock-model';
@@ -257,8 +257,8 @@ describe('POST /api/agent/sites', () => {
       const { final } = await run(BUSINESS_CARD);
       expect(themeStep(final)).toMatchObject({ status: 'done' });
       const store = await data.stores.get('tenant-a', final.storeId);
-      expect(store.theme).toMatchObject({ primary: '#6f4e37' });
-      expect(Object.keys(store.theme).length).toBeGreaterThanOrEqual(1);
+      expect(store.theme.colors.primary!.source).toBe('#6f4e37');
+      expect(store.theme.neutrals.bg).toBe('#fbf7f2');
       expect((await data.stores.summaries('tenant-a'))[final.storeId]!.themeChanged).toBe(true);
       const runs = (await data.runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme');
       expect(runs).toHaveLength(1);
@@ -267,14 +267,15 @@ describe('POST /api/agent/sites', () => {
     });
 
     it('drops an unsafe colour with a warning, keeps the rest and still ends done', async () => {
-      setAgentModelForTests(withColors({ primary: '#112233', accent: 'url(//evil)', muted: 'rgb(1, 2, 3)' }));
+      setAgentModelForTests(withColors({ primary: '#112233', accent: 'url(//evil)', muted: '#010203' }));
       const { final } = await run(CAFE);
       expect(final.status).toBe('done');
       expect(themeStep(final)).toMatchObject({ status: 'done' });
       const store = await getData().stores.get('tenant-a', final.storeId);
-      expect(store.theme).toMatchObject({ primary: '#112233', muted: 'rgb(1, 2, 3)' });
-      expect(store.theme).not.toHaveProperty('accent');
-      expect(final.warnings).toEqual(['Colour accent ignored: unsafe value']);
+      expect(store.theme.colors.primary!.source).toBe('#112233');
+      expect(store.theme.colors.accent).toEqual(DEFAULT_THEME.colors.accent);
+      expect(store.theme.colors).not.toHaveProperty('muted');
+      expect(final.warnings).toEqual(['Colour accent ignored: use #rrggbb', 'Colour muted ignored: the theme has no colour with this name']);
     });
 
     it('is skipped, and writes no theme run, when the plan has no colours or none is safe', async () => {
@@ -287,14 +288,21 @@ describe('POST /api/agent/sites', () => {
       }
     });
 
-    it('warns specifically and skips when the merged theme would exceed 20 keys', async () => {
+    it('keeps the template groups, neutrals and fonts the plan does not mention', async () => {
       const data = getData();
-      await data.stores.updateTheme('platform', 'tpl-business', Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`t${i}`, '#111111'])));
+      const template = await data.stores.get('platform', 'tpl-business');
+      await data.stores.updateTheme('platform', 'tpl-business', {
+        ...template.theme,
+        colors: { ...template.theme.colors, sale: { source: '#e11d48' } },
+        fonts: { heading: 'Georgia', body: 'Inter' },
+      });
+      setAgentModelForTests(withColors({ primary: '#112233' }));
       const { final } = await run(BUSINESS_CARD);
-      expect(final.status).toBe('done');
-      expect(themeStep(final)).toMatchObject({ status: 'skipped' });
-      expect(final.warnings).toEqual(['Colours ignored: the theme would have more than 20 keys']);
-      expect((await data.runs.list('tenant-a', final.storeId)).filter((r) => r.kind === 'theme')).toEqual([]);
+      const theme = (await data.stores.get('tenant-a', final.storeId)).theme;
+      expect(theme.colors.sale).toEqual({ source: '#e11d48' });
+      expect(theme.colors.secondary).toEqual(template.theme.colors.secondary);
+      expect(theme.neutrals).toEqual(template.theme.neutrals);
+      expect(theme.fonts).toEqual({ heading: 'Georgia', body: 'Inter' });
     });
 
     it('is a planned step before the run starts', async () => {
@@ -752,8 +760,9 @@ describe('colours and SEO in the plan', () => {
     const { plan, final } = await run(CAFE);
     expect(final).toMatchObject({ status: 'done', warnings: [] });
     const store = await getData().stores.get('tenant-a', final.storeId);
-    expect(store.theme).toMatchObject(plan.colors);
-    expect(store.theme.secondary).toBe(plan.colors.secondary);
+    expect(store.theme.colors.primary!.source).toBe(plan.colors.primary);
+    expect(store.theme.colors.secondary!.source).toBe(plan.colors.secondary);
+    expect(store.theme.neutrals).toMatchObject({ text: plan.colors.text, bg: plan.colors.bg });
     expect(store.settings.seo).toEqual(plan.seo);
     expect(stepOf(final, 'apply_theme').status).toBe('done');
     expect(stepOf(final, 'apply_settings').status).toBe('done');
@@ -791,7 +800,7 @@ describe('colours and SEO in the plan', () => {
     expect(final.status).toBe('done');
     expect(stepOf(final, 'apply_theme').status).toBe('done');
     expect(final.warnings).toEqual([expect.stringMatching(/^Low contrast: text on bg 1\.6\d:1$/)]);
-    expect((await getData().stores.get('tenant-a', final.storeId)).theme).toMatchObject({ text: '#cccccc', bg: '#ffffff' });
+    expect((await getData().stores.get('tenant-a', final.storeId)).theme.neutrals).toMatchObject({ text: '#cccccc', bg: '#ffffff' });
   });
 
   it('checks primary and secondary on bg against 3:1 and merges missing keys over the template theme', async () => {
@@ -840,11 +849,17 @@ describe('colours and SEO in the plan', () => {
     expect(final.warnings).toEqual(['SEO settings ignored: settings.seo.description is too long']);
   });
 
-  it('the default colours are declared once and match tokens.css', () => {
+  it('the default colours match tokens.css', () => {
     const css = readFileSync(join(__dirname, '../../../../../packages/blocks/src/tokens.css'), 'utf8');
     const root = /:root\s*{([^}]*)}/.exec(css)![1]!;
-    for (const [key, value] of Object.entries(DEFAULT_THEME_COLORS)) {
-      expect(new RegExp(`--color-${key}:\\s*${value}\\s*;`, 'i').test(root), key).toBe(true);
+    const expected = {
+      'color-primary-default': DEFAULT_THEME.colors.primary!.source,
+      'color-secondary-default': DEFAULT_THEME.colors.secondary!.source,
+      'color-text': DEFAULT_THEME.neutrals.text,
+      'color-bg': DEFAULT_THEME.neutrals.bg,
+    };
+    for (const [key, value] of Object.entries(expected)) {
+      expect(new RegExp(`--${key}:\\s*${value}\\s*;`, 'i').test(root), key).toBe(true);
     }
   });
 

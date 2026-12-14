@@ -3,6 +3,7 @@ import type { Job, JobInput, StepName } from './jobs';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
+import { themeFromPrimary } from '@msf/block-schema';
 import type {
   Catalog,
   MigrateStepName,
@@ -499,7 +500,7 @@ export function seedState(now = Date.now()): State {
       name: f.name,
       isTemplate: f.isTemplate,
       subdomain: f.isTemplate || h?.failedAt ? '' : f.id,
-      theme: { primary: f.primary },
+      theme: themeFromPrimary(f.primary),
       settings: defaultSettings(),
       locales: [LOCALE],
       shopEnabled: f.layout === 'shop',
@@ -536,7 +537,7 @@ export function seedState(now = Date.now()): State {
       number: i + 1,
       createdAt: at,
       createdBy: h!.owner,
-      theme: { primary: f.primary },
+      theme: themeFromPrimary(f.primary),
       settings: defaultSettings(),
       pages: pagesOf(f).map((slug) => ({ slug, locale: LOCALE, data: pageAt(f, h, slug, now, at) })),
     }));

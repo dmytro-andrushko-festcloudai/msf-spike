@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { PuckEditorShell } from '@msf/editor';
 import { blockDefinitions } from '../../../block-schema/src/index';
 import { SECTION_TYPES, buildPuckConfig, sectionTree } from '../../../blocks/src/index';
-import { themedPage } from '@msf/block-schema';
+import { DEFAULT_THEME, themedPage, themeFromPrimary } from '@msf/block-schema';
 import { DrawerCard, SECTIONS_PANEL } from './sections-plugin';
 
 const q = new URLSearchParams(location.search);
@@ -34,7 +34,7 @@ function allTree() {
 const raw = (window as any).__tree;
 const initial: Data = { content: raw === 'all' ? allTree() : raw, root: { props: {} } } as Data;
 const primary = q.get('primary');
-const theme = themedPage(primary ? { primary } : {});
+const theme = themedPage(primary ? themeFromPrimary(primary) : DEFAULT_THEME);
 
 function ExposeApi() {
   (window as any).__api = usePuck();

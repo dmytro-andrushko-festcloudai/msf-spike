@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createJobs, createMockData, formatVersion, seedJobs, toHistory, type DataStore, type PublishVersion, type RunRecord } from './index';
+import { DEFAULT_THEME, createJobs, createMockData, formatVersion, seedJobs, toHistory, type DataStore, type PublishVersion, type RunRecord } from './index';
 
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-history-')), 'state.json');
 const page = (title: string) => ({
@@ -190,7 +190,7 @@ describe('run history', () => {
     createdAt: '',
     createdBy: 'u',
     pages: [],
-    theme: {},
+    theme: DEFAULT_THEME,
     settings: { seo: { titleTemplate: '', description: '' } },
   });
   const run = (r: Partial<RunRecord>): RunRecord => ({

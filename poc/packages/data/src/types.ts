@@ -1,4 +1,4 @@
-import type { Money, PageData, ValidationIssue } from '@msf/block-schema';
+import type { Money, PageData, SiteTheme, ValidationIssue } from '@msf/block-schema';
 import type { StepName, StepStatus } from './jobs';
 import type { SiteLayout } from './layout';
 
@@ -21,7 +21,7 @@ export interface Store {
   name: string;
   isTemplate: boolean;
   subdomain: string;
-  theme: Record<string, string>;
+  theme: SiteTheme;
   settings: SiteSettings;
   locales: string[];
   shopEnabled: boolean;
@@ -104,7 +104,7 @@ export interface PublishVersion {
   createdBy: string;
   /** `revisionId` is absent when a version from an older state file matched no revision. */
   pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
-  theme: Record<string, string>;
+  theme: SiteTheme;
   settings: SiteSettings;
   /** The header and footer every page of this version wears. */
   layout?: SiteLayout;
@@ -353,11 +353,10 @@ export interface DataStore {
      */
     update(tenantId: string, storeId: string, patch: { name?: string; serveType?: ServeType; shopEnabled?: boolean; catalogId?: string; catalogIds?: string[] }, actor?: string): Promise<Store>;
     /**
-     * Sets the draft theme (unprefixed names such as `primary`; values follow the sanitizer's safe-value rules,
-     * at most 20 keys) and appends a done `theme` run. Replaces `store.theme`, or with `merge` adds to it.
-     * The live version keeps its theme until a publish.
+     * Replaces the draft theme as a whole after `parseTheme` accepts it (a `ValidationError` names the field and the rule)
+     * and appends a done `theme` run. The live version keeps its theme until a publish.
      */
-    updateTheme(tenantId: string, storeId: string, theme: Record<string, string>, actor?: string, opts?: { merge?: boolean }): Promise<Store>;
+    updateTheme(tenantId: string, storeId: string, theme: SiteTheme, actor?: string): Promise<Store>;
     /**
      * Merges a partial `{ seo: { titleTemplate?, description? } }` into the draft settings per field (an empty
      * string clears one; rules in `parseSettingsPatch`) and appends a done `settings` run. At least one field is
@@ -451,7 +450,7 @@ export interface DataStore {
       storeId: string,
       slug: string,
       locale: string,
-    ): Promise<{ data: PageData; theme: Record<string, string>; settings: SiteSettings; versionId: string } | null>;
+    ): Promise<{ data: PageData; theme: SiteTheme; settings: SiteSettings; versionId: string } | null>;
   };
   publish: {
     /** Appends a publish run, or with `inRun` sets the version on that run instead. */

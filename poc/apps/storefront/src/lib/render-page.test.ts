@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PageData } from '@msf/block-schema';
-import { validatePage } from '@msf/block-schema';
+import { DEFAULT_THEME, validatePage } from '@msf/block-schema';
 import { renderPage } from './render-page';
 
 const site = { products: [{ id: 'p1', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }], shop: false };
@@ -23,7 +23,7 @@ const mixed: PageData = {
   root: { props: {} },
 } as PageData;
 
-const render = (data: PageData) => renderToStaticMarkup(createElement('div', null, renderPage(data, {}, site)));
+const render = (data: PageData) => renderToStaticMarkup(createElement('div', null, renderPage(data, DEFAULT_THEME, site)));
 
 describe('renderPage with trees', () => {
   it('the mixed page is valid', () => {

@@ -1,4 +1,4 @@
-import { ALL_BLOCK_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, DEFAULT_THEME, blockDefinitions, type BlockType, type SiteTheme } from '@msf/block-schema';
 import { NotFoundError } from '@msf/data';
 import { getData } from './data';
 
@@ -14,14 +14,13 @@ export function exampleCount(type: BlockType): number {
 }
 
 // The catalog is tenant-independent, so only the theme of a store is read, never its pages or drafts.
-export async function themeOfStore(storeId: string | undefined): Promise<Record<string, string>> {
-  if (!storeId || storeId.length > 100) return {};
+export async function themeOfStore(storeId: string | undefined): Promise<SiteTheme> {
+  if (!storeId || storeId.length > 100) return DEFAULT_THEME;
   const data = getData();
   try {
-    const theme = (await data.stores.get(await data.stores.ownerOf(storeId), storeId)).theme;
-    return typeof theme === 'object' && theme !== null ? theme : {};
+    return (await data.stores.get(await data.stores.ownerOf(storeId), storeId)).theme;
   } catch (e) {
-    if (e instanceof NotFoundError) return {};
+    if (e instanceof NotFoundError) return DEFAULT_THEME;
     throw e;
   }
 }

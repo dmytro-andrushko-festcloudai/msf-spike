@@ -8,7 +8,7 @@ import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
-import { MAX_THEME_KEYS, themeEntryError } from '@msf/block-schema';
+import { DEFAULT_THEME, parseTheme, themeOrDefault } from '@msf/block-schema';
 import {
   pageKey,
   SEED_ACTOR,
@@ -358,6 +358,7 @@ function normalize(state: State): State {
     s.serveType ??= 'dynamic';
     s.supportsShop ??= s.serveType === 'dynamic' && Boolean((s as LegacyStore).collectionId);
     s.settings = settingsOrDefault(s.settings);
+    s.theme = themeOrDefault(s.theme);
   }
   state.deletedPages ??= {};
   for (const revs of Object.values(state.pages)) {
@@ -372,6 +373,7 @@ function normalize(state: State): State {
       x.number ??= i + 1;
       x.createdBy ??= SYSTEM_ACTOR;
       x.settings = settingsOrDefault(x.settings);
+      x.theme = themeOrDefault(x.theme);
       for (const p of x.pages) {
         const revs = own(state.pages, pageKey(x.storeId, p.slug, p.locale)) ?? [];
         const rev = p.revisionId === undefined ? matchRevision(revs, x.createdAt, p.data) : revs.find((r) => r.id === p.revisionId);
@@ -546,7 +548,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       createdBy: actor,
       pages,
       homeSlug: homeSlugFor(store, pages, opts.home === false ? undefined : draftHome(state, store)?.slug, live),
-      theme: { ...(opts.theme === false && live ? live.theme : store.theme) },
+      theme: clone(opts.theme === false && live ? live.theme : store.theme),
       settings: clone(opts.settings === false && live ? live.settings : store.settings),
       layout: clone(opts.layout === false && live?.layout ? live.layout : siteLayout(storeId)),
       ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
@@ -804,7 +806,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       name,
       isTemplate,
       subdomain,
-      theme: from ? { ...from.theme } : {},
+      theme: from ? clone(from.theme) : clone(DEFAULT_THEME),
       settings: from ? clone(from.settings) : settingsOrDefault(undefined),
       locales: from ? [...from.locales] : [DEFAULT_LOCALE],
       shopEnabled: from?.shopEnabled ?? false,
@@ -978,22 +980,16 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
 
       update: (tenantId, storeId, patch, actor = SYSTEM_ACTOR) => write(() => updateStore(tenantId, storeId, patch, actor)),
 
-      updateTheme: (tenantId, storeId, theme, actor = SYSTEM_ACTOR, opts = {}) =>
+      updateTheme: (tenantId, storeId, theme, actor = SYSTEM_ACTOR) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          const entries = typeof theme === 'object' && theme !== null && !Array.isArray(theme) ? Object.entries(theme) : undefined;
-          if (!entries) throw new ValidationError('Invalid theme');
-          if (entries.length > MAX_THEME_KEYS) throw new ValidationError(`Too many theme keys (at most ${MAX_THEME_KEYS})`);
-          for (const [key, value] of entries) {
-            const reason = themeEntryError(key, value);
-            if (reason) throw new ValidationError(`Invalid theme key "${key}": ${reason}`);
-          }
-          const next = Object.fromEntries(entries.map(([k, v]) => [k, v.trim()]));
-          if (opts.merge && Object.keys({ ...store.theme, ...next }).length > MAX_THEME_KEYS) {
-            throw new ValidationError(`Too many theme keys (at most ${MAX_THEME_KEYS})`);
+          const parsed = parseTheme(theme);
+          if (!parsed.ok) {
+            const first = parsed.issues[0]!;
+            throw new ValidationError(first.path ? `${first.path}: ${first.message}` : first.message);
           }
           const at = new Date().toISOString();
-          store.theme = opts.merge ? { ...store.theme, ...next } : next;
+          store.theme = parsed.theme;
           addRun(themeRun(tenantId, storeId, actor, at));
           touch(store, actor, false, at);
           return store;

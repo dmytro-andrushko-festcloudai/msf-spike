@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NotFoundError, ValidationError, createMockData, type DataStore } from './index';
+import { NotFoundError, ValidationError, createMockData, themeFromPrimary, type DataStore } from './index';
 import { bodyOf } from './layout';
 
 const T = 'tenant-a';
@@ -51,7 +51,7 @@ describe('the draft summary after a selective publish', () => {
     expect(await draftVersion(d, s.id)).toBe('0.0.5');
     await d.publish.create(T, s.id, 'user-a');
     const raw = JSON.parse(readFileSync(statePath, 'utf8'));
-    raw.stores[s.id].theme = { primary: '#123456' };
+    raw.stores[s.id].theme = themeFromPrimary('#123456');
     writeFileSync(statePath, JSON.stringify(raw));
     await d.publish.create(T, s.id, 'user-a', { pages: [HOME], theme: false });
     expect(await draftVersion(d, s.id)).toBe('0.0.7');

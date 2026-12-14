@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SHADE_STEPS, generateShades } from './shades';
-import { DEFAULT_THEME, MAX_THEME_GROUPS, THEME_FONTS, parseTheme, themeOrDefault, type SiteTheme } from './theme-rules';
+import { DEFAULT_THEME, MAX_THEME_GROUPS, THEME_FONTS, parseTheme, themeFromPrimary, themeOrDefault, type SiteTheme } from './theme-rules';
 import { themeStyle, themedPage } from './theme';
 
 const withColors = (colors: SiteTheme['colors']): SiteTheme => ({ ...DEFAULT_THEME, colors });
@@ -149,5 +149,18 @@ describe('themedPage', () => {
 
   it('renders the default theme for an empty or broken one', () => {
     expect(themedPage({} as never)).toEqual(themedPage(DEFAULT_THEME));
+  });
+});
+
+describe('themeFromPrimary', () => {
+  it('is the default theme with another primary colour, and a fresh object each time', () => {
+    const theme = themeFromPrimary('#7c3aed');
+    expect(parseTheme(theme).ok).toBe(true);
+    expect(theme.colors.primary!.source).toBe('#7c3aed');
+    expect(theme.colors.secondary).toEqual(DEFAULT_THEME.colors.secondary);
+    expect(theme.neutrals).toEqual(DEFAULT_THEME.neutrals);
+    theme.colors.secondary!.source = '#000000';
+    expect(DEFAULT_THEME.colors.secondary!.source).toBe('#ce8509');
+    expect(themeFromPrimary('#7c3aed').colors.secondary!.source).toBe('#ce8509');
   });
 });

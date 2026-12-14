@@ -1,7 +1,8 @@
 import { validatePage, type PageData, contrastRatio, parseColor } from '@msf/block-schema';
-import { ConflictError, DEFAULT_THEME_COLORS, NotFoundError, ValidationError, MAX_THEME_KEYS, PLATFORM_TENANT, themeEntryError, type DataStore, type Job, type JobsApi } from '@msf/data';
+import { ConflictError, NotFoundError, ValidationError, PLATFORM_TENANT, type DataStore, type Job, type JobsApi } from '@msf/data';
 import { DEFAULT_LOCALE } from '../http';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
+import { applyPlanColors, themeColor } from './plan-colors';
 import type { SitePlan } from './site-plan';
 
 /**
@@ -182,7 +183,7 @@ export function startSiteRun(tenantId: string, runId: string): SiteRunView {
   return view(run);
 }
 
-type ColorKey = keyof typeof DEFAULT_THEME_COLORS;
+type ColorKey = 'primary' | 'secondary' | 'text' | 'bg';
 const CONTRAST_PAIRS: [ColorKey, ColorKey, number][] = [['text', 'bg', 4.5], ['primary', 'bg', 3], ['secondary', 'bg', 3]];
 
 function measure(a: string, b: string): number | undefined {
@@ -256,22 +257,14 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   if (cancelled()) return;
   const themeStep = step(run, 'apply_theme');
   themeStep.status = 'running';
-  const colors: Record<string, string> = {};
-  for (const [key, value] of Object.entries(plan.colors ?? {})) {
-    const reason = themeEntryError(key, value);
-    if (reason) run.warnings.push(`Colour ${key} ignored: ${reason}`);
-    else colors[key] = value;
-  }
-  const existing = Object.keys(colors).length === 0 ? {} : (await data.stores.get(tenantId, storeId)).theme;
-  if (Object.keys(colors).length === 0) {
+  const { theme: planned, applied, warnings: colorWarnings } = applyPlanColors((await data.stores.get(tenantId, storeId)).theme, plan.colors ?? {});
+  run.warnings.push(...colorWarnings);
+  if (applied.length === 0) {
     themeStep.status = 'skipped';
-  } else if (Object.keys({ ...existing, ...colors }).length > MAX_THEME_KEYS) {
-    themeStep.status = 'skipped';
-    run.warnings.push(`Colours ignored: the theme would have more than ${MAX_THEME_KEYS} keys`);
   } else {
     try {
-      // Merged over the template's theme: the plan names a few colours, not the whole palette.
-      await data.stores.updateTheme(tenantId, storeId, colors, actor, { merge: true });
+      // Set over the template's theme: the plan names a few colours, not the whole palette.
+      await data.stores.updateTheme(tenantId, storeId, planned, actor);
       themeStep.status = 'done';
     } catch (e) {
       console.error('[agent] theme step failed', e);
@@ -285,8 +278,8 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         const theme = (await data.stores.get(tenantId, storeId)).theme;
         for (const [fg, bg, min] of CONTRAST_PAIRS) {
           // A pair the plan did not touch is the template's own choice, not the agent's.
-          if (!(fg in colors) && !(bg in colors)) continue;
-          const ratio = measure(theme[fg] ?? DEFAULT_THEME_COLORS[fg], theme[bg] ?? DEFAULT_THEME_COLORS[bg]);
+          if (!applied.includes(fg) && !applied.includes(bg)) continue;
+          const ratio = measure(themeColor(theme, fg), themeColor(theme, bg));
           if (ratio !== undefined && ratio < min) run.warnings.push(`Low contrast: ${fg} on ${bg} ${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`);
         }
       } catch (e) {

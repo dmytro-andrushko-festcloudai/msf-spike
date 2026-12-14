@@ -150,7 +150,10 @@ export function themedPage(theme: SiteTheme): { className: string; style: Record
 // @msf/data
 interface Store { theme: SiteTheme; /* ... */ }
 stores.updateTheme(tenantId: string, storeId: string, theme: SiteTheme, actor?: string): Promise<Store>; // повна заміна, merge зникає
+// @msf/block-schema, повторно експортується з @msf/data (його потребує й e2e-стенд редактора)
 export function themeFromPrimary(primary: string): SiteTheme; // DEFAULT_THEME з іншим source у primary
+// apps/storefront/src/lib/agent/plan-colors.ts
+export function applyPlanColors(theme: SiteTheme, colors: Record<string, string>): { theme: SiteTheme; applied: string[]; warnings: string[] };
 // HTTP: PATCH /api/stores/:id { theme: SiteTheme } -> 200 Store | 400 { error }  (повідомлення з parseTheme)
 ```
 

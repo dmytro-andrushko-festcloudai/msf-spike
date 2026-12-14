@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signToken } from '../../../lib/auth';
+import { themeFromPrimary } from '@msf/data';
 import { getData } from '../../../lib/data';
 import { GET } from './[storeId]/theme/route';
 
@@ -22,8 +23,8 @@ beforeEach(() => {
 
 describe('GET /api/stores/:id/theme', () => {
   it('returns exactly the draft theme of the tenant own store, uncached', async () => {
-    await getData().stores.updateTheme('tenant-a', 'store-a', { primary: '#6f4e37' }, 'user-a');
-    const expected = { primary: '#6f4e37' };
+    await getData().stores.updateTheme('tenant-a', 'store-a', themeFromPrimary('#6f4e37'), 'user-a');
+    const expected = themeFromPrimary('#6f4e37');
     const res = await GET(new Request('http://x/api/test', { headers: { authorization: `Bearer ${await tokens.a}` } }), {
       params: Promise.resolve({ storeId: 'store-a' }),
     });

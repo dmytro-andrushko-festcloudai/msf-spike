@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { BlockContext } from '@msf/blocks';
-import { SHOP_PAGE_TITLES, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
+import { DEFAULT_THEME, SHOP_PAGE_TITLES, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { publishedMetadata } from './published-page';
@@ -25,7 +25,7 @@ async function unpublished(store: Store, slug: SystemPageSlug) {
   const blocks = (type: 'Header' | 'Footer') => (home?.data.content ?? []).filter((b) => b.type === type);
   return {
     data: systemPageData(slug, { header: blocks('Header'), footer: blocks('Footer') }),
-    theme: home?.theme ?? {},
+    theme: home?.theme ?? DEFAULT_THEME,
   };
 }
 

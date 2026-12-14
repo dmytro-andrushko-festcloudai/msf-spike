@@ -1,4 +1,4 @@
-import { ConflictError } from '@msf/data';
+import { ConflictError, type SiteTheme } from '@msf/data';
 import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../lib/auth';
 import { getData, getJobs } from '../../../../lib/data';
@@ -47,10 +47,10 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     }
     if (body.theme !== undefined) {
       if (body.name !== undefined || body.serveType !== undefined) throw new BadRequest('theme is changed on its own');
-      const { theme, merge } = body;
+      if (body.merge !== undefined) throw new BadRequest('Send the whole theme every time: merging is not supported');
+      const { theme } = body;
       if (typeof theme !== 'object' || theme === null || Array.isArray(theme)) throw new BadRequest('Invalid theme');
-      if (merge !== undefined && typeof merge !== 'boolean') throw new BadRequest('Invalid merge');
-      return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as Record<string, string>, claims.sub, { merge }));
+      return json(await getData().stores.updateTheme(claims.tenantId, storeId, theme as SiteTheme, claims.sub));
     }
     const patch: { name?: string; serveType?: 'dynamic' } = {};
     if (body.name !== undefined || body.serveType === undefined) patch.name = str(body.name, 'name');

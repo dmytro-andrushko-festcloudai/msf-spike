@@ -91,6 +91,6 @@ test('bad type or variant is a 404, never a crash', async ({ request }) => {
   for (const theme of ['nope', '__proto__', 'constructor', 'toString']) {
     const res = await request.get(`${STOREFRONT}/_blocks/Banner?theme=${theme}&pt=${pt}`);
     expect(res.status(), theme).toBe(200);
-    expect(await res.text(), theme).not.toContain('--color-primary');
+    expect(await res.text(), theme).toContain('--color-primary-default:#0b5fff');
   }
 });
