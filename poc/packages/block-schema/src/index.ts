@@ -8,6 +8,7 @@ export * from './primitives';
 export * from './sections';
 export * from './custom-css';
 export * from './color';
+export * from './shades';
 export * from './theme-rules';
 export * from './theme';
 export * from './format-issues';
