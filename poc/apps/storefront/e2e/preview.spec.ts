@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { createMockData } from '@msf/data';
 import { signPreviewToken, signToken } from '../src/lib/auth';
 
@@ -66,7 +67,7 @@ test("response of /_preview has frame-ancestors with the Meta4 origin, response 
   request,
 }) => {
   const preview = await request.get(`${STOREFRONT}${await previewUrl(request)}`);
-  expect(preview.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}`);
+  expect(preview.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`);
   expect(preview.headers()['referrer-policy']).toBe('no-referrer');
   expect(preview.headers()['x-content-type-options']).toBe('nosniff');
   expect(preview.headers()['x-robots-tag']).toBe('noindex');
@@ -81,7 +82,7 @@ test("response of /_preview has frame-ancestors with the Meta4 origin, response 
     request.get(`${STOREFRONT}/api/stores`),
   ];
   for (const res of await Promise.all(others)) {
-    expect(res.headers()['content-security-policy'], res.url()).toBe("frame-ancestors 'none'");
+    expect(res.headers()['content-security-policy'], res.url()).toBe(`frame-ancestors 'none'; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`);
     expect(res.headers()['referrer-policy'], res.url()).toBe('no-referrer');
   }
 });

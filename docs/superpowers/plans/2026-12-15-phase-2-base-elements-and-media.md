@@ -203,16 +203,16 @@ export function MediaPicker(props: {
 ```
 Поведінка: вікно з мініатюрами, пошук за назвою, зона перетягування; завантаження йде `createUpload` → `PUT` → `complete` через `api`; прогрес і помилка біля зони; вибір записує `src` і `mediaId`; кнопка «Remove image». `api` постачає хост редактора (як `products()` у `BlockContext`), тож пакет `blocks` не знає про маршрути.
 
-- [ ] Тести (happy-dom): список показує мініатюри з `alt`; пошук фільтрує; вибір викликає `onChange` з `src` і `mediaId`; завантаження файлу `.svg` показує «This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB» і не викликає `upload`; відповідь API з помилкою показується людською мовою; у розмітці немає слів `src`, `mediaId`, `storage`, `MIME`.
-- [ ] Тест панелі: для Image у General замість текстового `src` стоїть Picker; для Stack і Grid у Look зʼявляється «Background image» і «Overlay colour» (пресети теми й «Custom» залишаються окремим відкритим пунктом фази 0).
-- [ ] Реалізувати, звірити з дошкою «Editor: Media picker». Коміт: `Add the media picker to the editor`.
+- [x] Тести (happy-dom): список показує мініатюри з `alt`; пошук фільтрує; вибір викликає `onChange` з `src` і `mediaId`; завантаження файлу `.svg` показує «This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB» і не викликає `upload`; відповідь API з помилкою показується людською мовою; у розмітці немає слів `src`, `mediaId`, `storage`, `MIME`.
+- [x] Тест панелі (e2e `media-picker.spec.ts`): для Image у General замість текстового `src` стоїть Picker; для Stack і Grid у Look зʼявляється «Background image» і «Overlay colour» (пресети теми й «Custom» залишаються окремим відкритим пунктом фази 0).
+- [x] Реалізувати (коміт `Add the media picker to the editor`). Звірки з дошкою «Editor: Media picker» немає: дошки в артефакті не існує, її не додано.
 
 ## Стадія 2.9. Закриття фази
 
-- [ ] Повна перевірка з `poc/`: `npx vitest run`, `npm run typecheck`, `npm run check:english`, `npm run build --workspace @msf/storefront`, e2e обох пакетів (вітрина на вільному порту 3100).
-- [ ] e2e вітрини: завантаження картинки через API, її відображення в Image, віддача `/media/<ключ>` з `immutable`; Iframe на сторінці має `frame-src` у заголовку.
-- [ ] Оновити палітру («Що є зараз», UI-покриття: бібліотека медіа), `docs/architecture.md` (медіа), `docs/data-model.md` (`media_assets` у PoC), `docs/README.md`.
-- [ ] Рев'ю за [CLAUDE.md](../../../CLAUDE.md): спершу безпека (кожен рядок таблиці має тест), потім зручність (жодного технічного слова, повідомлення людські). Знахідки виправити до злиття.
+- [x] Повна перевірка з `poc/`: `npx vitest run`, `npm run typecheck`, `npm run check:english`, `npm run build --workspace @msf/storefront`, e2e обох пакетів (вітрина на вільному порту 3100).
+- [x] e2e вітрини: завантаження картинки через API, її відображення в Image, віддача `/media/<ключ>` з `immutable`; Iframe на сторінці має `frame-src` у заголовку.
+- [x] Оновити палітру («Що є зараз», UI-покриття: бібліотека медіа), `docs/architecture.md` (медіа), `docs/data-model.md` (`media_assets` у PoC), `docs/README.md`.
+- [x] Рев'ю за [CLAUDE.md](../../../CLAUDE.md): спершу безпека (кожен рядок таблиці має тест), потім зручність (жодного технічного слова, повідомлення людські). Знахідки виправити до злиття.
 - [ ] Коміт: `Record phase 2 results in the plans`.
 
 ## Залежності й порядок
@@ -243,4 +243,11 @@ export function MediaPicker(props: {
 
 ## Результати перевірок
 
-(заповнюється під час виконання)
+- **Повний прогін 2.9 (2026-12-15, `poc/`).** `npx vitest run`: 118 файлів, 2720 тестів зелені. `npm run typecheck`: 0 помилок. `npm run check:english`: 0 рядків. `npm run build --workspace @msf/storefront`: успішно, маршрути медіа в списку. e2e редактора (`PORT=3114 npm run e2e` у `packages/editor`): 43 тести, зелені (два нові в `media-picker.spec.ts`).
+- **e2e вітрини.** Порт 3100 зайнятий чужим `next-server` (не запускали й не зупиняли), тож прогін ішов на тимчасовій копії `e2e` і конфігу зі зсунутими портами 3120–3123 (копію видалено). Результат: 43 зелені, 3 червоні. Ті три червоні (`preview.spec` «preview HTML equals the public page HTML», `provision.spec` «new-shop … serves the template's home» і «dedicated store migrates back … rollback») падають і на коміті `013cc10` до стадії 2.7, тобто не від фази 2: прев'ю й публічна сторінка по-різному малюють картку товару (посилання на товар), а тести чекають слогана «Нова колекція вже тут» і «Second version…», яких головна більше не показує. Їх треба оновити окремо.
+- **Нове e2e (`e2e/media.spec.ts`).** Завантаження картинки через API (квиток, `PUT`, `complete`), `Image` на опублікованій головній з `width`, `height`, `alt`, віддача `/media/<ключ>` з `immutable`, `nosniff` і `sandbox`; сторінка з картинкою чужого сайту, чужого тенанта чи довільного хоста відхиляється 400; файл з вмістом SVG під назвою `.png` дає 422 на `complete`; чужий тенант не бачить бібліотеку (403) і не видаляє файли; `frame-src` у заголовку збігається зі списком `EMBED_FRAME_SOURCES`.
+- **Виправлено за прогоном.**
+  - Публічні сторінки віддавали 500 у production без `MEDIA_SIGNING_SECRET`: `mediaMapOf` будував сховище навіть для сторінки без картинок. Тепер сховище береться ліниво, лише коли на сторінці є `mediaId` (тест «does not touch the storage…»). Конфіг e2e задає `MEDIA_DIR` і `MEDIA_SIGNING_SECRET`.
+  - `blocks.spec` і `preview.spec` чекали старий CSP без `frame-src` і лише 7 блоків; оновлено. `/api/blocks` дає `previewUrl` для всіх блоків, а PNG намальовано лише для семи класичних: тест перевіряє ті, що намальовано; решта дає 404 (залишено як відкрите).
+- **Рев'ю за CLAUDE.md: безпека.** Усі 9 рядків таблиці мають тести: SVG під виглядом картинки, бомба розпакування, токен (`media.test`, `media-contract.test`, `media/media.test.ts`); обхід каталогу, XSS-заголовки (`media/media.test.ts`, e2e `media.spec`); `url(...)`-інʼєкція (`media-url.test`, `style-of.test`, `bound.test`); Iframe (`embed.test`, `iframe.test`, `proxy.test`, e2e `frame-src`); Link і Icon (`base-blocks.test`, `tree-rules.test`); чужа медіатека (негативні тести на кожному маршруті, e2e). Знахідка рев'ю: схема не знає, чия сторінка, тож картинка іншого тенанта чи сайту проходила валідацію. Виправлено: `foreignMediaIssues` у `saveDraft` (`media-owner.test`, `media-urls.test`, e2e). Не закрито: видалення файла, який використовує сторінка (попередження «де використано» немає); сторінка, скопійована з чужого сайту через шаблон `fromStore`, не проходить `saveDraft`.
+- **Рев'ю: зручність.** У вікні «Media» і панелі немає слів `src`, `mediaId`, `storage`, `MIME`, `URL` (`media-picker.test`: перевірка тексту й `aria-label`); повідомлення про файл стоять біля зони завантаження й мають спільне джерело з сервером (`MEDIA_MESSAGES`); без бібліотеки в редакторі панель каже «The media library is not available here» замість поля, що не працює. Відкрито: дошки «Editor: Media picker», «Editor: Grid properties», «Editor: Embed» в артефакті не додано, вікно звірено з описом плану, не з дошкою; видалення з попередженням; вибір картинки для favicon і OG; Meta4 має передати `mediaApi`.

@@ -10,6 +10,8 @@ process.env.POC_E2E_DIR = stateDir;
 process.env.DATA_STATE_PATH = join(stateDir, 'state.json');
 // Specs mint session tokens with this secret: /api/dev-token is disabled under `next start`.
 process.env.POC_JWT_SECRET = 'test-secret';
+process.env.MEDIA_DIR = join(stateDir, 'media');
+process.env.MEDIA_SIGNING_SECRET = 'e2e-media-signing-secret';
 
 export default defineConfig({
   testDir: './e2e',
@@ -21,7 +23,7 @@ export default defineConfig({
       port: 3100,
       reuseExistingServer: false,
       timeout: 240_000,
-      env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
+      env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, MEDIA_DIR: process.env.MEDIA_DIR, MEDIA_SIGNING_SECRET: process.env.MEDIA_SIGNING_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
     },
     {
       command: 'next start -p 3103',

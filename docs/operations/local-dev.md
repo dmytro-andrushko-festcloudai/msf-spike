@@ -51,6 +51,9 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | Змінна | Що робить |
 | --- | --- |
 | `DATA_STATE_PATH` | Файл стану (поруч `<шлях>.jobs.json`). Без неї під `next dev` це `poc/.data/state.json`, інакше стан у памʼяті процесу |
+| `MEDIA_DIR` | Тека бібліотеки медіа (файли й `assets.json`). Без неї під `next dev` це `poc/.data/media`, інакше тека в tmp |
+| `MEDIA_SIGNING_SECRET` | Секрет підпису квитків завантаження, від 16 символів. Обовʼязковий у production; поза ним є секрет розробки |
+| `MEDIA_HOSTS` | Хости CDN медіа через кому (`cdn.example.com`); без них схема приймає лише відносні шляхи `/media/…` |
 | `POC_JWT_SECRET` | Секрет HS256. Обовʼязковий у production; поза ним без нього вбудований секрет розробки |
 | `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` для `/_preview` і `/_blocks` та CORS для API. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |

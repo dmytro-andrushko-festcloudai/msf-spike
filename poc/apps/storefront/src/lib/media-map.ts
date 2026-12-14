@@ -8,7 +8,7 @@ export async function mediaMapOf(
   data: PageData,
   tenantId: string,
   siteId: string,
-  media: Pick<MediaStorage, 'get'> = getMedia(),
+  storage: () => Pick<MediaStorage, 'get'> = getMedia,
 ): Promise<Record<string, MediaFacts>> {
   const ids = new Set<string>();
   walkNodes(data.content, (node) => {
@@ -17,6 +17,8 @@ export async function mediaMapOf(
   });
 
   const map: Record<string, MediaFacts> = {};
+  if (ids.size === 0) return map;
+  const media = storage();
   await Promise.all(
     [...ids].map(async (id) => {
       try {

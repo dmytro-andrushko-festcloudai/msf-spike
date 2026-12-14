@@ -8,6 +8,7 @@ export * from './primitives';
 export * from './icons';
 export * from './embed';
 export * from './media-url';
+export * from './media-owner';
 export * from './base-blocks';
 export * from './props';
 export * from './actions';

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { foreignMediaIssues } from './media-owner';
+import type { PageNode } from './validate';
+
+const node = (type: string, props: Record<string, unknown>): PageNode => ({ type, props }) as unknown as PageNode;
+const image = (src: string) => node('Image', { id: 'i1', src });
+const MINE = '/media/tenant-a/websites/site-a/a1.png';
+
+describe('foreignMediaIssues', () => {
+  it.each([
+    ['its own site', MINE],
+    ['its own tenant library', '/media/tenant-a/library/a1.png'],
+    ['a built-in picture', '/block-assets/placeholder-square.svg'],
+  ])('allows an image of %s', (_name, src) => {
+    expect(foreignMediaIssues([image(src)], 'tenant-a', 'site-a')).toEqual([]);
+  });
+
+  it.each([
+    ['another tenant', '/media/tenant-b/websites/site-a/a1.png'],
+    ['another tenant library', '/media/tenant-b/library/a1.png'],
+    ['another site of the same tenant', '/media/tenant-a/websites/site-b/a1.png'],
+    ['a tenant whose name only starts like this one', '/media/tenant-ax/library/a1.png'],
+    ['another tenant behind a CDN host', 'https://cdn.example.com/media/tenant-b/library/a1.png'],
+  ])('refuses an image of %s, with the words the picker uses, at its place in the page', (_name, src) => {
+    expect(foreignMediaIssues([node('Stack', { id: 's', children: [image(src)] })], 'tenant-a', 'site-a')).toEqual([
+      { path: 'content.0.props.children.0.props.src', message: 'Choose an image from the media library' },
+    ]);
+  });
+
+  it('checks the background of any block too', () => {
+    const issues = foreignMediaIssues([node('Stack', { id: 's', backgroundImage: '/media/tenant-b/library/a1.png', children: [] })], 'tenant-a', 'site-a');
+    expect(issues.map((i) => i.path)).toEqual(['content.0.props.backgroundImage']);
+  });
+
+  it('leaves addresses that are not library pictures to the schema', () => {
+    expect(foreignMediaIssues([image('https://evil.com/a.png'), image('')], 'tenant-a', 'site-a')).toEqual([]);
+  });
+
+  it('does not take a product image address for a library one', () => {
+    expect(foreignMediaIssues([node('Text', { id: 't', text: '/media/tenant-b/library/a1.png' })], 'tenant-a', 'site-a')).toEqual([]);
+  });
+});

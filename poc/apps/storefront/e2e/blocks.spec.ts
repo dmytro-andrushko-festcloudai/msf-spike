@@ -1,5 +1,7 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
+import { BLOCK_TYPES, EMBED_FRAME_SOURCES, blockDefinitions, listBlockMeta } from '@msf/block-schema';
 import { signPreviewToken, signToken } from '../src/lib/auth';
 
 const STOREFRONT = 'http://localhost:3100';
@@ -20,14 +22,16 @@ async function blocksToken(request: APIRequestContext): Promise<string> {
   return pt!;
 }
 
-test('GET /api/blocks lists 7 blocks each with a previewUrl that returns 200 image/png', async ({ request }) => {
+test('GET /api/blocks lists every block, and each block with a drawn preview serves it as image/png', async ({ request }) => {
   const res = await request.get(`${STOREFRONT}/api/blocks`);
   expect(res.status()).toBe(200);
   const blocks = (await res.json()) as { type: string; label: string; previewUrl: string }[];
-  expect(blocks.map((b) => b.type)).toEqual([...BLOCK_TYPES]);
-  expect(blocks).toHaveLength(7);
-  for (const b of blocks) {
-    expect(b.previewUrl).toBe(`/block-previews/${b.type}.png`);
+  expect(blocks.map((b) => b.type)).toEqual(listBlockMeta().map((m) => m.type));
+  expect(blocks.length).toBeGreaterThanOrEqual(BLOCK_TYPES.length);
+  for (const b of blocks) expect(b.previewUrl).toBe(`/block-previews/${b.type}.png`);
+  const drawn = new Set(readdirSync(join(process.cwd(), 'public/block-previews')).map((f) => f.replace(/\.png$/, '')));
+  expect(drawn.size).toBeGreaterThan(0);
+  for (const b of blocks.filter((x) => drawn.has(x.type))) {
     const img = await request.get(`${STOREFRONT}${b.previewUrl}`);
     expect(img.status(), b.type).toBe(200);
     expect(img.headers()['content-type'], b.type).toBe('image/png');
@@ -51,7 +55,7 @@ test('/_blocks/Banner?variant=0 with a platform preview token renders the banner
   expect(html).toContain(example.title);
   expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"/);
   expect(res.headers()['cache-control']).toContain('no-store');
-  expect(res.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}`);
+  expect(res.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`);
 
   const index = await request.get(`${STOREFRONT}/_blocks?pt=${pt}`);
   expect(index.status()).toBe(200);

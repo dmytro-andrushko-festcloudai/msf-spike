@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { blockDefinitions, REQUIRED_PRODUCT_BLOCKS, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
+import { blockDefinitions, foreignMediaIssues, REQUIRED_PRODUCT_BLOCKS, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
@@ -1203,6 +1203,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           latest(storeId, slug, locale);
           const result = validatePage(data);
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
+          const foreign = foreignMediaIssues(result.data.content, tenantId, storeId);
+          if (foreign.length) throw new ValidationError('Invalid page data', foreign);
           const missing = isSystemSlug(slug) ? missingBlocks(slug, result.data) : [];
           if (missing.length) throw new ValidationError(`This page cannot be saved without: ${missing.join(', ')}`);
           // A save replaces the shared header and footer with the page's own, never removes them. A generated page does so

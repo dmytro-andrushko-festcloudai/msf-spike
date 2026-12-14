@@ -238,6 +238,8 @@ erDiagram
 
 Блоки посилаються на медіа через `fcp_id` у пропсах (з URL для рендеру); це зміна схеми блоків, не таблиць.
 
+**У PoC** (`@msf/data`, `MediaAsset` у `media.ts`): `id`, `tenantId`, `websiteId` (`null` для спільної медіатеки), `storageKey`, `originalFilename`, `mimeType`, `sizeBytes`, `width`, `height`, `checksum`, `status` (`PENDING`, `READY`, `FAILED`), `reason`, `alt`, `createdDate`. Статуси `UPLOADING` і `PROCESSING` зі словника зведено до `PENDING`; `variants` і `external` не збудовано. Записи лежать у `assets.json` поруч із файлами, не в `state.json` мока.
+
 ### PreviewLink (`preview_links`)
 
 | Поле | Тип | Null | Примітки |
@@ -468,6 +470,8 @@ erDiagram
 | `domains.resolve(host)` | `Domain` за `hostname` → `website_fcp_id`, `tenant_id` |
 | `POST /api/preview-links` (токен 5 хв) | без запису; довгоживучі в `PreviewLink` |
 | `Banner.imageUrl` | `MediaAsset` (`fcp_id` + URL варіанта у пропсах) |
+| `Image.src` + `Image.mediaId`, `backgroundImage` | `MediaAsset`: `src` це `/media/<storageKey>`, `mediaId` це `id`; розміри й `alt` рендер бере із запису |
+| `createUpload` → `PUT` → `complete` (`MediaStorage`) | підписане посилання GCS, перевірка вмісту, `status = READY` |
 
 ## 8. Що змінити в моку `@msf/data`
 
