@@ -9,7 +9,9 @@ import { applyClick } from './on-click';
 import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
-import { StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
+import { PresetField } from './preset-field';
+import { presetKindOf, presetsFor } from './presets';
+import { FIELD_LABELS, StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
 
 const usePuck = createUsePuck();
@@ -52,12 +54,14 @@ export function AdaptiveGroup({
   fields,
   productPage = false,
   mediaApi,
+  theme,
 }: {
   type: BlockType;
   groupId: GroupId;
   fields: Record<string, Field>;
   productPage?: boolean;
   mediaApi?: MediaApi;
+  theme?: unknown;
 }) {
   const device = useDevice();
   const item = usePuck((s) => s.selectedItem);
@@ -175,6 +179,16 @@ export function AdaptiveGroup({
               page={page}
               selfId={id}
               hasProduct={productPage}
+            />
+          ) : presetKindOf(key) && id ? (
+            <PresetField
+              key={`${id}:${key}`}
+              fieldKey={key}
+              label={FIELD_LABELS[key] ?? key}
+              presets={presetsFor(key, theme)}
+              value={values[key]}
+              onChange={(next) => onChange(key, next)}
+              custom={<Control fieldKey={key} value={values[key]} onChange={(next) => onChange(key, next)} />}
             />
           ) : undefined
         }

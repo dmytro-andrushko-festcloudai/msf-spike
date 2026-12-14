@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PresetField } from './preset-field';
+import { presetsFor } from './presets';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLElement;
+let root: Root;
+let onChange: ReturnType<typeof vi.fn<(value: unknown) => void>>;
+
+const custom = <input aria-label="Own value" />;
+const render = (fieldKey: string, value: unknown, theme?: unknown) =>
+  act(async () => root.render(<PresetField fieldKey={fieldKey} label="Padding" presets={presetsFor(fieldKey, theme)} value={value} onChange={onChange} custom={custom} />));
+const radios = () => [...host.querySelectorAll('[role="radio"]')] as HTMLElement[];
+const radio = (name: string) => radios().find((r) => r.getAttribute('aria-label') === name)!;
+const checked = () => radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.getAttribute('aria-label'));
+const click = (el: Element) => act(async () => (el as HTMLElement).click());
+
+beforeEach(() => {
+  onChange = vi.fn();
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+describe('PresetField', () => {
+  it('offers the ready choices as one group, with Custom last', async () => {
+    await render('padding', undefined);
+    expect(host.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Padding');
+    expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['None', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Custom']);
+  });
+
+  it('writes the choice and marks the one the value stands for', async () => {
+    await render('padding', 'var(--space-3)');
+    expect(checked()).toEqual(['M']);
+    await click(radio('XL'));
+    expect(onChange).toHaveBeenCalledWith('var(--space-5)');
+  });
+
+  it('shows no input while a ready choice is in use', async () => {
+    await render('padding', 'var(--space-3)');
+    expect(host.querySelector('[aria-label="Own value"]')).toBeNull();
+  });
+
+  it('reads the default size as the step of the same size', async () => {
+    await render('gap', '16px');
+    expect(checked()).toEqual(['M']);
+  });
+
+  it('shows Custom with its own input for a value that is no choice', async () => {
+    await render('padding', '12px 24px');
+    expect(checked()).toEqual(['Custom']);
+    expect(host.querySelector('[aria-label="Own value"]')).not.toBeNull();
+  });
+
+  it('opens the own input on Custom without writing anything', async () => {
+    await render('padding', 'var(--space-3)');
+    await click(radio('Custom'));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(checked()).toEqual(['Custom']);
+    expect(host.querySelector('[aria-label="Own value"]')).not.toBeNull();
+  });
+
+  it('goes back from Custom to a ready choice', async () => {
+    await render('padding', '12px');
+    await click(radio('S'));
+    expect(onChange).toHaveBeenCalledWith('var(--space-2)');
+  });
+
+  it('marks nothing and shows no input when the field is empty', async () => {
+    await render('padding', undefined);
+    expect(checked()).toEqual([]);
+    expect(host.querySelector('[aria-label="Own value"]')).toBeNull();
+  });
+
+  it('draws colours as swatches that are named for people', async () => {
+    await render('bgColor', 'var(--color-primary-default)');
+    expect(checked()).toEqual(['Primary']);
+    const swatch = radio('Primary');
+    expect((swatch.querySelector('[data-swatch]') as HTMLElement).style.background).not.toBe('');
+    expect(radios().map((r) => r.getAttribute('aria-label'))).toContain('Surface');
+  });
+
+  it('puts the site theme colours first', async () => {
+    await render('bgColor', undefined, { colors: { primary: { source: '#112233', label: 'Navy' }, secondary: { source: '#445566' }, accent: { source: '#778899' } }, neutrals: { bg: '#ffffff', surface: '#eeeeee', text: '#111111' }, fonts: { heading: 'system-ui', body: 'system-ui' } });
+    expect(radios()[0]!.getAttribute('aria-label')).toBe('Navy (very light)');
+  });
+
+  it('shows no technical words', async () => {
+    await render('bgColor', 'var(--color-primary-default)');
+    expect(host.textContent).not.toMatch(/var\(|--color|--space/);
+    for (const r of radios()) expect(r.getAttribute('aria-label')).not.toMatch(/var\(|--/);
+  });
+});

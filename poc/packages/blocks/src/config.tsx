@@ -26,6 +26,8 @@ export interface BlockContext {
   product?: ProductContext;
   /** The editor's way to the site's image library; without it the panel says the library is not available. */
   mediaApi?: MediaApi;
+  /** The site's theme; the panel offers its colours first. Anything that is not a theme counts as the default one. */
+  theme?: unknown;
   /** Origin of the storefront, for an editor on another origin that cannot reach `/media/...` itself. */
   mediaBase?: string;
   /** What the page's library images are, by `mediaId`; an image without an entry shows without a size. */
@@ -117,13 +119,13 @@ function fieldsOfBlock(type: BlockType): Fields {
 
 // Each right-panel section is one custom field registered under its first prop: the field renders every key of
 // the section itself (routed to the canvas device) and Puck only needs one entry per section. The slot stays a plain field.
-function groupedFields(type: BlockType, plain: Fields, productPage: boolean, mediaApi?: MediaApi): Fields {
+function groupedFields(type: BlockType, plain: Fields, productPage: boolean, mediaApi?: MediaApi, theme?: unknown): Fields {
   const fields: Record<string, Field> = {};
   for (const group of styleGroupsOf(type)) {
     fields[group.keys[0]!] = {
       type: 'custom',
       label: group.title,
-      render: () => <AdaptiveGroup type={type} groupId={group.id} fields={plain as Record<string, Field>} productPage={productPage} mediaApi={mediaApi} />,
+      render: () => <AdaptiveGroup type={type} groupId={group.id} fields={plain as Record<string, Field>} productPage={productPage} mediaApi={mediaApi} theme={theme} />,
     };
   }
   for (const [key, field] of Object.entries(plain)) if ((field as Field).type === 'slot') fields[key] = field as Field;
@@ -133,7 +135,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, media, mediaApi, mediaBase, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, media, mediaApi, mediaBase, theme, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -180,7 +182,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
     components[type] = {
       label: def.label,
-      fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi) : plain,
+      fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi, theme) : plain,
       defaultProps: def.defaults,
       inline: true,
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
@@ -203,7 +205,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
 
     components[type] = {
       label: def.label,
-      fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi) : plain,
+      fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi, theme) : plain,
       defaultProps: rootProps,
       inline: true,
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {

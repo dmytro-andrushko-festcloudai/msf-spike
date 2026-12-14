@@ -1,0 +1,56 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.steps,
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.step {
+  min-width: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--puck-color-border, #dcdcdc);
+  border-radius: 6px;
+  background: var(--puck-color-white, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.swatch {
+  display: inline-flex;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.chip {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 50%;
+}
+
+.step[aria-checked='true'],
+.swatch[aria-checked='true'] {
+  border-color: var(--puck-color-interactive, #0158ad);
+}
+
+.step[aria-checked='true'] {
+  background: var(--puck-color-interactive-subtle, #e7eef7);
+}
+
+.step:focus-visible,
+.swatch:focus-visible {
+  outline: 2px solid var(--puck-color-interactive, #0158ad);
+  outline-offset: 1px;
+}
