@@ -1,7 +1,7 @@
 // Regenerates public/block-previews/<type>.png from a running production server.
 // Prerequisites: `npm run build`, then `next start -p 3100` running with the same POC_JWT_SECRET and
 // DATA_STATE_PATH as this script's environment; network access (ProductGrid shows sample photos from picsum.photos).
-// Run from poc/apps/storefront: POC_JWT_SECRET=... npm run capture-previews   (STOREFRONT_URL overrides the server URL)
+// Run from poc/apps/storefront: POC_JWT_SECRET=... npm run capture-previews   (STOREFRONT_URL overrides the server URL, ONLY=Iframe,Grid draws just those)
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
@@ -12,6 +12,7 @@ const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';
 const OUT = fileURLToPath(new URL('../public/block-previews/', import.meta.url));
 const WIDTH = 960;
 const MAX_HEIGHT = 600;
+const ONLY = process.env.ONLY?.split(',');
 
 async function blocksToken(): Promise<string> {
   const session = await signToken({ sub: 'capture', tenantId: 'platform', role: 'platform' });
@@ -32,7 +33,7 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: MAX_HEIGHT }, deviceScaleFactor: 1 });
-  for (const type of ALL_BLOCK_TYPES) {
+  for (const type of ALL_BLOCK_TYPES.filter((t) => !ONLY || ONLY.includes(t))) {
     await page.goto(`${BASE}/_blocks/${type}?variant=0&pt=${encodeURIComponent(pt)}`, { waitUntil: 'load' });
     // A video or a map paints after the page has loaded.
     if (type === 'Iframe') await page.waitForTimeout(4000);

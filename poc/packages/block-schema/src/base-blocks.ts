@@ -126,6 +126,6 @@ export const baseDefinitions: Record<BaseType, BlockDefinition> = {
       'Embeds a Google Maps map, a YouTube video or a Vimeo video by its embed link; no other site is accepted. The title tells screen readers what the frame shows. The height is set like any block height.',
     schema: IframeSchema,
     defaults: { url: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10161.5!2d30.5234!3d50.4501!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNTDCsDI3JzAwLjQiTiAzMMKwMzEnMjQuMiJF!5e0!3m2!1sen!2sua!4v1', title: 'Map', widthMode: 'fill', heightMode: 'fixed', height: '360px' },
-    examples: [{ url: 'https://www.youtube.com/embed/dQw4w9WgXcQ', title: 'Intro video', widthMode: 'fill', heightMode: 'fixed', height: '360px' }],
+    examples: [{ url: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10161.5!2d30.5234!3d50.4501!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNTDCsDI3JzAwLjQiTiAzMMKwMzEnMjQuMiJF!5e0!3m2!1sen!2sua!4v1', title: 'Our location', widthMode: 'fill', heightMode: 'fixed', height: '360px' }],
   }),
 };
