@@ -3,7 +3,6 @@ import {
   CLICK_KEYS,
   MAX_CUSTOM_CSS,
   PRIMITIVE_TYPES,
-  SECTION_TYPES,
   blockDefinitions,
   lookProps,
   parseCustomCss,
@@ -32,6 +31,7 @@ export const GROUP_TITLES = {
 export const FIELD_LABELS: Record<string, string> = {
   as: 'Tag',
   direction: 'Direction',
+  columns: 'Columns',
   gap: 'Gap',
   wrap: 'Wrap',
   text: 'Text',
@@ -100,7 +100,6 @@ const CLICK_FIELDS: ReadonlySet<string> = new Set(CLICK_KEYS);
 const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
-const isContainer = (type: BlockType) => type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
 
 /** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
 export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
@@ -109,7 +108,7 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   const groups: [GroupId, string[]][] = [
     ['properties', 'action' in shape ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],
-    ['align', isContainer(type) ? ALIGN_KEYS : []],
+    ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
     ['look', LOOK_KEYS],
     ['extra', EXTRA_KEYS],

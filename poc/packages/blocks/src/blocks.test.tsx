@@ -4,7 +4,7 @@ import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
 import { ProductGrid, type ProductCardData } from './product-grid/product-grid';
 import { Render } from '@puckeditor/core/rsc';
 import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES } from '@msf/block-schema';
-import { Button, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
+import { Button, Grid, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
 import { Link } from './link';
 import layout from './style/layout.module.css';
 
@@ -191,6 +191,28 @@ describe('primitives', () => {
     };
     renderToStaticMarkup(<Stack id="s1" dragRef={() => {}}>{Slot as never}</Stack>);
     expect(seen).not.toHaveProperty('ref', expect.any(Function));
+  });
+
+  it('Grid renders a grid with its children as direct children, one template per device and no wrapper', () => {
+    const html = renderToStaticMarkup(
+      <Grid id="g1" columns={3} adaptive={{ tablet: { columns: 2 }, mobile: { columns: 1 } }}>
+        <p>a</p>
+        <p>b</p>
+      </Grid>,
+    );
+    expect(noStyle(html)).toMatch(/^<div id="g1" class="[^"]*"><p>a<\/p><p>b<\/p><\/div>$/);
+    expect(html.match(/grid-template-columns:repeat\(\d+, minmax\(0, 1fr\)\)/g)).toHaveLength(3);
+  });
+
+  it('Grid as a slot: the slot element is the root and carries the classes and dragRef', () => {
+    const calls: Record<string, unknown>[] = [];
+    const Slot = (props: Record<string, unknown>) => {
+      calls.push(props);
+      return <div />;
+    };
+    const dragRef = () => {};
+    renderToStaticMarkup(<Grid id="g1" columns={2} editor dragRef={dragRef}>{Slot as never}</Grid>);
+    expect(calls[0]).toMatchObject({ as: 'div', minEmptyHeight: 48, ref: dragRef });
   });
 
   it.each([
@@ -455,7 +477,7 @@ describe('buildPuckConfig categories', () => {
     const c = cats(true);
     expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image'] });
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input'] });
-    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Faq'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Faq'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
     expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
   });

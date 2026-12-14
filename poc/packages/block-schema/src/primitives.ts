@@ -5,7 +5,7 @@ import { Href } from './href';
 import { SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
-export const PRIMITIVE_TYPES = ['Stack', 'Text', 'Button', 'Input', 'Image'] as const;
+export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image'] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
 const ARIA_LABEL = z.string().max(120).optional();
@@ -26,6 +26,16 @@ export const StackSchema = blockSchema({
   ...actionProps,
   children: z.array(z.unknown()),
 }, { ...BASE, align: true });
+
+export const GRID_MAX_COLUMNS = 12;
+
+export const GridSchema = blockSchema({
+  columns: adaptive(
+    z.number().int({ message: 'Columns: a whole number from 1 to 12' }).min(1, { message: 'Columns: a whole number from 1 to 12' }).max(GRID_MAX_COLUMNS, { message: 'Columns: a whole number from 1 to 12' }).default(3),
+  ),
+  gap: adaptive(SizeValue.optional()),
+  children: z.array(z.unknown()),
+}, BASE);
 
 export const PRODUCT_TEXT_SOURCES = [
   'product.name',
@@ -84,6 +94,16 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     schema: StackSchema,
     defaults: { as: 'div', direction: 'column', children: [] },
     examples: [{ as: 'section', direction: 'row', gap: '16px', padding: '24px', adaptive: { mobile: { direction: 'column' } }, children: [] }],
+  }),
+  Grid: def({
+    type: 'Grid',
+    label: 'Grid',
+    category: 'layout',
+    description:
+      'Grid container for other blocks: 1 to 12 equal columns, a gap, and its own number of columns for tablet and mobile. Blocks fill the cells one after another.',
+    schema: GridSchema,
+    defaults: { columns: 3, gap: '16px', adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } }, children: [] },
+    examples: [{ columns: 4, gap: '24px', adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } }, children: [] }],
   }),
   Text: def({
     type: 'Text',

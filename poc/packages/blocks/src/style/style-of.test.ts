@@ -88,6 +88,20 @@ describe('styleOf atoms', () => {
     expect(css(r)).toContain('{display:flex}');
   });
 
+  it('a Grid gives every device its own column template and skips repeats', () => {
+    const r = styleOf('Grid', { id: 'g', children: [], columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
+    expect(atomFor(r, 'grid-template-columns:repeat(3, minmax(0, 1fr))')).toBeDefined();
+    expect(atomFor(r, 'grid-template-columns:repeat(2, minmax(0, 1fr))')!.css.startsWith(T)).toBe(true);
+    expect(atomFor(r, 'grid-template-columns:repeat(1, minmax(0, 1fr))')!.css.startsWith(M)).toBe(true);
+    const same = styleOf('Grid', { id: 'g', children: [], columns: 3, adaptive: { mobile: { columns: 3 } } });
+    expect(css(same).match(/grid-template-columns/g)).toHaveLength(1);
+  });
+
+  it('a Grid ignores columns outside 1 to 12 and restores to grid, not block', () => {
+    expect(css(styleOf('Grid', { id: 'g', children: [], columns: 13 }))).not.toContain('grid-template-columns');
+    expect(css(styleOf('Grid', { id: 'g', children: [], hidden: true, adaptive: { mobile: { hidden: false } } }))).toContain('{display:grid}');
+  });
+
   it('(f) fixed width gives the static class plus a width atom; other modes ignore width', () => {
     const r = styleOf('Image', { id: 'a', src: '/x.png', alt: '', widthMode: 'fixed', width: '320px' });
     expect(classes(r)).toContain(styles.wFixed);

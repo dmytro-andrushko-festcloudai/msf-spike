@@ -212,7 +212,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
     basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image'] },
     forms: { title: 'Form Inputs', components: ['Input'] },
-    layout: { title: 'Layout', components: ['Stack', 'Faq'] },
+    layout: { title: 'Layout', components: ['Stack', 'Grid', 'Faq'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductGrid', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },

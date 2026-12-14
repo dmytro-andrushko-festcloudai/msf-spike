@@ -190,3 +190,35 @@ describe('validatePage', () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe('Grid in the tree', () => {
+  const page = (content: PageNode[]) => ({ content, root: { props: {} } });
+  const grid = (id: string, children: PageNode[] = [], props: Props = {}): PageNode =>
+    ({ type: 'Grid', props: { id, columns: 3, ...props, children } }) as PageNode;
+
+  it('holds blocks, sits in a Stack and a Stack sits in it, with anchors reaching into it', () => {
+    const tree = [stack('a', {}, [grid('g', [stack('cell', {}, [text('t')]), button('b', { href: '#cell' })])])];
+    expect(validatePage(page(tree)).ok).toBe(true);
+  });
+
+  it('counts its depth like a Stack: a chain of 13 is refused', () => {
+    let node: PageNode = text('leaf');
+    for (let i = 0; i < 12; i++) node = i % 2 ? stack(`s${i}`, {}, [node]) : grid(`g${i}`, [node]);
+    expect(validatePage(page([node])).ok).toBe(false);
+  });
+
+  it('counts its children like a Stack: more than 600 nodes are refused', () => {
+    const cells = Array.from({ length: 600 }, (_, i) => text(`t${i}`));
+    expect(validatePage(page([grid('g', cells)])).ok).toBe(false);
+  });
+
+  it('a button in a Grid inside a form still submits', () => {
+    const tree = [stack('f', { as: 'form' }, [grid('g', [input('i'), button('send', { action: 'submit' })])])];
+    expect(validatePage(page(tree)).ok).toBe(true);
+  });
+
+  it('a button in a Grid inside a clickable container is still refused', () => {
+    const tree = [stack('c', { href: '/x' }, [grid('g', [button('b', { href: '/y' })])])];
+    expect(validatePage(page(tree)).ok).toBe(false);
+  });
+});

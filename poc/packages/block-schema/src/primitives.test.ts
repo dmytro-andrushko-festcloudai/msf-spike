@@ -9,14 +9,15 @@ const valid = (type: (typeof PRIMITIVE_TYPES)[number], props: unknown) => parse(
 
 const MIN = {
   Stack: { children: [] },
+  Grid: { children: [] },
   Text: { text: 'Hello' },
   Button: { label: 'Buy' },
   Input: { name: 'email' },
   Image: { src: '/a.png', alt: 'Photo' },
 } as const;
 
-it('PRIMITIVE_TYPES lists the five blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Text', 'Button', 'Input', 'Image']);
+it('PRIMITIVE_TYPES lists the six blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -70,6 +71,7 @@ describe('adaptive keys', () => {
   const align = ['horizontalAlign', 'verticalAlign'];
   const expected = {
     Stack: [...layout, ...align, 'direction', 'gap', 'wrap'],
+    Grid: [...layout, 'columns', 'gap'],
     Text: [...layout, 'variant', 'align'],
     Button: [...layout, 'variant', 'size'],
     Input: layout,
@@ -113,6 +115,34 @@ describe('Stack', () => {
   it('allows own adaptive keys', () => {
     expect(valid('Stack', { ...MIN.Stack, adaptive: { mobile: { direction: 'row', gap: '4px', wrap: true } } })).toBe(true);
     expect(valid('Stack', { ...MIN.Stack, adaptive: { mobile: { as: 'nav' } } })).toBe(false);
+  });
+});
+
+describe('Grid', () => {
+  it('applies the defaults of the block', () => {
+    expect(primitiveDefinitions.Grid.defaults).toMatchObject({ columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
+  });
+  it.each([1, 3, 12])('accepts %s columns', (columns) => {
+    expect(valid('Grid', { ...MIN.Grid, columns })).toBe(true);
+  });
+  it.each([0, 13, 2.5, -1, '3', 1000, null])('rejects columns %s with a plain message', (columns) => {
+    const r = parse('Grid', { ...MIN.Grid, columns });
+    expect(r.success).toBe(false);
+    if (!r.success && typeof columns === 'number') expect(r.error.issues[0]!.message).toBe('Columns: a whole number from 1 to 12');
+  });
+  it('allows columns and gap per device, nothing else of its own', () => {
+    expect(valid('Grid', { ...MIN.Grid, adaptive: { mobile: { columns: 1, gap: '8px' } } })).toBe(true);
+    expect(valid('Grid', { ...MIN.Grid, adaptive: { mobile: { children: [] } } })).toBe(false);
+    expect(valid('Grid', { ...MIN.Grid, adaptive: { mobile: { columns: 13 } } })).toBe(false);
+  });
+  it('is not clickable and has no tag choice', () => {
+    expect(valid('Grid', { ...MIN.Grid, href: '/x' })).toBe(false);
+    expect(valid('Grid', { ...MIN.Grid, as: 'section' })).toBe(false);
+  });
+  it('validates gap and children', () => {
+    expect(valid('Grid', { ...MIN.Grid, gap: '16px' })).toBe(true);
+    expect(valid('Grid', { ...MIN.Grid, gap: '16' })).toBe(false);
+    expect(valid('Grid', {})).toBe(false);
   });
 });
 

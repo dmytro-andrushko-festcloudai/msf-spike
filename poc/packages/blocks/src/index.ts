@@ -1,4 +1,5 @@
 export { blockComponents, primitiveComponents } from './components';
+export { Grid } from './primitives/grid';
 export { Stack } from './primitives/stack';
 export { Text } from './primitives/text';
 export { Button } from './primitives/button';

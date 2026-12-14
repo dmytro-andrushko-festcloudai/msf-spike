@@ -49,6 +49,7 @@ const FIELDS: Record<string, z.ZodType> = {
   margin: SpacingValue,
   direction: Direction,
   gap: SizeValue,
+  columns: z.number().int().min(1).max(12),
   wrap: z.boolean(),
   color: ColorValue,
   align: z.enum(['start', 'center', 'end']),
@@ -68,6 +69,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Button: ['variant', 'size'],
   Input: [],
   Image: ['fit', 'aspectRatio'],
+  Grid: [],
 };
 const VISUAL_KEYS = Object.keys(lookProps);
 
@@ -88,6 +90,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Button: 'inline-flex',
   Input: 'block',
   Image: 'block',
+  Grid: 'grid',
 };
 
 const RESET: Record<string, string | undefined> = {
@@ -183,6 +186,7 @@ function declarations(eff: Values, editor: boolean): Map<string, string> {
     out.set('row-gap', gap);
     out.set('column-gap', gap);
   }
+  if (typeof eff.columns === 'number') out.set('grid-template-columns', `repeat(${eff.columns}, minmax(0, 1fr))`);
   if (typeof eff.wrap === 'boolean') out.set('flex-wrap', eff.wrap ? 'wrap' : 'nowrap');
   if (str('color')) out.set('color', str('color')!);
   if (str('align')) out.set('text-align', str('align')!);
