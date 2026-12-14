@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { primitiveDefinitions } from './primitives';
 import { ICON_NAMES } from './icons';
 
-const parse = (type: 'Divider' | 'Badge' | 'Link' | 'Icon', props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
-const valid = (type: 'Divider' | 'Badge' | 'Link' | 'Icon', props: unknown) => parse(type, props).success;
-const message = (type: 'Divider' | 'Badge' | 'Link' | 'Icon', props: unknown) => {
+type T = 'Divider' | 'Badge' | 'Link' | 'Icon' | 'Breadcrumbs';
+const parse = (type: T, props: unknown) => primitiveDefinitions[type].schema.safeParse(props);
+const valid = (type: T, props: unknown) => parse(type, props).success;
+const message = (type: T, props: unknown) => {
   const r = parse(type, props);
   return r.success ? undefined : r.error.issues[0]!.message;
 };
@@ -74,5 +75,42 @@ describe('Icon', () => {
   it('has no way to pass SVG', () => {
     expect(valid('Icon', { icon: 'cart', svg: '<svg/>' })).toBe(false);
     expect(valid('Icon', { icon: 'cart', src: 'https://x/y.svg' })).toBe(false);
+  });
+});
+
+describe('Breadcrumbs', () => {
+  const step = (label: string, href?: string) => ({ label, ...(href ? { href } : {}) });
+  const steps = (n: number) => Array.from({ length: n }, (_, i) => step(`Step ${i}`));
+
+  it('takes from 1 to 8 steps and says so otherwise', () => {
+    expect(valid('Breadcrumbs', { items: steps(1) })).toBe(true);
+    expect(valid('Breadcrumbs', { items: steps(8) })).toBe(true);
+    expect(message('Breadcrumbs', { items: steps(9) })).toBe('Add from 1 to 8 steps');
+    expect(message('Breadcrumbs', { items: [] })).toBe('Add from 1 to 8 steps');
+    expect(message('Breadcrumbs', { items: steps(500) })).toBe('Add from 1 to 8 steps');
+  });
+  it('limits the label of a step to 1 to 80 characters', () => {
+    expect(valid('Breadcrumbs', { items: [step('a'.repeat(80))] })).toBe(true);
+    expect(valid('Breadcrumbs', { items: [step('a'.repeat(81))] })).toBe(false);
+    expect(valid('Breadcrumbs', { items: [step('')] })).toBe(false);
+  });
+  it('takes a page, https or anchor link in a step and refuses anything else', () => {
+    for (const href of ['/catalog', 'https://example.com/a', '#hero']) expect(valid('Breadcrumbs', { items: [step('A', href)] }), href).toBe(true);
+    for (const href of ['javascript:alert(1)', 'data:text/html,x', '//evil.com', 'http://example.com']) {
+      expect(valid('Breadcrumbs', { items: [step('A', href)] }), href).toBe(false);
+    }
+  });
+  it('refuses unknown keys in a step', () => {
+    expect(valid('Breadcrumbs', { items: [{ label: 'A', onclick: 'x' }] })).toBe(false);
+  });
+  it('takes a separator from the list and a collapse point from 2 to 8', () => {
+    expect(valid('Breadcrumbs', { items: steps(3), separator: 'slash' })).toBe(true);
+    expect(valid('Breadcrumbs', { items: steps(3), separator: '>' })).toBe(false);
+    for (const collapseAfter of [2, 8]) expect(valid('Breadcrumbs', { items: steps(3), collapseAfter })).toBe(true);
+    for (const collapseAfter of [1, 9, 2.5, '3']) expect(valid('Breadcrumbs', { items: steps(3), collapseAfter })).toBe(false);
+  });
+  it('takes the product trail as its only source', () => {
+    expect(valid('Breadcrumbs', { items: steps(1), source: 'product.trail' })).toBe(true);
+    expect(valid('Breadcrumbs', { items: steps(1), source: 'product.category' })).toBe(false);
   });
 });

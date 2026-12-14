@@ -255,3 +255,11 @@ describe('Link and Icon in the tree', () => {
     expect(issues([stack('c', { href: '/x' }, [link('l')])])).toEqual([]);
   });
 });
+
+describe('Breadcrumbs in the tree', () => {
+  const crumbs = (href: string): PageNode => ({ type: 'Breadcrumbs', props: { id: 'bc', items: [{ label: 'A', href }, { label: 'B' }] } }) as PageNode;
+  it('needs the block of an anchor step to be on the page', () => {
+    expect(issues([crumbs('#hero'), stack('hero')])).toEqual([]);
+    expect(issues([crumbs('#none')])).toEqual([{ path: 'content.0.props.items.0.href', message: 'The block to scroll to is not on this page' }]);
+  });
+});

@@ -8,7 +8,7 @@ import type { ShopView } from './shop-content/shop-content';
 import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
-import { styleGroupsOf } from './editor/style-fields';
+import { FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
   /**
@@ -70,7 +70,7 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
     return {
       type: 'array',
       label: key,
-      arrayFields: fieldsFor(node.items.properties) as never,
+      arrayFields: fieldsFor(node.items.properties, true) as never,
     };
   }
   return { type: LONG_TEXT_KEYS.has(key) ? 'textarea' : 'text', label: key };
@@ -83,11 +83,12 @@ const SLOT_ALLOW: Record<string, string[]> = {
 
 const isProductType = (type: string) => (PRODUCT_ELEMENT_TYPES as readonly string[]).includes(type);
 
-function fieldsFor(properties: Record<string, JsonSchemaNode>): Fields {
+function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false): Fields {
   const fields: Record<string, Field> = {};
   for (const [key, node] of Object.entries(properties)) {
     if (key === 'adaptive') continue; // per-breakpoint overrides get their own editor UI
-    fields[key] = isFreeFormList(node) ? { type: 'slot', allow: [...ALL_BLOCK_TYPES] } : fieldFor(key, node);
+    const field = isFreeFormList(node) ? { type: 'slot', allow: [...ALL_BLOCK_TYPES] } : fieldFor(key, node);
+    fields[key] = (labelled && 'label' in field ? { ...field, label: FIELD_LABELS[key] ?? key } : field) as Field;
   }
   return fields as Fields;
 }
@@ -177,7 +178,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
-        const bound = type === 'Text' || type === 'Image' || type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Text' || type === 'Image' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -210,7 +211,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
   // Faq waits in Layout for the Accordion; the product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
-    basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Badge', 'Divider'] },
+    basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Breadcrumbs', 'Badge', 'Divider'] },
     forms: { title: 'Form Inputs', components: ['Input'] },
     layout: { title: 'Layout', components: ['Stack', 'Grid', 'Faq'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },

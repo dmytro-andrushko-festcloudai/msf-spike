@@ -43,6 +43,13 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
       report('ariaLabel', 'Add a label so screen readers can describe this icon');
     }
 
+    if (node.type === 'Breadcrumbs' && Array.isArray(props.items)) {
+      props.items.forEach((step: { href?: unknown }, i) => {
+        const to = text(step?.href);
+        if (to?.startsWith('#') && !typeOfId.has(to.slice(1))) report(`items.${i}.href`, 'The block to scroll to is not on this page');
+      });
+    }
+
     if (CLICKABLE_TYPES.has(node.type)) {
       for (const issue of clickIssues(props as ClickProps)) report(issue.field, issue.message);
       checkClick(node, report);

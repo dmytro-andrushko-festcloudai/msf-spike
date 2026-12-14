@@ -33,6 +33,9 @@ export const FIELD_LABELS: Record<string, string> = {
   direction: 'Direction',
   columns: 'Columns',
   orientation: 'Direction',
+  items: 'Steps',
+  separator: 'Separator',
+  collapseAfter: 'Fold long trails after',
   thickness: 'Thickness',
   lineColor: 'Line colour',
   icon: 'Icon',
@@ -134,6 +137,16 @@ export type EditResult = { props: Props; error?: string };
  * Validates `raw` with the block's own zod field and writes it at `device`. A bad value is reported and not written;
  * an empty one clears an optional key.
  */
+// A cleared field of a list item comes back as '' and Puck's own bookkeeping starts with an underscore: neither belongs in the page.
+function withoutBlanks(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw;
+  return raw.map((item) =>
+    typeof item === 'object' && item !== null
+      ? Object.fromEntries(Object.entries(item).filter(([key, value]) => value !== '' && value !== undefined && !key.startsWith('_')))
+      : item,
+  );
+}
+
 export function applyEdit(type: BlockType, props: Props, device: Device, key: string, raw: unknown): EditResult {
   const schema = shapeOf(type)[key];
   if (!schema) return { props, error: `Unknown field ${key}` };
@@ -146,7 +159,7 @@ export function applyEdit(type: BlockType, props: Props, device: Device, key: st
   if (key === 'customCss' && typeof raw === 'string' && raw.length > MAX_CUSTOM_CSS) {
     return { props, error: `At most ${MAX_CUSTOM_CSS} characters` };
   }
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(withoutBlanks(raw));
   if (!parsed.success) return { props, error: humanMessage({ path: key, message: parsed.error.issues[0]?.message ?? '' }) };
 
   if (device !== 'desktop' && isAdaptiveKey(key)) {

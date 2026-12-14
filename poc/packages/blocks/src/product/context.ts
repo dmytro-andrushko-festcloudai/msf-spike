@@ -10,6 +10,8 @@ export interface ProductContext {
   /** Units left; absent when stock is not tracked. */
   stock?: number;
   images: string[];
+  /** The catalog a linked product comes from; absent for an own product. */
+  collectionName?: string;
 }
 
 export interface ProductSource extends Partial<Omit<ProductContext, 'id' | 'name' | 'price'>> {
@@ -20,7 +22,7 @@ export interface ProductSource extends Partial<Omit<ProductContext, 'id' | 'name
 }
 
 export function toProductContext(p: ProductSource): ProductContext {
-  const { id, name, price, compareAtPrice, stock, imageUrl } = p;
+  const { id, name, price, compareAtPrice, stock, imageUrl, collectionName } = p;
   return {
     id,
     name,
@@ -28,6 +30,7 @@ export function toProductContext(p: ProductSource): ProductContext {
     currency: p.currency ?? 'UAH',
     ...(compareAtPrice === undefined ? {} : { compareAtPrice }),
     ...(stock === undefined ? {} : { stock }),
+    ...(collectionName ? { collectionName } : {}),
     description: p.description ?? '',
     sku: p.sku ?? '',
     images: p.images?.length ? p.images : imageUrl ? [imageUrl] : [],

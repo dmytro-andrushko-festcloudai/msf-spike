@@ -1,17 +1,33 @@
 import { z } from 'zod';
 import { actionProps, linkProps } from './actions';
 import type { BlockDefinition } from './blocks';
+import { AnchorHref, Href } from './href';
 import { IconValue } from './icons';
 import { ColorValue, SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
-export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon'] as const;
+export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs'] as const;
 export type BaseType = (typeof BASE_TYPES)[number];
 
 export const ARIA_LABEL = z.string().max(120).optional();
 export const BASE = { size: true, spacing: true, look: true, advanced: true, identity: true } as const;
 
 export const BADGE_SOURCES = ['product.discount', 'product.stockStatus'] as const;
+
+export const BREADCRUMB_MAX_STEPS = 8;
+const STEPS_MESSAGE = `Add from 1 to ${BREADCRUMB_MAX_STEPS} steps`;
+
+const BreadcrumbStep = z.strictObject({
+  label: z.string().min(1).max(80),
+  href: Href.or(AnchorHref).optional(),
+});
+
+export const BreadcrumbsSchema = blockSchema({
+  items: z.array(BreadcrumbStep).min(1, { message: STEPS_MESSAGE }).max(BREADCRUMB_MAX_STEPS, { message: STEPS_MESSAGE }),
+  separator: z.enum(['chevron', 'slash']).default('chevron'),
+  collapseAfter: z.number().int().min(2).max(BREADCRUMB_MAX_STEPS).optional(),
+  source: z.literal('product.trail').optional(),
+}, BASE);
 
 export const DividerSchema = blockSchema({
   orientation: z.enum(['horizontal', 'vertical']).default('horizontal'),
@@ -85,5 +101,15 @@ export const baseDefinitions: Record<BaseType, BlockDefinition> = {
     schema: IconSchema,
     defaults: { icon: 'heart', iconSize: '24px' },
     examples: [{ icon: 'cart', iconSize: '28px', ariaLabel: 'Cart', href: '/cart' }],
+  }),
+  Breadcrumbs: def({
+    type: 'Breadcrumbs',
+    label: 'Breadcrumbs',
+    category: 'content',
+    description:
+      'A trail of steps such as Home > Shop > Product, each with a label and an optional link; the last step is the current page. Separator chevron or slash; collapseAfter folds the middle steps into "…" when there are more. With source "product.trail" on the product page the trail is Home, the collection and the product name, and items are ignored.',
+    schema: BreadcrumbsSchema,
+    defaults: { items: [{ label: 'Home', href: '/' }, { label: 'Catalog', href: '/catalog' }, { label: 'Page' }], separator: 'chevron' },
+    examples: [{ items: [{ label: 'Home', href: '/' }, { label: 'Shop', href: '/shop' }, { label: 'Mug' }], separator: 'slash', collapseAfter: 4 }],
   }),
 };

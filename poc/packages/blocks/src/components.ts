@@ -12,6 +12,7 @@ import { BuyButton } from './product/buy-button';
 import { ProductDescription, ProductMeta, ProductPrice, ProductSection, ProductTitle, StockStatus } from './product/elements';
 import { ProductGallery } from './product/gallery';
 import { Badge } from './primitives/badge';
+import { Breadcrumbs } from './primitives/breadcrumbs';
 import { Divider } from './primitives/divider';
 import { Grid } from './primitives/grid';
 import { Icon } from './primitives/icon';
@@ -48,6 +49,7 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Badge,
   Link: TextLink,
   Icon,
+  Breadcrumbs,
   Text,
   Button,
   Input,

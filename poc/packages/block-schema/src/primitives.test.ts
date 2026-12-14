@@ -18,10 +18,11 @@ const MIN = {
   Badge: { text: 'New' },
   Link: { text: 'More' },
   Icon: { icon: 'cart' },
+  Breadcrumbs: { items: [{ label: 'Home' }] },
 } as const;
 
-it('PRIMITIVE_TYPES lists the ten blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon']);
+it('PRIMITIVE_TYPES lists the eleven blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -84,6 +85,7 @@ describe('adaptive keys', () => {
     Badge: layout,
     Link: layout,
     Icon: [...layout, 'iconSize'],
+    Breadcrumbs: layout,
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {
     const schema = primitiveDefinitions[type].schema as unknown as z.ZodObject;

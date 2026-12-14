@@ -272,6 +272,10 @@ describe('sectionsOf', () => {
   it('gives each block only its own sets: a button has no alignment, an input has no On click', () => {
     expect(sectionsOf('Input').flatMap((s) => s.keys)).not.toContain('onClick');
     expect(sectionsOf('Input').flatMap((s) => s.keys)).not.toContain('horizontalAlign');
+    const crumbs = applyEdit('Breadcrumbs', { id: 'b', items: [{ label: 'Home' }] }, 'desktop', 'items', [{ label: 'Home', href: '' }, { label: 'Shop', href: '/shop', _arrayId: 'x' }]);
+    expect(crumbs.error).toBeUndefined();
+    expect((crumbs.props as { items: unknown }).items).toEqual([{ label: 'Home' }, { label: 'Shop', href: '/shop' }]);
+    expect(applyEdit('Breadcrumbs', { id: 'b', items: [{ label: 'Home' }] }, 'desktop', 'items', []).error).toBe('Add from 1 to 8 steps');
     const grid = sectionsOf('Grid');
     expect(grid.find((g) => g.id === 'properties')!.keys).toEqual(['columns', 'gap']);
     expect(grid.flatMap((g) => g.keys)).not.toContain('horizontalAlign');

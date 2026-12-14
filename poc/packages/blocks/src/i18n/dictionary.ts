@@ -3,6 +3,8 @@ const EN = {
   outOfStock: 'Out of stock',
   inStock: 'In stock',
   cart: 'Cart',
+  home: 'Home',
+  breadcrumbs: 'Breadcrumb trail',
   noPhoto: 'No photo',
   photo: 'Photo',
   quantity: 'Quantity',

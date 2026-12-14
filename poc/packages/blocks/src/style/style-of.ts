@@ -78,6 +78,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Badge: ['color'],
   Link: ['color'],
   Icon: ['iconColor'],
+  Breadcrumbs: [],
 };
 const VISUAL_KEYS = Object.keys(lookProps);
 
@@ -103,6 +104,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Badge: 'inline-flex',
   Link: 'inline',
   Icon: 'inline-block',
+  Breadcrumbs: 'block',
 };
 
 const RESET: Record<string, string | undefined> = {
