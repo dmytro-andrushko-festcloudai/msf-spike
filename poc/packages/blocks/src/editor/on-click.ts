@@ -1,6 +1,6 @@
 import { CLICK_KEYS, propsOfOnClick, walkNodes, type OnClick, type PageNode } from '@msf/block-schema';
 
-export type ClickOptionId = 'none' | 'link' | 'scroll' | 'show' | 'hide' | 'toggle' | 'addToCart' | 'toggleWishlist' | 'submit';
+export type ClickOptionId = 'none' | 'link' | 'scroll' | 'show' | 'hide' | 'toggle' | 'open' | 'close' | 'addToCart' | 'toggleWishlist' | 'submit';
 
 export interface OnClickOption {
   id: ClickOptionId;
@@ -21,11 +21,14 @@ const LABELS: Record<ClickOptionId, string> = {
   show: 'Show another block',
   hide: 'Hide another block',
   toggle: 'Show or hide another block',
+  open: 'Open a popup',
+  close: 'Close a popup',
   addToCart: 'Add to cart',
   toggleWishlist: 'Add to wishlist',
   submit: 'Send the form',
 };
 
+export const NO_POPUP = 'Add a popup to this page first';
 export const NO_NAMED_BLOCKS = 'This page has no named blocks yet: give a block a name first';
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value : undefined);
@@ -36,6 +39,15 @@ export function blockChoices(page: PageNode[], selfId: string): BlockChoice[] {
   walkNodes(page, (node) => {
     const label = text(node.props.displayName);
     if (label && node.props.id !== selfId) out.push({ id: node.props.id, label });
+  });
+  return out;
+}
+
+/** The popups of the page, named the way the owner sees them: by name, then by label. */
+export function popupChoices(page: PageNode[]): BlockChoice[] {
+  const out: BlockChoice[] = [];
+  walkNodes(page, (node) => {
+    if (node.type === 'Modal') out.push({ id: node.props.id, label: text(node.props.displayName) ?? text(node.props.label) ?? 'Popup' });
   });
   return out;
 }
@@ -58,14 +70,26 @@ export function optionsFor(page: PageNode[], selfId: string, hasProduct: boolean
   const pick = (id: ClickOptionId): OnClickOption => ({ id, label: LABELS[id] });
   const blockOption = (id: ClickOptionId): OnClickOption => (needsBlock ? { ...pick(id), disabled: true, hint: NO_NAMED_BLOCKS } : pick(id));
 
-  const options: OnClickOption[] = [pick('none'), pick('link'), blockOption('scroll'), blockOption('show'), blockOption('hide'), blockOption('toggle')];
+  const noPopup = popupChoices(page).length === 0;
+  const popupOption = (id: ClickOptionId): OnClickOption => (noPopup ? { ...pick(id), disabled: true, hint: NO_POPUP } : pick(id));
+
+  const options: OnClickOption[] = [
+    pick('none'),
+    pick('link'),
+    blockOption('scroll'),
+    blockOption('show'),
+    blockOption('hide'),
+    blockOption('toggle'),
+    popupOption('open'),
+    popupOption('close'),
+  ];
   if (hasProduct && (selfType === 'Button' || selfType === 'Image')) options.push(pick('addToCart'), pick('toggleWishlist'));
   if (selfType === 'Button' && inForm) options.push(pick('submit'));
   return options;
 }
 
 export function optionIdOf(click: OnClick): ClickOptionId {
-  if (click.kind === 'invoke') return click.method === 'show' ? 'show' : click.method === 'hide' ? 'hide' : 'toggle';
+  if (click.kind === 'invoke') return click.method === 'show' ? 'show' : click.method === 'hide' ? 'hide' : click.method === 'open' ? 'open' : click.method === 'close' ? 'close' : 'toggle';
   return click.kind;
 }
 
@@ -87,6 +111,8 @@ export function clickOf(option: ClickOptionId, draft: ClickDraft): OnClick | und
     case 'show':
     case 'hide':
     case 'toggle':
+    case 'open':
+    case 'close':
       return draft.block ? { kind: 'invoke', target: draft.block, method: option } : undefined;
     default:
       return { kind: option };

@@ -31,6 +31,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   const issues: ValidationIssue[] = [];
   const ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[] = [];
   const reported = new Set<PageNode>();
+  let openAtStart = false;
 
   walkNodes(content, (node, info) => {
     ancestors.length = info.depth - 1;
@@ -52,6 +53,13 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Input') inputIssues(props, report);
     if (node.type === 'Switcher' && text(props.defaultValue) && !(Array.isArray(props.options) && props.options.includes(props.defaultValue))) {
       report('defaultValue', 'Choose one of the options');
+    }
+    if (node.type === 'Modal') {
+      if (ancestors.some((a) => a.node.type === 'Modal')) report('label', 'A popup cannot be placed inside another popup');
+      if (props.openAtStart === true) {
+        if (openAtStart) report('openAtStart', 'Only one popup can open when the page loads');
+        openAtStart = true;
+      }
     }
     if (node.type === 'Accordion' && typeof props.openItem === 'number' && !(Array.isArray(props.items) && props.openItem <= props.items.length)) {
       report('openItem', 'Choose one of the questions');
@@ -137,7 +145,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

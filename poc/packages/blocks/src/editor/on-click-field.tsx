@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Href, type OnClick, type PageNode } from '@msf/block-schema';
 import { humanMessage } from './messages';
-import { blockChoices, clickOf, optionIdOf, optionsFor, type ClickDraft, type ClickOptionId } from './on-click';
+import { blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, type ClickDraft, type ClickOptionId } from './on-click';
 import styles from './style-fields.module.css';
 
 export interface OnClickFieldProps {
@@ -16,6 +16,7 @@ export interface OnClickFieldProps {
 }
 
 const BLOCK_OPTIONS: readonly ClickOptionId[] = ['scroll', 'show', 'hide', 'toggle'];
+const POPUP_OPTIONS: readonly ClickOptionId[] = ['open', 'close'];
 
 function draftOf(value: OnClick): Required<ClickDraft> {
   return {
@@ -44,6 +45,7 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
 
   const options = optionsFor(page, selfId, hasProduct);
   const blocks = blockChoices(page, selfId);
+  const popups = popupChoices(page);
   const hint = options.find((o) => o.disabled)?.hint;
 
   const emit = (next: OnClick) => {
@@ -115,6 +117,16 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
         <select aria-label="Block" value={draft.block} onChange={(e) => chooseBlock(e.target.value)}>
           <option value="">Choose a block</option>
           {blocks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {POPUP_OPTIONS.includes(option) && (
+        <select aria-label="Popup" value={draft.block} onChange={(e) => chooseBlock(e.target.value)}>
+          <option value="">Choose a popup</option>
+          {popups.map((b) => (
             <option key={b.id} value={b.id}>
               {b.label}
             </option>

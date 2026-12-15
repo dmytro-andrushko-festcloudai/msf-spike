@@ -14,7 +14,7 @@ const messages = (type: LayoutType, props: unknown) => {
 
 describe('LAYOUT_TYPES', () => {
   it('lists the containers that come after Stack and Grid, each a registered block of the layout category', () => {
-    expect(LAYOUT_TYPES).toEqual(['Accordion']);
+    expect(LAYOUT_TYPES).toEqual(['Accordion', 'Modal']);
     for (const type of LAYOUT_TYPES) expect(blockDefinitions[type].category, type).toBe('layout');
     expect(Object.keys(layoutDefinitions)).toEqual([...LAYOUT_TYPES]);
   });
@@ -82,5 +82,64 @@ describe('Accordion', () => {
       { type: 'Stack', props: { id: 's', href: '/a', children: [{ type: 'Accordion', props: { id: 'acc', ...MIN } }] } },
     ] as PageNode[];
     expect(validateTree(tree).map((i) => i.message)).toEqual(['A clickable container cannot hold buttons, links or inputs']);
+  });
+});
+
+describe('Modal', () => {
+  const modal = (id: string, props: Record<string, unknown> = {}, children: PageNode[] = []): PageNode =>
+    ({ type: 'Modal', props: { id, children, ...props } }) as PageNode;
+  const button = (id: string, props: Record<string, unknown> = {}): PageNode => ({ type: 'Button', props: { id, label: 'Open', ...props } }) as PageNode;
+  const issues = (tree: PageNode[]) => validateTree(tree).map((i) => i.message);
+
+  it('needs only its content, and defaults to a medium window that closes on a click outside and stays shut', () => {
+    expect(parse('Modal', { children: [] }).data).toMatchObject({ size: 'md', closeOnBackdrop: true, openAtStart: false });
+  });
+
+  it('takes a name for screen readers up to 120 characters, three sizes and the two switches', () => {
+    expect(valid('Modal', { children: [], label: 'Subscribe', size: 'lg', closeOnBackdrop: false, openAtStart: true })).toBe(true);
+    expect(valid('Modal', { children: [], label: 'x'.repeat(121) })).toBe(false);
+    expect(valid('Modal', { children: [], size: 'huge' })).toBe(false);
+    expect(valid('Modal', { children: [], extra: 1 })).toBe(false);
+    expect(valid('Modal', { children: [], label: '<script>alert(1)</script>' })).toBe(true);
+  });
+
+  it('can be opened and closed by a click on another block', () => {
+    const open = [button('b', { action: 'invoke', target: 'm', method: 'open' }), modal('m')];
+    const close = [button('b', { action: 'invoke', target: 'm', method: 'close' }), modal('m')];
+    expect(issues(open)).toEqual([]);
+    expect(issues(close)).toEqual([]);
+  });
+
+  it('is not opened by a block that is not a popup', () => {
+    const tree = [button('b', { action: 'invoke', target: 's', method: 'open' }), { type: 'Stack', props: { id: 's', children: [] } } as PageNode];
+    expect(issues(tree)).toEqual(['This block cannot do that']);
+  });
+
+  it('cannot be placed inside another popup', () => {
+    expect(issues([modal('outer', {}, [modal('inner')])])).toEqual(['A popup cannot be placed inside another popup']);
+    expect(issues([modal('outer', {}, [{ type: 'Stack', props: { id: 's', children: [modal('deep')] } } as PageNode])])).toEqual([
+      'A popup cannot be placed inside another popup',
+    ]);
+  });
+
+  it('cannot sit inside a clickable container', () => {
+    const tree = [{ type: 'Stack', props: { id: 's', href: '/a', children: [modal('m')] } } as PageNode];
+    expect(issues(tree)).toEqual(['A clickable container cannot hold buttons, links or inputs']);
+  });
+
+  it('lets only one popup open when the page loads', () => {
+    expect(issues([modal('a', { openAtStart: true }), modal('b')])).toEqual([]);
+    expect(issues([modal('a', { openAtStart: true }), modal('b', { openAtStart: true })])).toEqual(['Only one popup can open when the page loads']);
+  });
+
+  it('has valid defaults and examples, and passes page validation', () => {
+    const d = blockDefinitions.Modal;
+    expect(d.schema.safeParse(d.defaults).success).toBe(true);
+    for (const e of d.examples) {
+      expect(d.schema.safeParse(e).success).toBe(true);
+      const page = [{ type: 'Modal', props: { id: 'm', ...(e as object) } }] as PageNode[];
+      expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
+      expect(validateTree(page)).toEqual([]);
+    }
   });
 });

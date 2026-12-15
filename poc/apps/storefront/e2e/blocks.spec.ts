@@ -94,3 +94,38 @@ test('bad type or variant is a 404, never a crash', async ({ request }) => {
     expect(await res.text(), theme).toContain('--color-primary-default:#0b5fff');
   }
 });
+
+test('the example popup opens as a modal window at the start, and reopens from a click on a control and closes on its Close button and on a click outside', async ({ page, request }) => {
+  const pt = await blocksToken(request);
+  await page.goto(`${STOREFRONT}/_blocks/Modal?variant=0&theme=store-a&pt=${pt}`);
+  const dialog = page.locator('dialog');
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((el: HTMLDialogElement) => el.matches(':modal'))).toBe(true);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+
+  const id = await dialog.getAttribute('id');
+  await page.evaluate((target) => {
+    const opener = document.createElement('button');
+    opener.id = 'test-opener';
+    opener.setAttribute('data-msf-action', 'invoke');
+    opener.setAttribute('data-msf-target', target);
+    opener.setAttribute('data-msf-method', 'open');
+    opener.textContent = 'Open';
+    document.body.prepend(opener);
+  }, id!);
+
+  await page.locator('#test-opener').click();
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((el: HTMLDialogElement) => el.matches(':modal'))).toBe(true);
+
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.locator('#test-opener').click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(2, 2);
+  await expect(dialog).toBeHidden();
+});
+

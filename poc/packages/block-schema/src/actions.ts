@@ -47,6 +47,7 @@ export const actionRegistry: Record<ActionName, ActionDef> = {
 /** Methods of a block beyond `GENERAL_METHODS`, with the schema of the argument; empty until a block is controllable. */
 export const methodRegistry: Partial<Record<BlockType, Record<string, z.ZodType>>> = {
   Input: { stepUp: z.undefined().optional(), stepDown: z.undefined().optional() },
+  Modal: { open: z.undefined().optional(), close: z.undefined().optional() },
 };
 
 export type OnClick =

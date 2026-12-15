@@ -317,7 +317,9 @@ describe('primitives', () => {
   it('every primitive renders its first example without throwing', () => {
     for (const type of PRIMITIVE_TYPES) {
       const C = primitiveComponents[type];
-      const props = { ...(blockDefinitions[type].examples[0] as object), id: `${type}-0` };
+      // A slot holds nodes in the stored page and is turned into a component by Puck, so the bare component gets none.
+      const { children: _slot, ...example } = blockDefinitions[type].examples[0] as Record<string, unknown>;
+      const props = { ...example, id: `${type}-0` };
       expect(() => renderToStaticMarkup(<C {...props} />), type).not.toThrow();
     }
   });
@@ -506,7 +508,7 @@ describe('buildPuckConfig categories', () => {
     const c = cats(true);
     expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] });
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] });
-    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Accordion'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Modal', 'Accordion'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
     expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
   });

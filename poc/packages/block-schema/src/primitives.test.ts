@@ -25,10 +25,11 @@ const MIN = {
   Checkbox: { name: 'agree', label: 'I agree' },
   Switcher: { name: 'size', options: ['S', 'M'] },
   Accordion: { items: [{ question: 'Q?', answer: 'A.' }] },
+  Modal: { children: [] },
 } as const;
 
-it('PRIMITIVE_TYPES lists the sixteen blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion']);
+it('PRIMITIVE_TYPES lists the seventeen blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -97,6 +98,7 @@ describe('adaptive keys', () => {
     Checkbox: layout,
     Switcher: [...layout, 'direction'],
     Accordion: layout,
+    Modal: layout,
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {
     const schema = primitiveDefinitions[type].schema as unknown as z.ZodObject;

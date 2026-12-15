@@ -24,6 +24,7 @@ export const BLOCK_PREVIEWS: readonly string[] = [
   'Checkbox',
   'Switcher',
   'Accordion',
+  'Modal',
   'Link',
   'ProductDescription',
   'ProductGallery',

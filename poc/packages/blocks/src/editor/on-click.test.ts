@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageNode } from '@msf/block-schema';
-import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor } from './on-click';
+import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor, popupChoices } from './on-click';
 
 const node = (type: string, props: Record<string, unknown>, children?: PageNode[]): PageNode =>
   ({ type, props: { ...props, ...(children ? { children } : {}) } }) as PageNode;
@@ -29,14 +29,30 @@ describe('blockChoices', () => {
   });
 });
 
+describe('popupChoices', () => {
+  const popups = page(node('Modal', { id: 'sub', displayName: 'Subscribe', label: 'Newsletter' }, []), node('Modal', { id: 'help', label: 'Help' }, []), node('Modal', { id: 'bare' }, []));
+
+  it('lists the popups of the page by their name, then by their label, then as Popup', () => {
+    expect(popupChoices(popups)).toEqual([
+      { id: 'sub', label: 'Subscribe' },
+      { id: 'help', label: 'Help' },
+      { id: 'bare', label: 'Popup' },
+    ]);
+  });
+
+  it('is empty when the page has no popup', () => {
+    expect(popupChoices(page())).toEqual([]);
+  });
+});
+
 describe('optionsFor', () => {
   it('offers only what fits a button on a page that is not about a product', () => {
-    expect(ids(optionsFor(page(), 'cta', false))).toEqual(['none', 'link', 'scroll', 'show', 'hide', 'toggle']);
+    expect(ids(optionsFor(page(), 'cta', false))).toEqual(['none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close']);
   });
 
   it('offers add to cart and add to wishlist only with a product, and only to a button or an image', () => {
     expect(ids(optionsFor(page(node('Image', { id: 'img', src: '/a.png', alt: '' })), 'img', true))).toEqual([
-      'none', 'link', 'scroll', 'show', 'hide', 'toggle', 'addToCart', 'toggleWishlist',
+      'none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close', 'addToCart', 'toggleWishlist',
     ]);
     expect(ids(optionsFor(page(), 'cta', true))).toContain('addToCart');
     expect(ids(optionsFor(page(), 'hero', true))).not.toContain('addToCart');
@@ -61,6 +77,16 @@ describe('optionsFor', () => {
     expect(options.find((o) => o.id === 'link')!.disabled).toBeUndefined();
   });
 
+  it('switches off opening and closing a popup until the page has one, and says what to do', () => {
+    for (const id of ['open', 'close']) {
+      const option = optionsFor(page(), 'cta', false).find((o) => o.id === id)!;
+      expect(option.disabled, id).toBe(true);
+      expect(option.hint).toBe('Add a popup to this page first');
+      const enabled = optionsFor(page(node('Modal', { id: 'm' }, [])), 'cta', false).find((o) => o.id === id)!;
+      expect(enabled.disabled, id).toBeUndefined();
+    }
+  });
+
   it('never uses a technical word in a label or a hint', () => {
     const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
     for (const options of [optionsFor(withForm, 'send', true), optionsFor([node('Button', { id: 'b', label: 'x' })], 'b', true)]) {
@@ -76,6 +102,8 @@ describe('optionIdOf and clickOf', () => {
     expect(optionIdOf({ kind: 'scroll', id: 'x' })).toBe('scroll');
     expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'toggle' })).toBe('toggle');
     expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'show' })).toBe('show');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'open' })).toBe('open');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'close' })).toBe('close');
     expect(optionIdOf({ kind: 'addToCart' })).toBe('addToCart');
   });
 
@@ -86,6 +114,8 @@ describe('optionIdOf and clickOf', () => {
     expect(clickOf('scroll', { block: 'hero' })).toEqual({ kind: 'scroll', id: 'hero' });
     expect(clickOf('scroll', { block: '' })).toBeUndefined();
     expect(clickOf('hide', { block: 'popup' })).toEqual({ kind: 'invoke', target: 'popup', method: 'hide' });
+    expect(clickOf('open', { block: 'sub' })).toEqual({ kind: 'invoke', target: 'sub', method: 'open' });
+    expect(clickOf('close', { block: '' })).toBeUndefined();
     expect(clickOf('toggleWishlist', {})).toEqual({ kind: 'toggleWishlist' });
   });
 });

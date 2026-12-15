@@ -99,10 +99,21 @@
 
 ## Стадія 4.2. Modal
 
-- [ ] Тести схеми: `label` до 120, `size` `sm`, `md`, `lg`, `closeOnBackdrop`, `openAtStart`, слот `content`; Modal у Modal відхилено.
-- [ ] Тести реєстру й правил: `invoke` з `open` і `close` проходить лише для Modal; ціль має існувати на сторінці; Modal не лежить у клікабельному контейнері.
-- [ ] Тести рендера: `<dialog aria-label>` зі слотом, вбудованою кнопкою «Close» (`<form method="dialog">`, працює без JS); клік по фону закриває лише за `closeOnBackdrop`; `openAtStart` відкриває при монтуванні; у редакторі це видимий контейнер.
-- [ ] Реалізація, виконання `open`/`close` у диспетчері (`showModal`, `close`), пункти «Open popup» і «Close popup» в «On click» зі списком вікон цієї сторінки.
+- [x] Тести схеми: `label` до 120, `size` `sm`, `md`, `lg`, `closeOnBackdrop`, `openAtStart`, слот `content`; Modal у Modal відхилено.
+- [x] Тести реєстру й правил: `invoke` з `open` і `close` проходить лише для Modal; ціль має існувати на сторінці; Modal не лежить у клікабельному контейнері.
+- [x] Тести рендера: `<dialog aria-label>` зі слотом, вбудованою кнопкою «Close» (`<form method="dialog">`, працює без JS); клік по фону закриває лише за `closeOnBackdrop`; `openAtStart` відкриває при монтуванні; у редакторі це видимий контейнер.
+- [x] Реалізація, виконання `open`/`close` у диспетчері (`showModal`, `close`), пункти «Open popup» і «Close popup» в «On click» зі списком вікон цієї сторінки.
+
+**Результат 4.2 (2026-12-15) і відхилення від тексту вище:**
+- Слот Modal називається `children`, а не `content`: так його підхоплюють усі обходи дерева (`walkNodes`, `slotsOf`, схема сторінки, перетворення в Puck) без окремого коду; користувач назви слота не бачить. Блок названо «Popup» у палітрі (тип `Modal`).
+- Правила `validateTree`: Modal не вкладається в Modal («A popup cannot be placed inside another popup»), не лежить у клікабельному контейнері (`INTERACTIVE_TYPES`), лише одне вікно з `openAtStart` на сторінці («Only one popup can open when the page loads»). `open` і `close` у `methodRegistry.Modal`, тож `invoke` з цими методами на інший блок дає «This block cannot do that».
+- Рендер: `<dialog id aria-label>`, вбудована кнопка «Close» у `<form method="dialog">` (працює без JS), стилі блока на внутрішньому `div`, щоб поля діалогу не ламали клік по фону. Клієнтський `ModalRuntime` робить лише дві речі: закриває по кліку на фон і відкриває вікно як модальне при завантаженні. З `openAtStart` сервер пише `open`, тож без JS вміст на сторінці є, а з JS вікно перевідкривається через `showModal`.
+- Диспетчер: `DispatchDeps.dialog(id, 'open' | 'close')`; у браузері це `showModal`/`close` для елемента `HTMLDialogElement`, інші елементи ігноруються.
+- «On click»: пункти «Open a popup» і «Close a popup» зі списком вікон за назвою (`displayName`, інакше `label`, інакше «Popup»); без жодного вікна на сторінці вимкнені з підказкою «Add a popup to this page first».
+- Відхилення від плану: у редакторі вікно це видимий контейнер із підписом «Popup: …», але **згортати його не можна**: Puck перехоплює кліки по вмісту полотна, тож ні `<details>`, ні стан React не спрацьовують. Наповнювати вікно на полотні можна без згортання.
+- Приклад блока для каталогу має `openAtStart: true` і два тексти, інакше превʼю було б порожнім (закритий діалог нічого не малює).
+- Відкрите: Button у полотні редактора не вдалось вибрати кліком у e2e-харнесі (клік по ньому не вибирає блок), тож у тестах відкривачем служить Stack; варто перевірити вручну.
+- Тести: `layout-blocks.test`, `modal.test`, `dispatch.test`, `on-click.test`, `on-click-field.test`, e2e `layout-containers.spec.ts` і справжній браузер у e2e вітрини (`blocks.spec.ts`: вікно відкривається модально, повторно відкривається з кліку, закривається кнопкою й кліком по фону); превʼю `Modal.png`.
 
 ## Стадія 4.3. Carousel
 

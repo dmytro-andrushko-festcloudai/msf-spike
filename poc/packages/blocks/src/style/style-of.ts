@@ -90,6 +90,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Checkbox: [],
   Switcher: [],
   Accordion: [],
+  Modal: [],
   Iframe: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
@@ -121,6 +122,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Checkbox: 'block',
   Switcher: 'block',
   Accordion: 'block',
+  Modal: 'block',
   Iframe: 'block',
 };
 

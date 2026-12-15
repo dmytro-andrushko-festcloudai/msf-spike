@@ -12,12 +12,20 @@ function stepNumberOf(id: string, direction: 1 | -1): void {
   if (input instanceof HTMLInputElement && input.type === 'number') stepNumber(input, direction);
 }
 
+function changeDialog(id: string, change: 'open' | 'close'): void {
+  const block = document.getElementById(id);
+  if (!(block instanceof HTMLDialogElement)) return;
+  if (change === 'close') block.close();
+  else if (!block.open) block.showModal();
+}
+
 const browserDeps = (editor: boolean | undefined): DispatchDeps => ({
   editor,
   addToCart: (item) => writeCart(addLine(readCart(), item)),
   toggleWishlist: (id) => writeWishlist(toggleWishlistId(readWishlist(), id)),
   element: (id) => document.getElementById(id),
   stepNumber: stepNumberOf,
+  dialog: changeDialog,
 });
 
 /** One click listener for the whole page: the markup only names an action, and the code that runs is fixed here. */

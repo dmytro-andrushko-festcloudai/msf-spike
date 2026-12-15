@@ -50,7 +50,7 @@ describe('OnClickField', () => {
   it('shows the choices that fit, and says why a choice is unavailable', async () => {
     await render({ kind: 'none' }, { page: [node('Button', { id: 'cta', label: 'Go' })] });
     const labels = [...control('On click').querySelectorAll('option')].map((o) => o.textContent);
-    expect(labels).toEqual(['Do nothing', 'Open a link', 'Scroll to a section', 'Show another block', 'Hide another block', 'Show or hide another block']);
+    expect(labels).toEqual(['Do nothing', 'Open a link', 'Scroll to a section', 'Show another block', 'Hide another block', 'Show or hide another block', 'Open a popup', 'Close a popup']);
     const scroll = control('On click').querySelector('option[value="scroll"]') as HTMLOptionElement;
     expect(scroll.disabled).toBe(true);
     expect(scroll.title).toBe('This page has no named blocks yet: give a block a name first');
@@ -97,6 +97,18 @@ describe('OnClickField', () => {
     await set(control('On click'), 'hide');
     await set(control('Block'), 'popup');
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'invoke', target: 'popup', method: 'hide' });
+  });
+
+  it('opens or closes a popup chosen by its name', async () => {
+    const withPopup = [node('Button', { id: 'cta', label: 'Go' }), node('Modal', { id: 'sub', displayName: 'Subscribe' }, [])];
+    await render({ kind: 'none' }, { page: withPopup });
+    await set(control('On click'), 'open');
+    expect([...control('Popup').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a popup', 'Subscribe']);
+    await set(control('Popup'), 'sub');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'invoke', target: 'sub', method: 'open' });
+    await set(control('On click'), 'close');
+    await set(control('Popup'), 'sub');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'invoke', target: 'sub', method: 'close' });
   });
 
   it('drops the previous choice as soon as another one is picked', async () => {

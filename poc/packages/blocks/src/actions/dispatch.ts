@@ -15,6 +15,8 @@ export interface DispatchDeps {
   element(id: string): { hidden: boolean } | null;
   /** Steps the number field of the block with this id by one step; nothing happens when it has none. */
   stepNumber(id: string, direction: 1 | -1): void;
+  /** Opens or closes the popup with this id; nothing happens when the block is not a popup. */
+  dialog(id: string, change: 'open' | 'close'): void;
 }
 
 const MAX_TEXT = 200;
@@ -52,6 +54,10 @@ export function dispatch(attrs: ActionAttributes, deps: DispatchDeps): DispatchR
       if (target === undefined || !TARGET.test(target)) return NOT_HANDLED;
       if (method === 'stepUp' || method === 'stepDown') {
         deps.stepNumber(target, method === 'stepUp' ? 1 : -1);
+        return done(action);
+      }
+      if (method === 'open' || method === 'close') {
+        deps.dialog(target, method);
         return done(action);
       }
       if (!(GENERAL_METHODS as readonly (string | undefined)[]).includes(method)) return NOT_HANDLED;

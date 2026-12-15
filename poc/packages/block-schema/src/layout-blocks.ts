@@ -4,7 +4,7 @@ import { BASE } from './base-blocks';
 import { blockSchema } from './props';
 
 /** The containers that come after Stack and Grid. Those two are primitives in `primitives.ts`. */
-export const LAYOUT_TYPES = ['Accordion'] as const;
+export const LAYOUT_TYPES = ['Accordion', 'Modal'] as const;
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
 export const ACCORDION_MAX_ITEMS = 30;
@@ -24,6 +24,17 @@ const AccordionSchema = blockSchema(
     items: AccordionItems,
     allowMultiple: z.boolean().default(false),
     openItem: z.number().int().min(1).max(ACCORDION_MAX_ITEMS).optional(),
+  },
+  BASE,
+);
+
+const ModalSchema = blockSchema(
+  {
+    label: z.string().max(120).optional(),
+    size: z.enum(['sm', 'md', 'lg']).default('md'),
+    closeOnBackdrop: z.boolean().default(true),
+    openAtStart: z.boolean().default(false),
+    children: z.array(z.unknown()),
   },
   BASE,
 );
@@ -55,6 +66,27 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
         ],
         allowMultiple: false,
         openItem: 1,
+      },
+    ],
+  }),
+  Modal: def({
+    type: 'Modal',
+    label: 'Popup',
+    category: 'layout',
+    description:
+      'A popup window over the page that holds other blocks (children). It is opened by a click on another block (a button, link, image or container) set to open it by this popup\'s id, and has a built-in close button. size is sm, md or lg; closeOnBackdrop closes it on a click outside; openAtStart opens it when the page loads (only one popup may). label is the name for screen readers.',
+    schema: ModalSchema,
+    defaults: { label: 'Popup', size: 'md', closeOnBackdrop: true, openAtStart: false, children: [] },
+    examples: [
+      {
+        label: 'Subscribe',
+        size: 'sm',
+        closeOnBackdrop: true,
+        openAtStart: true,
+        children: [
+          { type: 'Text', props: { id: 'popup-title', text: 'Join our newsletter', variant: 'h3' } },
+          { type: 'Text', props: { id: 'popup-text', text: 'News and offers once a month.', variant: 'body' } },
+        ],
       },
     ],
   }),

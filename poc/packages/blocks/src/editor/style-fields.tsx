@@ -67,6 +67,8 @@ export const FIELD_LABELS: Record<string, string> = {
   stepper: 'Number buttons',
   defaultValue: 'Picked at the start',
   appearance: 'Look',
+  closeOnBackdrop: 'Close when clicking outside',
+  openAtStart: 'Open when the page loads',
   linkLabel: 'Link text',
   newTab: 'Open in a new tab',
   defaultChecked: 'Ticked at the start',

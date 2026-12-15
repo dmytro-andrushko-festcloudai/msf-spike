@@ -35,3 +35,37 @@ test.describe('Accordion in the panel', () => {
     await expect(open.canvas.locator('details[name]')).toHaveCount(0);
   });
 });
+
+const MODAL_TREE: TreeNode[] = [
+  node('Stack', {
+    id: 'box',
+    children: [
+      node('Stack', { id: 'opener', padding: '20px', children: [] }),
+      node('Modal', { id: 'sub', displayName: 'Subscribe form', label: 'Subscribe', children: [node('Text', { id: 'copy', text: 'Join us' })] }),
+    ],
+  }),
+];
+
+test.describe('Modal in the panel', () => {
+  test('shows as a visible container with its content, and a container can be set to open it by name', async ({ page }) => {
+    const open = await openEditor(page, MODAL_TREE);
+    await expect(open.canvas.locator('dialog')).toHaveCount(0);
+    await expect(open.canvas.getByText('Popup: Subscribe')).toBeVisible();
+    await expect(open.canvas.getByText('Join us')).toBeVisible();
+
+    await open.canvas.locator('[data-puck-component="opener"]').click();
+    const general = page.locator('[data-style-group="properties"]');
+    await general.getByLabel('On click').selectOption('open');
+    await general.getByLabel('Popup').selectOption('sub');
+    await expect(general.getByLabel('Popup')).toHaveValue('sub');
+  });
+
+  test('offers to open a popup only once the page has one', async ({ page }) => {
+    const open = await openEditor(page, [node('Stack', { id: 'box', children: [node('Stack', { id: 'opener', padding: '20px', children: [] })] })]);
+    await open.canvas.locator('[data-puck-component="opener"]').click();
+    const option = page.locator('[data-style-group="properties"]').getByLabel('On click').locator('option[value="open"]');
+    await expect(option).toBeDisabled();
+    await expect(option).toHaveAttribute('title', 'Add a popup to this page first');
+  });
+});
+

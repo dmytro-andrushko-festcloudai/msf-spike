@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
-  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][] } = { cart: [], wishlist: [], steps: [] };
+  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][] } = { cart: [], wishlist: [], steps: [], dialogs: [] };
   const value: DispatchDeps = {
     addToCart: (item) => calls.cart.push(item),
     toggleWishlist: (id) => calls.wishlist.push(id),
     element: (id) => (Object.hasOwn(elements, id) ? elements[id]! : null),
     stepNumber: (id, direction) => calls.steps.push([id, direction]),
+    dialog: (id, change) => calls.dialogs.push([id, change]),
     ...overrides,
   };
   return { deps: value, calls };
@@ -91,7 +92,7 @@ describe('invoke', () => {
     expect(popup.hidden).toBe(false);
   });
 
-  it.each(['open', 'close', 'TOGGLE', 'toString', '__proto__', 'constructor', ''])('ignores the method %j', (method) => {
+  it.each(['TOGGLE', 'toString', '__proto__', 'constructor', ''])('ignores the method %j', (method) => {
     const popup = { hidden: false };
     const { deps: d } = deps({}, { popup });
     expect(dispatch(invoke(method), d)).toEqual({ handled: false });
@@ -123,7 +124,7 @@ describe('everything else', () => {
   it('lets submit through untouched so the form sends itself', () => {
     const { deps: d, calls } = deps();
     expect(dispatch({ action: 'submit' }, d)).toEqual({ handled: true, action: 'submit' });
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [] });
   });
 
   it('does nothing in the editor', () => {
@@ -132,7 +133,7 @@ describe('everything else', () => {
     dispatch(add(), d);
     dispatch({ action: 'toggleWishlist', product: 'p1' }, d);
     dispatch({ action: 'invoke', target: 'popup', method: 'toggle' }, d);
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [] });
     expect(popup.hidden).toBe(false);
   });
 });
@@ -194,5 +195,29 @@ describe('invoke stepUp and stepDown', () => {
     const { deps: d, calls } = deps();
     for (const method of ['step', 'stepup', 'stepBy', 'value']) expect(dispatch(step(method), d), method).toEqual({ handled: false });
     expect(calls.steps).toEqual([]);
+  });
+});
+
+describe('invoke on a popup', () => {
+  const invoke = (method: string, target = 'popup') => ({ action: 'invoke', target, method });
+
+  it('opens and closes the popup with this id', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(invoke('open'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(dispatch(invoke('close'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(calls.dialogs).toEqual([['popup', 'open'], ['popup', 'close']]);
+  });
+
+  it('ignores a target that is not a safe id', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(invoke('open', 'a b'), d)).toEqual({ handled: false });
+    expect(dispatch(invoke('open', ''), d)).toEqual({ handled: false });
+    expect(calls.dialogs).toEqual([]);
+  });
+
+  it('does nothing in the editor', () => {
+    const { deps: d, calls } = deps({ editor: true });
+    expect(dispatch(invoke('open'), d)).toEqual({ handled: false });
+    expect(calls.dialogs).toEqual([]);
   });
 });
