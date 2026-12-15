@@ -110,3 +110,17 @@ test.describe('List in the panel', () => {
     await expect(general.locator('[data-field="pageSize"]').getByRole('alert')).toBeVisible();
   });
 });
+
+test.describe('Products in the panel', () => {
+  test('shows its switches by name and explains a page size out of range', async ({ page }) => {
+    const open = await openEditor(page, [node('ProductList', { id: 'prod', search: true, sort: true, pageSize: 12, columns: 4 })]);
+    await expect(open.canvas.getByRole('searchbox', { name: 'Search products' })).toBeVisible();
+    await expect(open.canvas.getByRole('combobox', { name: 'Sort products' })).toBeVisible();
+
+    await open.canvas.locator('[data-puck-component="prod"]').first().click({ position: { x: 2, y: 2 } });
+    const general = page.locator('[data-style-group="properties"]');
+    for (const key of ['search', 'sort', 'pagination', 'loadMore', 'pageSize', 'showSummary', 'layout']) await expect(general.locator(`[data-field="${key}"]`)).toBeVisible();
+    await general.locator('[data-field="pageSize"] :is(input, textarea)').fill('99');
+    await expect(general.locator('[data-field="pageSize"]').getByRole('alert')).toBeVisible();
+  });
+});

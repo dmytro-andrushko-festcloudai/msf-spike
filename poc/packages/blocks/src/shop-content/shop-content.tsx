@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ProductCardData } from '../product-grid/product-grid';
-import { ProductGrid } from '../product-grid/product-grid';
+import type { ProductCardData } from '../product-list/product-card';
+import { ProductList } from '../product-list/product-list';
 
 export type ShopView = 'catalog' | 'cart' | 'checkout' | 'order';
 
@@ -21,6 +21,6 @@ export interface ShopContentProps {
 
 export function ShopContent({ view, products = [], shop, content, locale }: ShopContentProps) {
   if (content) return <>{content}</>;
-  if (view === 'catalog') return <ProductGrid collectionId="" products={products} shop={shop} locale={locale} limit={products.length} columns={4} />;
+  if (view === 'catalog') return <ProductList id="catalog" products={products} shop={shop} locale={locale} />;
   return <p style={{ padding: '48px 24px', textAlign: 'center', opacity: 0.6 }}>{PLACEHOLDERS[view]}</p>;
 }

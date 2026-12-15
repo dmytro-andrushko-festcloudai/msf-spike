@@ -30,7 +30,7 @@ export const BLOCK_PREVIEWS: readonly string[] = [
   'Link',
   'ProductDescription',
   'ProductGallery',
-  'ProductGrid',
+  'ProductList',
   'ProductMeta',
   'ProductPrice',
   'ProductSection',

@@ -94,6 +94,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Modal: [],
   Carousel: [],
   List: [],
+  ProductList: [],
   Iframe: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
@@ -128,6 +129,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Modal: 'block',
   Carousel: 'block',
   List: 'block',
+  ProductList: 'block',
   Iframe: 'block',
 };
 
@@ -220,13 +222,14 @@ function declarations(type: PrimitiveType, eff: Values, editor: boolean, mediaBa
   }
 
   const gap = str('gap');
-  if (gap && type === 'Carousel') out.set('--msf-gap', gap);
+  if (gap && (type === 'Carousel' || type === 'ProductList')) out.set('--msf-gap', gap);
   else if (gap) {
     out.set('row-gap', gap);
     out.set('column-gap', gap);
   }
   if (typeof eff.slidesPerView === 'number') out.set('--msf-slides', String(eff.slidesPerView));
-  if (typeof eff.columns === 'number') out.set('grid-template-columns', `repeat(${eff.columns}, minmax(0, 1fr))`);
+  if (typeof eff.columns === 'number' && type === 'ProductList') out.set('--msf-slides', String(eff.columns));
+  else if (typeof eff.columns === 'number') out.set('grid-template-columns', `repeat(${eff.columns}, minmax(0, 1fr))`);
   if (typeof eff.wrap === 'boolean') out.set('flex-wrap', eff.wrap ? 'wrap' : 'nowrap');
   const textColor = str('color') ?? str('lineColor') ?? str('iconColor');
   if (textColor) out.set('color', textColor);

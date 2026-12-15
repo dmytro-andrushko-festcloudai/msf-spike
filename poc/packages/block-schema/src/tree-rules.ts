@@ -57,6 +57,12 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if ((node.type === 'Text' || node.type === 'Image') && typeof props.source === 'string' && props.source.startsWith('item.') && !ancestors.some((a) => a.node.type === 'List')) {
       report('source', 'Item data can only be used inside a list');
     }
+    if (node.type === 'ProductList' && props.pagination === true && props.loadMore === true) {
+      report('loadMore', 'Choose page buttons or Show more, not both');
+    }
+    if (node.type === 'ProductList' && props.layout === 'carousel' && (props.pagination === true || props.loadMore === true)) {
+      report('layout', 'Page buttons and Show more work only in a grid');
+    }
     if (node.type === 'List' && ancestors.some((a) => a.node.type === 'List')) {
       report('pageSize', 'A list cannot be placed inside another list');
     }
@@ -154,7 +160,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

@@ -1,0 +1,96 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n/t';
+import { arrange, pageCount, windowOf, type CardInfo, type SortKey } from './arrange';
+import styles from './product-list.module.css';
+
+export interface ProductListViewProps {
+  cards: CardInfo[];
+  search: boolean;
+  sort: boolean;
+  mode: 'pages' | 'more' | 'all';
+  pageSize: number;
+  showSummary: boolean;
+  editor?: boolean;
+  locale?: string;
+  children: ReactNode;
+}
+
+const fill = (text: string, values: Record<string, number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
+
+/** Search, sort, pages and Show more over the cards the server drew; they need script, so without it every card shows. */
+export function ProductListView({ cards, search, sort, mode, pageSize, showSummary, editor, locale, children }: ProductListViewProps) {
+  const grid = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<SortKey>('default');
+  const [step, setStep] = useState(1);
+
+  const found = arrange(cards, { query: search ? query : '', sort: sort ? order : 'default' });
+  const pages = pageCount(found.length, pageSize);
+  const current = mode === 'pages' ? Math.min(step, pages) : step;
+  const visible = windowOf(found, { mode, pageSize, step: current });
+
+  useEffect(() => {
+    if (editor) return;
+    const els = grid.current?.querySelectorAll<HTMLElement>('[data-product-card]');
+    const place = new Map(visible.map((index, position) => [index, position]));
+    els?.forEach((el, index) => {
+      const position = place.get(index);
+      el.hidden = position === undefined;
+      el.style.order = position === undefined ? '' : String(position);
+    });
+  });
+
+  const change = (apply: () => void) => {
+    apply();
+    setStep(1);
+  };
+
+  const controls = (search || sort) && (
+    <div className={styles.toolbar}>
+      {search && <input type="search" className={styles.search} aria-label={t('searchProducts', locale)} placeholder={t('searchProducts', locale)} maxLength={100} value={query} disabled={editor} onChange={(e) => change(() => setQuery(e.target.value))} />}
+      {sort && (
+        <select className={styles.sort} aria-label={t('sortProducts', locale)} value={order} disabled={editor} onChange={(e) => change(() => setOrder(e.target.value as SortKey))}>
+          <option value="default">{t('sortDefault', locale)}</option>
+          <option value="priceAsc">{t('sortPriceAsc', locale)}</option>
+          <option value="priceDesc">{t('sortPriceDesc', locale)}</option>
+          <option value="name">{t('sortName', locale)}</option>
+        </select>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      {controls}
+      {showSummary && (
+        <p className={styles.summary} aria-live="polite">
+          {fill(t('showing', locale), { shown: editor ? cards.length : visible.length, total: editor ? cards.length : found.length })}
+        </p>
+      )}
+      <div ref={grid} className={styles.view}>
+        {children}
+      </div>
+      {!editor && found.length === 0 && cards.length > 0 && <p className={styles.empty}>{t('nothingFound', locale)}</p>}
+      {!editor && mode === 'pages' && pages > 1 && (
+        <div className={styles.pager}>
+          <button type="button" aria-label={t('previousPage', locale)} disabled={current <= 1} onClick={() => setStep(current - 1)}>
+            ‹
+          </button>
+          <span aria-live="polite">{fill(t('pageOf', locale), { page: current, pages })}</span>
+          <button type="button" aria-label={t('nextPage', locale)} disabled={current >= pages} onClick={() => setStep(current + 1)}>
+            ›
+          </button>
+        </div>
+      )}
+      {!editor && mode === 'more' && visible.length < found.length && (
+        <div className={styles.pager}>
+          <button type="button" onClick={() => setStep(current + 1)}>
+            {t('showMore', locale)}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

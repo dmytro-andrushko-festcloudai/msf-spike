@@ -18,6 +18,7 @@ import {
   templateSlugs,
   type PageFrame,
   type State,
+  productList,
 } from './seed';
 import {
   adminProduct,
@@ -579,21 +580,17 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
 
   // Adds what a shop cannot do without and returns the pages that are safe to publish right away.
-  // The grid's collection only fills the editor canvas.
   const ensureShopPages = (store: Store, actor: string, catalogId?: string) => {
     let added = false;
     const publishable: { slug: string; locale: string }[] = [];
     for (const locale of store.locales) {
       const slug = draftHome(state, store)?.slug ?? 'home';
       const home = draftRevisions(pageKey(store.id, slug, locale))?.at(-1);
-      if (home && !JSON.stringify(home.data).includes('"type":"ProductGrid"')) {
+      if (home && !JSON.stringify(home.data).includes('"type":"ProductList"')) {
         const clean = isDeepStrictEqual(liveData(store.id, slug, locale), home.data);
         const data = clone(home.data);
         const footerAt = data.content.findIndex((b) => b.type === 'Footer');
-        data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, {
-          type: 'ProductGrid',
-          props: { id: 'home-shop-grid', collectionId: catalogId || sold(store)[0]?.catalogId || state.catalogs[0]!.id, limit: 4, columns: 4 },
-        });
+        data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, productList('home-shop-grid', { loadMore: true, pageSize: 4 }));
         newRevision(store.id, slug, locale, data, 'editor', actor);
         added = true;
         if (clean) publishable.push({ slug, locale });

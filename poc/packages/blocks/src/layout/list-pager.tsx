@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n/t';
 import styles from './list.module.css';
 
 export interface ListPagerProps {
@@ -37,11 +38,11 @@ export function ListPager({ count, pageSize }: ListPagerProps) {
 
   return (
     <div ref={box} className={styles.pager}>
-      <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => setWanted(page - 1)}>
+      <button type="button" aria-label={t('previousPage')} disabled={page <= 1} onClick={() => setWanted(page - 1)}>
         ‹
       </button>
-      <span aria-live="polite">{`Page ${page} of ${pages}`}</span>
-      <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => setWanted(page + 1)}>
+      <span aria-live="polite">{t('pageOf').replace('{page}', String(page)).replace('{pages}', String(pages))}</span>
+      <button type="button" aria-label={t('nextPage')} disabled={page >= pages} onClick={() => setWanted(page + 1)}>
         ›
       </button>
     </div>

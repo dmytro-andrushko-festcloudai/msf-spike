@@ -4,7 +4,7 @@ import { ColorValue } from './layout';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
-export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ProductGrid' | 'ContactForm' | 'ShopContent' | ProductBlockType;
+export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ContactForm' | 'ShopContent' | ProductBlockType;
 /** The parts of the product page that sit inside a ProductSection. */
 export const PRODUCT_ELEMENT_TYPES = [
   'ProductTitle',
@@ -28,7 +28,6 @@ export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Footer',
   'Banner',
   'RichText',
-  'ProductGrid',
   'ContactForm',
   'ShopContent',
   'ProductSection',
@@ -72,12 +71,6 @@ const BannerSchema = z.strictObject({
 const RichTextSchema = z.strictObject({
   heading: z.string().optional(),
   body: z.string().min(1).max(5000),
-});
-
-const ProductGridSchema = z.strictObject({
-  collectionId: z.string(),
-  limit: z.number().int().min(1).max(24),
-  columns: z.union([z.literal(2), z.literal(3), z.literal(4)]),
 });
 
 const ShopContentSchema = z.strictObject({
@@ -181,15 +174,6 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
         body: 'We sell quality goods.\n\nWe deliver across the country.',
       },
     ],
-  }),
-  ProductGrid: def({
-    type: 'ProductGrid',
-    label: 'Product grid',
-    category: 'commerce',
-    description: "Grid of the site's products: number of products and number of columns.",
-    schema: ProductGridSchema,
-    defaults: { collectionId: '', limit: 8, columns: 4 },
-    examples: [{ collectionId: 'featured', limit: 8, columns: 4 }],
   }),
   ContactForm: def({
     type: 'ContactForm',

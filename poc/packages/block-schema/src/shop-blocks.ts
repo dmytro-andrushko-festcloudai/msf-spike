@@ -1,0 +1,61 @@
+import { z } from 'zod';
+import type { BlockDefinition } from './blocks';
+import { BASE } from './base-blocks';
+import { SizeValue } from './layout';
+import { adaptive, blockSchema } from './props';
+
+/** The blocks that show the products of the site. They take the catalog from the host, never from the page. */
+export const SHOP_TYPES = ['ProductList'] as const;
+export type ShopType = (typeof SHOP_TYPES)[number];
+
+export const PRODUCT_LIST_MAX_PAGE_SIZE = 48;
+export const PRODUCT_LIST_MAX_COLUMNS = 6;
+export const PRODUCT_LIST_MAX_CARDS = 200;
+
+const PAGE_SIZE_MESSAGE = 'Products per page: a whole number from 1 to 48';
+const COLUMNS_MESSAGE = 'Products per row: a whole number from 1 to 6';
+
+const ProductListSchema = blockSchema(
+  {
+    search: z.boolean().default(false),
+    sort: z.boolean().default(false),
+    pagination: z.boolean().default(false),
+    loadMore: z.boolean().default(false),
+    pageSize: z.number().int({ message: PAGE_SIZE_MESSAGE }).min(1, { message: PAGE_SIZE_MESSAGE }).max(PRODUCT_LIST_MAX_PAGE_SIZE, { message: PAGE_SIZE_MESSAGE }).default(12),
+    showSummary: z.boolean().default(false),
+    layout: z.enum(['grid', 'carousel']).default('grid'),
+    columns: adaptive(z.number().int({ message: COLUMNS_MESSAGE }).min(1, { message: COLUMNS_MESSAGE }).max(PRODUCT_LIST_MAX_COLUMNS, { message: COLUMNS_MESSAGE }).default(4)),
+    gap: adaptive(SizeValue.optional()),
+    emptyText: z.string().max(120).optional(),
+  },
+  BASE,
+);
+
+type Def = Omit<BlockDefinition, 'type'> & { type: ShopType };
+const def = (d: Def) => d as unknown as BlockDefinition;
+
+export const shopDefinitions: Record<ShopType, BlockDefinition> = {
+  ProductList: def({
+    type: 'ProductList',
+    label: 'Products',
+    category: 'commerce',
+    description:
+      "The products of this site as cards with a photo, name, price, a Sale mark and an add to cart button. It needs no setup. search adds a search box, sort a sort menu, pagination page buttons (pageSize is 1 to 48), loadMore a Show more button instead of pages (not together with pagination), showSummary the line \"Showing N of M\". layout is grid or carousel; columns is how many products are in a row (1 to 6), separately for tablet and mobile. emptyText is shown when there are no products. The products come from the site's catalog, not from this block.",
+    schema: ProductListSchema,
+    defaults: { search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, gap: '16px', adaptive: { tablet: { columns: 3 }, mobile: { columns: 2 } } },
+    examples: [
+      {
+        search: true,
+        sort: true,
+        pagination: true,
+        pageSize: 8,
+        showSummary: true,
+        layout: 'grid',
+        columns: 4,
+        gap: '16px',
+        adaptive: { tablet: { columns: 3 }, mobile: { columns: 2 } },
+        emptyText: 'No products yet',
+      },
+    ],
+  }),
+};

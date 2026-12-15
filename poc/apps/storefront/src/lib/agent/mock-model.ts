@@ -39,7 +39,7 @@ function cannedPage(prompt: string) {
     );
   };
   if (p.includes('landing')) {
-    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'Banner', 'RichText', 'ProductGrid', 'Accordion', 'ContactForm', 'Footer']);
+    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'Banner', 'RichText', 'ProductList', 'Accordion', 'ContactForm', 'Footer']);
   }
   if (p.includes('faq')) return make('FAQ', 'Answers to common questions', ['Header', 'Accordion', 'Footer']);
   if (p.includes('contacts')) return make('Contacts', 'Contact form and details', ['Header', 'ContactForm', 'Footer']);

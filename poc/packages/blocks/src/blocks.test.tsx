@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BLOCK_TYPES, blockDefinitions } from '@msf/block-schema';
-import { ProductGrid, type ProductCardData } from './product-grid/product-grid';
+import type { ProductCardData } from './product-list/product-card';
 import { Render } from '@puckeditor/core/rsc';
 import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES } from '@msf/block-schema';
 import { Button, Grid, Image, Input, Stack, Text, blockComponents, buildPuckConfig, primitiveComponents } from './index';
@@ -24,8 +24,7 @@ const products = (n: number): ProductCardData[] =>
 describe('blocks', () => {
   it.each(BLOCK_TYPES)('%s renders its first example without throwing', (type) => {
     const props = blockDefinitions[type].examples[0] as object;
-    const extra = type === 'ProductGrid' ? { products: products(3) } : {};
-    expect(() => render(type, { ...props, ...extra })).not.toThrow();
+    expect(() => render(type, props)).not.toThrow();
   });
 
   it('Banner renders title and CTA as an anchor with the href', () => {
@@ -49,19 +48,6 @@ describe('blocks', () => {
     expect(labels['product.name']).toBe('Product name');
     expect(Object.fromEntries(options('Image').map((o) => [o.value, o.label]))['item.image']).toBe('Item picture');
     for (const o of [...options('Text'), ...options('Image')]) expect(o.label, o.value).not.toMatch(/\./);
-  });
-
-  it('ProductGrid renders at most props.limit products with names', () => {
-    const html = render('ProductGrid', { collectionId: 'featured', limit: 2, columns: 3, products: products(5) });
-    expect(html).toContain('Product 0');
-    expect(html).toContain('Product 1');
-    expect(html).not.toContain('Product 2');
-  });
-
-  it('ProductGrid renders a product without an image', () => {
-    const html = render('ProductGrid', { collectionId: 'x', limit: 1, columns: 2, shop: true, products: [{ id: 'own-1', name: 'Mug', price: 5, imageUrl: '' }] });
-    expect(html).toContain('href="/products/own-1"');
-    expect(html).not.toContain('<img');
   });
 });
 
@@ -104,43 +90,35 @@ describe('buildPuckConfig', () => {
   });
 
   it('derives field types from the schemas', () => {
-    const f = buildPuckConfig().components.ProductGrid!.fields as Record<string, { type: string }>;
-    expect(f.limit!.type).toBe('number');
-    expect(f.columns!.type).toBe('select');
+    const f = buildPuckConfig().components.ProductList!.fields as Record<string, { type: string }>;
+    expect(f.pageSize!.type).toBe('number');
+    expect(f.layout!.type).toBe('select');
     expect(f.collectionId).toBeUndefined();
     expect((buildPuckConfig().components.Accordion!.fields as Record<string, { type: string }>).items!.type).toBe('array');
   });
 
-  it('ProductGrid on a shop site links each card and enables add to cart', () => {
+  it('ProductList on a shop site links each card and enables add to cart', () => {
     const config = buildPuckConfig({ products: () => products(2), shop: true });
-    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
-    const html = renderToStaticMarkup(render({ id: 'x', collectionId: '', limit: 3, columns: 3 }));
+    const render = config.components.ProductList!.render as (p: object) => React.ReactElement;
+    const html = renderToStaticMarkup(render({ id: 'x' }));
     expect(html).toContain('href="/products/p0"');
     expect(html).not.toMatch(/<button[^>]*disabled/);
   });
 
-  it('ProductGrid off a shop site has no product link and a disabled add to cart', () => {
+  it('ProductList off a shop site has no product link and a disabled add to cart', () => {
     const config = buildPuckConfig({ products: () => products(2) });
-    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
-    const html = renderToStaticMarkup(render({ id: 'x', collectionId: '', limit: 3, columns: 3 }));
+    const render = config.components.ProductList!.render as (p: object) => React.ReactElement;
+    const html = renderToStaticMarkup(render({ id: 'x' }));
     expect(html).not.toContain('href="/p/');
     expect(html).toMatch(/<button[^>]*disabled/);
   });
 
-  it('ProductGrid hands the stored collectionId to the host, which may ignore it', () => {
-    const asked: string[] = [];
-    const config = buildPuckConfig({ products: (id) => (asked.push(id), []) });
-    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
-    renderToStaticMarkup(render({ id: 'x', collectionId: 'col-demo', limit: 3, columns: 3 }));
-    expect(asked).toEqual(['col-demo']);
-  });
-
   it('resolves products through the context', () => {
     const config = buildPuckConfig({ products: () => products(4) });
-    const render = config.components.ProductGrid!.render as (p: object) => React.ReactElement;
-    const html = renderToStaticMarkup(render({ id: 'x', collectionId: 'featured', limit: 3, columns: 3 }));
+    const render = config.components.ProductList!.render as (p: object) => React.ReactElement;
+    const html = renderToStaticMarkup(render({ id: 'x' }));
     expect(html).toContain('Product 2');
-    expect(html).not.toContain('Product 3');
+    expect(html).toContain('Product 3');
   });
 });
 
@@ -442,7 +420,7 @@ describe('buildPuckConfig with primitives', () => {
     for (const prop of ['display:none', 'position:absolute', 'transform:scale(2)', 'color:red']) expect(site).toContain(prop);
   });
 
-  it('renders a ProductGrid nested in a Stack through the RSC Render with the right products', () => {
+  it('renders a ProductList nested in a Stack through the RSC Render with the right products', () => {
     const data = {
       content: [
         {
@@ -450,7 +428,7 @@ describe('buildPuckConfig with primitives', () => {
           props: {
             id: 'root-stack',
             direction: 'row',
-            children: [{ type: 'ProductGrid', props: { id: 'g1', collectionId: 'featured', limit: 2, columns: 2 } }],
+            children: [{ type: 'ProductList', props: { id: 'g1', columns: 2 } }],
           },
         },
       ],
@@ -458,9 +436,8 @@ describe('buildPuckConfig with primitives', () => {
     };
     const html = renderToStaticMarkup(<Render config={buildPuckConfig({ products: () => products(5) })} data={data as never} />);
     expect(html).toContain('Product 0');
-    expect(html).toContain('Product 1');
-    expect(html).not.toContain('Product 2');
-    expect(noStyle(html)).toMatch(/^<div id="[^"]*" class="[^"]*"><section/);
+    expect(html).toContain('Product 4');
+    expect(noStyle(html)).toMatch(/^<div id="[^"]*" class="[^"]*"><div id="g1"/);
   });
 
   it('RSC render never receives or forwards functions', () => {
@@ -520,7 +497,7 @@ describe('buildPuckConfig categories', () => {
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] });
     expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
-    expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
+    expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductList'] });
   });
 
   it('keeps the product elements out of sight except on the product page, where they join ShopBlocks', () => {
@@ -528,7 +505,7 @@ describe('buildPuckConfig categories', () => {
     expect(cats(true).shopElements).toMatchObject({ visible: false, components: elements });
     const onProductPage = cats(true);
     const withProduct = (buildPuckConfig({ editor: true, productPage: true }).categories ?? {}) as Cats;
-    expect(withProduct.shopBlocks!.components).toEqual(['ProductGrid', ...elements]);
+    expect(withProduct.shopBlocks!.components).toEqual(['ProductList', ...elements]);
     expect(withProduct.shopElements?.components ?? []).toEqual([]);
     expect(onProductPage.shopBlocks!.components).not.toContain('ProductTitle');
   });
@@ -542,16 +519,5 @@ describe('buildPuckConfig categories', () => {
   it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {
     const shown = Object.values(cats(true)).filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
     for (const type of [...PRIMITIVE_TYPES, ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
-  });
-});
-
-describe('ProductGrid old price', () => {
-  it('strikes the old price only when it is above the price', () => {
-    const html = renderToStaticMarkup(
-      <ProductGrid collectionId="c" limit={4} columns={2} products={[{ id: 'a', name: 'A', price: 10, compareAtPrice: 15 }, { id: 'b', name: 'B', price: 10, compareAtPrice: 10 }]} />,
-    );
-    expect(html).toContain('<s class="');
-    expect(html.match(/<s /g)).toHaveLength(1);
-    expect(html).toContain('15.00');
   });
 });

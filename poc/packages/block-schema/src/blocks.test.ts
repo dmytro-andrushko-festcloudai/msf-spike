@@ -19,8 +19,8 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the fifteen flat blocks, the nineteen primitives and the six sections', () => {
-  expect(BLOCK_TYPES).toHaveLength(15);
+it('ALL_BLOCK_TYPES is the fourteen flat blocks, the twenty primitives and the six sections', () => {
+  expect(BLOCK_TYPES).toHaveLength(14);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
   expect(Object.keys(blockDefinitions)).toHaveLength(40);
 });
@@ -30,7 +30,7 @@ it('listBlockMeta includes the primitives with English descriptions', () => {
   expect(meta.map((m) => m.type)).toEqual([...ALL_BLOCK_TYPES]);
   for (const type of PRIMITIVE_TYPES) {
     const m = meta.find((x) => x.type === type)!;
-    expect(['layout', 'content', 'forms']).toContain(m.category);
+    expect(['layout', 'content', 'forms', 'commerce']).toContain(m.category);
     expect(m.description).not.toMatch(/[\u0400-\u04FF]/);
     expect(m.description.length).toBeGreaterThan(0);
     expect(m.examples.length).toBeGreaterThan(0);

@@ -162,25 +162,25 @@ describe('shop pages', () => {
     expect(await pages('tpl-fashion')).toEqual(['contact', 'delivery', 'home']);
     expect(await pages('tpl-grocery')).toEqual(['contact', 'delivery', 'home']);
     expect(await pages('tpl-empty')).toEqual(['home']);
-    expect((await data.pages.getDraft('platform', 'tpl-fashion', 'home', 'uk')).data.content.map((c) => c.type)).toContain('ProductGrid');
+    expect((await data.pages.getDraft('platform', 'tpl-fashion', 'home', 'uk')).data.content.map((c) => c.type)).toContain('ProductList');
   });
 
   it('a new site with the shop on gets the shop pages whatever the template', async () => {
     const data = createMockData();
     const shop = await data.stores.create(tenant, input('empty-shop', 'tpl-empty', { shopEnabled: true, catalogId: 'col-drinks' }), 'user-b');
     expect(await slugs(data, shop.id)).toEqual(added);
-    expect(await types(data, shop.id, 'home')).toEqual(['Header', 'ProductGrid', 'Footer']);
+    expect(await types(data, shop.id, 'home')).toEqual(['Header', 'ProductList', 'Footer']);
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {
     const data = createMockData();
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
     expect(await slugs(data, 'site-b4')).toEqual([...added, 'services'].sort());
-    expect(await types(data, 'site-b4', 'home')).toEqual(['Header', 'Banner', 'RichText', 'ProductGrid', 'Footer']);
+    expect(await types(data, 'site-b4', 'home')).toEqual(['Header', 'Banner', 'RichText', 'ProductList', 'Footer']);
     expect(await types(data, 'site-b4', 'delivery')).toEqual(['Header', 'RichText', 'Footer']);
     expect(await data.pages.getPublished('site-b4', 'delivery', 'uk')).not.toBeNull();
     const live = await data.pages.getPublished('site-b4', 'home', 'uk');
-    expect(live!.data.content.map((c) => c.type)).toContain('ProductGrid');
+    expect(live!.data.content.map((c) => c.type)).toContain('ProductList');
   });
 
   it('leaves unpublished home page edits unpublished', async () => {
@@ -188,10 +188,10 @@ describe('shop pages', () => {
     const home = await draft(data, 'site-b4', 'home');
     await data.pages.saveDraft(tenant, 'site-b4', 'home', 'uk', { ...home.data, root: { props: { title: 'Work in progress' } } }, 'editor', 'user-b');
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
-    expect(await types(data, 'site-b4', 'home')).toContain('ProductGrid');
+    expect(await types(data, 'site-b4', 'home')).toContain('ProductList');
     const live = await data.pages.getPublished('site-b4', 'home', 'uk');
     expect(live!.data.root.props.title).not.toBe('Work in progress');
-    expect(live!.data.content.map((c) => c.type)).not.toContain('ProductGrid');
+    expect(live!.data.content.map((c) => c.type)).not.toContain('ProductList');
   });
 
   it('moves an old state file off the demo catalogs onto the mock ones', async () => {
@@ -202,8 +202,7 @@ describe('shop pages', () => {
     delete (old.stores['store-a'] as { shopEnabled?: boolean }).shopEnabled;
     Object.assign(old.stores['store-a']!, { collectionId: 'col-demo' });
     delete old.storeProducts['store-a'];
-    const grid = old.pages['store-a\u0000home\u0000uk']![0]!.data.content.find((c) => c.type === 'ProductGrid')!;
-    Object.assign(grid.props, { collectionId: 'col-demo' });
+    const grid = old.pages['store-a\u0000home\u0000uk']![0]!.data.content.find((c) => c.type === 'ProductList')!;
     writeFileSync(statePath, JSON.stringify(old));
     const data = createMockData({ statePath });
     expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
@@ -232,7 +231,7 @@ describe('shop pages', () => {
     await data.stores.update(tenant, 'site-b4', { shopEnabled: false }, 'user-b');
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-grocery' }, 'user-b');
     expect((await data.pages.list(tenant, 'site-b4')).find((p) => p.slug === 'delivery')?.status).toBe('removed');
-    expect((await types(data, 'site-b4', 'home')).filter((t) => t === 'ProductGrid')).toHaveLength(1);
+    expect((await types(data, 'site-b4', 'home')).filter((t) => t === 'ProductList')).toHaveLength(1);
   });
 
   it('brings an untouched template of an old state file up to the current page set', async () => {

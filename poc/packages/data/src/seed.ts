@@ -20,6 +20,12 @@ import type {
 } from './types';
 import { PLATFORM_TENANT } from './types';
 
+/** A ProductList with every field the schema fills in, so a page published from it reads back unchanged. */
+export const productList = (id: string, over: Record<string, unknown> = {}) => ({
+  type: 'ProductList' as const,
+  props: { id, search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, ...over },
+});
+
 export interface State {
   stores: Record<string, Store>;
   pages: Record<string, Revision[]>;
@@ -318,7 +324,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
               ctaHref: f.isTemplate ? '/delivery' : '/catalog',
             },
           },
-          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: shopCatalog(f), limit: 4, columns: 4 } },
+          productList(`${k}-grid`, { loadMore: true, pageSize: 4 }),
           footer(f, k),
         ],
       };
@@ -328,7 +334,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         content: [
           header(f, k),
           { type: 'RichText', props: { id: `${k}-text`, heading: 'Каталог', body: `Увесь асортимент «${f.name}».` } },
-          { type: 'ProductGrid', props: { id: `${k}-grid`, collectionId: shopCatalog(f), limit: 24, columns: 3 } },
+          productList(`${k}-grid`, { search: true, sort: true, pagination: true, columns: 3 }),
           footer(f, k),
         ],
       };

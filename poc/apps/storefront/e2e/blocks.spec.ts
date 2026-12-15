@@ -129,6 +129,24 @@ test('the example popup opens as a modal window at the start, and reopens from a
   await expect(dialog).toBeHidden();
 });
 
+test('the example product list searches, sorts and shows the number of products it found', async ({ page, request }) => {
+  const pt = await blocksToken(request);
+  await page.goto(`${STOREFRONT}/_blocks/ProductList?variant=0&theme=store-a&pt=${pt}`);
+  const cards = page.locator('[data-product-card]');
+  await expect(cards).toHaveCount(5);
+  await expect(page.getByText('Showing 5 of 5')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('zzzz-no-such-product');
+  await expect(cards.locator('visible=true')).toHaveCount(0);
+  await expect(page.getByText('Nothing found')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('');
+  await expect(cards.locator('visible=true')).toHaveCount(5);
+  await page.getByRole('combobox', { name: 'Sort products' }).selectOption('priceAsc');
+  const prices = await cards.locator('p').allTextContents();
+  const shown = await cards.evaluateAll((els) => els.sort((a, b) => Number((a as HTMLElement).style.order) - Number((b as HTMLElement).style.order)).map((el) => Number(el.querySelector('p')!.textContent!.split(/\s/)[0])));
+  expect(prices.length).toBe(5);
+  expect(shown).toEqual([...shown].sort((a, b) => a - b));
+});
+
 test('the example carousel scrolls by its arrows and dots, and the arrows stop at the ends', async ({ page, request }) => {
   const pt = await blocksToken(request);
   await page.setViewportSize({ width: 1200, height: 800 });

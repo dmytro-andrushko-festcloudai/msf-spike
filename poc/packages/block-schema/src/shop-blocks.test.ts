@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { blockDefinitions } from './blocks';
+import { SHOP_TYPES, shopDefinitions } from './shop-blocks';
+import { validateTree } from './tree-rules';
+import { validatePage, type PageNode } from './validate';
+
+const parse = (props: unknown) => shopDefinitions.ProductList.schema.safeParse(props);
+const valid = (props: unknown) => parse(props).success;
+const issues = (nodes: PageNode[]) => validateTree(nodes).map((i) => i.message);
+const list = (props: Record<string, unknown> = {}): PageNode => ({ type: 'ProductList', props: { id: 'pl', ...props } }) as PageNode;
+
+describe('SHOP_TYPES', () => {
+  it('lists the blocks that show the shop, each registered in the commerce category', () => {
+    expect(SHOP_TYPES).toEqual(['ProductList']);
+    for (const type of SHOP_TYPES) expect(blockDefinitions[type].category, type).toBe('commerce');
+    expect(blockDefinitions).not.toHaveProperty('ProductGrid');
+  });
+});
+
+describe('ProductList', () => {
+  it('needs no setup: every product as a grid of four, with every option off', () => {
+    expect(parse({}).data).toMatchObject({ search: false, sort: false, pagination: false, loadMore: false, showSummary: false, layout: 'grid', pageSize: 12, columns: 4 });
+  });
+
+  it('takes from 1 to 48 products per page and from 1 to 6 per row', () => {
+    for (const pageSize of [1, 48]) expect(valid({ pageSize }), String(pageSize)).toBe(true);
+    for (const pageSize of [0, 49, 2.5, '12']) expect(valid({ pageSize }), String(pageSize)).toBe(false);
+    for (const columns of [1, 6]) expect(valid({ columns }), String(columns)).toBe(true);
+    for (const columns of [0, 7, 1.5]) expect(valid({ columns }), String(columns)).toBe(false);
+  });
+
+  it('knows the layouts of a closed list and a text for an empty list', () => {
+    for (const layout of ['grid', 'carousel']) expect(valid({ layout })).toBe(true);
+    expect(valid({ layout: 'masonry' })).toBe(false);
+    expect(valid({ emptyText: 'Nothing here' })).toBe(true);
+    expect(valid({ emptyText: 'x'.repeat(121) })).toBe(false);
+  });
+
+  it('refuses unknown fields and anything that is not a switch', () => {
+    expect(valid({ extra: 1 })).toBe(false);
+    expect(valid({ search: 'yes' })).toBe(false);
+    expect(valid({ collectionId: 'featured' })).toBe(false);
+  });
+
+  it('cannot have page buttons and a Show more button together, and says so', () => {
+    expect(issues([list({ pagination: true, loadMore: true })])).toEqual(['Choose page buttons or Show more, not both']);
+    expect(issues([list({ pagination: true })])).toEqual([]);
+    expect(issues([list({ loadMore: true })])).toEqual([]);
+  });
+
+  it('has no pages or Show more in a carousel, and says so', () => {
+    expect(issues([list({ layout: 'carousel', pagination: true })])).toEqual(['Page buttons and Show more work only in a grid']);
+    expect(issues([list({ layout: 'carousel', loadMore: true })])).toEqual(['Page buttons and Show more work only in a grid']);
+    expect(issues([list({ layout: 'carousel' })])).toEqual([]);
+  });
+
+  it('is not put inside a clickable container', () => {
+    const stack = { type: 'Stack', props: { id: 's', href: '/x', children: [list()] } } as PageNode;
+    expect(issues([stack]).length).toBeGreaterThan(0);
+  });
+
+  it('has valid defaults and examples, and its page validates', () => {
+    const def = shopDefinitions.ProductList;
+    expect(valid(def.defaults)).toBe(true);
+    for (const example of def.examples) expect(valid(example)).toBe(true);
+    expect(validatePage({ root: { props: {} }, content: [list(def.defaults as Record<string, unknown>)] }).ok).toBe(true);
+  });
+});

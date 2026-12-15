@@ -1,6 +1,6 @@
 // Regenerates public/block-previews/<type>.png from a running production server.
 // Prerequisites: `npm run build`, then `next start -p 3100` running with the same POC_JWT_SECRET and
-// DATA_STATE_PATH as this script's environment; network access (ProductGrid shows sample photos from picsum.photos).
+// DATA_STATE_PATH as this script's environment; network access (ProductList shows sample photos from picsum.photos).
 // Run from poc/apps/storefront: POC_JWT_SECRET=... npm run capture-previews   (STOREFRONT_URL overrides the server URL, ONLY=Iframe,Grid draws just those)
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

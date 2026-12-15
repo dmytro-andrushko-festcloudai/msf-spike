@@ -4,11 +4,12 @@ import { actionProps, linkProps } from './actions';
 import { ARIA_LABEL, BASE, BASE_TYPES, baseDefinitions, type BaseType } from './base-blocks';
 import { FORM_TYPES, FieldName, formDefinitions, type FormType } from './form-blocks';
 import { LAYOUT_TYPES, layoutDefinitions, type LayoutType } from './layout-blocks';
+import { SHOP_TYPES, shopDefinitions, type ShopType } from './shop-blocks';
 import { SizeValue } from './layout';
 import { MediaId, MediaUrl } from './media-url';
 import { adaptive, blockSchema } from './props';
 
-export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES, ...FORM_TYPES, ...LAYOUT_TYPES] as const;
+export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES, ...FORM_TYPES, ...LAYOUT_TYPES, ...SHOP_TYPES] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
 export const AspectRatio = z
@@ -90,7 +91,7 @@ const ImageSchema = blockSchema({
   ...actionProps,
 }, BASE);
 
-function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType | FormType | LayoutType> }): BlockDefinition {
+function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType | FormType | LayoutType | ShopType> }): BlockDefinition {
   return d as unknown as BlockDefinition;
 }
 
@@ -156,4 +157,5 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
   ...baseDefinitions,
   ...formDefinitions,
   ...layoutDefinitions,
+  ...shopDefinitions,
 };

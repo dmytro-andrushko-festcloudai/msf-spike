@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
 import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, REQUIRED_PRODUCT_BLOCKS, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
-import type { ProductCardData } from './product-grid/product-grid';
+import type { ProductCardData } from './product-list/product-card';
+import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
 import type { MediaFacts } from './primitives/image';
 import type { MediaApi } from './editor/media-picker';
@@ -121,8 +122,6 @@ function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false)
 function fieldsOfBlock(type: BlockType): Fields {
   const json = z.toJSONSchema(blockDefinitions[type].schema) as JsonSchemaNode;
   const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
-  // The grid shows the site's own products, so no collection is chosen in the panel.
-  if (type === 'ProductGrid') delete fields.collectionId;
   // Each system page keeps the view it was made with.
   if (type === 'ShopContent') delete fields.view;
   if (type === 'ProductSection') {
@@ -172,11 +171,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
-        if (type === 'ProductGrid') {
-          own.products = products(String(props.collectionId ?? ''));
-          own.shop = shop;
-          own.locale = locale;
-        }
         if (type === 'ShopContent') {
           const view = props.view as ShopView;
           Object.assign(own, { view, products: products(''), shop, content: shopContent?.(view), locale });
@@ -204,7 +198,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -241,7 +235,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     forms: { title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] },
     layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
-    shopBlocks: { title: 'ShopBlocks', components: ['ProductGrid', ...(productPage ? productTypes : [])] },
+    shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
     system: { title: 'System', components: ['ShopContent'], visible: false },
     hidden: { title: 'Hidden', components: hiddenTypes, visible: false },
