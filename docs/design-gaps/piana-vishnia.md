@@ -9,7 +9,7 @@ Each item has a status: **Requirements to write** (agreed as a block, the requir
 | Block | Status | What the designs show |
 | --- | --- | --- |
 | `Rating` | Requirements to write | Five stars with a half-filled fifth star and the number next to them ("4.5", see the product page). Observation only: it must show fractions, not whole stars. Where the value comes from (`product.rating`: platform catalog or entered by the owner) is not decided. |
-| `Reviews` | Candidate | Summary score, list of reviews, replies, pagination, "Leave a review". Needs a data model, moderation and personal-data rules. |
+| `Reviews` | Requirements to write | A **shop block**: custom and product-aware, in the commerce category like `ProductList` (it reads the reviews of the product on the page and is not assembled from simple blocks). Observed in the frame: a section heading; a summary card with the big score (4.5), stars with a half star, a count ("23 reviews") and a "Leave a review" button; a list where each review has the author name, a date (16.05.2023), its own star rating with the number, the text, a "Reply" button and a divider; page buttons under the list. Needs a data model, moderation and personal-data rules. |
 
 ## New abilities of existing blocks
 
@@ -32,3 +32,10 @@ Product variants (volume, size), product attributes (the characteristics table),
 
 - Checkout steps, delivery methods with a carrier API and a map, payment methods, code confirmation by SMS or Viber: store settings and integrations.
 - Customer account (profile, orders, wishlist, coupons, addresses, login and registration) and the loyalty programme: the platform has no visitor accounts, and this is personal data under the project rules.
+
+## Open questions
+
+1. **What does "Reply" on a review do?** A reply from the shop owner (one per review), or a visitor thread. The answer decides the data model and moderation.
+2. **Is the summary score the average of the reviews or a separate product field?** The frame does not say.
+3. **Plural forms in the count** ("1 review", "23 reviews"): `uk` and `pl` need plural rules, and the block dictionary has none today.
+4. **Rating inside a review and on a card:** `Rating` is reused in both places, so it must work with fractions (see its row above).
