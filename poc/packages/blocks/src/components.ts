@@ -4,6 +4,7 @@ import { Accordion } from './layout/accordion';
 import { Carousel } from './layout/carousel';
 import { List } from './layout/list';
 import { ProductList } from './product-list/product-list';
+import { Form } from './form/form';
 import { Modal } from './layout/modal';
 import { Cart } from './cart/cart-block';
 import { ProductMeta } from './product/elements';
@@ -46,6 +47,7 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Checkbox,
   Switcher,
   Accordion,
+  Form,
   Modal,
   Carousel,
   List,

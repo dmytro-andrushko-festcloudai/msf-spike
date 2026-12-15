@@ -11,6 +11,7 @@ import type { CartView } from './cart/cart-block';
 import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
+import { nameForField } from './editor/field-name';
 import { FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
 
 export interface BlockContext {
@@ -102,6 +103,7 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
   return { type: LONG_TEXT_KEYS.has(key) ? 'textarea' : 'text', label: key };
 }
 
+const FIELD_TYPES: ReadonlySet<string> = new Set(['Input', 'Select', 'Checkbox', 'Switcher']);
 const isProductType = (type: string) => (PRODUCT_ELEMENT_TYPES as readonly string[]).includes(type);
 
 function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false): Fields {
@@ -176,13 +178,23 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       defaultProps: def.defaults,
       inline: true,
       ...(type === CART_BLOCK ? { permissions: { delete: false, duplicate: false, insert: false } } : {}),
+      // The owner never types a field name: it comes from the label, among the fields next to this one.
+      ...(editor && FIELD_TYPES.has(type)
+        ? {
+            resolveData: (data: { props: { id: string; name?: unknown; label?: unknown } }, { parent }: { parent: { props: Record<string, unknown> } | null }) => {
+              const slot = parent?.props.children;
+              const next = nameForField(data.props, Array.isArray(slot) ? (slot as { props: { id: unknown; name?: unknown } }[]) : []);
+              return next ? { props: { name: next.name } } : {};
+            },
+          }
+        : {}),
       // The site's header and footer are Stacks found by their reserved ids; a page hides them instead of removing them.
       ...(type === 'Stack' ? { resolvePermissions: (data: { props: { id: string } }) => (layoutPartOf(data) ? { delete: false, duplicate: false } : {}) } : {}),
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' || type === 'Form' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -214,7 +226,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // The product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
     basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] },
-    forms: { title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] },
+    forms: { title: 'Form Inputs', components: ['Form', 'Input', 'Select', 'Checkbox', 'Switcher'] },
     layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },

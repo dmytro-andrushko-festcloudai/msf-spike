@@ -19,10 +19,10 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the two flat blocks, the twenty-one primitives and the five sections', () => {
+it('ALL_BLOCK_TYPES is the two flat blocks, the twenty-two primitives and the five sections', () => {
   expect(BLOCK_TYPES).toHaveLength(2);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(28);
+  expect(Object.keys(blockDefinitions)).toHaveLength(29);
 });
 
 it('has no old product blocks: the product page is made of text, a number field and a button', () => {

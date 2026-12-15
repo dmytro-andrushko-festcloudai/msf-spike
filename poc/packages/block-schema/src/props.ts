@@ -55,12 +55,13 @@ const NAME_MESSAGE = `Name: up to ${MAX_DISPLAY_NAME} characters, no line breaks
 // Built from a string: a literal line separator inside a regex literal breaks the parser.
 const CONTROL_CHARS = new RegExp(String.raw`[\u0000-\u001f\u007f-\u009f  ]`);
 
+export const displayNameField = z
+  .string()
+  .max(MAX_DISPLAY_NAME, { message: NAME_MESSAGE })
+  .refine((value) => !CONTROL_CHARS.test(value), { message: NAME_MESSAGE });
+
 export const identityProps = {
-  displayName: z
-    .string()
-    .max(MAX_DISPLAY_NAME, { message: NAME_MESSAGE })
-    .refine((value) => !CONTROL_CHARS.test(value), { message: NAME_MESSAGE })
-    .optional(),
+  displayName: displayNameField.optional(),
 };
 
 export const textStyleProps = {

@@ -16,7 +16,7 @@ describe('styleGroupsOf', () => {
   it('puts every offered key of the block in exactly one group (no key lost, none twice), children and adaptive excluded', () => {
     for (const type of TYPES) {
       // The click fields are written by the On click control, which takes the place of all of them.
-      const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
+      const container = type === 'Stack' || type === 'Form' || (SECTION_TYPES as readonly string[]).includes(type);
       const all = (blockDefinitions[type].schema as unknown as { shape: P }).shape;
       const shape = Object.keys(all).filter(
         (k) => k !== 'adaptive' && k !== 'children' && k !== 'mediaId' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&

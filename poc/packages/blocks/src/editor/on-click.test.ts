@@ -103,10 +103,13 @@ describe('optionsFor', () => {
     expect(ids(optionsFor(page(), 'cta', false))).not.toContain('toggleWishlist');
   });
 
-  it('does not offer to send a form: there is no Form block to send', () => {
+  it('offers to send the form only to a button inside a form', () => {
     const inBox = page(node('Stack', { id: 'f' }, [node('Button', { id: 'send', label: 'Send' })]));
     expect(ids(optionsFor(inBox, 'send', false))).not.toContain('submit');
     expect(ids(optionsFor(inBox, 'cta', false))).not.toContain('submit');
+    const inForm = page(node('Form', { id: 'form' }, [node('Stack', { id: 'row' }, [node('Button', { id: 'send', label: 'Send' }), node('Image', { id: 'pic', src: '/a.png', alt: '' })])]));
+    expect(ids(optionsFor(inForm, 'send', false))).toContain('submit');
+    expect(ids(optionsFor(inForm, 'pic', false))).not.toContain('submit');
   });
 
   it('switches off the choices that need a named block, and says what to do', () => {

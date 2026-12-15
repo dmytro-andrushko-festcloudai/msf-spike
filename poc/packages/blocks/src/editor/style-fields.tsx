@@ -113,6 +113,9 @@ export const FIELD_LABELS: Record<string, string> = {
   displayName: 'Name',
   ariaLabel: 'Description for screen readers',
   onClick: 'On click',
+  successMessage: 'Message after sending',
+  errorMessage: 'Message if sending fails',
+  redirectTo: 'After sending go to',
 };
 
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';

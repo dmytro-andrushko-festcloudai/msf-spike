@@ -10,7 +10,7 @@ import { validateTree } from './tree-rules';
 export const MAX_PAGE_BYTES = 200_000;
 
 const isContainer = (type: unknown) =>
-  type === 'Stack' || type === 'Grid' || type === 'Modal' || type === 'Carousel' || type === 'List' || (SECTION_TYPES as readonly unknown[]).includes(type);
+  type === 'Stack' || type === 'Grid' || type === 'Form' || type === 'Modal' || type === 'Carousel' || type === 'List' || (SECTION_TYPES as readonly unknown[]).includes(type);
 
 /** The props of a container that hold other blocks. */
 const SLOTS = ['children'] as const;

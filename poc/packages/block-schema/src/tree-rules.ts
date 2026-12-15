@@ -1,4 +1,5 @@
 import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
+import { FORM_MAX_FIELDS, PAGE_MAX_FORMS } from './form-blocks';
 import { LAYOUT_PARTS, layoutPartOf } from './layout-parts';
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
@@ -42,6 +43,8 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   const ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[] = [];
   const reported = new Set<PageNode>();
   let openAtStart = false;
+  let forms = 0;
+  const namesOf = new Map<PageNode, Set<string>>();
 
   walkNodes(content, (node, info) => {
     ancestors.length = info.depth - 1;
@@ -84,6 +87,20 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Carousel' && ancestors.some((a) => a.node.type === 'Carousel')) {
       report('slidesPerView', 'A carousel cannot be placed inside another carousel');
     }
+    if (node.type === 'Form') formIssues(node, ancestors, report);
+    if (FIELD_TYPES.has(node.type)) {
+      const holder = [...ancestors].reverse().find((x) => x.node.type === 'Form');
+      if (holder) {
+        const names = namesOf.get(holder.node) ?? new Set<string>();
+        namesOf.set(holder.node, names);
+        const name = text(props.name);
+        if (name !== undefined && names.has(name)) report('name', 'Another field in this form has the same name; change it under Advanced');
+        if (name !== undefined) names.add(name);
+      }
+    }
+    if (FORBIDDEN_IN_FORM.has(node.type) && ancestors.some((a) => a.node.type === 'Form')) {
+      report('id', 'A list, product list, cart or embedded frame cannot be placed in a form');
+    }
     if (node.type === 'Modal') {
       if (ancestors.some((a) => a.node.type === 'Modal')) report('label', 'A popup cannot be placed inside another popup');
       if (props.openAtStart === true) {
@@ -123,6 +140,28 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
 
   return issues;
 
+  function formIssues(node: PageNode, above: { node: PageNode }[], report: (field: string, message: string) => void) {
+    forms++;
+    if (forms > PAGE_MAX_FORMS) report('displayName', `A page can have at most ${PAGE_MAX_FORMS} forms`);
+    if (above.some((a) => a.node.type === 'Form')) report('displayName', 'A form cannot be placed inside another form');
+    let fields = 0;
+    let sends = 0;
+    const visit = (nodes: unknown) => {
+      if (!Array.isArray(nodes)) return;
+      for (const child of nodes as PageNode[]) {
+        if (child.type === 'Form') continue;
+        if (FIELD_TYPES.has(child.type)) fields++;
+        if (child.type === 'Button' && child.props.action === 'submit') sends++;
+        visit(child.props.children);
+      }
+    };
+    visit(node.props.children);
+    if (fields === 0) report('children', 'Add at least one field to the form');
+    if (fields > FORM_MAX_FIELDS) report('children', `A form can have at most ${FORM_MAX_FIELDS} fields`);
+    if (sends === 0) report('children', 'Add a Send button');
+    if (sends > 1) report('children', 'A form can have only one Send button');
+  }
+
   function checkClick(node: PageNode, report: (field: string, message: string) => void) {
     const { props } = node;
     const action = text(props.action);
@@ -132,8 +171,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     }
     if (action === 'submit') {
       if (node.type !== 'Button') report('action', 'Only a button can submit a form');
-      // The Form block comes in phase 8; until then nothing can hold a submit button.
-      else report('action', 'A submit button must be inside a form');
+      else if (!ancestors.some((a) => a.node.type === 'Form')) report('action', 'A submit button must be inside a form');
     }
     if (href?.startsWith('#') && !typeOfId.has(href.slice(1))) {
       report('href', 'The block to scroll to is not on this page');
@@ -157,6 +195,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   }
 }
 
+const FORBIDDEN_IN_FORM: ReadonlySet<string> = new Set(['List', 'ProductList', 'Cart', 'Iframe']);
+const FIELD_TYPES: ReadonlySet<string> = new Set(['Input', 'Select', 'Checkbox', 'Switcher']);
+
 const STEP_METHODS: ReadonlySet<string> = new Set(['stepUp', 'stepDown']);
 
 function canDo(type: string, props: PageNode['props'], method: string): boolean {
@@ -179,7 +220,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Form', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

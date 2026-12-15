@@ -13,7 +13,7 @@ const messages = (type: (typeof FORM_TYPES)[number], props: unknown) => {
 
 describe('FORM_TYPES', () => {
   it('lists the form fields that come after Input, each a registered block of the forms category', () => {
-    expect(FORM_TYPES).toEqual(['Select', 'Checkbox', 'Switcher']);
+    expect(FORM_TYPES).toEqual(['Form', 'Select', 'Checkbox', 'Switcher']);
     for (const type of FORM_TYPES) expect(blockDefinitions[type].category, type).toBe('forms');
     expect(Object.keys(formDefinitions)).toEqual([...FORM_TYPES]);
   });
