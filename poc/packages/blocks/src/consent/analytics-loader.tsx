@@ -15,6 +15,7 @@ type Fbq = ((...args: unknown[]) => void) & {
 interface Tracking {
   dataLayer?: unknown[];
   fbq?: Fbq;
+  _fbq?: Fbq;
   __msfLoaded?: Set<string>;
   [flag: string]: unknown;
 }
@@ -76,6 +77,7 @@ export function loadAnalytics(doc: Document, win: Window & Tracking) {
     fbq.version = '2.0';
     fbq.queue = [];
     win.fbq = fbq;
+    win._fbq ??= fbq;
     fbq('init', plan.metaPixelId);
     fbq('track', 'PageView');
     addScript(doc, pixel);

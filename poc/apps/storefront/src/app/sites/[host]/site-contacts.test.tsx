@@ -111,11 +111,13 @@ describe('contacts shown by the site', () => {
 
   it('never carry the contacts of another site', async () => {
     const d = getData();
-    const other = await d.stores.create(T, { name: 'Other', subdomain: 'other-contacts', templateId: 'tpl-fashion' }, 'user-a');
+    const other = await d.stores.create(T, { name: 'Other', subdomain: 'other-contacts', templateId: 'tpl-business' }, 'user-a');
     await d.stores.updateSettings(T, other.id, { contact: { email: 'other@shop.test', phone: '+1 202 555 0100' } });
-    const draft = await d.pages.getDraft(T, other.id, 'about', 'uk').catch(() => null);
-    if (draft) await addContacts(other.id);
+    await addContacts(other.id);
     await d.publish.create(T, other.id, 'user-a');
+    const otherHost = 'other-contacts.localhost';
+    const otherPage = await html(Page({ params: Promise.resolve({ host: otherHost, slug: ['about'] }) as never }));
+    expect(otherPage).toContain('>other@shop.test<');
     await addContacts();
     await publish();
     const page = await live();

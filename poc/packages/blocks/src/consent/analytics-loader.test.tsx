@@ -11,6 +11,7 @@ import { ConsentGate } from './consent-gate';
 type Win = {
   dataLayer?: unknown[];
   fbq?: { queue: unknown[][] } & ((...a: unknown[]) => void);
+  _fbq?: unknown;
 };
 const win = window as unknown as Win & { __msfLoaded?: unknown } & Record<string, unknown>;
 const GA = 'G-ABC123XYZ';
@@ -45,6 +46,7 @@ beforeEach(() => {
   added = [];
   delete win.dataLayer;
   delete win.fbq;
+  delete win._fbq;
   delete win.__msfLoaded;
   delete win['ga-disable-G-ABC123XYZ'];
   host = document.createElement('div');
@@ -115,6 +117,7 @@ describe('loading analytics only after consent', () => {
       ['init', PX],
       ['track', 'PageView'],
     ]);
+    expect(win._fbq).toBe(win.fbq);
   });
 
   it('loads on a page where the visitor accepted earlier', async () => {
