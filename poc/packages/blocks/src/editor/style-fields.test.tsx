@@ -17,9 +17,10 @@ describe('styleGroupsOf', () => {
     for (const type of TYPES) {
       // The click fields are written by the On click control, which takes the place of all of them.
       const container = type === 'Stack' || (SECTION_TYPES as readonly string[]).includes(type);
-      const shape = Object.keys((blockDefinitions[type].schema as unknown as { shape: P }).shape).filter(
+      const all = (blockDefinitions[type].schema as unknown as { shape: P }).shape;
+      const shape = Object.keys(all).filter(
         (k) => k !== 'adaptive' && k !== 'children' && k !== 'mediaId' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
-          !['href', 'newTab', 'action', 'target', 'method', 'arg'].includes(k),
+          !('action' in all && ['href', 'newTab', 'action', 'target', 'method', 'arg'].includes(k)),
       );
       const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick');
       expect([...grouped].sort(), type).toEqual([...shape].sort());

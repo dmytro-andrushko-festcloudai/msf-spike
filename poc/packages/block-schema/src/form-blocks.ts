@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { BASE } from './base-blocks';
+import { AnchorHref, Href } from './href';
 import { blockSchema } from './props';
 
 /** The form fields that come after Input. Input itself is a primitive in `primitives.ts`. */
-export const FORM_TYPES = ['Select'] as const;
+export const FORM_TYPES = ['Select', 'Checkbox'] as const;
 export type FormType = (typeof FORM_TYPES)[number];
 
 export const FieldName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, {
@@ -43,6 +44,19 @@ const SelectSchema = blockSchema(
   BASE,
 );
 
+const CheckboxSchema = blockSchema(
+  {
+    name: FieldName,
+    label: z.string().min(1, { message: 'Write what the visitor agrees to' }).max(200),
+    linkLabel: z.string().max(80).optional(),
+    href: Href.or(AnchorHref).optional(),
+    newTab: z.boolean().optional(),
+    required: z.boolean().default(false),
+    defaultChecked: z.boolean().default(false),
+  },
+  BASE,
+);
+
 type Def = Omit<BlockDefinition, 'type'> & { type: FormType };
 const def = (d: Def) => d as unknown as BlockDefinition;
 
@@ -56,5 +70,15 @@ export const formDefinitions: Record<FormType, BlockDefinition> = {
     schema: SelectSchema,
     defaults: { name: 'choice', label: 'Choose one', options: ['Option 1', 'Option 2', 'Option 3'], required: false },
     examples: [{ name: 'size', label: 'Size', options: ['Small', 'Medium', 'Large'], placeholder: 'Choose a size', required: true }],
+  }),
+  Checkbox: def({
+    type: 'Checkbox',
+    label: 'Checkbox',
+    category: 'forms',
+    description:
+      'A tick box with a text, for consent or a yes/no choice. Optionally a link after the text (linkLabel is its text, href its address, newTab opens it in a new tab), for example "Terms and conditions". Set required to make ticking it mandatory. The name field is the field name in Latin letters.',
+    schema: CheckboxSchema,
+    defaults: { name: 'agree', label: 'I agree', required: false, defaultChecked: false },
+    examples: [{ name: 'terms', label: 'I accept the', linkLabel: 'terms and conditions', href: '/terms', newTab: true, required: true }],
   }),
 };

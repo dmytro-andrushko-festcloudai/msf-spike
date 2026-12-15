@@ -52,3 +52,22 @@ test.describe('Select field in the panel', () => {
   });
 });
 
+const CHECKBOX_TREE: TreeNode[] = [node('Stack', { id: 'box', children: [node('Checkbox', { id: 'tick', name: 'terms', label: 'I accept the' })] })];
+
+test.describe('Checkbox field in the panel', () => {
+  test('adds a link after the text and refuses an unsafe address', async ({ page }) => {
+    const open = await openEditor(page, CHECKBOX_TREE);
+    await open.canvas.locator('[data-puck-component="tick"]').click();
+    const general = page.locator('[data-style-group="properties"]');
+    await expect(open.canvas.locator('a')).toHaveCount(0);
+
+    await general.locator('[data-field="linkLabel"] :is(input, textarea)').fill('terms and conditions');
+    await general.locator('[data-field="href"] :is(input, textarea)').fill('javascript:alert(1)');
+    await expect(open.canvas.locator('a')).toHaveCount(0);
+    await expect(general.locator('[data-field="href"]').getByRole('alert')).toBeVisible();
+
+    await general.locator('[data-field="href"] :is(input, textarea)').fill('/terms');
+    await expect(open.canvas.locator('a[href="/terms"]')).toHaveText('terms and conditions');
+  });
+});
+

@@ -13,7 +13,7 @@ const messages = (type: (typeof FORM_TYPES)[number], props: unknown) => {
 
 describe('FORM_TYPES', () => {
   it('lists the form fields that come after Input, each a registered block of the forms category', () => {
-    expect(FORM_TYPES).toEqual(['Select']);
+    expect(FORM_TYPES).toEqual(['Select', 'Checkbox']);
     for (const type of FORM_TYPES) expect(blockDefinitions[type].category, type).toBe('forms');
     expect(Object.keys(formDefinitions)).toEqual([...FORM_TYPES]);
   });
@@ -78,5 +78,51 @@ describe('Select', () => {
 
   it('accepts a script as an option text: the schema checks characters, and the renderer shows it as text', () => {
     expect(valid('Select', { ...MIN, options: ['<script>alert(1)</script>', 'Fine'] })).toBe(true);
+  });
+});
+
+describe('Checkbox', () => {
+  const MIN = { name: 'agree', label: 'I agree' };
+  const issues = (props: Record<string, unknown>) =>
+    validateTree([{ type: 'Checkbox', props: { id: 'c', ...props } } as PageNode]).map((i) => i.message);
+
+  it('needs a name and a label, and defaults to unticked and not required', () => {
+    expect(parse('Checkbox', MIN).data).toMatchObject({ ...MIN, required: false, defaultChecked: false });
+    expect(valid('Checkbox', { name: 'agree' })).toBe(false);
+    expect(valid('Checkbox', { ...MIN, label: '' })).toBe(false);
+    expect(valid('Checkbox', { ...MIN, label: 'a'.repeat(201) })).toBe(false);
+    expect(valid('Checkbox', { ...MIN, name: '1bad' })).toBe(false);
+  });
+
+  it('limits the link text and takes only safe links', () => {
+    expect(valid('Checkbox', { ...MIN, linkLabel: 'Terms', href: '/terms' })).toBe(true);
+    expect(valid('Checkbox', { ...MIN, linkLabel: 'Terms', href: 'https://example.com/terms', newTab: true })).toBe(true);
+    expect(valid('Checkbox', { ...MIN, linkLabel: 'a'.repeat(81), href: '/terms' })).toBe(false);
+    for (const href of ['javascript:alert(1)', 'data:text/html,x', '//evil.com', 'https://a b.com']) {
+      expect(valid('Checkbox', { ...MIN, linkLabel: 'T', href }), href).toBe(false);
+    }
+  });
+
+  it('refuses unknown fields and shows script text as plain text', () => {
+    expect(valid('Checkbox', { ...MIN, onClick: 'x' })).toBe(false);
+    expect(valid('Checkbox', { name: 'a', label: '<script>alert(1)</script>' })).toBe(true);
+  });
+
+  it('asks for the link text and the address together', () => {
+    expect(issues({ ...MIN, linkLabel: 'Terms' })).toContain('Add the link address too');
+    expect(issues({ ...MIN, href: '/terms' })).toContain('Add the link text too');
+    expect(issues({ ...MIN, linkLabel: 'Terms', href: '/terms' })).toEqual([]);
+    expect(issues(MIN)).toEqual([]);
+  });
+
+  it('has valid defaults and examples, and passes page validation', () => {
+    const d = blockDefinitions.Checkbox;
+    expect(d.schema.safeParse(d.defaults).success).toBe(true);
+    for (const e of d.examples) {
+      expect(d.schema.safeParse(e).success).toBe(true);
+      const page = [{ type: 'Checkbox', props: { id: 'c', ...e } }] as PageNode[];
+      expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
+      expect(validateTree(page)).toEqual([]);
+    }
   });
 });

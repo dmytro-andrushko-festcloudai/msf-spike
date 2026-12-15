@@ -74,3 +74,27 @@
   background-size: 0.3rem 0.3rem;
   background-repeat: no-repeat;
 }
+
+.check {
+  box-sizing: border-box;
+  display: block;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.checkLabel {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.checkbox {
+  margin: 0.25em 0 0;
+  accent-color: var(--color-primary-default);
+}
+
+.checkLink {
+  color: var(--color-primary-default);
+  text-decoration: underline;
+}

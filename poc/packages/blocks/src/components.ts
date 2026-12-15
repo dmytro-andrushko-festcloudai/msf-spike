@@ -22,6 +22,7 @@ import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
 import { Button } from './primitives/button';
 import { Input } from './primitives/input';
+import { Checkbox } from './primitives/checkbox';
 import { Select } from './primitives/select';
 import { Image } from './primitives/image';
 
@@ -58,4 +59,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Input,
   Image,
   Select,
+  Checkbox,
 };

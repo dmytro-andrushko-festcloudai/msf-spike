@@ -97,9 +97,16 @@
 
 ## Стадія 3.3. Checkbox
 
-- [ ] Тести схеми: `label` 1–200; `linkLabel` без `href` і `href` без `linkLabel` відхилено з поясненням; `href` через `Href`/`AnchorHref`; `required`, `defaultChecked`.
-- [ ] Тести рендера: `<label><input type="checkbox" name required> label <a href>linkLabel</a></label>`; небезпечний `href` у вже збереженому JSON не рендериться як посилання (захист у глибину); `newTab` дає `rel="noopener noreferrer"`.
-- [ ] Реалізація; клік на посилання не перемикає прапорець (посилання поза `label`-кліком не обовʼязково: тест на структуру).
+- [x] Тести схеми: `label` 1–200; `linkLabel` без `href` і `href` без `linkLabel` відхилено з поясненням; `href` через `Href`/`AnchorHref`; `required`, `defaultChecked`.
+- [x] Тести рендера: `<label><input type="checkbox" name required> label <a href>linkLabel</a></label>`; небезпечний `href` у вже збереженому JSON не рендериться як посилання (захист у глибину); `newTab` дає `rel="noopener noreferrer"`.
+- [x] Реалізація; клік на посилання не перемикає прапорець (посилання поза `label`-кліком не обовʼязково: тест на структуру).
+
+**Результат 3.3 (2026-12-15) і відхилення від тексту вище:**
+- Правило «`linkLabel` без `href` і навпаки» живе в `validateTree` (повідомлення «Add the link address too» / «Add the link text too»), а не в zod-схемі, з тієї самої причини, що й правила Input.
+- Посилання стоїть поруч із підписом, поза `<label>`, у зовнішньому `<div>`: клік по ньому не перемикає прапорець. `href` у збереженому JSON перевіряється ще раз у рендері (`isSafeHref`): небезпечне посилання не малюється, лишається лише підпис.
+- Панель: `href` і `newTab` раніше ховались як «поля кліку» для всіх блоків; тепер лише для блоків із `action`, тож Checkbox показує «Link text», «Link», «Open in a new tab». Помилка небезпечного посилання видна біля поля, поки воно в фокусі.
+- Знайдено й виправлено пропуск 3.2: `Select` (і `Checkbox`) не рахувались інтерактивними, тож їх можна було покласти в клікабельний контейнер. Тест у `tree-rules.test.ts`.
+- Тести: `form-blocks.test`, `checkbox.test`, `tree-rules.test`, `style-fields.test`, e2e `form-inputs.spec.ts`; превʼю `Checkbox.png`.
 
 ## Стадія 3.4. Switcher
 

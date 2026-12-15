@@ -50,6 +50,10 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     }
 
     if (node.type === 'Input') inputIssues(props, report);
+    if (node.type === 'Checkbox') {
+      if (text(props.linkLabel) && !text(props.href)) report('href', 'Add the link address too');
+      if (text(props.href) && !text(props.linkLabel)) report('linkLabel', 'Add the link text too');
+    }
 
     if (node.type === 'Breadcrumbs' && Array.isArray(props.items)) {
       props.items.forEach((step: { href?: unknown }, i) => {
@@ -127,7 +131,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

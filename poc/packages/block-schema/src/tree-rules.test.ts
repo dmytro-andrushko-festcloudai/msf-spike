@@ -111,6 +111,14 @@ describe('a clickable container', () => {
     }
   });
 
+  it('cannot hold a select or a checkbox either', () => {
+    const select = { type: 'Select', props: { id: 'c', name: 'a', options: ['A', 'B'] } } as PageNode;
+    const checkbox = { type: 'Checkbox', props: { id: 'c', name: 'a', label: 'A' } } as PageNode;
+    for (const child of [select, checkbox]) {
+      expect(issues([stack('s', { href: '/a' }, [child])]), child.type).toEqual([{ path: 'content.0.props.href', message }]);
+    }
+  });
+
   it('is reported next to the action when the container has one', () => {
     expect(issues([stack('s', { action: 'invoke', target: 's', method: 'toggle' }, [button('c')])])).toEqual([
       { path: 'content.0.props.action', message },

@@ -63,6 +63,9 @@ export const FIELD_LABELS: Record<string, string> = {
   max: 'Largest',
   step: 'Step',
   stepper: 'Number buttons',
+  linkLabel: 'Link text',
+  newTab: 'Open in a new tab',
+  defaultChecked: 'Ticked at the start',
   placeholder: 'Placeholder',
   required: 'Required',
   src: 'Image',
@@ -130,9 +133,10 @@ const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinition
 /** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
 export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   const shape = shapeOf(type);
-  const own = Object.keys(shape).filter((k) => !SHARED.has(k) && !CLICK_FIELDS.has(k));
+  const clickable = 'action' in shape;
+  const own = Object.keys(shape).filter((k) => !SHARED.has(k) && !(clickable && CLICK_FIELDS.has(k)));
   const groups: [GroupId, string[]][] = [
-    ['properties', 'action' in shape ? [...own, 'onClick'] : own],
+    ['properties', clickable ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],
     ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
