@@ -133,9 +133,20 @@
 
 Рішення користувача (2026-12-15): у кінці фази 5 прибрати перегляд (PNG) в усіх блоків і додати іконки, які вже є в low-code Meta4; перегляд лишається лише в секціях.
 
-- [ ] Знайти іконки блоків у low-code Meta4 (лише читання) і погодити, звідки їх брати: копія в `poc` чи пакет.
-- [ ] Тести: кожен блок палітри має іконку, секції мають перегляд, блоки його не мають; `/api/blocks` віддає іконку блоку й `previewUrl` лише секції.
-- [ ] Реалізація: `BLOCK_PREVIEWS` лише для секцій; палітра показує іконку; `capture-previews` знімає лише секції; PNG блоків видалено.
+- [x] Знайти іконки блоків у low-code Meta4 (лише читання): `shared/assets/src/lib/icons/low-code` (36 SVG).
+- [x] Тести (`block-previews.test.ts`): знімок є в кожної секції й більше ні в кого; іконка є в кожного блока, що не секція, й більше ні в кого; іконки без скриптів і зовнішніх посилань; e2e `GET /api/blocks`: секція має `previewUrl` (PNG), решта `iconUrl` (SVG), обидва віддаються з 200.
+- [x] Реалізація: `BLOCK_PREVIEWS` це `SECTION_TYPES`, `BLOCK_ICONS` решта типів, `iconUrl`; `/api/blocks`; `/block-icons/` у `proxy.ts` без перенаправлень; `capture-previews` знімає лише секції; PNG блоків видалено.
+
+**Результат 5.5 (2026-12-15) і відхилення від тексту вище:**
+- **Рішення користувача:** копія наявних іконок Meta4 у `poc` плюс власні нові; Meta4 не змінювався. `/api/blocks` віддає `iconUrl` блокам і `previewUrl` лише секціям.
+- **Іконки** (`apps/storefront/public/block-icons/<Type>.svg`, 34 файли). Скопійовані з low-code: Stack, Text, Button, Input, Image, Divider, Badge, Link, Icon, Breadcrumbs, Select, Checkbox, Switcher, Modal, List, RichText. Ті самі іконки використано для блоків, що зникнуть у фазі 6: Banner (Image), ContactForm (Input), ProductTitle (Text), ProductDescription (RichText), ProductPrice (Badge), BuyButton (Button), StockStatus (Tag), ProductSection (Stack). Намальовані наново в тому самому стилі (сині прямокутники #E3EEFF і #4987EE): Grid, Carousel, Accordion, Iframe, Cart, Header, Footer, ProductGallery, ProductMeta, ProductList. Нові іконки можна віддати в Meta4, якщо треба.
+- **Безпека:** іконки це статичні SVG з репозиторію; тест забороняє `<script>`, `foreignObject`, обробники подій і зовнішні посилання.
+- **Іконки в панелі Add:** редактор Meta4 сам малює картки (`drawerItem: DrawerCard`) і про `iconUrl` не знає, тому іконку додає `PuckEditorShell` у `poc`: `withBlockIcon` обгортає будь-яку картку хоста компонентом `BlockIconItem` (`blocks/src/editor/block-icon-item.tsx`). Іконки вшиті в пакет як SVG-рядки (`block-icons-data.ts`, генерує `scripts/inline-block-icons.mjs`), бо редактор це remote в іншому застосунку й не може покладатися на те, що вітрина віддає файли; тест порівнює їх із файлами вітрини. Секції лишаються зі своїми знімками. Meta4 не змінювався. e2e редактора `block-icons.spec.ts`; усього 60 з 60.
+- Перевірено: vitest 146 файлів, 3200 тестів; typecheck і `check:english` чисті; збірка вітрини успішна; e2e вітрини 50 з 50.
+
+## Результати перевірок
+
+Стадії 5.1–5.5 перевірено, результати в кожній стадії.
 
 ## Відкриті питання
 

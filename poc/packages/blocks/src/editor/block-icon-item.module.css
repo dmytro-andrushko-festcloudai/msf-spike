@@ -1,0 +1,17 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.icon {
+  flex: none;
+  width: 40px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.card {
+  flex: 1;
+  min-width: 0;
+}

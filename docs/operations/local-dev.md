@@ -73,7 +73,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 
 ## Превʼю-картинки блоків і виміри H4
 
-Превʼю-картинки блоків: білд, `next start -p 3100` з тими самими `POC_JWT_SECRET` і `DATA_STATE_PATH`, потім `npm run capture-previews` (потрібна мережа для picsum.photos). Виміри H4 ([гіпотеза H4](../roadmap.md#4-гіпотези-poc)): білд, потім `node scripts/measure.mjs` (запускає сервер на 3104, перезаписує [docs/poc/measurements.json](../poc/measurements.json)).
+Превʼю-картинки секцій (блоки мають іконки в `public/block-icons`, їх не знімають): білд, `next start -p 3100` з тими самими `POC_JWT_SECRET` і `DATA_STATE_PATH`, потім `npm run capture-previews` (потрібна мережа для picsum.photos). Виміри H4 ([гіпотеза H4](../roadmap.md#4-гіпотези-poc)): білд, потім `node scripts/measure.mjs` (запускає сервер на 3104, перезаписує [docs/poc/measurements.json](../poc/measurements.json)).
 
 ## Тести
 

@@ -7,7 +7,7 @@ import './canvas.css';
 import './shell.css';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActionBar, Puck, createUsePuck, type Config, type Data, type Overrides, type UiState, type Viewports } from '@puckeditor/core';
-import { VIEWPORTS } from '@msf/blocks';
+import { BlockIconItem, VIEWPORTS } from '@msf/blocks';
 import { PageContext, ZoomContext, type CanvasPage, type ZoomState } from './shell-context';
 import { ShellLayout, type ShellLayoutProps } from './shell-layout';
 
@@ -50,9 +50,18 @@ function RequiredActionBar({ label, children, parentAction }: { label?: string; 
 
 const IFRAME = { enabled: false } as const;
 
+type DrawerItem = NonNullable<Overrides['drawerItem']>;
+
+// The host may draw its own cards (the Sections tab does); the icon goes around whichever card is drawn.
+export function withBlockIcon(host?: DrawerItem): DrawerItem {
+  return function DrawerItemWithIcon({ name, children }) {
+    return <BlockIconItem name={name}>{host ? host({ name, children }) : children}</BlockIconItem>;
+  };
+}
+
 export function PuckEditorShell({ config, data, theme, onChange, onPublish, viewports = VIEWPORTS, overrides, height = '100dvh', ...layout }: PuckEditorShellProps) {
   const zoom = useZoomState();
-  const merged = useMemo<Partial<Overrides>>(() => ({ actionBar: RequiredActionBar, ...overrides }), [overrides]);
+  const merged = useMemo<Partial<Overrides>>(() => ({ actionBar: RequiredActionBar, ...overrides, drawerItem: withBlockIcon(overrides?.drawerItem) }), [overrides]);
   // Puck would otherwise pick the viewport closest to the window width.
   const ui = useMemo<Partial<UiState>>(() => {
     const { width, height } = viewports[0]!;

@@ -1,11 +1,11 @@
-// Regenerates public/block-previews/<type>.png from a running production server.
+// Regenerates public/block-previews/<type>.png, one per section (blocks have icons in public/block-icons), from a running production server.
 // Prerequisites: `npm run build`, then `next start -p 3100` running with the same POC_JWT_SECRET and
 // DATA_STATE_PATH as this script's environment; network access (ProductList shows sample photos from picsum.photos).
-// Run from poc/apps/storefront: POC_JWT_SECRET=... npm run capture-previews   (STOREFRONT_URL overrides the server URL, ONLY=Iframe,Grid draws just those)
+// Run from poc/apps/storefront: POC_JWT_SECRET=... npm run capture-previews   (STOREFRONT_URL overrides the server URL, ONLY=HeroSection,CtaSection draws just those)
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { ALL_BLOCK_TYPES } from '@msf/block-schema';
+import { SECTION_TYPES } from '@msf/block-schema';
 import { signToken } from '../src/lib/auth';
 
 const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';
@@ -33,10 +33,8 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: MAX_HEIGHT }, deviceScaleFactor: 1 });
-  for (const type of ALL_BLOCK_TYPES.filter((t) => !ONLY || ONLY.includes(t))) {
+  for (const type of SECTION_TYPES.filter((t) => !ONLY || ONLY.includes(t))) {
     await page.goto(`${BASE}/_blocks/${type}?variant=0&pt=${encodeURIComponent(pt)}`, { waitUntil: 'load' });
-    // A video or a map paints after the page has loaded.
-    if (type === 'Iframe') await page.waitForTimeout(4000);
     const main = page.locator('main');
     const box = await main.boundingBox();
     if (!box || box.height < 8) {

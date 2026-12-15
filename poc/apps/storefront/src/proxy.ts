@@ -6,7 +6,7 @@ import { normalizeHost } from './lib/host';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
-const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|block-previews\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|block-previews\\/|block-icons\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
 const MEDIA = /^\/media\//;
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;

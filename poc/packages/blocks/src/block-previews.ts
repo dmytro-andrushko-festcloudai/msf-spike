@@ -1,49 +1,16 @@
-// Blocks that have a screenshot in public/block-previews/<Type>.png. A drawer card shows its image only for these,
-// because the client cannot ask the server which files exist. `npm run capture-previews` draws one for every block that renders something
-// (block-previews.test.ts compares this list with the directory, so a forgotten update fails the tests).
-export const BLOCK_PREVIEWS: readonly string[] = [
-  'Badge',
-  'Banner',
-  'Breadcrumbs',
-  'Button',
-  'BuyButton',
-  'ContactForm',
-  'CtaSection',
-  'Divider',
-  'FeaturesSection',
-  'Footer',
-  'FormSection',
-  'Grid',
-  'Header',
-  'HeroSection',
-  'Icon',
-  'Iframe',
-  'Image',
-  'Input',
-  'Select',
-  'Checkbox',
-  'Switcher',
-  'Accordion',
-  'Modal',
-  'Carousel',
-  'List',
-  'Link',
-  'ProductDescription',
-  'ProductGallery',
-  'ProductList',
-  'ProductMeta',
-  'ProductPrice',
-  'ProductSection',
-  'ProductTitle',
-  'RichText',
-  'Cart',
-  'SplitSection',
-  'Stack',
-  'StockStatus',
-  'Text',
-  'TextSection',
-];
+import { ALL_BLOCK_TYPES, SECTION_TYPES } from '@msf/block-schema';
+
+// Sections have a screenshot in public/block-previews/<Type>.png, because a section is a finished piece of a page worth seeing before it is added.
+// Every other block has an icon in public/block-icons/<Type>.svg. `npm run capture-previews` draws the screenshots; the client cannot ask the
+// server which files exist, so block-previews.test.ts compares these lists with the directories.
+export const BLOCK_PREVIEWS: readonly string[] = SECTION_TYPES;
+
+export const BLOCK_ICONS: readonly string[] = ALL_BLOCK_TYPES.filter((type) => !(SECTION_TYPES as readonly string[]).includes(type));
 
 export const hasPreview = (type: string) => BLOCK_PREVIEWS.includes(type);
 
+export const hasIcon = (type: string) => BLOCK_ICONS.includes(type);
+
 export const previewUrl = (type: string) => `/block-previews/${type}.png`;
+
+export const iconUrl = (type: string) => `/block-icons/${type}.svg`;

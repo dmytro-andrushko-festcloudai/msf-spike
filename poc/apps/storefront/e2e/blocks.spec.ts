@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { BLOCK_TYPES, EMBED_FRAME_SOURCES, blockDefinitions, listBlockMeta } from '@msf/block-schema';
+import { BLOCK_TYPES, EMBED_FRAME_SOURCES, SECTION_TYPES, blockDefinitions, listBlockMeta } from '@msf/block-schema';
 import { signPreviewToken, signToken } from '../src/lib/auth';
 
 const STOREFRONT = 'http://localhost:3100';
@@ -20,17 +20,20 @@ async function blocksToken(request: APIRequestContext): Promise<string> {
   return pt!;
 }
 
-test('GET /api/blocks lists every block, each with a previewUrl that returns 200 image/png', async ({ request }) => {
+test('GET /api/blocks gives a section a previewUrl that returns a PNG and every other block an iconUrl that returns an SVG', async ({ request }) => {
   const res = await request.get(`${STOREFRONT}/api/blocks`);
   expect(res.status()).toBe(200);
-  const blocks = (await res.json()) as { type: string; label: string; previewUrl: string }[];
+  const blocks = (await res.json()) as { type: string; label: string; previewUrl?: string; iconUrl?: string }[];
   expect(blocks.map((b) => b.type)).toEqual(listBlockMeta().map((m) => m.type));
   expect(blocks.length).toBeGreaterThanOrEqual(BLOCK_TYPES.length);
   for (const b of blocks) {
-    expect(b.previewUrl).toBe(`/block-previews/${b.type}.png`);
-    const img = await request.get(`${STOREFRONT}${b.previewUrl}`);
-    expect(img.status(), b.type).toBe(200);
-    expect(img.headers()['content-type'], b.type).toBe('image/png');
+    const isSection = (SECTION_TYPES as readonly string[]).includes(b.type);
+    const url = isSection ? b.previewUrl : b.iconUrl;
+    expect(isSection ? b.iconUrl : b.previewUrl, b.type).toBeUndefined();
+    expect(url, b.type).toBe(isSection ? `/block-previews/${b.type}.png` : `/block-icons/${b.type}.svg`);
+    const file = await request.get(`${STOREFRONT}${url}`);
+    expect(file.status(), b.type).toBe(200);
+    expect(file.headers()['content-type'], b.type).toBe(isSection ? 'image/png' : 'image/svg+xml');
   }
 });
 
