@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Href, type OnClick, type PageNode } from '@msf/block-schema';
 import { humanMessage } from './messages';
-import { blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices, type ClickDraft, type ClickOptionId } from './on-click';
+import { blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices, quantityChoices, type ClickDraft, type ClickOptionId } from './on-click';
 import styles from './style-fields.module.css';
 
 export interface OnClickFieldProps {
@@ -24,6 +24,7 @@ function draftOf(value: OnClick): Required<ClickDraft> {
     href: value.kind === 'link' ? value.href : '',
     newTab: value.kind === 'link' && value.newTab,
     block: value.kind === 'scroll' ? value.id : value.kind === 'invoke' ? value.target : '',
+    quantityFrom: value.kind === 'addToCart' ? (value.quantityFrom ?? '') : '',
   };
 }
 
@@ -48,6 +49,7 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
   const blocks = blockChoices(page, selfId);
   const popups = popupChoices(page);
   const carousels = carouselChoices(page);
+  const quantities = quantityChoices(page);
   const hint = options.find((o) => o.disabled)?.hint;
 
   const emit = (next: OnClick) => {
@@ -80,6 +82,12 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
     const next = { ...draft, block };
     setDraft(next);
     commit(option, next);
+  };
+
+  const chooseQuantity = (quantityFrom: string) => {
+    const next = { ...draft, quantityFrom };
+    setDraft(next);
+    commit('addToCart', next);
   };
 
   return (
@@ -145,6 +153,19 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
           ))}
         </select>
       )}
+      {option === 'addToCart' &&
+        (quantities.length === 0 ? (
+          <p className={styles.hint}>Add a number field to this page to let visitors choose how many</p>
+        ) : (
+          <select aria-label="Quantity field" value={draft.quantityFrom} onChange={(e) => chooseQuantity(e.target.value)}>
+            <option value="">Always one</option>
+            {quantities.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        ))}
       {error && (
         <p className={styles.error} role="alert">
           {error}

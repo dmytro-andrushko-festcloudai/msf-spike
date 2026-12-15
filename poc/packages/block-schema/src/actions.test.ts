@@ -102,6 +102,7 @@ describe('onClickOf and propsOfOnClick', () => {
     ['show a block', { action: 'invoke', target: 'popup', method: 'show' }, { kind: 'invoke', target: 'popup', method: 'show' }],
     ['a method with an argument', { action: 'invoke', target: 'popup', method: 'open', arg: 'x' }, { kind: 'invoke', target: 'popup', method: 'open', arg: 'x' }],
     ['add to cart', { action: 'addToCart' }, { kind: 'addToCart' }],
+    ['add to cart with a quantity field', { action: 'addToCart', quantityFrom: 'qty' }, { kind: 'addToCart', quantityFrom: 'qty' }],
     ['wishlist', { action: 'toggleWishlist' }, { kind: 'toggleWishlist' }],
     ['submit', { action: 'submit' }, { kind: 'submit' }],
   ];
@@ -120,6 +121,7 @@ describe('onClickOf and propsOfOnClick', () => {
     expect(propsOfOnClick({ kind: 'link', href: '/a', newTab: true })).toEqual({ href: '/a', newTab: true });
     expect(propsOfOnClick({ kind: 'scroll', id: 'hero' })).toEqual({ href: '#hero' });
     expect(propsOfOnClick({ kind: 'addToCart' })).toEqual({ action: 'addToCart' });
+    expect(propsOfOnClick({ kind: 'addToCart', quantityFrom: 'qty' })).toEqual({ action: 'addToCart', quantityFrom: 'qty' });
   });
 
   it('ignores newTab without a link and does not keep it', () => {

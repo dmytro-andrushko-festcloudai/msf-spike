@@ -19,12 +19,14 @@ export interface ProductCardProps {
   /** A site with a catalog links each card to its product page and enables add to cart. */
   shop: boolean;
   locale?: string;
+  /** Drawn out of sight, for the script to show it. */
+  hidden?: boolean;
 }
 
-export function ProductCard({ product: p, shop, locale }: ProductCardProps) {
+export function ProductCard({ product: p, shop, locale, hidden }: ProductCardProps) {
   const sale = p.compareAtPrice !== undefined && p.compareAtPrice > p.price;
   return (
-    <article className={styles.card} data-product-card="">
+    <article className={styles.card} data-product-card="" data-product-id={p.id} hidden={hidden}>
       <div className={styles.media}>
         {isSafeHref(p.imageUrl) && <img className={styles.image} src={p.imageUrl} alt={p.name} />}
         {sale && (

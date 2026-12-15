@@ -1,7 +1,7 @@
 import { GENERAL_METHODS, isAction, type ActionName } from '@msf/block-schema';
 
 /** The only attributes the dispatcher reads; the markup is written by the server but the page may be tampered with. */
-export const ATTRIBUTE_NAMES = ['action', 'target', 'method', 'arg', 'product', 'name', 'price'] as const;
+export const ATTRIBUTE_NAMES = ['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom'] as const;
 type AttributeName = (typeof ATTRIBUTE_NAMES)[number];
 export type ActionAttributes = Partial<Record<AttributeName, string>>;
 
@@ -9,7 +9,10 @@ export type DispatchResult = { handled: false } | { handled: true; action: Actio
 
 export interface DispatchDeps {
   editor?: boolean;
-  addToCart(item: { productId: string; name: string; price: number }): void;
+  /** Puts `quantity` of the product in the cart, a whole number from 1 to 99. */
+  addToCart(item: { productId: string; name: string; price: number }, quantity: number): void;
+  /** What the number field of the block with this id holds, as written; null when there is no such field. */
+  quantityOf(id: string): string | null;
   toggleWishlist(productId: string): void;
   /** The block with this id, or null; only its `hidden` flag is ever touched. */
   element(id: string): { hidden: boolean } | null;
@@ -26,6 +29,7 @@ export interface DispatchDeps {
 const MAX_TEXT = 200;
 const TARGET = /^[A-Za-z0-9_-]{1,64}$/;
 const PAGE = /^[1-9]\d{0,5}$/;
+const QUANTITY = /^[1-9]\d?$/;
 const PRICE = /^\d{1,12}(?:\.\d{1,4})?$/;
 
 const text = (value: string | undefined): string | undefined =>
@@ -45,7 +49,9 @@ export function dispatch(attrs: ActionAttributes, deps: DispatchDeps): DispatchR
       const name = text(attrs.name);
       const price = attrs.price !== undefined && PRICE.test(attrs.price) ? Number(attrs.price) : undefined;
       if (productId === undefined || name === undefined || price === undefined) return NOT_HANDLED;
-      deps.addToCart({ productId, name, price });
+      const from = attrs.quantityfrom;
+      const raw = from !== undefined && TARGET.test(from) ? deps.quantityOf(from) : null;
+      deps.addToCart({ productId, name, price }, raw !== null && QUANTITY.test(raw) ? Number(raw) : 1);
       return done(action);
     }
     case 'toggleWishlist': {

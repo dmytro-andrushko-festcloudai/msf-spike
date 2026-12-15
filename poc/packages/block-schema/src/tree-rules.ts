@@ -28,6 +28,15 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     propsOfId.set(node.props.id, node.props);
   });
 
+  // A number field a button can read: not one of the copies a repeated block draws, whose id would be shared.
+  const numberFields = new Set<string>();
+  const trail: PageNode[] = [];
+  walkNodes(content, (node, info) => {
+    trail.length = info.depth - 1;
+    if (node.type === 'Input' && node.props.type === 'number' && !trail.some((a) => repeating.has(a.type))) numberFields.add(node.props.id);
+    trail.push(node);
+  });
+
   const issues: ValidationIssue[] = [];
   const ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[] = [];
   const reported = new Set<PageNode>();
@@ -123,6 +132,11 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     }
     if (href?.startsWith('#') && !typeOfId.has(href.slice(1))) {
       report('href', 'The block to scroll to is not on this page');
+    }
+    const quantityFrom = text(props.quantityFrom);
+    if (quantityFrom !== undefined) {
+      if (action !== 'addToCart') report('quantityFrom', 'A quantity field only works with Add to cart');
+      else if (!numberFields.has(quantityFrom)) report('quantityFrom', 'Choose a number field on this page');
     }
     if (action === 'invoke') {
       const target = text(props.target);

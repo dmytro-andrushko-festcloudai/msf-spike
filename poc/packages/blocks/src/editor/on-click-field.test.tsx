@@ -143,3 +143,33 @@ describe('OnClickField', () => {
     expect(control('Link address')).toBeNull();
   });
 });
+
+describe('OnClickField quantity', () => {
+  const qtyPage: PageNode[] = [node('Input', { id: 'qty', type: 'number', displayName: 'How many' }), node('Button', { id: 'cta', label: 'Buy' })];
+
+  it('offers the number fields of the page for add to cart, and always one by default', async () => {
+    await render({ kind: 'addToCart' }, { hasProduct: true, page: qtyPage });
+    const select = control('Quantity field');
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Always one', 'How many']);
+    expect(select.value).toBe('');
+  });
+
+  it('stores the chosen field, and goes back to one when it is cleared', async () => {
+    await render({ kind: 'addToCart' }, { hasProduct: true, page: qtyPage });
+    await set(control('Quantity field'), 'qty');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'addToCart', quantityFrom: 'qty' });
+    await set(control('Quantity field'), '');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'addToCart' });
+  });
+
+  it('says what is missing when the page has no number field', async () => {
+    await render({ kind: 'addToCart' }, { hasProduct: true, page: [node('Button', { id: 'cta', label: 'Buy' })] });
+    expect(host.textContent).toContain('Add a number field to this page to let visitors choose how many');
+  });
+
+  it('is not shown for other choices', async () => {
+    await render({ kind: 'none' }, { hasProduct: true, page: qtyPage });
+    expect(host.querySelector('[aria-label="Quantity field"]')).toBeNull();
+  });
+});
+

@@ -56,6 +56,26 @@ describe('ActionDispatcher on rendered blocks', () => {
     expect(readCart()).toEqual([expect.objectContaining({ productId: 'p1', name: 'Mug', price: 100, quantity: 2 })]);
   });
 
+  it('adds the quantity that the number field holds, and one when it holds something else', async () => {
+    await mount(
+      <>
+        <ActionDispatcher />
+        <Input id="qty" type="number" name="qty" label="Quantity" />
+        <Button id="b" label="Buy" action="addToCart" quantityFrom="qty" product={product} />
+      </>,
+    );
+    const field = () => host.querySelector('input[type="number"]') as HTMLInputElement;
+    const setValue = (value: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), value);
+    };
+    setValue('3');
+    await act(async () => host.querySelector('button[data-msf-action]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(readCart()).toEqual([expect.objectContaining({ productId: 'p1', quantity: 3 })]);
+    setValue('5000');
+    await act(async () => host.querySelector('button[data-msf-action]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(readCart()).toEqual([expect.objectContaining({ productId: 'p1', quantity: 4 })]);
+  });
+
   it('saves a product to the wishlist and takes it out again', async () => {
     await mount(
       <>

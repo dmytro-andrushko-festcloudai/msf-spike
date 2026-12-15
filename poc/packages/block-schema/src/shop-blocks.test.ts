@@ -20,7 +20,7 @@ describe('SHOP_TYPES', () => {
 
 describe('ProductList', () => {
   it('needs no setup: every product as a grid of four, with every option off', () => {
-    expect(parse({}).data).toMatchObject({ search: false, sort: false, pagination: false, loadMore: false, showSummary: false, layout: 'grid', pageSize: 12, columns: 4 });
+    expect(parse({}).data).toMatchObject({ source: 'all', search: false, sort: false, pagination: false, loadMore: false, showSummary: false, layout: 'grid', pageSize: 12, columns: 4 });
   });
 
   it('takes from 1 to 48 products per page and from 1 to 6 per row', () => {
@@ -28,6 +28,11 @@ describe('ProductList', () => {
     for (const pageSize of [0, 49, 2.5, '12']) expect(valid({ pageSize }), String(pageSize)).toBe(false);
     for (const columns of [1, 6]) expect(valid({ columns }), String(columns)).toBe(true);
     for (const columns of [0, 7, 1.5]) expect(valid({ columns }), String(columns)).toBe(false);
+  });
+
+  it('shows all the products or the ones the visitor looked at lately, and nothing else', () => {
+    for (const source of ['all', 'recent']) expect(valid({ source }), source).toBe(true);
+    for (const source of ['related', 'category', '', 1]) expect(valid({ source }), String(source)).toBe(false);
   });
 
   it('knows the layouts of a closed list and a text for an empty list', () => {
@@ -87,5 +92,39 @@ describe('Cart', () => {
     const node = { type: 'Cart', props: { id: 'c', view: 'cart' } } as PageNode;
     const stack = { type: 'Stack', props: { id: 's', href: '/x', children: [node] } } as PageNode;
     expect(issues([stack]).length).toBeGreaterThan(0);
+  });
+});
+
+describe('quantity for add to cart', () => {
+  const input = (id: string, props: Record<string, unknown> = {}): PageNode => ({ type: 'Input', props: { id, type: 'number', ...props } }) as PageNode;
+  const add = (props: Record<string, unknown> = {}): PageNode => ({ type: 'Button', props: { id: 'buy', label: 'Buy', action: 'addToCart', ...props } }) as PageNode;
+  const stack = (...children: PageNode[]): PageNode => ({ type: 'Stack', props: { id: 'box', children } }) as PageNode;
+  const NOT_A_NUMBER = 'Choose a number field on this page';
+
+  it('takes the id of a block, written the way every id is', () => {
+    const schema = blockDefinitions.Button.schema;
+    expect(schema.safeParse({ label: 'Buy', action: 'addToCart', quantityFrom: 'qty' }).success).toBe(true);
+    for (const quantityFrom of ['a b', '', 'x'.repeat(65), '<script>']) expect(schema.safeParse({ label: 'Buy', action: 'addToCart', quantityFrom }).success, quantityFrom).toBe(false);
+    expect(blockDefinitions.Image.schema.safeParse({ alt: '', source: 'product.image', action: 'addToCart', quantityFrom: 'qty' }).success).toBe(true);
+  });
+
+  it('reads the quantity from a number field of the page', () => {
+    expect(issues([stack(input('qty'), add({ quantityFrom: 'qty' }))])).toEqual([]);
+    expect(issues([add({ quantityFrom: 'qty' }), input('qty')])).toEqual([]);
+  });
+
+  it('refuses a field that is missing, is not a number field or is not a field at all', () => {
+    expect(issues([add({ quantityFrom: 'qty' })])).toEqual([NOT_A_NUMBER]);
+    expect(issues([input('qty', { type: 'text' }), add({ quantityFrom: 'qty' })])).toEqual([NOT_A_NUMBER]);
+    expect(issues([stack(), add({ quantityFrom: 'box' })])).toEqual([NOT_A_NUMBER]);
+  });
+
+  it('is only for the add to cart action', () => {
+    expect(issues([input('qty'), add({ action: 'toggleWishlist', quantityFrom: 'qty' })])).toEqual(['A quantity field only works with Add to cart']);
+  });
+
+  it('does not read a field that sits inside a repeated block', () => {
+    const inList = { type: 'List', props: { id: 'lst', children: [input('qty')] } } as PageNode;
+    expect(issues([inList, add({ quantityFrom: 'qty' })])).toEqual([NOT_A_NUMBER]);
   });
 });

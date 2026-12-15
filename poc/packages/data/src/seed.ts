@@ -23,7 +23,7 @@ import { PLATFORM_TENANT } from './types';
 /** A ProductList with every field the schema fills in, so a page published from it reads back unchanged. */
 export const productList = (id: string, over: Record<string, unknown> = {}) => ({
   type: 'ProductList' as const,
-  props: { id, search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, ...over },
+  props: { id, source: 'all', search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, ...over },
 });
 
 export interface State {

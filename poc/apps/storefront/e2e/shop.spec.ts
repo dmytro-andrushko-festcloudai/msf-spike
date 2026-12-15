@@ -24,6 +24,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
   await expect(page.getByRole('heading', { name: 'Фільтр-кава Ефіопія 250 г' })).toBeVisible(); // uk-input: seed data
   await page.getByRole('link', { name: 'Фільтр-кава Ефіопія 250 г' }).click(); // uk-input: seed data
   await expect(page).toHaveURL(/\/products\/dr-1$/);
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('msf:recent'))).toBe('["dr-1"]');
   await page.getByRole('button', { name: 'Add to cart' }).click();
 
   await page.goto(`http://${HOST}/cart`);

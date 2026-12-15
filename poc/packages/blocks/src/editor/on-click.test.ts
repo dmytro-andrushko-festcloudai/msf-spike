@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageNode } from '@msf/block-schema';
-import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices } from './on-click';
+import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices, quantityChoices } from './on-click';
 
 const node = (type: string, props: Record<string, unknown>, children?: PageNode[]): PageNode =>
   ({ type, props: { ...props, ...(children ? { children } : {}) } }) as PageNode;
@@ -53,6 +53,38 @@ describe('carouselChoices', () => {
       { id: 'b', label: 'Carousel' },
     ]);
     expect(carouselChoices(page())).toEqual([]);
+  });
+});
+
+describe('quantityChoices', () => {
+  it('lists the number fields of the page by name, then by label, and no other block', () => {
+    const tree = page(
+      node('Input', { id: 'a', type: 'number', displayName: 'How many' }, []),
+      node('Input', { id: 'b', type: 'number', label: 'Pieces' }, []),
+      node('Input', { id: 'c', type: 'number' }, []),
+      node('Input', { id: 'd', type: 'text', label: 'Name' }, []),
+      node('Stack', { id: 'e' }, []),
+    );
+    expect(quantityChoices(tree)).toEqual([
+      { id: 'a', label: 'How many' },
+      { id: 'b', label: 'Pieces' },
+      { id: 'c', label: 'Number field' },
+    ]);
+    expect(quantityChoices(page())).toEqual([]);
+  });
+
+  it('leaves out a number field that sits inside a repeated block', () => {
+    const tree = page(node('List', { id: 'lst' }, [node('Input', { id: 'in-list', type: 'number', label: 'Pieces' }, [])]));
+    expect(quantityChoices(tree)).toEqual([]);
+  });
+});
+
+describe('add to cart with a quantity field', () => {
+  it('writes the field into the click and reads it back', () => {
+    expect(clickOf('addToCart', { quantityFrom: 'qty' })).toEqual({ kind: 'addToCart', quantityFrom: 'qty' });
+    expect(clickOf('addToCart', {})).toEqual({ kind: 'addToCart' });
+    expect(clickOf('addToCart', { quantityFrom: '' })).toEqual({ kind: 'addToCart' });
+    expect(applyClick({ label: 'Buy', action: 'addToCart', quantityFrom: 'old' }, { kind: 'link', href: '/a', newTab: false })).toEqual({ label: 'Buy', href: '/a' });
   });
 });
 

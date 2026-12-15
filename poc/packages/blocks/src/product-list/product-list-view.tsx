@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../i18n/t';
+import { readRecent } from '../shop/recent';
 import { arrange, pageCount, windowOf, type CardInfo, type SortKey } from './arrange';
 import styles from './product-list.module.css';
 
 export interface ProductListViewProps {
   cards: CardInfo[];
+  source: 'all' | 'recent';
   search: boolean;
   sort: boolean;
   mode: 'pages' | 'more' | 'all';
@@ -20,13 +22,19 @@ export interface ProductListViewProps {
 const fill = (text: string, values: Record<string, number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
 /** Search, sort, pages and Show more over the cards the server drew; they need script, so without it every card shows. */
-export function ProductListView({ cards, search, sort, mode, pageSize, showSummary, editor, locale, children }: ProductListViewProps) {
+export function ProductListView({ cards, source, search, sort, mode, pageSize, showSummary, editor, locale, children }: ProductListViewProps) {
   const grid = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<SortKey>('default');
   const [step, setStep] = useState(1);
 
-  const found = arrange(cards, { query: search ? query : '', sort: sort ? order : 'default' });
+  // Read after mount: what the visitor looked at is not known to the server.
+  const [recent, setRecent] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (source === 'recent') setRecent(readRecent());
+  }, [source]);
+
+  const found = arrange(cards, { query: search ? query : '', sort: sort ? order : 'default', ...(source === 'recent' ? { only: recent ?? [] } : {}) });
   const pages = pageCount(found.length, pageSize);
   const current = mode === 'pages' ? Math.min(step, pages) : step;
   const visible = windowOf(found, { mode, pageSize, step: current });
@@ -72,7 +80,9 @@ export function ProductListView({ cards, search, sort, mode, pageSize, showSumma
       <div ref={grid} className={styles.view}>
         {children}
       </div>
-      {!editor && found.length === 0 && cards.length > 0 && <p className={styles.empty}>{t('nothingFound', locale)}</p>}
+      {!editor && found.length === 0 && cards.length > 0 && (source === 'all' || recent !== null) && (
+        <p className={styles.empty}>{source === 'recent' && query.trim() === '' ? t('noRecent', locale) : t('nothingFound', locale)}</p>
+      )}
       {!editor && mode === 'pages' && pages > 1 && (
         <div className={styles.pager}>
           <button type="button" aria-label={t('previousPage', locale)} disabled={current <= 1} onClick={() => setStep(current - 1)}>

@@ -57,6 +57,12 @@ describe('Button', () => {
     expect(out).toMatch(/^<button[^>]*type="button"/);
   });
 
+  it('names the quantity field in a data attribute, and only for add to cart', () => {
+    expect(html(<Button id="b" label="Buy" action="addToCart" quantityFrom="qty" product={product} />)).toContain('data-msf-quantityfrom="qty"');
+    expect(html(<Button id="b" label="Buy" action="addToCart" product={product} />)).not.toContain('quantityfrom');
+    expect(html(<Button id="b" label="Save" action="toggleWishlist" quantityFrom="qty" product={product} />)).not.toContain('quantityfrom');
+  });
+
   it('renders nothing for a product action without a product', () => {
     expect(html(<Button id="b" label="Buy" action="addToCart" />)).toBe('');
     expect(html(<Button id="b" label="Save" action="toggleWishlist" />)).toBe('');

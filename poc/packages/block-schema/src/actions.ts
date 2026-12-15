@@ -26,6 +26,10 @@ export const actionProps = {
     .regex(/^[a-z][A-Za-z0-9]{0,29}$/, { message: 'Choose what the block should do' })
     .optional(),
   arg: z.string().max(200).optional(),
+  quantityFrom: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/, { message: 'Choose a number field on this page' })
+    .optional(),
 };
 
 export interface ActionDef {
@@ -57,7 +61,7 @@ export type OnClick =
   | { kind: 'link'; href: string; newTab: boolean }
   | { kind: 'scroll'; id: string }
   | { kind: 'invoke'; target: string; method: string; arg?: string }
-  | { kind: 'addToCart' }
+  | { kind: 'addToCart'; quantityFrom?: string }
   | { kind: 'toggleWishlist' }
   | { kind: 'submit' };
 
@@ -67,11 +71,12 @@ export interface ClickProps {
   target?: string;
   method?: string;
   arg?: string;
+  quantityFrom?: string;
   newTab?: boolean;
 }
 
 /** Every prop the "On click" choice writes; the editor removes all of them before writing a new choice. */
-export const CLICK_KEYS = ['href', 'newTab', 'action', 'target', 'method', 'arg'] as const;
+export const CLICK_KEYS = ['href', 'newTab', 'action', 'target', 'method', 'arg', 'quantityFrom'] as const;
 
 export const isAction = (value: unknown): value is ActionName => (ACTION_NAMES as readonly unknown[]).includes(value);
 
@@ -81,6 +86,7 @@ export function onClickOf(props: ClickProps): OnClick {
     if (action === 'invoke') {
       return { kind: 'invoke', target: props.target ?? '', method: props.method ?? '', ...(props.arg === undefined ? {} : { arg: props.arg }) };
     }
+    if (action === 'addToCart') return { kind: 'addToCart', ...(props.quantityFrom === undefined ? {} : { quantityFrom: props.quantityFrom }) };
     return { kind: action };
   }
   const { href } = props;
@@ -100,6 +106,8 @@ export function propsOfOnClick(click: OnClick): Record<string, unknown> {
       return { href: `#${click.id}` };
     case 'invoke':
       return { action: 'invoke', target: click.target, method: click.method, ...(click.arg === undefined ? {} : { arg: click.arg }) };
+    case 'addToCart':
+      return { action: 'addToCart', ...(click.quantityFrom === undefined ? {} : { quantityFrom: click.quantityFrom }) };
     default:
       return { action: click.kind };
   }

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { recordRecent } from '../shop/recent';
 import { ProductList, type ProductCardData } from './product-list';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,6 +53,13 @@ describe('ProductList on the server', () => {
     expect(out).not.toContain('<script>');
     expect(out).not.toContain('javascript:');
     expect(out).not.toContain('<img');
+  });
+
+  it('draws the cards of recent products hidden, for the script to show the ones the visitor saw', () => {
+    const out = html({ source: 'recent' });
+    expect(out.match(/data-product-card/g)).toHaveLength(5);
+    expect(out.match(/data-product-card="" data-product-id="[^"]*" hidden/g)).toHaveLength(5);
+    expect(html({ source: 'recent', editor: true })).not.toMatch(/data-product-card="" data-product-id="[^"]*" hidden/);
   });
 
   it('puts the cards in a scrollable track as a carousel', () => {
@@ -163,6 +171,28 @@ describe('ProductList in the browser', () => {
     await mount({ layout: 'carousel', pagination: true, pageSize: 2 });
     expect(shown()).toHaveLength(5);
     expect(host.textContent).not.toContain('Page 1');
+  });
+
+  it('shows only the products the visitor looked at, the latest first, and ignores ones the site does not have', async () => {
+    for (const id of ['p3', 'gone', 'p1']) recordRecent(id);
+    await mount({ source: 'recent' });
+    expect(shown()).toEqual(['Green tea', 'Espresso beans']);
+  });
+
+  it('says there is nothing yet when the visitor has looked at nothing', async () => {
+    await mount({ source: 'recent' });
+    expect(shown()).toEqual([]);
+    expect(host.textContent).toContain('You have not viewed any products yet');
+  });
+
+  it('searches among the recent products only', async () => {
+    for (const id of ['p4', 'p1']) recordRecent(id);
+    await mount({ source: 'recent', search: true });
+    await type(search(), 'tea');
+    expect(shown()).toEqual(['Green tea', 'Mint tea']);
+    await type(search(), 'cocoa');
+    expect(shown()).toEqual([]);
+    expect(host.textContent).toContain('Nothing found');
   });
 
   it('puts a product on the wish list with the heart, and takes it off again', async () => {

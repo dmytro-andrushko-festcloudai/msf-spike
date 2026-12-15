@@ -24,6 +24,7 @@ const EN = {
   showing: 'Showing {shown} of {total}',
   nothingFound: 'Nothing found',
   noProducts: 'No products yet',
+  noRecent: 'You have not viewed any products yet',
   previousPage: 'Previous page',
   nextPage: 'Next page',
   pageOf: 'Page {page} of {pages}',

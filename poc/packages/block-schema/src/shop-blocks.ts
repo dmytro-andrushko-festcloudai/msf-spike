@@ -17,6 +17,7 @@ const COLUMNS_MESSAGE = 'Products per row: a whole number from 1 to 6';
 
 const ProductListSchema = blockSchema(
   {
+    source: z.enum(['all', 'recent']).default('all'),
     search: z.boolean().default(false),
     sort: z.boolean().default(false),
     pagination: z.boolean().default(false),
@@ -47,11 +48,12 @@ export const shopDefinitions: Record<ShopType, BlockDefinition> = {
     label: 'Products',
     category: 'commerce',
     description:
-      "The products of this site as cards with a photo, name, price, a Sale mark and an add to cart button. It needs no setup. search adds a search box, sort a sort menu, pagination page buttons (pageSize is 1 to 48), loadMore a Show more button instead of pages (not together with pagination), showSummary the line \"Showing N of M\". layout is grid or carousel; columns is how many products are in a row (1 to 6), separately for tablet and mobile. emptyText is shown when there are no products. The products come from the site's catalog, not from this block.",
+      "The products of this site as cards with a photo, name, price, a Sale mark and an add to cart button. It needs no setup. source is all (every product) or recent (the products this visitor opened lately, remembered in their browser). search adds a search box, sort a sort menu, pagination page buttons (pageSize is 1 to 48), loadMore a Show more button instead of pages (not together with pagination), showSummary the line \"Showing N of M\". layout is grid or carousel; columns is how many products are in a row (1 to 6), separately for tablet and mobile. emptyText is shown when there are no products. The products come from the site's catalog, not from this block.",
     schema: ProductListSchema,
-    defaults: { search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, gap: '16px', adaptive: { tablet: { columns: 3 }, mobile: { columns: 2 } } },
+    defaults: { source: 'all', search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, gap: '16px', adaptive: { tablet: { columns: 3 }, mobile: { columns: 2 } } },
     examples: [
       {
+        source: 'all',
         search: true,
         sort: true,
         pagination: true,

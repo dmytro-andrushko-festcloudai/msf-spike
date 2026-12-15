@@ -43,6 +43,23 @@ describe('arrange', () => {
   });
 });
 
+describe('arrange of the recent ones', () => {
+  const withIds = cards.map((c, i) => ({ ...c, id: `p${i}` }));
+
+  it('shows only the products with these ids, in the order of the ids', () => {
+    expect(arrange(withIds, { query: '', sort: 'default', only: ['p2', 'p0'] })).toEqual([2, 0]);
+  });
+
+  it('skips an id that is not among the cards, and a repeated one', () => {
+    expect(arrange(withIds, { query: '', sort: 'default', only: ['x', 'p1', 'p1', 'p3'] })).toEqual([1, 3]);
+    expect(arrange(withIds, { query: '', sort: 'default', only: [] })).toEqual([]);
+  });
+
+  it('still searches and sorts what is left', () => {
+    expect(arrange(withIds, { query: 'e', sort: 'priceAsc', only: ['p0', 'p1', 'p2', 'p3'] })).toEqual([1, 0, 2]);
+  });
+});
+
 describe('pageCount and windowOf', () => {
   it('counts pages, at least one', () => {
     expect(pageCount(0, 12)).toBe(1);

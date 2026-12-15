@@ -64,6 +64,20 @@ export function carouselChoices(page: PageNode[]): BlockChoice[] {
   return out;
 }
 
+/** The number fields of the page a visitor can fill in to say how many to buy; fields in a repeated block are left out, their id is shared. */
+export function quantityChoices(page: PageNode[]): BlockChoice[] {
+  const out: BlockChoice[] = [];
+  const trail: PageNode[] = [];
+  walkNodes(page, (node, info) => {
+    trail.length = info.depth - 1;
+    if (node.type === 'Input' && node.props.type === 'number' && !trail.some((a) => a.type === 'List')) {
+      out.push({ id: node.props.id, label: text(node.props.displayName) ?? text(node.props.label) ?? 'Number field' });
+    }
+    trail.push(node);
+  });
+  return out;
+}
+
 /** Only the choices that make sense for this block on this page; the ones that need a named block wait until there is one. */
 export function optionsFor(page: PageNode[], selfId: string, hasProduct: boolean): OnClickOption[] {
   let selfType: string | undefined;
@@ -114,6 +128,7 @@ export interface ClickDraft {
   href?: string;
   newTab?: boolean;
   block?: string;
+  quantityFrom?: string;
 }
 
 /** The click for a choice and what was filled in, or nothing while something is still missing. */
@@ -133,6 +148,8 @@ export function clickOf(option: ClickOptionId, draft: ClickDraft): OnClick | und
     case 'next':
     case 'previous':
       return draft.block ? { kind: 'invoke', target: draft.block, method: option } : undefined;
+    case 'addToCart':
+      return { kind: 'addToCart', ...(draft.quantityFrom ? { quantityFrom: draft.quantityFrom } : {}) };
     default:
       return { kind: option };
   }

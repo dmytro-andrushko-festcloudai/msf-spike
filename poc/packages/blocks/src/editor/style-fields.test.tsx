@@ -20,7 +20,7 @@ describe('styleGroupsOf', () => {
       const all = (blockDefinitions[type].schema as unknown as { shape: P }).shape;
       const shape = Object.keys(all).filter(
         (k) => k !== 'adaptive' && k !== 'children' && k !== 'mediaId' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
-          !('action' in all && ['href', 'newTab', 'action', 'target', 'method', 'arg'].includes(k)),
+          !('action' in all && ['href', 'newTab', 'action', 'target', 'method', 'arg', 'quantityFrom'].includes(k)),
       );
       const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick');
       expect([...grouped].sort(), type).toEqual([...shape].sort());

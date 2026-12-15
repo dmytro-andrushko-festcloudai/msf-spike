@@ -23,6 +23,7 @@ export { buildPuckConfig, type BlockContext } from './config';
 export { MediaPicker, type MediaApi, type MediaItem, type MediaPickerProps } from './editor/media-picker';
 export type { ProductCardData } from './product-list/product-card';
 export { ProductList } from './product-list/product-list';
+export { RecordView } from './shop/record-view';
 export * from './shop/cart';
 export { AddToCart } from './shop/add-to-cart';
 export { CartLink } from './shop/cart-link';

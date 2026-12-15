@@ -1,6 +1,7 @@
 export type SortKey = 'default' | 'priceAsc' | 'priceDesc' | 'name';
 
 export interface CardInfo {
+  id?: string;
   name: string;
   price: number;
 }
@@ -8,14 +9,17 @@ export interface CardInfo {
 export interface Ask {
   query: string;
   sort: SortKey;
+  /** Only the cards with these ids, in this order when no sort is asked. */
+  only?: string[];
 }
 
 export const MAX_QUERY = 100;
 
 /** The positions of the cards to show, in the order to show them: the ones whose name holds the query, sorted. */
-export function arrange(cards: CardInfo[], { query, sort }: Ask): number[] {
+export function arrange(cards: CardInfo[], { query, sort, only }: Ask): number[] {
   const needle = query.trim().slice(0, MAX_QUERY).trim().toLowerCase();
-  const found = cards.map((_, index) => index).filter((index) => needle === '' || cards[index]!.name.toLowerCase().includes(needle));
+  const pool = only ? [...new Set(only)].map((id) => cards.findIndex((c) => c.id === id)).filter((index) => index >= 0) : cards.map((_, index) => index);
+  const found = pool.filter((index) => needle === '' || cards[index]!.name.toLowerCase().includes(needle));
   if (sort === 'default') return found;
   // Array.prototype.sort is stable: equal cards keep the order of the catalog.
   const by: Record<Exclude<SortKey, 'default'>, (a: number, b: number) => number> = {

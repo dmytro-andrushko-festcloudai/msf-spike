@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
 
-function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
+function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}, fields: Record<string, string> = {}) {
+  const quantities: number[] = [];
   const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][]; slides: [string, string][]; pages: [string, number][] } = { cart: [], wishlist: [], steps: [], dialogs: [], slides: [], pages: [] };
   const value: DispatchDeps = {
-    addToCart: (item) => calls.cart.push(item),
+    addToCart: (item, quantity) => (quantities.push(quantity), calls.cart.push(item)),
+    quantityOf: (id) => (Object.hasOwn(fields, id) ? fields[id]! : null),
     toggleWishlist: (id) => calls.wishlist.push(id),
     element: (id) => (Object.hasOwn(elements, id) ? elements[id]! : null),
     stepNumber: (id, direction) => calls.steps.push([id, direction]),
@@ -13,10 +15,47 @@ function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { 
     page: (id, page) => calls.pages.push([id, page]),
     ...overrides,
   };
-  return { deps: value, calls };
+  return { deps: value, calls, quantities };
 }
 
 const add = (extra: Record<string, string> = {}) => ({ action: 'addToCart', product: 'p1', name: 'Mug', price: '100', ...extra });
+
+describe('addToCart with a quantity', () => {
+  const withField = (raw: string | undefined, extra: Record<string, string> = {}) => {
+    const made = deps({}, {}, raw === undefined ? {} : { qty: raw });
+    dispatch(add({ quantityfrom: 'qty', ...extra }), made.deps);
+    return made.quantities;
+  };
+
+  it('adds one when no field is named', () => {
+    const { deps: d, quantities } = deps();
+    dispatch(add(), d);
+    expect(quantities).toEqual([1]);
+  });
+
+  it('adds the whole number from 1 to 99 that the field holds', () => {
+    for (const raw of ['1', '3', '10', '99']) expect(withField(raw), raw).toEqual([Number(raw)]);
+  });
+
+  it.each(['0', '-1', '1.5', '1e9', '100', 'abc', '', ' 3', '3 ', '03', '0x10', '99999999999999999999'])('adds one when the field holds %j', (raw) => {
+    expect(withField(raw)).toEqual([1]);
+  });
+
+  it('adds one when the field is missing or the name is not a safe id, and never reads the unsafe one', () => {
+    expect(withField(undefined)).toEqual([1]);
+    const read: string[] = [];
+    const made = deps({ quantityOf: (id) => (read.push(id), '5') });
+    dispatch(add({ quantityfrom: 'a b' }), made.deps);
+    expect(made.quantities).toEqual([1]);
+    expect(read).toEqual([]);
+  });
+
+  it('keeps the price and the name from the attributes, whatever the field holds', () => {
+    const made = deps({}, {}, { qty: '7' });
+    dispatch(add({ quantityfrom: 'qty', price: '100' }), made.deps);
+    expect(made.calls.cart).toEqual([{ productId: 'p1', name: 'Mug', price: 100 }]);
+  });
+});
 
 describe('addToCart', () => {
   it('adds the product described by the attributes', () => {
@@ -171,7 +210,7 @@ describe('closestAction', () => {
   });
 
   it('names exactly the seven attributes the markup may carry', () => {
-    expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price']);
+    expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom']);
   });
 });
 

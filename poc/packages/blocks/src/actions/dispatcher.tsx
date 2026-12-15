@@ -13,6 +13,12 @@ function stepNumberOf(id: string, direction: 1 | -1): void {
   if (input instanceof HTMLInputElement && input.type === 'number') stepNumber(input, direction);
 }
 
+function quantityFieldOf(id: string): string | null {
+  const block = document.getElementById(id);
+  const input = block instanceof HTMLInputElement ? block : block?.querySelector('input[type="number"]');
+  return input instanceof HTMLInputElement && input.type === 'number' ? input.value : null;
+}
+
 function changeDialog(id: string, change: 'open' | 'close'): void {
   const block = document.getElementById(id);
   if (!(block instanceof HTMLDialogElement)) return;
@@ -26,7 +32,8 @@ function setListPage(id: string, page: number): void {
 
 const browserDeps = (editor: boolean | undefined): DispatchDeps => ({
   editor,
-  addToCart: (item) => writeCart(addLine(readCart(), item)),
+  addToCart: (item, quantity) => writeCart(addLine(readCart(), item, quantity)),
+  quantityOf: quantityFieldOf,
   toggleWishlist: (id) => writeWishlist(toggleWishlistId(readWishlist(), id)),
   element: (id) => document.getElementById(id),
   stepNumber: stepNumberOf,

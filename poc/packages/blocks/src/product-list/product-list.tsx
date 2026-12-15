@@ -16,6 +16,7 @@ export interface ProductListProps extends PrimitiveProps {
   products?: ProductCardData[];
   shop?: boolean;
   locale?: string;
+  source?: 'all' | 'recent';
   search?: boolean;
   sort?: boolean;
   pagination?: boolean;
@@ -32,6 +33,7 @@ export function ProductList({
   products = [],
   shop = false,
   locale,
+  source = 'all',
   search = false,
   sort = false,
   pagination = false,
@@ -58,10 +60,10 @@ export function ProductList({
         {cards.length === 0 ? (
           <p className={styles.empty}>{emptyText || t('noProducts', locale)}</p>
         ) : (
-          <ProductListView cards={cards.map(({ name, price }) => ({ name, price }))} search={search} sort={sort} mode={mode} pageSize={pageSize} showSummary={showSummary} editor={editor} locale={locale}>
+          <ProductListView cards={cards.map(({ id, name, price }) => ({ id, name, price }))} source={source} search={search} sort={sort} mode={mode} pageSize={pageSize} showSummary={showSummary} editor={editor} locale={locale}>
             <div className={carousel ? styles.track : styles.grid} data-product-grid="" {...track}>
               {cards.map((product) => (
-                <ProductCard key={product.id} product={product} shop={shop} locale={locale} />
+                <ProductCard key={product.id} product={product} shop={shop} locale={locale} hidden={source === 'recent' && !editor} />
               ))}
             </div>
           </ProductListView>
