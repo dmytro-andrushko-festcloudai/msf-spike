@@ -151,3 +151,17 @@ test('the example carousel scrolls by its arrows and dots, and the arrows stop a
   await expect(page.getByRole('button', { name: /^Go to slide/ })).toHaveCount(4);
 });
 
+test('a list shows its items a page at a time and turns the pages', async ({ page, request }) => {
+  const pt = await blocksToken(request);
+  await page.goto(`${STOREFRONT}/_blocks/List?variant=0&theme=store-a&pt=${pt}`);
+  const items = page.locator('[data-list-item]');
+  await expect(items).toHaveCount(3);
+  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  await expect(items.locator('visible=true')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(items.locator('visible=true')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Previous page' }).click();
+  await expect(items.locator('visible=true')).toHaveCount(2);
+});
+

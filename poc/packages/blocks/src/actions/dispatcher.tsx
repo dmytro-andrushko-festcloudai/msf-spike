@@ -20,6 +20,10 @@ function changeDialog(id: string, change: 'open' | 'close'): void {
   else if (!block.open) block.showModal();
 }
 
+function setListPage(id: string, page: number): void {
+  document.getElementById(id)?.dispatchEvent(new CustomEvent('msf:setpage', { detail: page }));
+}
+
 const browserDeps = (editor: boolean | undefined): DispatchDeps => ({
   editor,
   addToCart: (item) => writeCart(addLine(readCart(), item)),
@@ -28,6 +32,7 @@ const browserDeps = (editor: boolean | undefined): DispatchDeps => ({
   stepNumber: stepNumberOf,
   dialog: changeDialog,
   slide: (id, direction) => moveCarousel(document.getElementById(id), direction),
+  page: setListPage,
 });
 
 /** One click listener for the whole page: the markup only names an action, and the code that runs is fixed here. */

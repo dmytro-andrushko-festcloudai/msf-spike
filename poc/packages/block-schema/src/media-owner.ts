@@ -12,6 +12,20 @@ function ownerOf(value: string): string[] | undefined {
   return kind === 'library' ? [tenant, 'library'] : [tenant, 'websites', site ?? ''];
 }
 
+/** Every address of a library picture a block holds: its own props, and the pictures of the items of a List. */
+function picturesOf(node: PageNode): { path: string; value: string }[] {
+  const props = node.props as Record<string, unknown>;
+  const out: { path: string; value: string }[] = [];
+  for (const key of KEYS) if (typeof props[key] === 'string') out.push({ path: key, value: props[key] as string });
+  if (node.type === 'List' && Array.isArray(props.items)) {
+    props.items.forEach((item, index) => {
+      const image = (item as { image?: unknown } | null)?.image;
+      if (typeof image === 'string') out.push({ path: `items.${index}.image`, value: image });
+    });
+  }
+  return out;
+}
+
 /**
  * Pictures of another tenant's library, or of another site's. The schema cannot tell them apart from the page's own, because it
  * does not know whose page it checks; the server does, and calls this before it keeps the page.
@@ -19,13 +33,11 @@ function ownerOf(value: string): string[] | undefined {
 export function foreignMediaIssues(content: PageNode[], tenantId: string, websiteId: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   walkNodes(content, (node, info) => {
-    for (const key of KEYS) {
-      const value = (node.props as Record<string, unknown>)[key];
-      if (typeof value !== 'string') continue;
+    for (const { path, value } of picturesOf(node)) {
       const owner = ownerOf(value);
       if (!owner) continue;
       const mine = owner[0] === tenantId && (owner[1] === 'library' || owner[2] === websiteId);
-      if (!mine) issues.push({ path: `${info.path}.props.${key}`, message: MEDIA_URL_MESSAGE });
+      if (!mine) issues.push({ path: `${info.path}.props.${path}`, message: MEDIA_URL_MESSAGE });
     }
   });
   return issues;
@@ -38,9 +50,8 @@ export function usesMedia(content: PageNode[], file: { id: string; url: string }
     if (found) return;
     const props = node.props as Record<string, unknown>;
     if (node.type === 'Image' && props.mediaId === file.id) found = true;
-    for (const key of KEYS) {
-      const value = props[key];
-      if (typeof value === 'string' && (value === file.url || value.endsWith(`://${hostOf(value)}${file.url}`))) found = true;
+    for (const { value } of picturesOf(node)) {
+      if ((value === file.url || value.endsWith(`://${hostOf(value)}${file.url}`))) found = true;
     }
   });
   return found;

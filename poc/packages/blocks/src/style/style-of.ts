@@ -93,6 +93,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Accordion: [],
   Modal: [],
   Carousel: [],
+  List: [],
   Iframe: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
@@ -126,6 +127,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Accordion: 'block',
   Modal: 'block',
   Carousel: 'block',
+  List: 'block',
   Iframe: 'block',
 };
 

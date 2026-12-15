@@ -86,3 +86,27 @@ test.describe('Carousel in the panel', () => {
   });
 });
 
+
+test.describe('List in the panel', () => {
+  test('edits the items and the page size, and says how often the template repeats', async ({ page }) => {
+    const open = await openEditor(page, [node('List', { id: 'lst', items: [{ title: 'First' }, { title: 'Second' }], pageSize: 6, children: [node('Text', { id: 'lst-t', text: 'Template text' })] })]);
+    await expect(open.canvas.getByText('Template, repeated for each of 2 items')).toBeVisible();
+    await expect(open.canvas.getByText('Template text', { exact: true })).toHaveCount(1);
+
+    await open.canvas.locator('[data-puck-component="lst"]').first().click({ position: { x: 2, y: 2 } });
+    const list = page.locator('[data-style-group="properties"] [data-item-list]');
+    await list.getByRole('button', { name: 'Add item' }).click();
+    await list.getByLabel('Item 3 Title').fill('Third');
+    await expect(open.canvas.getByText('Template, repeated for each of 3 items')).toBeVisible();
+
+    await list.getByLabel('Item 3 Link').fill('javascript:alert(1)');
+    await expect(list.getByRole('alert')).toBeVisible();
+    await expect(open.canvas.getByText('Template, repeated for each of 3 items')).toBeVisible();
+    await list.getByLabel('Item 3 Link').fill('/about');
+
+    const general = page.locator('[data-style-group="properties"]');
+    for (const key of ['pageSize', 'pagination', 'emptyText']) await expect(general.locator(`[data-field="${key}"]`)).toBeVisible();
+    await general.locator('[data-field="pageSize"] :is(input, textarea)').fill('99');
+    await expect(general.locator('[data-field="pageSize"]').getByRole('alert')).toBeVisible();
+  });
+});

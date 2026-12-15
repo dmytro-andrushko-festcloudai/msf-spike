@@ -68,3 +68,26 @@ describe('usesMedia', () => {
     expect(usesMedia([node('Text', { id: 't', text: FILE.url })], FILE)).toBe(false);
   });
 });
+
+describe('pictures of the items of a List', () => {
+  const list = (image: string, extra: Record<string, unknown> = {}) =>
+    node('List', { id: 'l', children: [], items: [{ title: 'One', image: MINE }, { title: 'Two', image }], ...extra });
+
+  it('are held to the same owner rule as the picture of an Image', () => {
+    expect(foreignMediaIssues([list(MINE)], 'tenant-a', 'site-a')).toEqual([]);
+    expect(foreignMediaIssues([list('/media/tenant-b/library/a1.png')], 'tenant-a', 'site-a')).toEqual([
+      { path: 'content.0.props.items.1.image', message: 'Choose an image from the media library' },
+    ]);
+    expect(foreignMediaIssues([list('/media/tenant-a/websites/site-b/a1.png')], 'tenant-a', 'site-a')).toHaveLength(1);
+  });
+
+  it('count as a use of the file', () => {
+    expect(usesMedia([list(MINE)], { id: 'x', url: MINE })).toBe(true);
+    expect(usesMedia([list(MINE)], { id: 'x', url: '/media/tenant-a/websites/site-a/zz.png' })).toBe(false);
+  });
+
+  it('survive an item that is not an object', () => {
+    expect(foreignMediaIssues([node('List', { id: 'l', children: [], items: [null, 'x', 3] })], 'tenant-a', 'site-a')).toEqual([]);
+  });
+});
+

@@ -27,10 +27,11 @@ const MIN = {
   Accordion: { items: [{ question: 'Q?', answer: 'A.' }] },
   Modal: { children: [] },
   Carousel: { children: [] },
+  List: { children: [] },
 } as const;
 
-it('PRIMITIVE_TYPES lists the eighteen blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel']);
+it('PRIMITIVE_TYPES lists the nineteen blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -100,6 +101,7 @@ describe('adaptive keys', () => {
     Switcher: [...layout, 'direction'],
     Accordion: layout,
     Modal: layout,
+    List: layout,
     Carousel: [...layout, 'slidesPerView', 'gap'],
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {

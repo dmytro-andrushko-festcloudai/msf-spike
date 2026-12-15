@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { BASE } from './base-blocks';
+import { Href } from './href';
 import { SizeValue } from './layout';
+import { MediaUrl } from './media-url';
 import { adaptive, blockSchema } from './props';
 
 /** The containers that come after Stack and Grid. Those two are primitives in `primitives.ts`. */
-export const LAYOUT_TYPES = ['Accordion', 'Modal', 'Carousel'] as const;
+export const LAYOUT_TYPES = ['Accordion', 'Modal', 'Carousel', 'List'] as const;
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
 export const ACCORDION_MAX_ITEMS = 30;
@@ -68,6 +70,34 @@ const slide = (id: string, n: number) => ({
     children: [{ type: 'Text', props: { id: `${id}-text`, text: `Slide ${n}`, variant: 'h3', align: 'center' } }],
   },
 });
+
+export const LIST_MAX_ITEMS = 100;
+export const LIST_MAX_PAGE_SIZE = 50;
+
+const ListItem = z.strictObject({
+  title: z.string().min(1, { message: 'Write the title' }).max(120),
+  text: z.string().max(500).optional(),
+  image: MediaUrl.optional(),
+  href: Href.optional(),
+});
+
+export const ListItems = z.array(ListItem).max(LIST_MAX_ITEMS, { message: `Add at most ${LIST_MAX_ITEMS} items` });
+
+const ListSchema = blockSchema(
+  {
+    items: ListItems.default([]),
+    pageSize: z
+      .number()
+      .int({ message: 'Items per page: a whole number from 1 to 50' })
+      .min(1, { message: 'Items per page: a whole number from 1 to 50' })
+      .max(LIST_MAX_PAGE_SIZE, { message: 'Items per page: a whole number from 1 to 50' })
+      .default(6),
+    pagination: z.boolean().default(false),
+    emptyText: z.string().max(120).optional(),
+    children: z.array(z.unknown()),
+  },
+  BASE,
+);
 
 type Def = Omit<BlockDefinition, 'type'> & { type: LayoutType };
 const def = (d: Def) => d as unknown as BlockDefinition;
@@ -147,6 +177,38 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
         dots: true,
         adaptive: { tablet: { slidesPerView: 2 }, mobile: { slidesPerView: 1 } },
         children: [slide('slide-1', 1), slide('slide-2', 2), slide('slide-3', 3), slide('slide-4', 4)],
+      },
+    ],
+  }),
+  List: def({
+    type: 'List',
+    label: 'List',
+    category: 'layout',
+    description:
+      'Draws the blocks placed inside it (children, the template) once for every item. Each item has a title (required), text, a library picture (image) and a link (href), entered by hand: 0 to 100 items. pageSize is how many items show at once (1 to 50); pagination adds Previous and Next buttons; emptyText is shown when there are no items. Blocks of the template take their text and picture from the item.',
+    schema: ListSchema,
+    defaults: {
+      items: [
+        { title: 'First item', text: 'A short description.' },
+        { title: 'Second item', text: 'A short description.' },
+        { title: 'Third item', text: 'A short description.' },
+      ],
+      pageSize: 6,
+      pagination: false,
+      emptyText: 'Nothing here yet',
+      children: [{ type: 'Text', props: { text: 'Item', variant: 'body' } }],
+    },
+    examples: [
+      {
+        items: [
+          { title: 'First item', text: 'A short description.' },
+          { title: 'Second item', text: 'A short description.' },
+          { title: 'Third item', text: 'A short description.' },
+        ],
+        pageSize: 2,
+        pagination: true,
+        emptyText: 'Nothing here yet',
+        children: [{ type: 'Text', props: { id: 'list-text', text: 'Item', variant: 'body' } }],
       },
     ],
   }),

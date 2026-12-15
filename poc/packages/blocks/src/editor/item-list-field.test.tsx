@@ -110,3 +110,63 @@ describe('ItemListField', () => {
     expect(control('Question 1 Question').value).toBe('Q2');
   });
 });
+
+describe('ItemListField with optional and picture fields', () => {
+  type Entry = { title: string; text?: string; image?: string };
+  const ENTRY_SCHEMA = z.array(z.strictObject({ title: z.string().min(1, 'Write the title'), text: z.string().optional(), image: z.string().optional() }));
+  const ENTRY_FIELDS: ItemFieldSpec[] = [
+    { key: 'title', label: 'Title' },
+    { key: 'text', label: 'Text', optional: true },
+    { key: 'image', label: 'Picture', media: true, optional: true },
+  ];
+  const PICTURE = { id: 'a1', url: '/media/t/websites/s/a1.png', originalFilename: 'cat.png', width: 8, height: 6 };
+  const entries = vi.fn<(next: Entry[]) => void>();
+  const mediaApi = { list: async () => [PICTURE], upload: async () => PICTURE };
+  const flush = () => act(async () => {});
+  const renderEntries = async (value: Entry[], api: typeof mediaApi | null = mediaApi) => {
+    await act(async () =>
+      root.render(<ItemListField value={value} onChange={entries as never} fields={ENTRY_FIELDS} schema={ENTRY_SCHEMA} itemLabel="Item" addLabel="Add item" max={5} mediaApi={api ?? undefined} />),
+    );
+    await flush();
+  };
+  const buttonWith = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
+
+  beforeEach(() => entries.mockClear());
+
+  it('leaves out the fields that are still empty', async () => {
+    await renderEntries([]);
+    await click(button('Add item'));
+    await type(control('Item 1 Title'), 'Hello');
+    expect(entries).toHaveBeenLastCalledWith([{ title: 'Hello' }]);
+    await type(control('Item 1 Text'), 'More');
+    expect(entries).toHaveBeenLastCalledWith([{ title: 'Hello', text: 'More' }]);
+    await type(control('Item 1 Text'), '');
+    expect(entries).toHaveBeenLastCalledWith([{ title: 'Hello' }]);
+  });
+
+  it('keeps an item without a title as a draft and says what is missing', async () => {
+    await renderEntries([{ title: 'Hello' }]);
+    await type(control('Item 1 Title'), '');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Write the title');
+    expect(entries).not.toHaveBeenCalled();
+  });
+
+  it('stores the address of the chosen picture and nothing else about it', async () => {
+    await renderEntries([{ title: 'Hello' }]);
+    await click(buttonWith('Choose image'));
+    await flush();
+    await click(host.querySelector('button[data-media-id="a1"]')!);
+    expect(entries).toHaveBeenLastCalledWith([{ title: 'Hello', image: PICTURE.url }]);
+  });
+
+  it('removes the picture from the item, not leaves it empty', async () => {
+    await renderEntries([{ title: 'Hello', image: PICTURE.url }]);
+    await click(buttonWith('Remove image'));
+    expect(entries).toHaveBeenLastCalledWith([{ title: 'Hello' }]);
+  });
+
+  it('says the library is not available when the host gives none', async () => {
+    await renderEntries([{ title: 'Hello' }], null);
+    expect(host.textContent).toContain('The media library is not available here');
+  });
+});

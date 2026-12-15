@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
-  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][]; slides: [string, string][] } = { cart: [], wishlist: [], steps: [], dialogs: [], slides: [] };
+  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][]; slides: [string, string][]; pages: [string, number][] } = { cart: [], wishlist: [], steps: [], dialogs: [], slides: [], pages: [] };
   const value: DispatchDeps = {
     addToCart: (item) => calls.cart.push(item),
     toggleWishlist: (id) => calls.wishlist.push(id),
@@ -10,6 +10,7 @@ function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { 
     stepNumber: (id, direction) => calls.steps.push([id, direction]),
     dialog: (id, change) => calls.dialogs.push([id, change]),
     slide: (id, direction) => calls.slides.push([id, direction]),
+    page: (id, page) => calls.pages.push([id, page]),
     ...overrides,
   };
   return { deps: value, calls };
@@ -125,7 +126,7 @@ describe('everything else', () => {
   it('lets submit through untouched so the form sends itself', () => {
     const { deps: d, calls } = deps();
     expect(dispatch({ action: 'submit' }, d)).toEqual({ handled: true, action: 'submit' });
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [], pages: [] });
   });
 
   it('does nothing in the editor', () => {
@@ -134,7 +135,7 @@ describe('everything else', () => {
     dispatch(add(), d);
     dispatch({ action: 'toggleWishlist', product: 'p1' }, d);
     dispatch({ action: 'invoke', target: 'popup', method: 'toggle' }, d);
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [], pages: [] });
     expect(popup.hidden).toBe(false);
   });
 });
@@ -240,5 +241,25 @@ describe('invoke on a carousel', () => {
     expect(dispatch(invoke('next'), editor.deps)).toEqual({ handled: false });
     expect(calls.slides).toEqual([]);
     expect(editor.calls.slides).toEqual([]);
+  });
+});
+
+describe('invoke on a list', () => {
+  const invoke = (arg: string | undefined, target = 'items') => ({ action: 'invoke', target, method: 'setPage', ...(arg === undefined ? {} : { arg }) });
+
+  it('shows the page of the list with this id', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(invoke('2'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(calls.pages).toEqual([['items', 2]]);
+  });
+
+  it('ignores a page that is not a whole number from 1, an unsafe target, and the editor', () => {
+    const { deps: d, calls } = deps();
+    for (const arg of [undefined, '', '0', '-1', '1.5', 'two', '1e3', '99999999999']) expect(dispatch(invoke(arg), d), String(arg)).toEqual({ handled: false });
+    expect(dispatch(invoke('2', 'a b'), d)).toEqual({ handled: false });
+    const editor = deps({ editor: true });
+    expect(dispatch(invoke('2'), editor.deps)).toEqual({ handled: false });
+    expect(calls.pages).toEqual([]);
+    expect(editor.calls.pages).toEqual([]);
   });
 });

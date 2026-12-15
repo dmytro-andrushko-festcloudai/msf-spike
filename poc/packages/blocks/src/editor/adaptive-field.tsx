@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { ACCORDION_MAX_ITEMS, AccordionItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
+import { ACCORDION_MAX_ITEMS, AccordionItems, LIST_MAX_ITEMS, ListItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
 import { applyClick } from './on-click';
@@ -221,6 +221,23 @@ export function AdaptiveGroup({
               itemLabel="Question"
               addLabel="Add question"
               max={ACCORDION_MAX_ITEMS}
+            />
+          ) : key === 'items' && type === 'List' ? (
+            <ItemListField
+              key={id}
+              value={Array.isArray(props.items) ? (props.items as { title: string }[]) : []}
+              onChange={(next) => commit((current) => ({ ...current, items: next }))}
+              fields={[
+                { key: 'title', label: 'Title', maxLength: 120 },
+                { key: 'text', label: 'Text', multiline: true, maxLength: 500, optional: true },
+                { key: 'image', label: 'Picture', media: true, optional: true },
+                { key: 'href', label: 'Link', optional: true },
+              ]}
+              schema={ListItems}
+              itemLabel="Item"
+              addLabel="Add item"
+              max={LIST_MAX_ITEMS}
+              mediaApi={mediaApi}
             />
           ) : key === 'defaultValue' ? (
             <DefaultOptionField

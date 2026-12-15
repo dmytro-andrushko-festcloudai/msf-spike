@@ -2,7 +2,7 @@ import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
 /** Blocks that render their children once per item; a control inside one cannot name a single block to control. */
-const REPEATING_TYPES: ReadonlySet<string> = new Set();
+const REPEATING_TYPES: ReadonlySet<string> = new Set(['List']);
 
 export interface TreeOptions {
   repeating?: ReadonlySet<string>;
@@ -53,6 +53,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Input') inputIssues(props, report);
     if (node.type === 'Switcher' && text(props.defaultValue) && !(Array.isArray(props.options) && props.options.includes(props.defaultValue))) {
       report('defaultValue', 'Choose one of the options');
+    }
+    if (node.type === 'List' && ancestors.some((a) => a.node.type === 'List')) {
+      report('pageSize', 'A list cannot be placed inside another list');
     }
     if (node.type === 'Carousel' && ancestors.some((a) => a.node.type === 'Carousel')) {
       report('slidesPerView', 'A carousel cannot be placed inside another carousel');
@@ -148,7 +151,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

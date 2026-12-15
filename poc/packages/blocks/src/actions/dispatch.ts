@@ -19,10 +19,13 @@ export interface DispatchDeps {
   dialog(id: string, change: 'open' | 'close'): void;
   /** Moves the carousel with this id one slide; nothing happens when the block is not a carousel. */
   slide(id: string, direction: 'next' | 'previous'): void;
+  /** Shows this page of the list with this id; nothing happens when the block is not a list or has no such page. */
+  page(id: string, page: number): void;
 }
 
 const MAX_TEXT = 200;
 const TARGET = /^[A-Za-z0-9_-]{1,64}$/;
+const PAGE = /^[1-9]\d{0,5}$/;
 const PRICE = /^\d{1,12}(?:\.\d{1,4})?$/;
 
 const text = (value: string | undefined): string | undefined =>
@@ -64,6 +67,12 @@ export function dispatch(attrs: ActionAttributes, deps: DispatchDeps): DispatchR
       }
       if (method === 'next' || method === 'previous') {
         deps.slide(target, method);
+        return done(action);
+      }
+      if (method === 'setPage') {
+        const page = attrs.arg !== undefined && PAGE.test(attrs.arg) ? Number(attrs.arg) : undefined;
+        if (page === undefined) return NOT_HANDLED;
+        deps.page(target, page);
         return done(action);
       }
       if (!(GENERAL_METHODS as readonly (string | undefined)[]).includes(method)) return NOT_HANDLED;

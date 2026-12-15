@@ -14,7 +14,7 @@ const messages = (type: LayoutType, props: unknown) => {
 
 describe('LAYOUT_TYPES', () => {
   it('lists the containers that come after Stack and Grid, each a registered block of the layout category', () => {
-    expect(LAYOUT_TYPES).toEqual(['Accordion', 'Modal', 'Carousel']);
+    expect(LAYOUT_TYPES).toEqual(['Accordion', 'Modal', 'Carousel', 'List']);
     for (const type of LAYOUT_TYPES) expect(blockDefinitions[type].category, type).toBe('layout');
     expect(Object.keys(layoutDefinitions)).toEqual([...LAYOUT_TYPES]);
   });
@@ -189,6 +189,82 @@ describe('Carousel', () => {
     for (const e of d.examples) {
       expect(d.schema.safeParse(e).success).toBe(true);
       const page = [{ type: 'Carousel', props: { id: 'c', ...(e as object) } }] as PageNode[];
+      expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
+      expect(validateTree(page)).toEqual([]);
+    }
+  });
+});
+
+describe('List', () => {
+  const ITEM = { title: 'Mug', text: 'A blue mug', image: '/media/tenant-a/library/a1.png', href: '/products/mug' };
+  const list = (id: string, props: Record<string, unknown> = {}, children: PageNode[] = []): PageNode =>
+    ({ type: 'List', props: { id, children, items: [{ title: 'One' }], ...props } }) as PageNode;
+  const button = (id: string, props: Record<string, unknown> = {}): PageNode => ({ type: 'Button', props: { id, label: 'Go', ...props } }) as PageNode;
+  const issues = (tree: PageNode[]) => validateTree(tree).map((i) => i.message);
+
+  it('needs only its template, and shows six items without page buttons by default', () => {
+    expect(parse('List', { children: [] }).data).toMatchObject({ pageSize: 6, pagination: false });
+  });
+
+  it('takes from 0 to 100 items, each with a title and optional text, picture and link', () => {
+    expect(valid('List', { children: [], items: [] })).toBe(true);
+    expect(valid('List', { children: [], items: [ITEM] })).toBe(true);
+    expect(valid('List', { children: [], items: [{ title: 'Only a title' }] })).toBe(true);
+    expect(valid('List', { children: [], items: Array.from({ length: 100 }, () => ITEM) })).toBe(true);
+    expect(valid('List', { children: [], items: Array.from({ length: 101 }, () => ITEM) })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: '' }] })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: 'x'.repeat(121) }] })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: 'x', text: 'y'.repeat(501) }] })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: 'x', extra: 1 }] })).toBe(false);
+  });
+
+  it('takes only a picture of the media library and only a safe link', () => {
+    expect(valid('List', { children: [], items: [{ title: 'x', image: 'https://example.com/a.png' }] })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: 'x', image: '/media/tenant-a/library/a1.svg' }] })).toBe(false);
+    for (const href of ['javascript:alert(1)', 'data:text/html,x', '//evil.com', '/a b']) {
+      expect(valid('List', { children: [], items: [{ title: 'x', href }] }), href).toBe(false);
+    }
+    expect(valid('List', { children: [], items: [{ title: 'x', href: 'https://example.com/a' }] })).toBe(true);
+  });
+
+  it('shows script text as plain text', () => {
+    expect(valid('List', { children: [], items: [{ title: '<script>alert(1)</script>', text: '<img src=x onerror=alert(1)>' }] })).toBe(true);
+  });
+
+  it('takes from 1 to 50 items per page, the page buttons switch and a text for an empty list', () => {
+    for (const pageSize of [1, 50]) expect(valid('List', { children: [], pageSize }), String(pageSize)).toBe(true);
+    for (const pageSize of [0, 51, 2.5, '3']) expect(valid('List', { children: [], pageSize }), String(pageSize)).toBe(false);
+    expect(valid('List', { children: [], pagination: true, emptyText: 'Nothing here yet' })).toBe(true);
+    expect(valid('List', { children: [], emptyText: 'x'.repeat(121) })).toBe(false);
+    expect(valid('List', { children: [], extra: 1 })).toBe(false);
+  });
+
+  it('can be set to a page by a click on another block, and only a list can be', () => {
+    expect(issues([button('b', { action: 'invoke', target: 'l', method: 'setPage', arg: '2' }), list('l')])).toEqual([]);
+    const tree = [button('b', { action: 'invoke', target: 's', method: 'setPage', arg: '2' }), { type: 'Stack', props: { id: 's', children: [] } } as PageNode];
+    expect(issues(tree)).toEqual(['This block cannot do that']);
+  });
+
+  it('cannot be placed inside another list', () => {
+    expect(issues([list('outer', {}, [list('inner')])])).toEqual(['A list cannot be placed inside another list']);
+  });
+
+  it('cannot sit inside a clickable container', () => {
+    const tree = [{ type: 'Stack', props: { id: 's', href: '/a', children: [list('l')] } } as PageNode];
+    expect(issues(tree)).toEqual(['A clickable container cannot hold buttons, links or inputs']);
+  });
+
+  it('does not let a block of its template control another block, because it is drawn once for every item', () => {
+    const tree = [button('target-b'), list('l', {}, [button('inner', { action: 'invoke', target: 'target-b', method: 'toggle' })])];
+    expect(issues(tree)).toEqual(['A control inside a repeated block cannot control another block']);
+  });
+
+  it('has valid defaults and examples, and passes page validation', () => {
+    const d = blockDefinitions.List;
+    expect(d.schema.safeParse(d.defaults).success).toBe(true);
+    for (const e of d.examples) {
+      expect(d.schema.safeParse(e).success).toBe(true);
+      const page = [{ type: 'List', props: { id: 'l', ...(e as object) } }] as PageNode[];
       expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
       expect(validateTree(page)).toEqual([]);
     }
