@@ -26,6 +26,7 @@ export function hero(id: string | undefined, title: string, subtitle: string, ca
     padding: '96px 24px',
     horizontalAlign: 'center',
     bgColor: 'var(--color-primary-default)',
+    adaptive: { tablet: { padding: '72px 24px' }, mobile: { padding: '56px 16px' } },
     children: [
       made('Text', { ...idOf(id, 'title'), text: title, variant: 'h1', ...onPrimary }),
       made('Text', { ...idOf(id, 'subtitle'), text: subtitle, variant: 'body', ...onPrimary }),
@@ -47,6 +48,7 @@ export function textSection(id: string | undefined, heading: string, body: strin
     padding: '48px 24px',
     maxWidth: '720px',
     margin: '0 auto',
+    adaptive: { mobile: { padding: '32px 16px' } },
     children: [
       made('Text', { ...idOf(id, 'heading'), text: heading, variant: 'h2', widthMode: 'fill' }),
       ...paragraphs.map((p, i) => made('Text', { ...idOf(id, `text-${i + 1}`), text: p, variant: 'body', widthMode: 'fill' })),

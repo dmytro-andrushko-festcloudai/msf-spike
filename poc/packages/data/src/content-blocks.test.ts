@@ -1,6 +1,7 @@
 import { blockDefinitions, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
 import { hero, textSection } from './content-blocks';
+import { sectionTree } from '../../blocks/src/sections';
 
 const nodes = (content: PageNode[]) => {
   const out: PageNode[] = [];
@@ -37,5 +38,25 @@ describe('the blocks that stand in for Banner and RichText', () => {
       const { id, ...own } = n.props;
       expect(blockDefinitions[n.type].schema.parse(own), String(id)).toEqual(own);
     }
+  });
+});
+
+describe('the seed blocks follow the sections the editor offers', () => {
+  const keys = (n: PageNode) => ({ bg: n.props.bgColor, align: n.props.horizontalAlign });
+  const textColours = (content: PageNode[]) => nodes(content).filter((n) => n.type === 'Text').map((n) => n.props.color);
+
+  it('a hero has the same fill and light text as the Hero section', () => {
+    const seed = hero('h', 'T', 'S', { label: 'Go', href: '/x' });
+    const offered = sectionTree('HeroSection')[0]!;
+    expect(keys(seed)).toEqual(keys(offered));
+    expect(seed.props.adaptive).toEqual(offered.props.adaptive);
+    expect(new Set(textColours([seed]))).toEqual(new Set(textColours([offered])));
+    expect(nodes([seed]).filter((n) => n.type === 'Text').map((n) => n.props.variant)).toEqual(['h1', 'body']);
+  });
+
+  it('a text section has the same width and spacing as the Text section', () => {
+    const seed = textSection('t', 'H', 'B');
+    const offered = sectionTree('TextSection')[0]!;
+    for (const key of ['maxWidth', 'margin', 'padding', 'gap', 'adaptive'] as const) expect(seed.props[key], key).toEqual(offered.props[key]);
   });
 });

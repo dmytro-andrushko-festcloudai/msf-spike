@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { buildPuckConfig } from '../config';
 import { regenerateIds, sectionTree } from './index';
 
@@ -169,6 +169,52 @@ describe('editor and site agree', () => {
           expect([type, key, v, ok]).toEqual([type, key, v, true]);
         }
       }
+    }
+  });
+});
+
+describe('built from the palette', () => {
+  it.each(SECTION_TYPES)('%s has a section at the root and only primitives below it', (type) => {
+    const [root, ...below] = all(sectionTree(type)).map((n) => n.node);
+    expect(root!.type).toBe(type);
+    for (const n of below) expect(PRIMITIVE_TYPES as readonly string[], `${type} contains ${n.type}`).toContain(n.type);
+  });
+
+  it.each(SECTION_TYPES)('%s renders on the server with its text and no error', (type) => {
+    const tree = sectionTree(type);
+    const html = renderToString(<Render config={buildPuckConfig({ products: () => [] })} data={page(tree) as never} />);
+    expect(html).not.toMatch(/No configuration|undefined|\[object/);
+    const texts: string[] = [];
+    walkNodes(tree, (n) => typeof n.props.text === 'string' && texts.push(n.props.text as string));
+    for (const text of texts) expect(html).toContain(text);
+  });
+
+  it.each(['FeaturesSection', 'HeroSection', 'CtaSection', 'SplitSection', 'TextSection'] as const)('%s has the same safe shape after a save and a read', (type) => {
+    const r = validatePage(page(sectionTree(type)));
+    expect(r.ok && r.data.content).toEqual(sectionTree(type).map((n) => expect.objectContaining({ type: n.type })));
+  });
+});
+
+describe('phones and tablets', () => {
+  const pad = (n: PageNode) => (n.props as { padding?: string }).padding;
+  const mobilePad = (n: PageNode) => (n.props.adaptive as { mobile?: { padding?: string } } | undefined)?.mobile?.padding;
+  const vertical = (v: string | undefined) => Number.parseFloat((v ?? '0').split(' ')[0]!);
+
+  it.each(['HeroSection', 'CtaSection', 'SplitSection', 'FeaturesSection', 'TextSection'] as const)('%s has less vertical padding on a phone than on a desktop', (type) => {
+    const root = sectionTree(type)[0]!;
+    expect(mobilePad(root), type).toBeDefined();
+    expect(vertical(mobilePad(root))).toBeLessThan(vertical(pad(root)));
+  });
+
+  it('FeaturesSection puts its cards in a Grid: three columns, two on a tablet, one on a phone', () => {
+    const grid = all(sectionTree('FeaturesSection')).map((n) => n.node).find((n) => n.type === 'Grid')!;
+    expect(grid.props).toMatchObject({ columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
+    expect((grid.props.children as PageNode[]).map((c) => c.type)).toEqual(['Stack', 'Stack', 'Stack']);
+  });
+
+  it('keeps long words from widening a phone screen', () => {
+    for (const type of SECTION_TYPES) for (const { node } of all(sectionTree(type))) {
+      if (node.type === 'Text') expect(node.props.widthMode, `${type} text`).toBe('fill');
     }
   });
 });
