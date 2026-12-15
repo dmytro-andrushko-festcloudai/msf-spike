@@ -17,6 +17,7 @@
 | [open-questions/](open-questions/) | Ті, хто приймає рішення | Відкриті питання без ухваленого рішення: [сирий JS і динаміка на сторінках](open-questions/raw-js-and-dynamics.md) |
 | [superpowers/specs/](superpowers/specs/) і [superpowers/plans/](superpowers/plans/) | Розробники | Дизайни й плани реалізації; поточні: [нова палітра блоків](superpowers/plans/2026-12-14-blocks-palette-v2.md), [адмінка сайту v2](superpowers/plans/2026-12-14-site-admin-v2.md), [фаза 0: схема й токени](superpowers/plans/2026-12-14-phase-0-schema-and-tokens.md) (виконана в `poc/`, відкриті пункти в кінці плану), [фаза 2: базові елементи й медіа](superpowers/plans/2026-12-15-phase-2-base-elements-and-media.md) (виконана в `poc/`, результати в кінці плану) |
 | UI-артефакти | Продукт, дизайн, розробники | [Екрани адмінки й редактора](https://claude.ai/artifact/WPEFcWacrZMVGSAkXAW4YX) (публічний), [структура даних і ендпойнти](https://claude.ai/artifact/Lc95faJaov3VhGYv7VwnQ1) (приватний) |
+| [design-gaps/](design-gaps/) | Продукт, розробники | Блоки й можливості, яких бракує для макетів замовників: [Piana Vishnia](design-gaps/piana-vishnia.md) |
 | [reference/](reference/) | Ті, хто інтегрує | Довідки про Meta4, Strapi і фронт `msf_pv`, нотатки про кастомний JS на платформах |
 
 ## Код
