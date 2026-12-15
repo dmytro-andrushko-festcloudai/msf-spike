@@ -129,3 +129,25 @@ test('the example popup opens as a modal window at the start, and reopens from a
   await expect(dialog).toBeHidden();
 });
 
+test('the example carousel scrolls by its arrows and dots, and the arrows stop at the ends', async ({ page, request }) => {
+  const pt = await blocksToken(request);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(`${STOREFRONT}/_blocks/Carousel?variant=0&theme=store-a&pt=${pt}`);
+  const track = page.locator('[data-carousel-track]');
+  await expect(track.locator('> *')).toHaveCount(4);
+  const next = page.getByRole('button', { name: 'Next slide' });
+  const previous = page.getByRole('button', { name: 'Previous slide' });
+  await expect(next).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^Go to slide/ })).toHaveCount(2);
+
+  await next.click();
+  await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBeGreaterThan(50);
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect.poll(() => track.evaluate((el) => el.scrollLeft)).toBe(0);
+
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.getByRole('button', { name: /^Go to slide/ })).toHaveCount(4);
+});
+

@@ -1,0 +1,101 @@
+.carousel {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.track {
+  display: flex;
+  gap: var(--msf-gap, 0px);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 2px;
+}
+
+.track > *,
+.editorTrack > * {
+  flex: 0 0 calc((100% - (var(--msf-slides, 3) - 1) * var(--msf-gap, 0px)) / var(--msf-slides, 3));
+  min-width: 0;
+}
+
+.track > * {
+  scroll-snap-align: start;
+}
+
+.editorTrack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--msf-gap, 0px);
+}
+
+.controls:empty {
+  display: none;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  transform: translateY(-50%);
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.arrow:focus-visible,
+.dot:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 2px;
+}
+
+.previous {
+  left: var(--space-2);
+}
+
+.next {
+  right: var(--space-2);
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 30%, transparent);
+  cursor: pointer;
+}
+
+.activeDot {
+  background: var(--color-primary-default);
+}

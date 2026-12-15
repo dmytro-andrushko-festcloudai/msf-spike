@@ -14,7 +14,7 @@ const messages = (type: LayoutType, props: unknown) => {
 
 describe('LAYOUT_TYPES', () => {
   it('lists the containers that come after Stack and Grid, each a registered block of the layout category', () => {
-    expect(LAYOUT_TYPES).toEqual(['Accordion', 'Modal']);
+    expect(LAYOUT_TYPES).toEqual(['Accordion', 'Modal', 'Carousel']);
     for (const type of LAYOUT_TYPES) expect(blockDefinitions[type].category, type).toBe('layout');
     expect(Object.keys(layoutDefinitions)).toEqual([...LAYOUT_TYPES]);
   });
@@ -138,6 +138,57 @@ describe('Modal', () => {
     for (const e of d.examples) {
       expect(d.schema.safeParse(e).success).toBe(true);
       const page = [{ type: 'Modal', props: { id: 'm', ...(e as object) } }] as PageNode[];
+      expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
+      expect(validateTree(page)).toEqual([]);
+    }
+  });
+});
+
+describe('Carousel', () => {
+  const carousel = (id: string, props: Record<string, unknown> = {}, children: PageNode[] = []): PageNode =>
+    ({ type: 'Carousel', props: { id, children, ...props } }) as PageNode;
+  const button = (id: string, props: Record<string, unknown> = {}): PageNode => ({ type: 'Button', props: { id, label: 'Next', ...props } }) as PageNode;
+  const issues = (tree: PageNode[]) => validateTree(tree).map((i) => i.message);
+
+  it('needs only its slides, and shows three at a time with arrows and dots by default', () => {
+    expect(parse('Carousel', { children: [] }).data).toMatchObject({ slidesPerView: 3, arrows: true, dots: true });
+  });
+
+  it('shows from 1 to 6 slides at a time, for every device', () => {
+    for (const slidesPerView of [1, 6]) expect(valid('Carousel', { children: [], slidesPerView }), String(slidesPerView)).toBe(true);
+    for (const slidesPerView of [0, 7, 1.5, '2']) expect(valid('Carousel', { children: [], slidesPerView }), String(slidesPerView)).toBe(false);
+    expect(valid('Carousel', { children: [], adaptive: { tablet: { slidesPerView: 2 }, mobile: { slidesPerView: 1 } } })).toBe(true);
+    expect(valid('Carousel', { children: [], adaptive: { mobile: { slidesPerView: 9 } } })).toBe(false);
+  });
+
+  it('takes a gap, the two switches and the shared layout and look props, and nothing else', () => {
+    expect(valid('Carousel', { children: [], gap: '16px', arrows: false, dots: false, padding: '8px', bgColor: '#ffffff' })).toBe(true);
+    expect(valid('Carousel', { children: [], gap: 'calc(1px)' })).toBe(false);
+    expect(valid('Carousel', { children: [], extra: 1 })).toBe(false);
+  });
+
+  it('is moved by a click on another block, and only a carousel can be', () => {
+    expect(issues([button('b', { action: 'invoke', target: 'c', method: 'next' }), carousel('c')])).toEqual([]);
+    expect(issues([button('b', { action: 'invoke', target: 'c', method: 'previous' }), carousel('c')])).toEqual([]);
+    const tree = [button('b', { action: 'invoke', target: 's', method: 'next' }), { type: 'Stack', props: { id: 's', children: [] } } as PageNode];
+    expect(issues(tree)).toEqual(['This block cannot do that']);
+  });
+
+  it('cannot be placed inside another carousel', () => {
+    expect(issues([carousel('outer', {}, [carousel('inner')])])).toEqual(['A carousel cannot be placed inside another carousel']);
+  });
+
+  it('cannot sit inside a clickable container', () => {
+    const tree = [{ type: 'Stack', props: { id: 's', href: '/a', children: [carousel('c')] } } as PageNode];
+    expect(issues(tree)).toEqual(['A clickable container cannot hold buttons, links or inputs']);
+  });
+
+  it('has valid defaults and examples, and passes page validation', () => {
+    const d = blockDefinitions.Carousel;
+    expect(d.schema.safeParse(d.defaults).success).toBe(true);
+    for (const e of d.examples) {
+      expect(d.schema.safeParse(e).success).toBe(true);
+      const page = [{ type: 'Carousel', props: { id: 'c', ...(e as object) } }] as PageNode[];
       expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
       expect(validateTree(page)).toEqual([]);
     }

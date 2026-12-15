@@ -97,6 +97,18 @@ describe('styleOf atoms', () => {
     expect(css(same).match(/grid-template-columns/g)).toHaveLength(1);
   });
 
+  it('a Carousel carries how many slides are visible and the gap as variables, per device', () => {
+    const r = styleOf('Carousel', { id: 'c', children: [], slidesPerView: 3, gap: '16px', adaptive: { tablet: { slidesPerView: 2 }, mobile: { slidesPerView: 1 } } });
+    expect(atomFor(r, '--msf-slides:3')).toBeDefined();
+    expect(atomFor(r, '--msf-slides:2')!.css.startsWith(T)).toBe(true);
+    expect(atomFor(r, '--msf-slides:1')!.css.startsWith(M)).toBe(true);
+    expect(atomFor(r, '--msf-gap:16px')).toBeDefined();
+  });
+
+  it('a Carousel ignores a number of slides outside 1 to 6', () => {
+    expect(css(styleOf('Carousel', { id: 'c', children: [], slidesPerView: 7 }))).not.toContain('--msf-slides');
+  });
+
   it('a Grid ignores columns outside 1 to 12 and restores to grid, not block', () => {
     expect(css(styleOf('Grid', { id: 'g', children: [], columns: 13 }))).not.toContain('grid-template-columns');
     expect(css(styleOf('Grid', { id: 'g', children: [], hidden: true, adaptive: { mobile: { hidden: false } } }))).toContain('{display:grid}');

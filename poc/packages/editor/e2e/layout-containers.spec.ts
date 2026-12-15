@@ -69,3 +69,20 @@ test.describe('Modal in the panel', () => {
   });
 });
 
+test.describe('Carousel in the panel', () => {
+  test('shows all its slides as blocks on the canvas, and edits how many are on screen', async ({ page }) => {
+    const slide = (id: string, text: string) => node('Stack', { id, padding: '20px', children: [node('Text', { id: `${id}-t`, text })] });
+    const open = await openEditor(page, [node('Carousel', { id: 'car', slidesPerView: 3, children: [slide('s1', 'One'), slide('s2', 'Two'), slide('s3', 'Three'), slide('s4', 'Four')] })]);
+    for (const word of ['One', 'Two', 'Three', 'Four']) await expect(open.canvas.getByText(word, { exact: true })).toBeVisible();
+    await expect(open.canvas.locator('[data-carousel-track]')).toHaveCount(0);
+
+    await open.canvas.locator('[data-puck-component="car"]').first().click();
+    const general = page.locator('[data-style-group="properties"]');
+    for (const key of ['slidesPerView', 'arrows', 'dots']) await expect(general.locator(`[data-field="${key}"]`)).toBeVisible();
+    await general.locator('[data-field="slidesPerView"] :is(input, textarea)').fill('2');
+    await expect(general.locator('[data-field="slidesPerView"] :is(input, textarea)')).toHaveValue('2');
+    await general.locator('[data-field="slidesPerView"] :is(input, textarea)').fill('9');
+    await expect(general.locator('[data-field="slidesPerView"]').getByRole('alert')).toBeVisible();
+  });
+});
+

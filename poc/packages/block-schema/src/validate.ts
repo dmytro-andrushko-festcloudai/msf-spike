@@ -9,7 +9,7 @@ import { validateTree } from './tree-rules';
 export const MAX_PAGE_BYTES = 200_000;
 
 const isContainer = (type: unknown) =>
-  type === 'Stack' || type === 'Grid' || type === 'Modal' || type === 'ProductSection' || (SECTION_TYPES as readonly unknown[]).includes(type);
+  type === 'Stack' || type === 'Grid' || type === 'Modal' || type === 'Carousel' || type === 'ProductSection' || (SECTION_TYPES as readonly unknown[]).includes(type);
 
 /** The props of a container that hold other blocks. */
 export const slotsOf = (type: unknown): readonly string[] => (type === 'ProductSection' ? ['media', 'children'] : ['children']);

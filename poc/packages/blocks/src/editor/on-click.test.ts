@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageNode } from '@msf/block-schema';
-import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor, popupChoices } from './on-click';
+import { applyClick, blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices } from './on-click';
 
 const node = (type: string, props: Record<string, unknown>, children?: PageNode[]): PageNode =>
   ({ type, props: { ...props, ...(children ? { children } : {}) } }) as PageNode;
@@ -45,14 +45,25 @@ describe('popupChoices', () => {
   });
 });
 
+describe('carouselChoices', () => {
+  it('lists the carousels of the page by name, then as Carousel', () => {
+    const tree = page(node('Carousel', { id: 'a', displayName: 'Offers' }, []), node('Carousel', { id: 'b' }, []));
+    expect(carouselChoices(tree)).toEqual([
+      { id: 'a', label: 'Offers' },
+      { id: 'b', label: 'Carousel' },
+    ]);
+    expect(carouselChoices(page())).toEqual([]);
+  });
+});
+
 describe('optionsFor', () => {
   it('offers only what fits a button on a page that is not about a product', () => {
-    expect(ids(optionsFor(page(), 'cta', false))).toEqual(['none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close']);
+    expect(ids(optionsFor(page(), 'cta', false))).toEqual(['none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close', 'next', 'previous']);
   });
 
   it('offers add to cart and add to wishlist only with a product, and only to a button or an image', () => {
     expect(ids(optionsFor(page(node('Image', { id: 'img', src: '/a.png', alt: '' })), 'img', true))).toEqual([
-      'none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close', 'addToCart', 'toggleWishlist',
+      'none', 'link', 'scroll', 'show', 'hide', 'toggle', 'open', 'close', 'next', 'previous', 'addToCart', 'toggleWishlist',
     ]);
     expect(ids(optionsFor(page(), 'cta', true))).toContain('addToCart');
     expect(ids(optionsFor(page(), 'hero', true))).not.toContain('addToCart');
@@ -87,6 +98,15 @@ describe('optionsFor', () => {
     }
   });
 
+  it('switches off the slide choices until the page has a carousel, and says what to do', () => {
+    for (const id of ['next', 'previous']) {
+      const option = optionsFor(page(), 'cta', false).find((o) => o.id === id)!;
+      expect(option.disabled, id).toBe(true);
+      expect(option.hint).toBe('Add a carousel to this page first');
+      expect(optionsFor(page(node('Carousel', { id: 'c' }, [])), 'cta', false).find((o) => o.id === id)!.disabled).toBeUndefined();
+    }
+  });
+
   it('never uses a technical word in a label or a hint', () => {
     const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
     for (const options of [optionsFor(withForm, 'send', true), optionsFor([node('Button', { id: 'b', label: 'x' })], 'b', true)]) {
@@ -104,6 +124,8 @@ describe('optionIdOf and clickOf', () => {
     expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'show' })).toBe('show');
     expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'open' })).toBe('open');
     expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'close' })).toBe('close');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'next' })).toBe('next');
+    expect(optionIdOf({ kind: 'invoke', target: 'x', method: 'previous' })).toBe('previous');
     expect(optionIdOf({ kind: 'addToCart' })).toBe('addToCart');
   });
 
@@ -116,6 +138,7 @@ describe('optionIdOf and clickOf', () => {
     expect(clickOf('hide', { block: 'popup' })).toEqual({ kind: 'invoke', target: 'popup', method: 'hide' });
     expect(clickOf('open', { block: 'sub' })).toEqual({ kind: 'invoke', target: 'sub', method: 'open' });
     expect(clickOf('close', { block: '' })).toBeUndefined();
+    expect(clickOf('next', { block: 'c' })).toEqual({ kind: 'invoke', target: 'c', method: 'next' });
     expect(clickOf('toggleWishlist', {})).toEqual({ kind: 'toggleWishlist' });
   });
 });

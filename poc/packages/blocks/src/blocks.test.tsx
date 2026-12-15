@@ -508,7 +508,7 @@ describe('buildPuckConfig categories', () => {
     const c = cats(true);
     expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] });
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] });
-    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Modal', 'Accordion'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'Modal', 'Accordion'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
     expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
   });

@@ -117,10 +117,19 @@
 
 ## Стадія 4.3. Carousel
 
-- [ ] Тести схеми: `slidesPerView` 1–6 з адаптивністю, `gap`, `arrows`, `dots`; слот `children`; Carousel у Carousel відхилено.
-- [ ] Тести рендера: без JS усі слайди в одній прокручуваній доріжці зі `scroll-snap`; ширина слайда від `slidesPerView`; стрілки й крапки лише після монтування й лише коли слайдів більше, ніж видно; крапка активного слайда; одна й нуль слайдів не ламають.
-- [ ] Тести методів: `next` і `previous` лише для Carousel; на краю не крутять по колу.
-- [ ] Реалізація, стилі в редакторі (слайди видно як блоки, прокрутки немає), пункти «Next slide» і «Previous slide».
+- [x] Тести схеми: `slidesPerView` 1–6 з адаптивністю, `gap`, `arrows`, `dots`; слот `children`; Carousel у Carousel відхилено.
+- [x] Тести рендера: без JS усі слайди в одній прокручуваній доріжці зі `scroll-snap`; ширина слайда від `slidesPerView`; стрілки й крапки лише після монтування й лише коли слайдів більше, ніж видно; крапка активного слайда; одна й нуль слайдів не ламають.
+- [x] Тести методів: `next` і `previous` лише для Carousel; на краю не крутять по колу.
+- [x] Реалізація, стилі в редакторі (слайди видно як блоки, прокрутки немає), пункти «Next slide» і «Previous slide».
+
+**Результат 4.3 (2026-12-15) і відхилення від тексту вище:**
+- Схема: `slidesPerView` (адаптивне, 1–6, типово 3; для планшета 2 і телефона 1 у типових значеннях блока), `gap`, `arrows`, `dots`, слот `children` (як у Modal). Нового пункту «слот `children`» у `validate.ts` лише додано тип Carousel в `isContainer`. Правила: Carousel не вкладається в Carousel («A carousel cannot be placed inside another carousel») і не лежить у клікабельному контейнері; `next` і `previous` у `methodRegistry.Carousel`.
+- Стиль: `slidesPerView` і `gap` для Carousel стають змінними `--msf-slides` і `--msf-gap` по пристроях (`style-of.ts`), ширину слайда рахує CSS: `calc((100% - (n - 1) * gap) / n)`. Звичайний `gap` для інших блоків не змінився.
+- Без JS це горизонтальна доріжка зі `scroll-snap`, доступна з клавіатури (`tabindex="0"`, `role="group"`, `aria-roledescription="carousel"`). Стрілки й крапки малює клієнтський `CarouselControls` лише після завантаження й лише коли слайдів більше, ніж видно на цій ширині (кількість береться з обчисленого `--msf-slides`, запасний варіант це значення для широкого екрана); крапок стільки, скільки позицій прокрутки; стрілки на краях вимкнені, по колу не крутять.
+- Логіка прокрутки в чистих функціях `actions/carousel-scroll.ts` (`activeSlide`, `slideTarget`, `moveCarousel`), їх же використовує диспетчер для `invoke` з `next` і `previous` (`DispatchDeps.slide`).
+- Редактор: слайди видно як звичайні блоки в переносному рядку, без прокрутки й без стрілок.
+- «On click»: «Next slide» і «Previous slide» зі списком каруселей (назва з `displayName`, інакше «Carousel»); без каруселі вимкнені з підказкою «Add a carousel to this page first».
+- Тести: `layout-blocks.test`, `carousel-scroll.test`, `carousel.test` (сервер і браузер), `style-of.test`, `dispatch.test`, `on-click.test`, `on-click-field.test`, e2e редактора (слайди видно, поле «Slides on screen» із помилкою для 9) і справжній браузер у e2e вітрини (стрілки, крапки, краї, зміна кількості крапок із шириною); превʼю `Carousel.png`.
 
 ## Стадія 4.4. List
 

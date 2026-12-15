@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
-  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][] } = { cart: [], wishlist: [], steps: [], dialogs: [] };
+  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][]; dialogs: [string, string][]; slides: [string, string][] } = { cart: [], wishlist: [], steps: [], dialogs: [], slides: [] };
   const value: DispatchDeps = {
     addToCart: (item) => calls.cart.push(item),
     toggleWishlist: (id) => calls.wishlist.push(id),
     element: (id) => (Object.hasOwn(elements, id) ? elements[id]! : null),
     stepNumber: (id, direction) => calls.steps.push([id, direction]),
     dialog: (id, change) => calls.dialogs.push([id, change]),
+    slide: (id, direction) => calls.slides.push([id, direction]),
     ...overrides,
   };
   return { deps: value, calls };
@@ -124,7 +125,7 @@ describe('everything else', () => {
   it('lets submit through untouched so the form sends itself', () => {
     const { deps: d, calls } = deps();
     expect(dispatch({ action: 'submit' }, d)).toEqual({ handled: true, action: 'submit' });
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [] });
   });
 
   it('does nothing in the editor', () => {
@@ -133,7 +134,7 @@ describe('everything else', () => {
     dispatch(add(), d);
     dispatch({ action: 'toggleWishlist', product: 'p1' }, d);
     dispatch({ action: 'invoke', target: 'popup', method: 'toggle' }, d);
-    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [], dialogs: [], slides: [] });
     expect(popup.hidden).toBe(false);
   });
 });
@@ -219,5 +220,25 @@ describe('invoke on a popup', () => {
     const { deps: d, calls } = deps({ editor: true });
     expect(dispatch(invoke('open'), d)).toEqual({ handled: false });
     expect(calls.dialogs).toEqual([]);
+  });
+});
+
+describe('invoke on a carousel', () => {
+  const invoke = (method: string, target = 'gallery') => ({ action: 'invoke', target, method });
+
+  it('moves the carousel with this id to the next or the previous slide', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(invoke('next'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(dispatch(invoke('previous'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(calls.slides).toEqual([['gallery', 'next'], ['gallery', 'previous']]);
+  });
+
+  it('ignores an unsafe target and does nothing in the editor', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(invoke('next', 'a b'), d)).toEqual({ handled: false });
+    const editor = deps({ editor: true });
+    expect(dispatch(invoke('next'), editor.deps)).toEqual({ handled: false });
+    expect(calls.slides).toEqual([]);
+    expect(editor.calls.slides).toEqual([]);
   });
 });

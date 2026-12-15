@@ -54,6 +54,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Switcher' && text(props.defaultValue) && !(Array.isArray(props.options) && props.options.includes(props.defaultValue))) {
       report('defaultValue', 'Choose one of the options');
     }
+    if (node.type === 'Carousel' && ancestors.some((a) => a.node.type === 'Carousel')) {
+      report('slidesPerView', 'A carousel cannot be placed inside another carousel');
+    }
     if (node.type === 'Modal') {
       if (ancestors.some((a) => a.node.type === 'Modal')) report('label', 'A popup cannot be placed inside another popup');
       if (props.openAtStart === true) {
@@ -145,7 +148,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

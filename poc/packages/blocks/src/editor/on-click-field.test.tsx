@@ -50,7 +50,7 @@ describe('OnClickField', () => {
   it('shows the choices that fit, and says why a choice is unavailable', async () => {
     await render({ kind: 'none' }, { page: [node('Button', { id: 'cta', label: 'Go' })] });
     const labels = [...control('On click').querySelectorAll('option')].map((o) => o.textContent);
-    expect(labels).toEqual(['Do nothing', 'Open a link', 'Scroll to a section', 'Show another block', 'Hide another block', 'Show or hide another block', 'Open a popup', 'Close a popup']);
+    expect(labels).toEqual(['Do nothing', 'Open a link', 'Scroll to a section', 'Show another block', 'Hide another block', 'Show or hide another block', 'Open a popup', 'Close a popup', 'Next slide', 'Previous slide']);
     const scroll = control('On click').querySelector('option[value="scroll"]') as HTMLOptionElement;
     expect(scroll.disabled).toBe(true);
     expect(scroll.title).toBe('This page has no named blocks yet: give a block a name first');
@@ -109,6 +109,15 @@ describe('OnClickField', () => {
     await set(control('On click'), 'close');
     await set(control('Popup'), 'sub');
     expect(onChange).toHaveBeenLastCalledWith({ kind: 'invoke', target: 'sub', method: 'close' });
+  });
+
+  it('moves a carousel chosen by its name', async () => {
+    const withCarousel = [node('Button', { id: 'cta', label: 'Go' }), node('Carousel', { id: 'offers', displayName: 'Offers' }, [])];
+    await render({ kind: 'none' }, { page: withCarousel });
+    await set(control('On click'), 'next');
+    expect([...control('Carousel').querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a carousel', 'Offers']);
+    await set(control('Carousel'), 'offers');
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'invoke', target: 'offers', method: 'next' });
   });
 
   it('drops the previous choice as soon as another one is picked', async () => {

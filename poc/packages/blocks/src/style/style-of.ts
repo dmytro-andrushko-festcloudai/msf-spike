@@ -55,6 +55,7 @@ const FIELDS: Record<string, z.ZodType> = {
   direction: Direction,
   gap: SizeValue,
   columns: z.number().int().min(1).max(12),
+  slidesPerView: z.number().int().min(1).max(6),
   thickness: SizeValue,
   lineColor: ColorValue,
   iconColor: ColorValue,
@@ -91,6 +92,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Switcher: [],
   Accordion: [],
   Modal: [],
+  Carousel: [],
   Iframe: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
@@ -123,6 +125,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Switcher: 'block',
   Accordion: 'block',
   Modal: 'block',
+  Carousel: 'block',
   Iframe: 'block',
 };
 
@@ -174,7 +177,7 @@ function expandSpacing(value: string): [string, string, string, string] {
   return [a, b, c, d];
 }
 
-function declarations(eff: Values, editor: boolean, mediaBase: string | undefined): Map<string, string> {
+function declarations(type: PrimitiveType, eff: Values, editor: boolean, mediaBase: string | undefined): Map<string, string> {
   const out = new Map<string, string>();
   const str = (k: string) => (typeof eff[k] === 'string' ? (eff[k] as string) : undefined);
 
@@ -215,10 +218,12 @@ function declarations(eff: Values, editor: boolean, mediaBase: string | undefine
   }
 
   const gap = str('gap');
-  if (gap) {
+  if (gap && type === 'Carousel') out.set('--msf-gap', gap);
+  else if (gap) {
     out.set('row-gap', gap);
     out.set('column-gap', gap);
   }
+  if (typeof eff.slidesPerView === 'number') out.set('--msf-slides', String(eff.slidesPerView));
   if (typeof eff.columns === 'number') out.set('grid-template-columns', `repeat(${eff.columns}, minmax(0, 1fr))`);
   if (typeof eff.wrap === 'boolean') out.set('flex-wrap', eff.wrap ? 'wrap' : 'nowrap');
   const textColor = str('color') ?? str('lineColor') ?? str('iconColor');
@@ -317,7 +322,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
   const seen = new Set<string>();
   let prev: Map<string, string> | undefined;
   for (const bp of ORDER) {
-    const current = declarations(eff[bp], editor, opts.mediaBase);
+    const current = declarations(type, eff[bp], editor, opts.mediaBase);
     const emit = (prop: string, value: string) => {
       const atom = atomOf(bp, prop, value);
       if (seen.has(atom.href)) return;

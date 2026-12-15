@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { BASE } from './base-blocks';
-import { blockSchema } from './props';
+import { SizeValue } from './layout';
+import { adaptive, blockSchema } from './props';
 
 /** The containers that come after Stack and Grid. Those two are primitives in `primitives.ts`. */
-export const LAYOUT_TYPES = ['Accordion', 'Modal'] as const;
+export const LAYOUT_TYPES = ['Accordion', 'Modal', 'Carousel'] as const;
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
 export const ACCORDION_MAX_ITEMS = 30;
@@ -38,6 +39,35 @@ const ModalSchema = blockSchema(
   },
   BASE,
 );
+
+export const CAROUSEL_MAX_SLIDES_PER_VIEW = 6;
+
+const SlidesPerView = z
+  .number()
+  .int({ message: 'Slides on screen: a whole number from 1 to 6' })
+  .min(1, { message: 'Slides on screen: a whole number from 1 to 6' })
+  .max(CAROUSEL_MAX_SLIDES_PER_VIEW, { message: 'Slides on screen: a whole number from 1 to 6' });
+
+const CarouselSchema = blockSchema(
+  {
+    slidesPerView: adaptive(SlidesPerView.default(3)),
+    gap: adaptive(SizeValue.optional()),
+    arrows: z.boolean().default(true),
+    dots: z.boolean().default(true),
+    children: z.array(z.unknown()),
+  },
+  BASE,
+);
+
+const slide = (id: string, n: number) => ({
+  type: 'Stack',
+  props: {
+    id,
+    padding: '32px',
+    bgColor: '#eef2f7',
+    children: [{ type: 'Text', props: { id: `${id}-text`, text: `Slide ${n}`, variant: 'h3', align: 'center' } }],
+  },
+});
 
 type Def = Omit<BlockDefinition, 'type'> & { type: LayoutType };
 const def = (d: Def) => d as unknown as BlockDefinition;
@@ -87,6 +117,36 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
           { type: 'Text', props: { id: 'popup-title', text: 'Join our newsletter', variant: 'h3' } },
           { type: 'Text', props: { id: 'popup-text', text: 'News and offers once a month.', variant: 'body' } },
         ],
+      },
+    ],
+  }),
+  Carousel: def({
+    type: 'Carousel',
+    label: 'Carousel',
+    category: 'layout',
+    description:
+      'A row of slides (children) that the visitor scrolls sideways, with arrows and dots. slidesPerView is how many slides are visible at once (1 to 6), separately for tablet and mobile; gap is the space between slides; arrows and dots switch the controls off. Each block placed inside is one slide. Another block can scroll it by a click set to next or previous by this carousel\'s id.',
+    schema: CarouselSchema,
+    defaults: {
+      slidesPerView: 3,
+      gap: '16px',
+      arrows: true,
+      dots: true,
+      adaptive: { tablet: { slidesPerView: 2 }, mobile: { slidesPerView: 1 } },
+      children: [
+        { type: 'Stack', props: { padding: '32px', bgColor: '#eef2f7', children: [{ type: 'Text', props: { text: 'Slide 1', variant: 'h3', align: 'center' } }] } },
+        { type: 'Stack', props: { padding: '32px', bgColor: '#eef2f7', children: [{ type: 'Text', props: { text: 'Slide 2', variant: 'h3', align: 'center' } }] } },
+        { type: 'Stack', props: { padding: '32px', bgColor: '#eef2f7', children: [{ type: 'Text', props: { text: 'Slide 3', variant: 'h3', align: 'center' } }] } },
+      ],
+    },
+    examples: [
+      {
+        slidesPerView: 3,
+        gap: '16px',
+        arrows: true,
+        dots: true,
+        adaptive: { tablet: { slidesPerView: 2 }, mobile: { slidesPerView: 1 } },
+        children: [slide('slide-1', 1), slide('slide-2', 2), slide('slide-3', 3), slide('slide-4', 4)],
       },
     ],
   }),

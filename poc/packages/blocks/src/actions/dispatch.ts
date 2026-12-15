@@ -17,6 +17,8 @@ export interface DispatchDeps {
   stepNumber(id: string, direction: 1 | -1): void;
   /** Opens or closes the popup with this id; nothing happens when the block is not a popup. */
   dialog(id: string, change: 'open' | 'close'): void;
+  /** Moves the carousel with this id one slide; nothing happens when the block is not a carousel. */
+  slide(id: string, direction: 'next' | 'previous'): void;
 }
 
 const MAX_TEXT = 200;
@@ -58,6 +60,10 @@ export function dispatch(attrs: ActionAttributes, deps: DispatchDeps): DispatchR
       }
       if (method === 'open' || method === 'close') {
         deps.dialog(target, method);
+        return done(action);
+      }
+      if (method === 'next' || method === 'previous') {
+        deps.slide(target, method);
         return done(action);
       }
       if (!(GENERAL_METHODS as readonly (string | undefined)[]).includes(method)) return NOT_HANDLED;

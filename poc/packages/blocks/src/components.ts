@@ -6,6 +6,7 @@ import { Banner } from './banner/banner';
 import { RichText } from './rich-text/rich-text';
 import { ProductGrid } from './product-grid/product-grid';
 import { Accordion } from './layout/accordion';
+import { Carousel } from './layout/carousel';
 import { Modal } from './layout/modal';
 import { ContactForm } from './contact-form/contact-form';
 import { ShopContent } from './shop-content/shop-content';
@@ -64,4 +65,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Switcher,
   Accordion,
   Modal,
+  Carousel,
 };

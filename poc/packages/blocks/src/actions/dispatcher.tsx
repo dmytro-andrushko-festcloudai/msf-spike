@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { addLine, readCart, writeCart } from '../shop/cart';
 import { readWishlist, toggleWishlistId, writeWishlist } from '../shop/wishlist';
 import { stepNumber } from '../primitives/number-step';
+import { moveCarousel } from './carousel-scroll';
 import { closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function stepNumberOf(id: string, direction: 1 | -1): void {
@@ -26,6 +27,7 @@ const browserDeps = (editor: boolean | undefined): DispatchDeps => ({
   element: (id) => document.getElementById(id),
   stepNumber: stepNumberOf,
   dialog: changeDialog,
+  slide: (id, direction) => moveCarousel(document.getElementById(id), direction),
 });
 
 /** One click listener for the whole page: the markup only names an action, and the code that runs is fixed here. */
