@@ -13,12 +13,12 @@ export const UK: Messages = {
   formName: 'Ім\'я',  // uk-input
   formEmail: 'Електронна пошта',  // uk-input
   formMessage: 'Повідомлення',  // uk-input
-  sale: 'Знижка',  // uk-input
+  sale: 'Акція',  // uk-input
   addToWishlist: 'Додати до списку бажань',  // uk-input
   removeFromWishlist: 'Прибрати зі списку бажань',  // uk-input
   searchProducts: 'Шукати товари',  // uk-input
   sortProducts: 'Сортувати товари',  // uk-input
-  sortDefault: 'Як є',  // uk-input
+  sortDefault: 'За замовчуванням',  // uk-input
   sortPriceAsc: 'Ціна: від меншої до більшої',  // uk-input
   sortPriceDesc: 'Ціна: від більшої до меншої',  // uk-input
   sortName: 'Назва',  // uk-input
@@ -35,4 +35,14 @@ export const UK: Messages = {
   orderPlaceholder: 'Тут буде замовлення.',  // uk-input
   pageNotFound: 'Цю сторінку не знайдено.',  // uk-input
   formThanks: 'Дякуємо! Ми зв\'яжемося з вами.',  // uk-input
+  cartEmpty: 'Ваш кошик порожній',  // uk-input
+  remove: 'Прибрати',  // uk-input
+  total: 'Разом',  // uk-input
+  checkout: 'Оформити замовлення',  // uk-input
+  phone: 'Телефон',  // uk-input
+  placeOrder: 'Замовити',  // uk-input
+  orderPlaced: 'Замовлення оформлено. Відкриваємо його…',  // uk-input
+  orderFailed: 'Замовлення не оформлено.',  // uk-input
+  orderFailedConnection: 'Замовлення не оформлено. Перевірте з\'єднання й спробуйте ще раз.',  // uk-input
+  orderNumber: 'Замовлення №{number}',  // uk-input
 };

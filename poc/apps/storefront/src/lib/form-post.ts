@@ -1,5 +1,7 @@
 import { NotFoundError, ValidationError, type DataStore } from '@msf/data';
+import { isSafeHrefValue } from '@msf/block-schema';
 import { errorResponse, json, LOCALE_RE } from './http';
+import { prefixHref } from './locale-path';
 import type { RateLimiter } from './rate-limit';
 
 export const FORM_MAX_BODY_BYTES = 32 * 1024;
@@ -80,6 +82,16 @@ async function parse(req: Request, text: string): Promise<Posted> {
 
 const pathOf = (slug: string) => `/${slug}`;
 
+type SiteLocales = { locales: readonly string[] };
+
+// The page of the language the form lives in; the address the form data names must be a page of this site and nothing else.
+const pageIn = (slug: string, locale: string, site: SiteLocales) => prefixHref(pathOf(slug), locale, site);
+function redirectIn(to: string | undefined, locale: string, site: SiteLocales): string | undefined {
+  if (to === undefined) return undefined;
+  const out = prefixHref(to, locale, site);
+  return isSafeHrefValue(out) && out.startsWith('/') ? out : undefined;
+}
+
 // The anchor is the message the form carries for that outcome; the browser shows it with no script.
 function back(path: string, state: 'sent' | 'error', formId: string): Response {
   return new Response(null, {
@@ -111,7 +123,8 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
     if (!known) throw new NotFoundError('Form not found');
     if (!deps.byForm.hit(`${site.storeId}:${formId}`)) return busy();
 
-    const pagePath = pathOf(known.pageSlug);
+    const store = await data.stores.get(site.tenantId, site.storeId);
+    const pagePath = pageIn(known.pageSlug, known.locale, store);
     let posted: Posted;
     try {
       posted = await parse(req, text);
@@ -121,6 +134,7 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
     }
 
     const locale = posted.locale && LOCALE_RE.test(posted.locale) ? posted.locale : undefined;
+    const there = (await data.forms.spec(site.storeId, formId, locale)) ?? known;
     let spec;
     try {
       ({ spec } = await data.forms.submit(site.storeId, formId, {
@@ -130,13 +144,14 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
         metadata: { referrer: req.headers.get('referer') ?? undefined, userAgent: req.headers.get('user-agent') ?? undefined },
       }));
     } catch (e) {
-      if (e instanceof ValidationError && !posted.scripted && !wantsJson) return back(pagePath, 'error', formId);
+      if (e instanceof ValidationError && !posted.scripted && !wantsJson) return back(pageIn(there.pageSlug, there.locale, store), 'error', formId);
       throw e;
     }
 
-    if (posted.scripted || wantsJson) return json({ ok: true, message: spec.successMessage, ...(spec.redirectTo ? { redirectTo: spec.redirectTo } : {}) });
-    if (spec.redirectTo) return new Response(null, { status: 303, headers: { Location: spec.redirectTo, 'Cache-Control': 'no-store' } });
-    return back(pathOf(spec.pageSlug), 'sent', formId);
+    const redirectTo = redirectIn(spec.redirectTo, spec.locale, store);
+    if (posted.scripted || wantsJson) return json({ ok: true, message: spec.successMessage, ...(redirectTo ? { redirectTo } : {}) });
+    if (redirectTo) return new Response(null, { status: 303, headers: { Location: redirectTo, 'Cache-Control': 'no-store' } });
+    return back(pageIn(spec.pageSlug, spec.locale, store), 'sent', formId);
   } catch (e) {
     return errorResponse(e);
   }

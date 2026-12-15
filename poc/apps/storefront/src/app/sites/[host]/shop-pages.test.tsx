@@ -62,7 +62,7 @@ describe('product page', () => {
 describe('cart page', () => {
   it('shows an empty cart for a shop site', async () => {
     const element = await CartPage({ params: page({ host }) });
-    expect(renderToStaticMarkup(element)).toContain('Your cart is empty');
+    expect(renderToStaticMarkup(element)).toContain('Ваш кошик порожній'); // uk-input
   });
 
   it('answers 404 for a site without a shop', async () => {

@@ -1,14 +1,18 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { cartTotal, readCart, writeCart } from '@msf/blocks';
+import { cartTotal, readCart, t, writeCart } from '@msf/blocks';
 import { useCartLines } from '../cart/use-cart-lines';
 import styles from '../cart/cart.module.css';
+
+/** What an order token looks like; anything else is not followed to a page. */
+const ORDER_TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
+export const isOrderToken = (value: unknown): value is string => typeof value === 'string' && ORDER_TOKEN.test(value);
 
 /** The page of an order, in the language of the address; the token is the visitor's own, so it is encoded. */
 export const orderUrl = (prefix: string, token: string) => `${prefix}/order/${encodeURIComponent(token)}`;
 
-export function CheckoutView({ prefix = '' }: { prefix?: string }) {
+export function CheckoutView({ prefix = '', locale }: { prefix?: string; locale?: string }) {
   const lines = useCartLines();
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -30,22 +34,22 @@ export function CheckoutView({ prefix = '' }: { prefix?: string }) {
         }),
       });
       const body = (await res.json()) as { token?: string; error?: string };
-      if (res.status === 201) {
+      if (res.status === 201 && isOrderToken(body.token)) {
         // The emptied cart must not flash its message while the order page loads.
         setPlaced(true);
         writeCart([]);
-        window.location.assign(orderUrl(prefix, String(body.token)));
+        window.location.assign(orderUrl(prefix, body.token));
         return;
       }
-      setError(body.error ?? 'The order was not placed.');
+      setError(body.error ?? t('orderFailed', locale));
     } catch {
-      setError('The order was not placed. Check the connection and try again.');
+      setError(t('orderFailedConnection', locale));
     }
     setSending(false);
   }
 
-  if (placed) return <p role="status" className={styles.notice}>Order placed. Opening it…</p>;
-  if (lines.length === 0) return <p className={styles.empty}>Your cart is empty</p>;
+  if (placed) return <p role="status" className={styles.notice}>{t('orderPlaced', locale)}</p>;
+  if (lines.length === 0) return <p className={styles.empty}>{t('cartEmpty', locale)}</p>;
 
   return (
     <section className={styles.cart}>
@@ -58,18 +62,18 @@ export function CheckoutView({ prefix = '' }: { prefix?: string }) {
           </li>
         ))}
       </ul>
-      <p className={styles.total}>Total {cartTotal(lines).toFixed(2)}</p>
+      <p className={styles.total}>{t('total', locale)} {cartTotal(lines).toFixed(2)}</p>
       <form onSubmit={submit} className={styles.form}>
         <label>
-          Name
+          {t('formName', locale)}
           <input name="name" required maxLength={100} autoComplete="name" />
         </label>
         <label>
-          Phone
+          {t('phone', locale)}
           <input name="phone" required autoComplete="tel" />
         </label>
         <button type="submit" disabled={sending}>
-          Place order
+          {t('placeOrder', locale)}
         </button>
       </form>
       {error && <p role="alert" className={styles.error}>{error}</p>}

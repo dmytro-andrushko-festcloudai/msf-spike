@@ -31,7 +31,7 @@ import CheckoutPage from './checkout/page';
 import OrderPage from './order/[token]/page';
 import ProductsPage from './products/page';
 import ProductPage from './products/[productId]/page';
-import { orderUrl } from './checkout/checkout-view';
+import { isOrderToken, orderUrl } from './checkout/checkout-view';
 import { systemMetadata } from '../../../lib/system-page';
 import { GET as sitemap } from './sitemap.xml/route';
 
@@ -248,7 +248,32 @@ describe('the system pages in another language', () => {
     expect(out).not.toContain('Ann');
     expect(orderUrl('/en', token)).toBe(`/en/order/${token}`);
     expect(orderUrl('', token)).toBe(`/order/${token}`);
+    expect(isOrderToken(token)).toBe(true);
+    for (const bad of ['', 'a', '//evil.test', 'https://evil.test', '../x', 'a b c d e f g h', 5, null, undefined]) expect(isOrderToken(bad), String(bad)).toBe(false);
     expect(orderUrl('/en', 'a/b?c#d')).toBe('/en/order/a%2Fb%3Fc%23d');
+  });
+
+  it('say their words in the language of the address: the empty cart, the totals, the form and the order', async () => {
+    await getData().locales.add(T, S, { locale: 'pl' });
+    await publish();
+    cartLines = [{ productId: 'mr-1', name: 'Mug', price: 5, quantity: 1 }];
+    inLocale('pl');
+    const cart = await html(CartPage({ params: params() }));
+    for (const word of ['Razem', 'Usuń', 'Ilość', 'Złóż zamówienie']) expect(cart).toContain(word);
+    expect(cart).not.toMatch(/Total|Remove|Checkout/);
+    const checkout = await html(CheckoutPage({ params: params() }));
+    for (const word of ['Razem', 'Imię', 'Telefon', 'Zamawiam']) expect(checkout).toContain(word);
+    cartLines = [];
+    expect(await html(CartPage({ params: params() }))).toContain('Twój koszyk jest pusty');
+    expect(await html(CheckoutPage({ params: params() }))).toContain('Twój koszyk jest pusty');
+    inLocale('uk');
+    cartLines = [{ productId: 'mr-1', name: 'Mug', price: 5, quantity: 1 }];
+    expect(await html(CartPage({ params: params() }))).toContain('Разом'); // uk-input
+    expect(await html(CheckoutPage({ params: params() }))).toContain('Телефон'); // uk-input
+    const order = await getData().shop.placeOrder(T, S, { name: 'Ann', phone: '+380501234567', lines: [{ productId: 'mr-1', quantity: 1 }] });
+    const page = await html(OrderPage({ params: Promise.resolve({ host, token: String(order.token) }) as never }));
+    expect(page).toContain(`Замовлення №${order.number}`); // uk-input
+    expect(page).toContain('Разом'); // uk-input
   });
 
   it('keep the cart and checkout links, and the product links, under the prefix', async () => {

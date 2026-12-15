@@ -219,3 +219,53 @@ describe('what the visitor sent stays private', () => {
     expect(item!.metadata.userAgent).toHaveLength(200);
   });
 });
+
+describe('the language of the page after sending', () => {
+  async function inEnglish(form = formNode({ redirectTo: '/' })) {
+    const s = await setup(form, { ip: 100 });
+    await s.data.locales.add(T, s.store.id, { locale: 'en', copyFrom: true });
+    await s.data.publish.create(T, s.store.id, 'user-a');
+    return s;
+  }
+
+  it('keeps the visitor on the pages of the language the form was sent from', async () => {
+    const s = await inEnglish();
+    const en = await postForm(formReq({ name: 'Ann', _locale: 'en' }), 'contact-form', s.deps);
+    expect(en.headers.get('location')).toBe('/en');
+    const uk = await postForm(formReq({ name: 'Ann', _locale: 'uk' }), 'contact-form', s.deps);
+    expect(uk.headers.get('location')).toBe('/');
+    const json = await postForm(jsonReq({ values: { name: 'Ann' }, locale: 'en' }), 'contact-form', s.deps);
+    expect(await json.json()).toMatchObject({ ok: true, redirectTo: '/en' });
+  });
+
+  it('puts the page of the language in the way back, for an error and for a message without a redirect', async () => {
+    const s = await inEnglish(formNode());
+    const sent = await postForm(formReq({ name: 'Ann', _locale: 'en' }), 'contact-form', s.deps);
+    expect(sent.headers.get('location')).toBe('/en/contact#contact-form-sent');
+    const bad = await postForm(formReq({ name: '', _locale: 'en' }), 'contact-form', s.deps);
+    expect(bad.headers.get('location')).toBe('/en/contact#contact-form-error');
+  });
+
+  it('takes the language from the form that was found, not from a value posted for another site', async () => {
+    const s = await inEnglish();
+    const res = await postForm(formReq({ name: 'Ann', _locale: 'de' }), 'contact-form', s.deps);
+    expect(res.headers.get('location')).toBe('/');
+  });
+
+  it('never sends the visitor off the site, whatever address the form data holds', async () => {
+    const s = await inEnglish();
+    for (const redirectTo of ['//evil.test', 'https://evil.test/x', '/\\evil.test', 'javascript:alert(1)']) {
+      const forged = { ...s.data, forms: { ...s.data.forms, spec: async (...a: Parameters<typeof s.data.forms.spec>) => ({ ...(await s.data.forms.spec(...a))!, redirectTo }) } };
+      const deps = { ...s.deps, data: { ...s.data, forms: { ...forged.forms, submit: async (...a: Parameters<typeof s.data.forms.submit>) => {
+        const r = await s.data.forms.submit(...a);
+        return { ...r, spec: { ...r.spec, redirectTo } };
+      } } } };
+      const res = await postForm(formReq({ name: 'Ann', _locale: 'en' }), 'contact-form', deps as never);
+      const to = res.headers.get('location')!;
+      expect(to.startsWith('/') && !to.startsWith('//') && !to.includes('\\'), redirectTo).toBe(true);
+      expect(to).toContain('/en/contact#');
+      const scripted = await postForm(jsonReq({ values: { name: 'Ann' }, locale: 'en' }), 'contact-form', deps as never);
+      expect(await scripted.json()).not.toHaveProperty('redirectTo');
+    }
+  });
+});

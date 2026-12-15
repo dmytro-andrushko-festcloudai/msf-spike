@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { t } from '@msf/blocks';
 import { notFound } from 'next/navigation';
 import { getData } from '../../../../../lib/data';
 import { loadShop, renderSystemPage, systemMetadata } from '../../../../../lib/system-page';
@@ -19,8 +20,8 @@ export default async function OrderPage({ params }: { params: Params }) {
   return renderSystemPage(
     store,
     'order',
-    { content: () => <section className={styles.cart}>
-      <h1>Order #{order.number}</h1>
+    { content: ({ locale }) => <section className={styles.cart}>
+      <h1>{t('orderNumber', locale).replace('{number}', String(order.number))}</h1>
       <ul className={styles.lines}>
         {order.lines.map((l) => (
           <li key={l.productId} className={styles.line}>
@@ -30,7 +31,7 @@ export default async function OrderPage({ params }: { params: Params }) {
           </li>
         ))}
       </ul>
-      <p className={styles.total}>Total {order.total.toFixed(2)}</p>
+      <p className={styles.total}>{t('total', locale)} {order.total.toFixed(2)}</p>
     </section> },
   );
 }

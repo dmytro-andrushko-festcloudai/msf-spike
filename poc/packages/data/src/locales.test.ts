@@ -217,7 +217,7 @@ describe('a language added without a copy', () => {
     expect((await d.pages.getDraft(T, id, 'cart', 'pl')).data.root.props.title).toBe('Koszyk');
     expect((await d.pages.getDraft(T, id, 'products', 'pl')).data.root.props.title).toBe('Produkty');
     expect(textsOf((await d.pages.getDraft(T, id, 'product', 'pl')).data)).toEqual(expect.arrayContaining(['Dodaj do koszyka', 'Ilość']));
-    expect(textsOf((await d.pages.getDraft(T, id, '404', 'pl')).data)).toContain('Ta strona nie istnieje albo została przeniesiona.');
+    expect(textsOf((await d.pages.getDraft(T, id, '404', 'pl')).data)).toContain('Nie znaleziono tej strony.');
     expect(await d.pages.getPublished(id, 'cart', 'pl')).toBeNull();
   });
 
@@ -225,7 +225,7 @@ describe('a language added without a copy', () => {
     const { d, id } = await setup();
     await d.locales.add(T, id, { locale: 'en' });
     expect((await d.pages.getDraft(T, id, 'cart', 'en')).data.root.props.title).toBe('Cart');
-    expect(textsOf((await d.pages.getDraft(T, id, '404', 'en')).data)).toContain('This page does not exist or has moved.');
+    expect(textsOf((await d.pages.getDraft(T, id, '404', 'en')).data)).toContain('This page could not be found.');
   });
 
   it('does not touch the pages of the default language', async () => {

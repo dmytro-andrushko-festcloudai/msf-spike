@@ -1,6 +1,6 @@
 import type { SiteLocale } from '@msf/block-schema';
 
-/** What a new language's system pages and its 404 page say, until the owner rewrites them. */
+/** What a new language's system pages and its 404 page say, until the owner rewrites them. The 404 text is the dictionary's `pageNotFound`; a test keeps them in step. */
 export interface ShopTexts {
   titles: { products: string; product: string; cart: string; checkout: string; order: string };
   quantity: string;
@@ -16,7 +16,7 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     quantity: 'Quantity',
     addToCart: 'Add to cart',
     notFoundHeading: '404',
-    notFoundText: 'This page does not exist or has moved.',
+    notFoundText: 'This page could not be found.',
     notFoundButton: 'Back to the home page',
   },
   uk: {
@@ -24,7 +24,7 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     quantity: 'Кількість', // uk-input
     addToCart: 'Додати в кошик', // uk-input
     notFoundHeading: '404',
-    notFoundText: 'Ця сторінка не існує або була переміщена.', // uk-input
+    notFoundText: 'Цю сторінку не знайдено.', // uk-input
     notFoundButton: 'Повернутися на головну', // uk-input
   },
   pl: {
@@ -32,7 +32,7 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     quantity: 'Ilość',
     addToCart: 'Dodaj do koszyka',
     notFoundHeading: '404',
-    notFoundText: 'Ta strona nie istnieje albo została przeniesiona.',
+    notFoundText: 'Nie znaleziono tej strony.',
     notFoundButton: 'Wróć na stronę główną',
   },
 };

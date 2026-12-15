@@ -33,11 +33,11 @@ async function unpublished(store: Store, slug: SystemPageSlug, locale: string) {
   };
 }
 
-/** `content` fills the page's `Cart`, and gets the language prefix of the address; `product` is what the blocks of the product page show. */
+/** `content` fills the page's `Cart`, and gets the language of the address and its prefix; `product` is what the blocks of the product page show. */
 export async function renderSystemPage(
   store: Store,
   slug: SystemPageSlug,
-  { content, product }: { content?: (pathPrefix: string) => ReactNode; product?: BlockContext['product'] } = {},
+  { content, product }: { content?: (where: { prefix: string; locale: string }) => ReactNode; product?: BlockContext['product'] } = {},
 ) {
   const locale = await requestLocale(store);
   const { data, theme } = (await cachedPublished(store.id, slug, locale)) ?? (await unpublished(store, slug, locale));
@@ -47,7 +47,7 @@ export async function renderSystemPage(
     locales: store.locales,
     product,
     media: await mediaMapOf(data, store.tenantId, store.id),
-    shopContent: (v) => (v === view ? content?.(pathPrefix(locale, store)) : null),
+    shopContent: (v) => (v === view ? content?.({ prefix: pathPrefix(locale, store), locale }) : null),
   });
   return (
     <>

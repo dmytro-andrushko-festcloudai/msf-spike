@@ -23,9 +23,10 @@ export function renderPage(
     } = {},
 ) {
   const { locales, ...blockContext } = context;
-  const prefix = locales && context.locale ? pathPrefix(context.locale, { locales }) : '';
+  const languages = locales && context.locale ? { locale: context.locale, site: { locales } } : null;
+  const prefix = languages ? pathPrefix(languages.locale, languages.site) : '';
   const visible = visibleContent(data);
-  const shown = locales && context.locale ? prefixLinks(visible, context.locale, { locales }) : visible;
+  const shown = languages ? prefixLinks(visible, languages.locale, languages.site) : visible;
   return (
     <>
       <main {...themedPage(theme)}>

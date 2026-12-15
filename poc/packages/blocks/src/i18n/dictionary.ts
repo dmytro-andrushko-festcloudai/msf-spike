@@ -36,6 +36,16 @@ const EN = {
   orderPlaceholder: 'The order is shown here.',
   pageNotFound: 'This page could not be found.',
   formThanks: 'Thank you! We will get in touch.',
+  cartEmpty: 'Your cart is empty',
+  remove: 'Remove',
+  total: 'Total',
+  checkout: 'Checkout',
+  phone: 'Phone',
+  placeOrder: 'Place order',
+  orderPlaced: 'Order placed. Opening it…',
+  orderFailed: 'The order was not placed.',
+  orderFailedConnection: 'The order was not placed. Check the connection and try again.',
+  orderNumber: 'Order #{number}',
 } as const;
 
 export type MessageKey = keyof typeof EN;
