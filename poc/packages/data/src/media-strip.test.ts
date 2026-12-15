@@ -90,6 +90,33 @@ describe('stripImageMetadata', () => {
       expect(calls).toBeLessThan(100);
       expect(out).toEqual(file);
     });
+    it.each([
+      ['a dropped empty comment between markers', [0xff, 0xd0, 0xff, 0xfe, 0, 2], [0xff, 0xd0]],
+      ['fill bytes before each marker', [0xff, 0xff, 0x01], [0xff, 0x01]],
+    ])('allocates nothing per piece when kept and dropped bytes alternate: %s', (_, unit, kept) => {
+      const tail = [0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xff, 0xd9];
+      const repeat = (n: number) => Array.from({ length: n }, () => unit).flat();
+      const file = concat([0xff, 0xd8], repeat(100_000), tail);
+      const views = vi.spyOn(Uint8Array.prototype, 'subarray');
+      const out = stripImageMetadata(file, 'image/jpeg');
+      const calls = views.mock.calls.length;
+      views.mockRestore();
+      expect(calls).toBeLessThan(10);
+      expect(out).toEqual(concat([0xff, 0xd8], Array.from({ length: 100_000 }, () => kept).flat(), tail));
+    });
+    it('copies PNG and WebP chunk by chunk without a view per chunk', () => {
+      const many = Array.from({ length: 20_000 }, () => pngChunk('IDAT', [1, 2, 3])).flat();
+      const base = png(3, 4);
+      const file = concat(base.slice(0, base.length - 12), many, base.slice(base.length - 12));
+      const views = vi.spyOn(Uint8Array.prototype, 'subarray');
+      expect(stripImageMetadata(file, 'image/png')).toEqual(file);
+      const body = [...text('WEBP'), ...text('VP8X'), 10, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 5, 0, 0, ...Array.from({ length: 20_000 }, () => [...text('JUNK'), 2, 0, 0, 0, 1, 2]).flat()];
+      const webp = concat(text('RIFF'), [body.length & 255, (body.length >> 8) & 255, (body.length >> 16) & 255, 0], body);
+      expect(stripImageMetadata(webp, 'image/webp')).toEqual(webp);
+      const calls = views.mock.calls.length;
+      views.mockRestore();
+      expect(calls).toBeLessThan(10);
+    });
     it('keeps only the 16-byte JFIF header and clears the thumbnail', () => {
       const jfif = [0xff, 0xe0, 0, 19, ...text('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 2, 1, 9, 9, 9];
       const file = concat([0xff, 0xd8], jfif, jpeg(5, 6).slice(2));

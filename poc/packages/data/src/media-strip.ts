@@ -25,16 +25,6 @@ const u32le = (b: Uint8Array, at: number) => ((u8(b, at + 3) << 24) | (u8(b, at 
 const asciiBytes = (s: string) => [...s].map((c) => c.charCodeAt(0));
 const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 
-const concat = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
-};
-
 const ORIENTATION_TAG = 0x0112;
 
 /** The Orientation (2 to 8) in a TIFF block; anything odd or missing, or 1, gives `undefined`. Never throws. */
@@ -66,51 +56,69 @@ function tiffOrientation(b: Uint8Array, start: number, end: number): number | un
 const orientationTiff = (value: number) =>
   Uint8Array.from([...asciiBytes('MM'), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0]);
 
-/** Kept bytes as a list of pieces; neighbouring ranges of the input merge so a flood of tiny markers costs one range. */
-class Pieces {
-  private readonly list: Uint8Array[] = [];
-  private from = -1;
-  private to = -1;
-  constructor(private readonly source: Uint8Array) {}
-  range(from: number, to: number) {
-    if (from === this.to) this.to = to;
+/** Writes kept bytes straight into one buffer, so the work per piece is a copy and never an allocation. Adjacent input ranges merge into one copy. */
+class Writer {
+  private readonly out: Uint8Array;
+  private readonly from: Buffer;
+  private pos = 0;
+  private start = -1;
+  private stop = -1;
+  constructor(source: Uint8Array, extra: number) {
+    this.out = new Uint8Array(source.length + extra);
+    this.from = Buffer.from(source.buffer, source.byteOffset, source.length);
+  }
+  range(start: number, stop: number) {
+    if (start === this.stop) this.stop = stop;
     else {
       this.flush();
-      this.from = from;
-      this.to = to;
+      this.start = start;
+      this.stop = stop;
     }
   }
-  literal(bytes: Uint8Array) {
+  literal(bytes: ArrayLike<number>) {
     this.flush();
-    this.list.push(bytes);
+    this.out.set(bytes, this.pos);
+    this.pos += bytes.length;
   }
-  get count() {
+  /** Where the next byte will go. */
+  get position() {
     this.flush();
-    return this.list.length;
+    return this.pos;
   }
-  insert(index: number, bytes: Uint8Array) {
+  insert(at: number, bytes: ArrayLike<number>) {
     this.flush();
-    this.list.splice(index, 0, bytes);
+    this.out.copyWithin(at + bytes.length, at, this.pos);
+    this.out.set(bytes, at);
+    this.pos += bytes.length;
+  }
+  patch(at: number, update: (value: number) => number) {
+    this.flush();
+    this.out[at] = update(this.out[at]!);
   }
   done() {
     this.flush();
-    return concat(this.list);
+    return this.out.slice(0, this.pos);
   }
   private flush() {
-    if (this.from >= 0) this.list.push(this.source.subarray(this.from, this.to));
-    this.from = -1;
-    this.to = -1;
+    if (this.start >= 0) {
+      this.from.copy(this.out, this.pos, this.start, this.stop);
+      this.pos += this.stop - this.start;
+    }
+    this.start = -1;
+    this.stop = -1;
   }
 }
+
+const ORIENTATION_SEGMENT = 2 + 2 + 6 + 26;
 
 const JFIF_HEADER = 18;
 
 function stripJpeg(b: Uint8Array): Uint8Array {
   if (u8(b, 0) !== 0xff || u8(b, 1) !== 0xd8) return bad();
-  const kept = new Pieces(b);
-  kept.literal(b.slice(0, 2));
+  const kept = new Writer(b, ORIENTATION_SEGMENT);
+  kept.literal([0xff, 0xd8]);
   let orientation: number | undefined;
-  let orientationAt = 1;
+  let orientationAt = 2;
   let at = 2;
   for (;;) {
     if (u8(b, at) !== 0xff) return bad();
@@ -138,8 +146,9 @@ function stripJpeg(b: Uint8Array): Uint8Array {
       if (marker === 0xe0 && head.startsWith('JFIF\0') && length >= JFIF_HEADER - 2) {
         const header = b.slice(at, at + JFIF_HEADER);
         header.set([0, JFIF_HEADER - 2, ...header.slice(4, 16), 0, 0], 2);
+        const first = kept.position === 2;
         kept.literal(header);
-        if (kept.count === 2) orientationAt = 2;
+        if (first) orientationAt = kept.position;
       } else if (
         (marker === 0xe2 && text(b, body, Math.min(12, end - body)) === 'ICC_PROFILE\0') ||
         (marker === 0xee && head.startsWith('Adobe'))
@@ -182,7 +191,8 @@ const PNG_KEPT = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM'
 
 function stripPng(b: Uint8Array): Uint8Array {
   if (b.length < 8 || text(b, 0, 8) !== '\x89PNG\r\n\x1a\n') return bad();
-  const kept: Uint8Array[] = [b.subarray(0, 8)];
+  const kept = new Writer(b, 12 + orientationTiff(2).length);
+  kept.range(0, 8);
   let orientation: number | undefined;
   let beforeFirstData = -1;
   let ended = false;
@@ -193,8 +203,8 @@ function stripPng(b: Uint8Array): Uint8Array {
     const type = text(b, at + 4, 4);
     const end = at + 12 + length;
     if (type === 'eXIf' && orientation === undefined) orientation = tiffOrientation(b, at + 8, at + 8 + length);
-    if (type === 'IDAT' && beforeFirstData < 0) beforeFirstData = kept.length;
-    if (PNG_KEPT.has(type)) kept.push(b.subarray(at, end));
+    if (type === 'IDAT' && beforeFirstData < 0) beforeFirstData = kept.position;
+    if (PNG_KEPT.has(type)) kept.range(at, end);
     at = end;
     if (type === 'IEND') {
       ended = true;
@@ -205,9 +215,9 @@ function stripPng(b: Uint8Array): Uint8Array {
   if (orientation !== undefined && beforeFirstData >= 0) {
     const body = orientationTiff(orientation);
     const typed = Uint8Array.from([...asciiBytes('eXIf'), ...body]);
-    kept.splice(beforeFirstData, 0, Uint8Array.from([...be32(body.length), ...typed, ...be32(crc32(typed))]));
+    kept.insert(beforeFirstData, [...be32(body.length), ...typed, ...be32(crc32(typed))]);
   }
-  return concat(kept);
+  return kept.done();
 }
 
 const WEBP_DROPPED = new Set(['EXIF', 'XMP ']);
@@ -216,7 +226,8 @@ function stripWebp(b: Uint8Array): Uint8Array {
   if (text(b, 0, 4) !== 'RIFF' || text(b, 8, 4) !== 'WEBP') return bad();
   const declared = u32le(b, 4) + 8;
   if (declared < 12 || declared > b.length) return bad();
-  const kept: Uint8Array[] = [];
+  const kept = new Writer(b, 14);
+  kept.literal([...asciiBytes('RIFF'), 0, 0, 0, 0, ...asciiBytes('WEBP')]);
   let size = 4;
   let at = 12;
   while (at < declared) {
@@ -227,18 +238,21 @@ function stripWebp(b: Uint8Array): Uint8Array {
     if (length > declared - at - 8) return bad();
     const end = Math.min(at + 8 + padded, declared);
     if (!WEBP_DROPPED.has(type)) {
-      let chunk = b.slice(at, end);
-      if (type === 'VP8X') {
-        if (length < 10) return bad();
-        chunk[8] = chunk[8]! & ~0x0c;
-      }
-      if (chunk.length % 2) chunk = concat([chunk, Uint8Array.of(0)]);
-      kept.push(chunk);
-      size += chunk.length;
+      if (type === 'VP8X' && length < 10) return bad();
+      const chunkAt = kept.position;
+      kept.range(at, end);
+      if (type === 'VP8X') kept.patch(chunkAt + 8, (v) => v & ~0x0c);
+      const odd = (end - at) % 2;
+      if (odd) kept.literal([0]);
+      size += end - at + odd;
     }
     at = end;
   }
-  return concat([Uint8Array.from([...asciiBytes('RIFF'), size & 255, (size >> 8) & 255, (size >> 16) & 255, (size >>> 24) & 255, ...asciiBytes('WEBP')]), ...kept]);
+  kept.patch(4, () => size & 255);
+  kept.patch(5, () => (size >> 8) & 255);
+  kept.patch(6, () => (size >> 16) & 255);
+  kept.patch(7, () => (size >>> 24) & 255);
+  return kept.done();
 }
 
 interface Box {
