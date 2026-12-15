@@ -9,6 +9,7 @@ import { mediaMapOf } from './media-map';
 import { alternatesOf, publishedMetadata } from './published-page';
 import { buildMetadata } from './seo';
 import { renderPage } from './render-page';
+import { shopPageServed } from './sitemap';
 import { siteShopOf } from './shop-products';
 import { pathPrefix } from './locale-path';
 import { requestLocale } from './request-locale';
@@ -69,5 +70,5 @@ export async function systemMetadata(host: string, slug: SystemPageSlug, path?: 
     ? publishedMetadata({ store, published, locale })
     : buildMetadata({ pageTitle: SHOP_PAGE_TITLES[slug], siteName: store.name, seo: settingsOrDefault(undefined).seo });
   if (!path) return base;
-  return { ...base, alternates: await alternatesOf(store, locale, { slug, path, host: decodeURIComponent(host) }, cachedPublished) };
+  return { ...base, alternates: await alternatesOf(store, locale, { slug, path, host: decodeURIComponent(host) }, async (_id, _slug, code) => ((await shopPageServed(store, slug, code)) ? true : null)) };
 }

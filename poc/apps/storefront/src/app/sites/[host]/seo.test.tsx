@@ -22,6 +22,7 @@ import { GET as robots } from './robots.txt/route';
 import { generateMetadata } from './[[...slug]]/page';
 import { generateMetadata as productsMetadata } from './products/page';
 import { generateMetadata as cartMetadata } from './cart/page';
+import { generateMetadata as productMetadata } from './products/[productId]/page';
 
 const T = 'tenant-a';
 const S = 'store-a';
@@ -156,6 +157,17 @@ describe('robots.txt', () => {
     expect(text.match(/Sitemap:/g)).toHaveLength(1);
   });
 
+  it('keeps the cart, the checkout and orders out, in every language, without closing pages that merely start with those words', async () => {
+    await withLocale('en');
+    await withLocale('pl');
+    const lines = (await (await call()).text()).split('\n');
+    for (const path of ['/cart$', '/cart/', '/checkout$', '/checkout/', '/order$', '/order/', '/en/cart$', '/en/order/', '/pl/checkout/']) {
+      expect(lines, path).toContain(`Disallow: ${path}`);
+    }
+    expect(lines).not.toContain('Disallow: /uk/cart$');
+    expect(lines.filter((line) => /^Disallow: \/(cart|checkout|order)$/.test(line))).toEqual([]);
+  });
+
   it('is one file: a language prefix is not another robots.txt', async () => {
     await withLocale('en');
     expect((await call({ 'x-site-locale': 'en' })).status).toBe(404);
@@ -223,5 +235,73 @@ describe('hreflang and canonical of a page', () => {
     expect(products.alternates?.canonical).toBe('http://store-a.localhost:3100/en/products');
     expect(products.alternates?.languages).toMatchObject({ uk: 'http://store-a.localhost:3100/products' });
     expect((await cartMetadata({ params: Promise.resolve({ host }) })).alternates).toBeUndefined();
+  });
+
+  it('has one address for the home page: its own slug points to the root, in each language', async () => {
+    await withLocale('en');
+    await publish();
+    const home = (await getData().pages.publishedHome(S))!;
+    const viaSlug = await links([home], 'uk');
+    const viaRoot = await links(undefined, 'uk');
+    expect(viaSlug?.canonical).toBe('http://store-a.localhost:3100/');
+    expect(viaSlug).toEqual(viaRoot);
+    const en = await links([home], 'en');
+    expect(en?.canonical).toBe('http://store-a.localhost:3100/en');
+    expect(en?.languages).toMatchObject({ uk: 'http://store-a.localhost:3100/', en: 'http://store-a.localhost:3100/en' });
+  });
+
+  it('follows a publish and a rollback, as the real cache is purged by the store tag', async () => {
+    const first = await publish();
+    await withLocale('en');
+    await publish();
+    expect(Object.keys((await links(['about'], 'uk'))?.languages ?? {})).toEqual(['uk', 'en', 'x-default']);
+    expect(await index().then((x) => locs(x.text))).toEqual(['/uk/sitemap.xml', '/en/sitemap.xml']);
+    await getData().publish.rollback(T, S, first.id, 'user-a');
+    memo.clear();
+    expect((await links(['about'], 'uk'))?.languages).toBeUndefined();
+    expect((await index()).text).toContain('<urlset');
+    expect(locs((await index()).text).some((p) => p.startsWith('/en'))).toBe(false);
+    expect((await list('en')).res.status).toBe(404);
+  });
+
+  it('names the product page in each language that serves it', async () => {
+    await withLocale('en');
+    await publish();
+    incoming = { 'x-site-locale': 'en', host: 'store-a.localhost:3100' };
+    const m = await productMetadata({ params: Promise.resolve({ host, productId: 'mr-1' }) });
+    expect(m.alternates?.canonical).toBe('http://store-a.localhost:3100/en/products/mr-1');
+    expect(m.alternates?.languages).toEqual({
+      uk: 'http://store-a.localhost:3100/products/mr-1',
+      en: 'http://store-a.localhost:3100/en/products/mr-1',
+      'x-default': 'http://store-a.localhost:3100/products/mr-1',
+    });
+  });
+});
+
+describe('shop pages in the sitemap and in hreflang', () => {
+  const shopAlternates = async (locale: string) => {
+    incoming = { 'x-site-locale': locale, host: 'store-a.localhost:3100' };
+    return (await productsMetadata({ params: Promise.resolve({ host }) })).alternates;
+  };
+
+  it('are listed in the default language even before it published its own, and so is the x-default', async () => {
+    await publish();
+    expect(locs((await index()).text)).toContain('/products');
+    expect((await shopAlternates('uk'))?.canonical).toBe('http://store-a.localhost:3100/products');
+  });
+
+  it('are named by neither for a language that has only system pages', async () => {
+    await publish();
+    await withLocale('en', false);
+    await publish();
+    expect(locs((await index()).text).some((p) => p.startsWith('/en'))).toBe(false);
+    expect((await shopAlternates('uk'))?.languages).toBeUndefined();
+  });
+
+  it('are named by both for a language that publishes a page, with its own shop page or the stand-in', async () => {
+    await withLocale('en');
+    await publish();
+    expect(locs((await list('en')).text)).toContain('/en/products');
+    expect(Object.keys((await shopAlternates('uk'))?.languages ?? {})).toEqual(['uk', 'en', 'x-default']);
   });
 });

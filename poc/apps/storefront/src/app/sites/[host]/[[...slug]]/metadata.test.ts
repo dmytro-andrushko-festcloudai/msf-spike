@@ -6,7 +6,7 @@ vi.mock('../../../../lib/site', () => ({
 }));
 vi.mock('../../../../lib/cache', () => ({ cachedPublished: (...a: unknown[]) => published(...a) }));
 vi.mock('../../../../lib/data', () => ({
-  getData: () => ({ stores: { get: async () => ({ name: 'Coffee', locales: ['uk'] }) } }),
+  getData: () => ({ stores: { get: async () => ({ name: 'Coffee', locales: ['uk'] }) }, pages: { publishedHome: async () => 'home' } }),
 }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('notFound'); } }));

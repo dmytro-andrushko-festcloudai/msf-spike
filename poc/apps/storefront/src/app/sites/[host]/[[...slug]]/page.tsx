@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { isSystemSlug, NOT_FOUND_SLUG } from '@msf/data';
 import { notFound } from 'next/navigation';
 import { cachedPublished } from '../../../../lib/cache';
+import { getData } from '../../../../lib/data';
 import { alternatesOf, loadPublishedPage, publishedMetadata, renderPublished } from '../../../../lib/published-page';
 import { resolveSite } from '../../../../lib/site';
 
@@ -19,7 +20,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const loaded = await load(await params);
   if (!loaded) return {};
   const { host, slug } = await params;
-  const name = slug?.[0] ?? '';
+  // The home page has one address, `/`, whichever way it was reached.
+  const home = await getData().pages.publishedHome(loaded.store.id);
+  const requested = slug?.[0] ?? '';
+  const name = requested === home ? '' : requested;
   const alternates = await alternatesOf(loaded.store, loaded.locale, { slug: name, path: name ? `/${name}` : '/', host: decodeURIComponent(host) }, cachedPublished);
   return { ...publishedMetadata(loaded), alternates };
 }

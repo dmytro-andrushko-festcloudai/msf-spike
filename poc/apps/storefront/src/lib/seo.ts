@@ -32,14 +32,16 @@ const XML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '
 export const xmlEscape = (value: string): string => value.replace(/[&<>"']/g, (c) => XML_ENTITIES[c]!);
 
 /**
- * The origin the site is reached at. The Host header is a request header, so only a well formed host with an
- * optional port is used, and any other value gives way to the host the site was resolved by.
+ * The origin the site is reached at. The Host header is a request header, so it only decides the port, and only
+ * when it names the host the site was resolved by; any other value gives way to that host.
  */
-export function siteOrigin(hostHeader: string | null, proto: string | null, fallbackHost: string): string {
-  const host = /^[^:]*(:\d{1,5})?$/.test(hostHeader?.trim() ?? '') ? normalizeHost(hostHeader) : null;
-  const port = /:(\d{1,5})$/.exec(hostHeader?.trim() ?? '')?.[1];
+export function siteOrigin(hostHeader: string | null, proto: string | null, resolvedHost: string): string {
   const scheme = proto === 'https' ? 'https' : 'http';
-  return host ? `${scheme}://${host}${port ? `:${port}` : ''}` : `${scheme}://${fallbackHost}`;
+  const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(hostHeader?.trim() ?? '');
+  const port = Number(match?.[2]);
+  const sameHost = match && normalizeHost(match[1]!) === normalizeHost(resolvedHost);
+  const portPart = sameHost && match?.[2] && port >= 1 && port <= 65535 ? `:${port}` : '';
+  return `${scheme}://${normalizeHost(resolvedHost) ?? resolvedHost}${portPart}`;
 }
 
 type SiteLocales = { locales: readonly string[] };

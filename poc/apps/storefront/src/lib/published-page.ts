@@ -68,7 +68,7 @@ export async function alternatesOf(
   store: Store,
   locale: string,
   { slug, path, host }: { slug: string; path: string; host: string },
-  fetchPublished: PublishedFetcher,
+  fetchPublished: (storeId: string, slug: string, locale: string) => Promise<unknown>,
 ): Promise<NonNullable<Metadata['alternates']>> {
   const incoming = await headers();
   const origin = siteOrigin(incoming.get('host'), incoming.get('x-forwarded-proto'), host);
