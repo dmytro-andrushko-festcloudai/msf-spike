@@ -33,6 +33,7 @@ test.describe('choosing an image from the library', () => {
   test('a container offers a background image under Look', async ({ page }) => {
     const open = await openEditor(page, TREE);
     await open.canvas.locator('[data-puck-component="box"]').click();
+    await page.getByRole('tab', { name: 'Styles' }).click();
     const field = page.locator('[data-field="backgroundImage"]');
     await field.getByRole('button', { name: 'Choose image' }).click();
     await page.getByRole('dialog', { name: 'Media' }).locator('[data-media-id="m2"]').click();

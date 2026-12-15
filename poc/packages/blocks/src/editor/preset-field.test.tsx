@@ -100,3 +100,63 @@ describe('PresetField', () => {
     for (const r of radios()) expect(r.getAttribute('aria-label')).not.toMatch(/var\(|--/);
   });
 });
+
+describe('PresetField: all sides or each side', () => {
+  const renderSides = (value: unknown) =>
+    act(async () => root.render(<PresetField fieldKey="padding" label="Padding" presets={presetsFor('padding')} value={value} onChange={onChange} custom={custom} sides />));
+  const mode = (name: string) => host.querySelector(`[role="radiogroup"][aria-label="Sides"] [role="radio"][aria-label="${name}"]`) as HTMLElement;
+  const side = (name: string) => host.querySelector(`select[aria-label="${name}"]`) as HTMLSelectElement;
+  const choose = (select: HTMLSelectElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, value);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+  it('starts on All sides for one size, with the ready choices', async () => {
+    await renderSides('var(--space-3)');
+    expect(mode('All sides').getAttribute('aria-checked')).toBe('true');
+    expect(mode('Each side').getAttribute('aria-checked')).toBe('false');
+    expect(checked()).toEqual(['All sides', 'M']);
+    expect(host.querySelector('select')).toBeNull();
+  });
+
+  it('starts on Each side for different sizes, one list per side in the order top, right, bottom, left', async () => {
+    await renderSides('var(--space-1) var(--space-3)');
+    expect(mode('Each side').getAttribute('aria-checked')).toBe('true');
+    expect([...host.querySelectorAll('select')].map((s) => s.getAttribute('aria-label'))).toEqual(['Top', 'Right', 'Bottom', 'Left']);
+    expect([...host.querySelectorAll('select')].map((s) => s.value)).toEqual(['var(--space-1)', 'var(--space-3)', 'var(--space-1)', 'var(--space-3)']);
+    expect(host.querySelector('[role="radiogroup"][aria-label="Padding"]')).toBeNull();
+  });
+
+  it('opens Each side without changing the value', async () => {
+    await renderSides('var(--space-3)');
+    await click(mode('Each side'));
+    expect(onChange).not.toHaveBeenCalled();
+    expect([...host.querySelectorAll('select')].map((s) => s.value)).toEqual(Array(4).fill('var(--space-3)'));
+  });
+
+  it('writes one side and keeps the others', async () => {
+    await renderSides('var(--space-3)');
+    await click(mode('Each side'));
+    await choose(side('Top'), 'var(--space-5)');
+    expect(onChange).toHaveBeenLastCalledWith('var(--space-5) var(--space-3) var(--space-3)');
+  });
+
+  it('offers the ready steps by name and shows a side that is no step as it was typed', async () => {
+    await renderSides('12px 0');
+    expect([...side('Top').options].map((o) => o.textContent)).toEqual(['None', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '12px']);
+    expect(side('Top').value).toBe('12px');
+    expect(side('Right').value).toBe('0');
+  });
+
+  it('goes back to All sides with the top size', async () => {
+    await renderSides('var(--space-1) var(--space-3)');
+    await click(mode('All sides'));
+    expect(onChange).toHaveBeenCalledWith('var(--space-1)');
+  });
+
+  it('has no switch for a field with a single size', async () => {
+    await render('gap', 'var(--space-3)');
+    expect(host.querySelector('[aria-label="Sides"]')).toBeNull();
+  });
+});

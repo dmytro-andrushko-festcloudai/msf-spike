@@ -9,6 +9,7 @@ import { applyClick } from './on-click';
 import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
+import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
 import { FIELD_LABELS, StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
@@ -64,6 +65,7 @@ export function AdaptiveGroup({
   theme?: unknown;
 }) {
   const device = useDevice();
+  const [activeTab] = usePanelTab(type);
   const item = usePuck((s) => s.selectedItem);
   const page = usePuck((s) => s.appState.data.content) as unknown as PageNode[];
   const getPuck = useGetPuck();
@@ -155,8 +157,12 @@ export function AdaptiveGroup({
   const defaults = blockDefinitions[type].defaults as Record<string, unknown>;
   const blank = new Set(group.keys.filter((key) => fields[key]?.type === 'select' && defaults[key] === undefined));
 
+  const first = styleGroupsOf(type)[0]?.id === groupId;
+  if (group.tab !== activeTab) return first ? <PanelTabs type={type} /> : null;
+
   return (
     <DefsContext.Provider value={{ fields, blank }}>
+      {first && <PanelTabs type={type} />}
       <StyleGroupView
         group={group}
         device={device}
@@ -186,6 +192,7 @@ export function AdaptiveGroup({
               fieldKey={key}
               label={FIELD_LABELS[key] ?? key}
               presets={presetsFor(key, theme)}
+              sides={key === 'padding' || key === 'margin'}
               value={values[key]}
               onChange={(next) => onChange(key, next)}
               custom={<Control fieldKey={key} value={values[key]} onChange={(next) => onChange(key, next)} />}

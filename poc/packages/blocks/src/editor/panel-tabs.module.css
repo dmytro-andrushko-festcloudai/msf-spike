@@ -1,0 +1,28 @@
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--puck-color-border, #dcdcdc);
+  font-family: var(--puck-font-family, system-ui, sans-serif);
+  font-size: 14px;
+}
+
+.tab {
+  flex: 1;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--puck-color-text-secondary, #5a5a5a);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--puck-color-interactive, #0158ad);
+  color: inherit;
+  font-weight: 600;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--puck-color-interactive, #0158ad);
+  outline-offset: -2px;
+}

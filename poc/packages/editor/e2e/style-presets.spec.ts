@@ -12,6 +12,7 @@ test.describe('ready values for spacing, corners and colours', () => {
     const open = await openEditor(page, TREE);
     const box = open.canvas.locator('[data-puck-component="box"]');
     await box.click();
+    await page.getByRole('tab', { name: 'Styles' }).click();
     const field = page.locator('[data-field="padding"]');
     await expect(field.getByRole('radio', { name: 'M', exact: true })).toHaveAttribute('aria-checked', 'true');
 
@@ -25,10 +26,26 @@ test.describe('ready values for spacing, corners and colours', () => {
     await expect(field.getByRole('radio', { name: 'Custom', exact: true })).toHaveAttribute('aria-checked', 'true');
   });
 
+  test('Each side sets one side of the padding and All sides brings them back together', async ({ page }) => {
+    const open = await openEditor(page, TREE);
+    const box = open.canvas.locator('[data-puck-component="box"]');
+    await box.click();
+    await page.getByRole('tab', { name: 'Styles' }).click();
+    const field = page.locator('[data-field="padding"]');
+    await field.getByRole('radio', { name: 'Each side', exact: true }).click();
+    await field.getByLabel('Top', { exact: true }).selectOption({ label: 'XL' });
+    await expect.poll(() => box.evaluate((e) => [getComputedStyle(e).paddingTop, getComputedStyle(e).paddingRight, getComputedStyle(e).paddingBottom, getComputedStyle(e).paddingLeft])).toEqual(['40px', '16px', '16px', '16px']);
+
+    await field.getByRole('radio', { name: 'All sides', exact: true }).click();
+    await expect.poll(() => box.evaluate(paddingTop)).toBe('40px');
+    await expect(field.getByLabel('Top', { exact: true })).toHaveCount(0);
+  });
+
   test('a theme colour fills the container, and no technical text shows in the panel', async ({ page }) => {
     const open = await openEditor(page, TREE);
     const box = open.canvas.locator('[data-puck-component="box"]');
     await box.click();
+    await page.getByRole('tab', { name: 'Styles' }).click();
     const field = page.locator('[data-field="bgColor"]');
     await field.getByRole('radio', { name: 'Primary', exact: true }).click();
     await expect.poll(() => box.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
@@ -39,6 +56,7 @@ test.describe('ready values for spacing, corners and colours', () => {
   test('a corner size is offered with the names None to Full', async ({ page }) => {
     const open = await openEditor(page, TREE);
     await open.canvas.locator('[data-puck-component="box"]').click();
+    await page.getByRole('tab', { name: 'Styles' }).click();
     const field = page.locator('[data-field="borderRadius"]');
     await field.getByRole('radio', { name: 'Large', exact: true }).click();
     await expect.poll(() => open.canvas.locator('[data-puck-component="box"]').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('16px');

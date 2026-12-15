@@ -156,6 +156,7 @@ test.describe('the native Puck shell', () => {
     const text = editor.canvas.locator('p', { hasText: 'styled' });
     await expect(text).toHaveCSS('color', 'rgb(255, 0, 0)');
     await text.click();
+    await editor.page.getByRole('tab', { name: 'Styles' }).click();
     await editor.page.locator('summary:visible', { hasText: 'Advanced' }).click();
     await editor.page.locator('[data-field="customCss"] textarea:visible').fill('color: rgb(0, 0, 255)');
     await expect(text).toHaveCSS('color', 'rgb(0, 0, 255)');
