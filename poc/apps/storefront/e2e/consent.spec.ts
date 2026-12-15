@@ -64,9 +64,10 @@ test('before a choice nothing is requested from a third party and no tracking ob
 test('declining loads nothing and the choice is kept on the next page', async ({ page }) => {
   const hosts = await watchOutsideHosts(page);
   await page.goto(`http://${HOST}/`);
-  await page.getByRole('dialog').getByRole('button').nth(1).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^(Decline|\u0412\u0456\u0434\u0445\u0438\u043b\u0438\u0442\u0438|Odrzucam)$/ }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.goto(`http://${HOST}/contact`);
+  await expect(page.locator('main')).not.toBeEmpty();
   await page.waitForLoadState('networkidle');
   expect([...hosts]).toEqual([]);
   expect((await tracking(page)).dataLayer).toBe(false);
