@@ -10,8 +10,9 @@ import { signToken } from '../src/lib/auth';
 
 const BASE = process.env.STOREFRONT_URL ?? 'http://localhost:3100';
 const OUT = fileURLToPath(new URL('../public/block-previews/', import.meta.url));
-const WIDTH = 960;
-const MAX_HEIGHT = 600;
+// Wider than the 1024px tablet breakpoint, so the previews show the desktop layout.
+const WIDTH = 1200;
+const MAX_HEIGHT = 700;
 const ONLY = process.env.ONLY?.split(',');
 
 async function blocksToken(): Promise<string> {
@@ -35,15 +36,15 @@ try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: MAX_HEIGHT }, deviceScaleFactor: 1 });
   for (const type of SECTION_TYPES.filter((t) => !ONLY || ONLY.includes(t))) {
     await page.goto(`${BASE}/_blocks/${type}?variant=0&pt=${encodeURIComponent(pt)}`, { waitUntil: 'load' });
-    const main = page.locator('main');
-    const box = await main.boundingBox();
+    // main fills the viewport; the section inside is what the tile should show.
+    const box = await page.locator('main > *').last().boundingBox();
     if (!box || box.height < 8) {
       console.warn(`skipped ${type}: nothing rendered`);
       continue;
     }
     await page.screenshot({
       path: `${OUT}${type}.png`,
-      clip: { x: 0, y: 0, width: WIDTH, height: Math.min(Math.ceil(box.y + box.height), MAX_HEIGHT) },
+      clip: { x: 0, y: 0, width: WIDTH, height: Math.min(Math.ceil(box.y + box.height) + 16, MAX_HEIGHT) },
     });
     console.log(`captured ${type}`);
   }

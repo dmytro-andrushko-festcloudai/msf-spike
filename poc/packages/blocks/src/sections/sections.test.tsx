@@ -208,7 +208,7 @@ describe('phones and tablets', () => {
 
   it('FeaturesSection puts its cards in a Grid: three columns, two on a tablet, one on a phone', () => {
     const grid = all(sectionTree('FeaturesSection')).map((n) => n.node).find((n) => n.type === 'Grid')!;
-    expect(grid.props).toMatchObject({ columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
+    expect(grid.props).toMatchObject({ widthMode: 'fill', columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
     expect((grid.props.children as PageNode[]).map((c) => c.type)).toEqual(['Stack', 'Stack', 'Stack']);
   });
 
