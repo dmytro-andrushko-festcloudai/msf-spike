@@ -1,3 +1,4 @@
+import { isCurrency } from '@msf/block-schema';
 import { ValidationError } from './errors';
 import type { Money, PriceType, Product, ProductPrice, SiteSettings, StoreProduct } from './types';
 
@@ -13,8 +14,9 @@ export function parseAmount(value: unknown, key: string): number {
 }
 
 function parseCurrency(value: unknown): string {
-  if (typeof value !== 'string' || !/^[A-Za-z]{3}$/.test(value)) throw new ValidationError('Invalid currency');
-  return value.toUpperCase();
+  const code = typeof value === 'string' ? value.toUpperCase() : '';
+  if (!isCurrency(code)) throw new ValidationError('Invalid currency');
+  return code;
 }
 
 /** What a PATCH asks of the prices of one product. `compareAt`: unset keeps it, `null` removes it. */

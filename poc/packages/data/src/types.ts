@@ -9,8 +9,15 @@ export const PLATFORM_TENANT = 'platform';
 /** Empty strings mean the renderer's built-in defaults. */
 export interface SiteSettings {
   seo: { titleTemplate: string; description: string };
-  /** ISO 4217 code that prices without a currency of their own are in; `UAH` when unset. */
+  /** One of `CURRENCIES` that prices without a currency of their own are in; `UAH` when unset. */
   currency?: string;
+  /** One of `TIME_ZONES`; `UTC` when unset. */
+  timeZone?: string;
+  contact?: { email?: string; phone?: string };
+  /** Stored IDs only, already checked; there is no field for code. `searchConsole` is the verification code. */
+  analytics?: { ga4Id?: string; gtmId?: string; metaPixelId?: string; searchConsole?: string };
+  /** Takes effect from the published version only. */
+  maintenance?: { enabled: boolean; text?: string };
 }
 
 export interface Store {
@@ -424,9 +431,10 @@ export interface DataStore {
      */
     updateTheme(tenantId: string, storeId: string, theme: SiteTheme, actor?: string): Promise<Store>;
     /**
-     * Merges a partial `{ seo: { titleTemplate?, description? } }` into the draft settings per field (an empty
-     * string clears one; rules in `parseSettingsPatch`) and appends a done `settings` run. At least one field is
-     * required. The live version keeps its settings until a publish.
+     * Merges a partial settings object (`seo`, `currency`, `timeZone`, `contact`, `analytics`, `maintenance`) into the
+     * draft settings per field (an empty string clears one; rules in `parseSettingsPatch`) and appends a done
+     * `settings` run that holds no values. At least one field is required. A currency change is a `ConflictError`
+     * once the site has an order. The live version keeps its settings until a publish.
      */
     updateSettings(tenantId: string, storeId: string, patch: unknown, actor?: string): Promise<Store>;
     remove(tenantId: string, storeId: string): Promise<void>;

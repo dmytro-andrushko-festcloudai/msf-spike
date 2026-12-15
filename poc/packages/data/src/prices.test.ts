@@ -106,3 +106,12 @@ describe('parsing', () => {
     }
   });
 });
+
+describe('the currency of a price', () => {
+  it('is one of the closed list, in capitals or lower case', () => {
+    expect(parsePricePatch({ amount: 5, currency: 'eur' }, 'UAH')).toEqual({ sale: { amount: 5, currency: 'EUR' } });
+    for (const currency of ['BTC', 'XXX', 'ABCD', '', 'U1H', 5]) {
+      expect(() => parsePricePatch({ amount: 5, currency }, 'UAH'), String(currency)).toThrow(ValidationError);
+    }
+  });
+});

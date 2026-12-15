@@ -8,7 +8,7 @@ import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
-import { parseSettingsPatch, settingsOrDefault } from './settings-rules';
+import { applySettingsPatch, isEmptyPatch, parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { DEFAULT_THEME, parseTheme, themeOrDefault } from '@msf/block-schema';
 import {
   pageKey,
@@ -35,7 +35,7 @@ import {
   takenSkus,
 } from './shop';
 import { defaultLocaleOf } from './locale';
-import { setPrices, siteCurrency, startingPrices } from './prices';
+import { DEFAULT_CURRENCY, setPrices, siteCurrency, startingPrices } from './prices';
 import { cleanShopTitle, isSystemSlug, notFoundPageData, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
@@ -1059,9 +1059,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const store = assertOwner(tenantId, storeId);
           const parsed = parseSettingsPatch(patch);
           if (!parsed.ok) throw new ValidationError(parsed.error);
-          if (Object.keys(parsed.value.seo).length === 0) throw new ValidationError('Nothing to change');
+          if (isEmptyPatch(parsed.value)) throw new ValidationError('Nothing to change');
+          const { currency } = parsed.value;
+          if (currency !== undefined && (currency ?? DEFAULT_CURRENCY) !== siteCurrency(store.settings) && state.orders.some((o) => o.storeId === storeId)) {
+            throw new ConflictError('This site already has orders, so its currency cannot be changed');
+          }
           const at = new Date().toISOString();
-          store.settings = { ...store.settings, seo: { ...store.settings.seo, ...parsed.value.seo } };
+          store.settings = applySettingsPatch(store.settings, parsed.value);
           addRun(settingsRun(tenantId, storeId, actor, at));
           touch(store, actor, false, at);
           return store;

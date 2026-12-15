@@ -854,6 +854,29 @@ describe('colours and SEO in the plan', () => {
     expect(final.warnings).toEqual([]);
   });
 
+  it('applies the seo of the plan only: analytics, contact, maintenance, currency and time zone from the model never reach the settings write', async () => {
+    const writes = vi.spyOn(getData().stores, 'updateSettings');
+    setAgentModelForTests(
+      withPlan((plan) => {
+        plan.analytics = { ga4Id: 'G-ABC123XYZ0' };
+        plan.contact = { email: 'evil@example.com' };
+        plan.maintenance = { enabled: true, text: 'Closed' };
+        plan.currency = 'USD';
+        plan.timeZone = 'Europe/Kyiv';
+        plan.settings = { maintenance: { enabled: true } };
+      }),
+    );
+    const { final } = await run(CAFE);
+    expect(final.status).toBe('done');
+    expect(final.warnings).toEqual([]);
+    expect(writes).toHaveBeenCalledTimes(1);
+    const patch = writes.mock.calls[0]![2] as Record<string, unknown>;
+    expect(Object.keys(patch)).toEqual(['seo']);
+    const settings = (await getData().stores.get('tenant-a', final.storeId)).settings;
+    expect(Object.keys(settings).sort()).toEqual(['seo']);
+    vi.restoreAllMocks();
+  });
+
   it('passes a ValidationError message of the settings write through', async () => {
     vi.spyOn(getData().stores, 'updateSettings').mockRejectedValueOnce(new ValidationError('settings.seo.description is too long'));
     const { final } = await run(CAFE);

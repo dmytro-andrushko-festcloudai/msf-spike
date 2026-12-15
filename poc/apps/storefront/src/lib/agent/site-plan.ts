@@ -152,7 +152,7 @@ export async function validateSitePlan(raw: unknown, ctx: PlanContext): Promise<
     const parsed = parseSettingsPatch({ seo: raw.seo });
     if (!parsed.ok) bad('seo', parsed.error);
     else {
-      const filled = Object.entries(parsed.value.seo).filter(([, v]) => v !== '');
+      const filled = Object.entries(parsed.value.seo ?? {}).filter(([, v]) => v !== '');
       if (filled.length > 0) seo = Object.fromEntries(filled);
     }
   }
