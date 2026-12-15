@@ -34,8 +34,11 @@ export function siteHeader(name: string, nav: NavLink[]): PageNode {
   });
 }
 
-/** Links and a line of small print. */
-export function siteFooter(copyright: string, nav: NavLink[]): PageNode {
+/**
+ * Links and a line of small print. With `contacts`, a row for the site's e-mail and phone from its settings, which
+ * draws nothing until the owner sets them.
+ */
+export function siteFooter(copyright: string, nav: NavLink[], contacts = false): PageNode {
   const { id, as } = LAYOUT_PARTS.footer;
   return made('Stack', {
     id,
@@ -46,6 +49,20 @@ export function siteFooter(copyright: string, nav: NavLink[]): PageNode {
     margin: 'auto 0 0',
     children: [
       made('Stack', { id: `${id}-nav`, as: 'nav', direction: 'row', wrap: true, gap: '16px', children: links(id, nav) }),
+      ...(contacts
+        ? [
+            made('Stack', {
+              id: `${id}-contacts`,
+              direction: 'row',
+              wrap: true,
+              gap: '16px',
+              children: [
+                made('Text', { id: `${id}-email`, text: 'name@example.com', source: 'site.email', variant: 'small' }),
+                made('Text', { id: `${id}-phone`, text: '+380 00 000 0000', source: 'site.phone', variant: 'small' }),
+              ],
+            }),
+          ]
+        : []),
       made('Text', { id: `${id}-copyright`, text: copyright, variant: 'small' }),
     ],
   });
@@ -71,5 +88,5 @@ export function composePage(layout: SiteLayout, data: PageData): PageData {
 /** What a site starts with where it has no header or footer of its own. */
 export const defaultLayout = (name: string, year: number): SiteLayout => ({
   header: [siteHeader(name, [])],
-  footer: [siteFooter(`© ${year} ${name}`, [])],
+  footer: [siteFooter(`© ${year} ${name}`, [], true)],
 });

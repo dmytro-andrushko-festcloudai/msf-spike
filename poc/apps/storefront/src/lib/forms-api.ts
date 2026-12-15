@@ -1,4 +1,5 @@
-import { SUBMISSION_STATUSES, type DataStore, type FormSubmission, type SubmissionStatus } from '@msf/data';
+import { isTimeZone } from '@msf/block-schema';
+import { SUBMISSION_STATUSES, settingsOrDefault, type DataStore, type FormSubmission, type SubmissionStatus } from '@msf/data';
 import { BadRequest, handle, json, noContent } from './http';
 
 const CSV_PAGE = 200;
@@ -29,13 +30,37 @@ function cell(value: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export function csvOf(items: Pick<FormSubmission, 'createdAt' | 'status' | 'content'>[]): string {
+// A zone this runtime does not know would throw when it is used, so it counts as UTC.
+function zoneOf(timeZone: string): string {
+  if (!isTimeZone(timeZone)) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone });
+    return timeZone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+function localTime(iso: string, zone: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/** The first column is always UTC; a site with a time zone gets a second one in its local time. */
+export function csvOf(items: Pick<FormSubmission, 'createdAt' | 'status' | 'content'>[], timeZone?: string): string {
+  const zone = timeZone === undefined ? undefined : zoneOf(timeZone);
   const columns: string[] = [];
   for (const item of items) for (const name of Object.keys(item.content)) if (!columns.includes(name)) columns.push(name);
-  const lines = [['Received', 'Status', ...columns].map(cell).join(',')];
+  const lines = [['Received', ...(zone ? [`Received (${zone})`] : []), 'Status', ...columns].map(cell).join(',')];
   for (const item of items) {
     const content = item.content as Record<string, unknown>;
-    lines.push([item.createdAt, item.status, ...columns.map((name) => String(content[name] ?? ''))].map(cell).join(','));
+    lines.push([item.createdAt, ...(zone ? [localTime(item.createdAt, zone)] : []), item.status, ...columns.map((name) => String(content[name] ?? ''))].map(cell).join(','));
   }
   return `﻿${lines.join('\r\n')}\r\n`;
 }
@@ -68,8 +93,9 @@ export const exportForm = (data: DataStore, tenantId: string, storeId: string, u
       items.push(...page.items);
       if (offset + CSV_PAGE >= page.total) break;
     }
+    const { timeZone } = settingsOrDefault((await data.stores.get(tenantId, storeId)).settings);
     const name = formKey.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60) || 'messages';
-    return new Response(csvOf(items.reverse()), {
+    return new Response(csvOf(items.reverse(), timeZone), {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${name}.csv"`,

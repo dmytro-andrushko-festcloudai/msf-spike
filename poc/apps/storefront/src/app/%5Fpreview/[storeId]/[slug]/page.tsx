@@ -8,6 +8,7 @@ import { mediaMapOf } from '../../../../lib/media-map';
 import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';
 import { renderPage } from '../../../../lib/render-page';
+import { contactsOf } from '../../../../lib/site-contacts';
 import { productContextOf, siteShopOf } from '../../../../lib/shop-products';
 
 const ROBOTS: Metadata = { robots: { index: false, follow: false } };
@@ -61,7 +62,8 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   const { store, draft, site } = loaded;
   const locale = defaultLocaleOf(store);
   const media = await mediaMapOf(draft.data, store.tenantId, store.id);
-  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media });
+  const contacts = contactsOf(store.settings);
+  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media, site: contacts });
   const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
-  return renderPage(draft.data, store.theme, site, { locale, media, product: first ? productContextOf(first) : DEMO_PRODUCT });
+  return renderPage(draft.data, store.theme, site, { locale, media, site: contacts, product: first ? productContextOf(first) : DEMO_PRODUCT });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_TEXT_SOURCES, PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions } from './primitives';
+import { ITEM_TEXT_SOURCES, PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, SITE_TEXT_SOURCES, primitiveDefinitions } from './primitives';
 import { adaptiveKeysOf } from './props';
 import type { z } from 'zod';
 import { BLOCK_TYPES, blockDefinitions } from './blocks';
@@ -323,6 +323,13 @@ describe('background image', () => {
 });
 
 describe('product binding', () => {
+  it('accepts the site contact sources on Text only, and rejects other site data', () => {
+    for (const source of SITE_TEXT_SOURCES) expect(valid('Text', { ...MIN.Text, source })).toBe(true);
+    expect([...SITE_TEXT_SOURCES]).toEqual(['site.email', 'site.phone']);
+    for (const source of ['site.password', 'site.analytics', 'site.', 'SITE.EMAIL']) expect(valid('Text', { ...MIN.Text, source }), source).toBe(false);
+    expect(valid('Image', { src: PH, alt: '', source: 'site.email' })).toBe(false);
+  });
+
   it('accepts a product source on Text and Image, and rejects others', () => {
     for (const source of PRODUCT_TEXT_SOURCES) expect(valid('Text', { ...MIN.Text, source })).toBe(true);
     expect(valid('Text', { ...MIN.Text, source: 'product.image' })).toBe(false);

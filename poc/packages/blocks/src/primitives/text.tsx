@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { formatMoney, ITEM_TEXT_SOURCES, PRODUCT_TEXT_SOURCES } from '@msf/block-schema';
+import { formatMoney, ITEM_TEXT_SOURCES, PRODUCT_TEXT_SOURCES, SITE_TEXT_SOURCES } from '@msf/block-schema';
 import { ItemText } from '../layout/item-context';
 import type { ProductContext } from '../product/context';
 import { t } from '../i18n/t';
@@ -13,8 +13,9 @@ const TAG: Record<(typeof VARIANTS)[number], string> = { h1: 'h1', h2: 'h2', h3:
 
 export interface TextProps extends PrimitiveProps {
   text: string;
-  source?: (typeof PRODUCT_TEXT_SOURCES)[number] | (typeof ITEM_TEXT_SOURCES)[number];
+  source?: (typeof PRODUCT_TEXT_SOURCES)[number] | (typeof ITEM_TEXT_SOURCES)[number] | (typeof SITE_TEXT_SOURCES)[number];
   product?: ProductContext;
+  site?: { email?: string; phone?: string };
   locale?: string;
 }
 
@@ -35,10 +36,16 @@ function boundContent(source: (typeof PRODUCT_TEXT_SOURCES)[number], p: ProductC
   }
 }
 
-export function Text({ id, text, source, product, locale = 'en', editor, dragRef, ...props }: TextProps) {
+const isSiteSource = (source: string | undefined): source is (typeof SITE_TEXT_SOURCES)[number] => (SITE_TEXT_SOURCES as readonly string[]).includes(source ?? '');
+
+export function Text({ id, text, source, product, site, locale = 'en', editor, dragRef, ...props }: TextProps) {
   let content: ReactNode = text;
   const itemField = source === 'item.title' ? 'title' : source === 'item.text' ? 'text' : undefined;
-  if (source && !itemField) {
+  if (isSiteSource(source)) {
+    // The editor has no published settings; the block's own text stands in so the owner sees where it goes.
+    content = site?.[source === 'site.email' ? 'email' : 'phone'] ?? (editor ? text : null);
+    if (content === null || content === '') return null;
+  } else if (source && !itemField) {
     if (!product) return null;
     content = boundContent(source as (typeof PRODUCT_TEXT_SOURCES)[number], product, locale);
     if (content === null || content === '') return null;

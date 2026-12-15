@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validatePage, walkNodes, type PageData, type PageNode } from '@msf/block-schema';
+import { validatePage, validateTree, walkNodes, type PageData, type PageNode } from '@msf/block-schema';
 import { bodyOf, composePage, defaultLayout, layoutOf, siteFooter, siteHeader } from './layout';
 import { createMockData } from './mock-data';
 
@@ -50,6 +50,18 @@ describe('the site header and footer', () => {
     const { header, footer } = defaultLayout('Grain', 2026);
     expect(JSON.stringify(header)).toContain('Grain');
     expect(JSON.stringify(footer)).toContain('© 2026 Grain');
+  });
+
+  it('give a new footer a row for the site e-mail and phone, which stay out of footers made without it', () => {
+    const sources = (nodes: unknown) => [...JSON.stringify(nodes).matchAll(/"source":"(site\.[a-z]+)"/g)].map((m) => m[1]);
+    expect(sources(defaultLayout('Grain', 2026).footer)).toEqual(['site.email', 'site.phone']);
+    expect(sources(siteFooter('©', []))).toEqual([]);
+    expect(validateTree(defaultLayout('Grain', 2026).footer)).toEqual([]);
+  });
+
+  it('leave the footers of seeded sites as they were', async () => {
+    const home = await createMockData().pages.getPublished('store-a', '', 'uk');
+    expect(JSON.stringify(home!.data.content)).not.toContain('site.email');
   });
 });
 

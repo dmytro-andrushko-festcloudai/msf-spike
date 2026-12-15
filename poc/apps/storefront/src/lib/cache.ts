@@ -9,3 +9,8 @@ export function cachedPublished(storeId: string, slug: string, locale: string) {
     { tags: publishedTags(storeId, slug) },
   )();
 }
+
+/** The settings of the live version; read by the layout of every page of a site, so it is cached and dropped with the site's tag. */
+export function cachedLiveSettings(storeId: string) {
+  return unstable_cache(() => getData().pages.getLiveSettings(storeId), ['live-settings', storeId], { tags: [`store:${storeId}`] })();
+}

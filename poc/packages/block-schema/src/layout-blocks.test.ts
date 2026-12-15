@@ -288,6 +288,13 @@ describe('data of a list item', () => {
     expect(messagesOf([{ type: 'Stack', props: { id: 's', children: [text('item.text')] } } as PageNode])).toEqual(['Item data can only be used inside a list']);
   });
 
+  it('lets a page show the site contacts anywhere, and refuses other site data', () => {
+    expect(messagesOf([text('site.email')])).toEqual([]);
+    expect(messagesOf([{ type: 'Stack', props: { id: 's', children: [text('site.phone')] } } as PageNode])).toEqual([]);
+    expect(validatePage({ content: [text('site.email')], root: { props: {} } }).ok).toBe(true);
+    expect(validatePage({ content: [text('site.password')], root: { props: {} } }).ok).toBe(false);
+  });
+
   it('leaves the product data as it was', () => {
     expect(messagesOf([text('product.name')])).toEqual([]);
   });

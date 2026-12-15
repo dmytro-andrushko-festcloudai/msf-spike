@@ -50,6 +50,32 @@ describe('csvOf', () => {
     expect(csv).toContain('"say ""hi""\nbye"');
   });
 
+  it('adds the time of the site next to the one in UTC, which stays as it was', () => {
+    const lines = csvOf([row({ name: 'A' })], 'Europe/Kyiv').replace('﻿', '').split('\r\n');
+    expect(lines[0]).toBe('Received,Received (Europe/Kyiv),Status,name');
+    expect(lines[1]).toBe('2026-12-15T10:00:00.000Z,2026-12-15 12:00:00,NEW,A');
+  });
+
+  it('follows the summer time of the zone', () => {
+    const summer = { createdAt: '2026-07-01T10:00:00.000Z', status: 'NEW', content: { name: 'A' } } as never;
+    expect(csvOf([summer], 'Europe/Kyiv').split('\r\n')[1]).toBe('2026-07-01T10:00:00.000Z,2026-07-01 13:00:00,NEW,A');
+    expect(csvOf([summer], 'America/New_York').split('\r\n')[1]).toBe('2026-07-01T10:00:00.000Z,2026-07-01 06:00:00,NEW,A');
+  });
+
+  it('has no extra column for a site with no time zone', () => {
+    expect(csvOf([row({ name: 'A' })]).replace('﻿', '').split('\r\n')[0]).toBe('Received,Status,name');
+  });
+
+  it.each(['Mars/Base', 'europe/kyiv', '../etc', '=cmd|calc', '__proto__', 'Europe/Kyiv '])('falls back to UTC for the zone %j, and says so in the header', (zone) => {
+    const lines = csvOf([row({ name: 'A' })], zone).replace('﻿', '').split('\r\n');
+    expect(lines[0]).toBe('Received,Received (UTC),Status,name');
+    expect(lines[1]).toBe('2026-12-15T10:00:00.000Z,2026-12-15 10:00:00,NEW,A');
+  });
+
+  it('keeps a value that looks like a formula inert next to the time columns', () => {
+    expect(csvOf([row({ name: '=cmd|calc' })], 'Europe/Kyiv')).toContain("'=cmd|calc");
+  });
+
   it('starts with a byte order mark so a spreadsheet reads the letters right', () => {
     expect(csvOf([row({ name: 'A' })]).startsWith('﻿')).toBe(true);
   });
@@ -140,5 +166,25 @@ describe('the owner of a site', () => {
     const still = (await s.data.forms.list(T, s.storeId)).items;
     expect(still).toHaveLength(1);
     expect(still[0]!.status).toBe('NEW');
+  });
+});
+
+describe('the export of a site with a time zone', () => {
+  it('uses the zone the owner set, and the first column stays in UTC', async () => {
+    const s = await setup();
+    await s.send('one', { name: 'A', note: 'x' }, '10.0.0.1');
+    await s.data.stores.updateSettings(T, s.storeId, { timeZone: 'Asia/Tokyo' });
+    const lines = (await (await exportForm(s.data, T, s.storeId, url('?formKey=one'))).text()).replace('﻿', '').split('\r\n');
+    expect(lines[0]).toBe('Received,Received (Asia/Tokyo),Status,name,note');
+    expect(lines[1]).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z,\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,NEW,A,x$/);
+  });
+
+  it('leaves a site with no zone as it was, and does not borrow the zone of another site', async () => {
+    const s = await setup();
+    await s.send('one', { name: 'A', note: 'x' }, '10.0.0.2');
+    const other = await s.data.stores.create(T, { name: 'O', subdomain: 'forms-other', templateId: 'tpl-fashion' }, 'user-a');
+    await s.data.stores.updateSettings(T, other.id, { timeZone: 'Asia/Tokyo' });
+    const csv = await (await exportForm(s.data, T, s.storeId, url('?formKey=one'))).text();
+    expect(csv.replace('﻿', '').split('\r\n')[0]).toBe('Received,Status,name,note');
   });
 });

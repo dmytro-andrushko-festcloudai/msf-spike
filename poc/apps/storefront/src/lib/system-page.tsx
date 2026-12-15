@@ -10,6 +10,7 @@ import { alternatesOf, publishedMetadata } from './published-page';
 import { buildMetadata } from './seo';
 import { hasLanguageSwitcher, languageLinksOf } from './language-links';
 import { renderPage } from './render-page';
+import { contactsOf } from './site-contacts';
 import { shopPageServed } from './sitemap';
 import { siteShopOf } from './shop-products';
 import { pathPrefix } from './locale-path';
@@ -32,6 +33,7 @@ async function unpublished(store: Store, slug: SystemPageSlug, locale: string) {
   return {
     data: systemPageData(slug, layoutOf(home?.data.content ?? []), locale),
     theme: home?.theme ?? DEFAULT_THEME,
+    settings: home?.settings,
   };
 }
 
@@ -42,7 +44,7 @@ export async function renderSystemPage(
   { content, product }: { content?: (where: { prefix: string; locale: string }) => ReactNode; product?: BlockContext['product'] } = {},
 ) {
   const locale = await requestLocale(store);
-  const { data, theme } = (await cachedPublished(store.id, slug, locale)) ?? (await unpublished(store, slug, locale));
+  const { data, theme, settings } = (await cachedPublished(store.id, slug, locale)) ?? (await unpublished(store, slug, locale));
   const view = slug === 'product' || slug === 'products' ? undefined : SHOP_VIEWS[slug];
   const sameAddress = slug === 'products' || slug === 'cart' || slug === 'checkout';
   const languages = hasLanguageSwitcher(data.content)
@@ -53,6 +55,7 @@ export async function renderSystemPage(
     languages,
     locales: store.locales,
     product,
+    site: contactsOf(settings),
     media: await mediaMapOf(data, store.tenantId, store.id),
     shopContent: (v) => (v === view ? content?.({ prefix: pathPrefix(locale, store), locale }) : null),
   });

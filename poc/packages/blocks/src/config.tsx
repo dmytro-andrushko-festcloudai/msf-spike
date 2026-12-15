@@ -15,6 +15,11 @@ import { AdaptiveGroup } from './editor/adaptive-field';
 import { nameForField } from './editor/field-name';
 import { FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
 
+export interface SiteContacts {
+  email?: string;
+  phone?: string;
+}
+
 export interface BlockContext {
   /**
    * The products a grid shows, in the host's order. `collectionId` is what the page stored; a host that knows its
@@ -35,6 +40,8 @@ export interface BlockContext {
   mediaBase?: string;
   /** What the page's library images are, by `mediaId`; an image without an entry shows without a size. */
   media?: Record<string, MediaFacts>;
+  /** The contacts of the site's published settings, for the Text blocks that show them. Plain strings only. */
+  site?: SiteContacts;
   /** The language of the visitor-facing texts and of prices; the site's default one. */
   locale: string;
   /** Goes before the address of a page of the site in this language (`/en`); empty in the default language. */
@@ -76,6 +83,8 @@ const SOURCE_LABELS: Record<string, string> = {
   'product.image': 'Product photo',
   'product.discount': 'Discount',
   'product.trail': 'Path to the product',
+  'site.email': 'Site e-mail',
+  'site.phone': 'Site phone',
   'item.title': 'Item title',
   'item.text': 'Item text',
   'item.image': 'Item picture',
@@ -147,7 +156,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, media, mediaApi, mediaBase, theme, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, media, mediaApi, mediaBase, theme, site, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -199,7 +208,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' || type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' ? { product: props.product ?? product, locale, site } : type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };

@@ -5,6 +5,7 @@ import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { hasLanguageSwitcher, languageLinksOf } from './language-links';
 import { renderPage } from './render-page';
+import { contactsOf } from './site-contacts';
 import { siteShopOf } from './shop-products';
 import { requestLocale } from './request-locale';
 import { buildMetadata, pageAlternates, publishedLocalesOf, siteOrigin } from './seo';
@@ -67,6 +68,7 @@ export async function renderPublished({ store, published, locale, slug }: Publis
     languages,
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
+    site: contactsOf(published.settings),
   });
 }
 
