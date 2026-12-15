@@ -218,12 +218,56 @@
 
 ## Стадія 9.7. Закриття
 
-- [ ] Документи: `architecture.md` (адреси, `layouts`, SEO, перемикач, API), `data-model.md`, `product-requirements.md`; «Що є зараз» палітри.
-- [ ] Повні перевірки: vitest, typecheck, `check:english`, збірка, e2e редактора й вітрини; результат у цьому плані; рев'ю за списками «Безпека» і «Зручність».
+- [x] Документи: `architecture.md` (адреси, `layouts`, SEO, перемикач, API), `data-model.md`, `product-requirements.md`; «Що є зараз» палітри.
+- [x] Повні перевірки: vitest, typecheck, `check:english`, збірка, e2e редактора й вітрини; результат у цьому плані; рев'ю за списками «Безпека» і «Зручність».
+
+**Результат 9.7 (2026-12-15):**
+- **Документи** (англійською, лише те, що є в коді; перевірено за кодом, а не за планом): `architecture.md` (`Store.locales` і `layouts`, адреси й префікси мов, проксі, `x-site-locale` і `x-site-sitemap`, `308`, `PUBLIC_STOREFRONT_PORT`, 404 мови, системні сторінки на мову, шапка й підвал на мову, форми й мова, `canonical`, `hreflang`, індекс sitemap і sitemap на мову, `robots.txt`, блок `LanguageSwitcher`, API `locales`, вкладка Languages у Meta4; виправлено застаріле «за замовчуванням `uk`» і один `layout`), `data-model.md` (`layouts`, мова в сторінках, ревізіях, версіях і заявках, методи `DataStore.locales`, мапінг у Hasura), `product-requirements.md` (новий розділ 7 «Site languages» з підрозділами «Security» і «Usability»; з «ще потрібно» прибрано мови), `roadmap.md` (рядки про локалі й «AI-переклад сторінки»; фази roadmap це інші фази, ніж фази палітри, тож статусу «фаза 9» там немає), палітра блоків («Що є зараз»: `LanguageSwitcher`, 23 примітиви, 31 блок, словники `en`, `uk`, `pl`; рядок «Мова» в таблиці), `operations/local-dev.md` (змінна `PUBLIC_STOREFRONT_PORT`).
+- **Перевірки** з `poc/`: vitest 3557 пройшли (173 файли); typecheck чистий в усіх пакетах; `check:english` 0 рядків; збірка вітрини (`next build`) успішна в тимчасовій копії як частина запуску e2e; e2e вітрини 60 з 60 (тимчасова копія, порти 3400-3403, тестовий ключ лише в конфігурації запуску, копія видалена). **e2e редактора немає:** у цьому репозиторії лише `apps/storefront/e2e` (редактор живе в Meta4 і перевірений там у 9.6: jest `storefront-cms` 128, цього разу не перезапускався). `next dev` розробника на 3100 не зачеплено.
+- **Рев'ю за «Безпека» й «Зручність»:** нижче; знайдені прогалини винесено в «Відомі прогалини».
+
+### Рев'ю фази за списком «Безпека»
+
+| Захист | Чим покритий (файл і тест) |
+| --- | --- |
+| Довільна мова як ключ | Шар даних: `packages/data/src/locales.test.ts` «accept pages only in a language the site has» (`en`, `de`, `__proto__`, `../uk`, порожнє: створення, чернетка, збереження, публікація); `apps/storefront/src/app/api/stores/stores-api.test.ts` (`?locale=../x` дає 400); `locales-api.test.ts` «takes only a language of the closed list, and says so in plain words»; форма: `lib/form-post.test.ts` «stores nothing under a forged language…». Окремого тесту з `?locale=xx`, `__proto__` і дуже довгим рядком на **кожному** маршруті сторінок, публікації й агента немає (прогалина 7) |
+| Чужий сайт і чужий тенант | `locales.test.ts` «is the owner of the site only»; `locales-api.test.ts`: «is for the owner only, and a swapped site or tenant changes nothing» (POST), «is for the owner only» (PATCH), «is for the owner only: another tenant cannot delete even with a confirmation» (DELETE), «is for the owner only: another tenant is refused, and so is a visitor without a token» (GET), «does not copy pages of another site»; `lib/agent/agent.test.ts` «refuses a store of another tenant before any model call, with or without a language»; `e2e/language-switch.spec.ts` (чужий тенант 403) |
+| Відкрите перенаправлення | `lib/locale-path.test.ts` «never redirects to another host: leading slashes and backslashes are dropped»; `proxy.test.ts` «never redirects to another host», «redirects to the host of the request, not to the internal origin of the URL»; `e2e/languages.spec.ts` (`308`, немає виходу на інший хост, `/uk/%5Cevil.test`) |
+| Дублі й підміна змісту (slug як код мови) | `locales.test.ts` «never have a page address that reads as a language» (створення, перейменування, автоматичний slug); `block-schema/src/locales.test.ts` «keep a page address that looks like a language code from being a page»; `lib/locale-path.test.ts` «treats a first segment that is only like a language as a page». Дублювання й імпорт шаблону окремого тесту не мають (прогалина 7) |
+| XSS через мову й назви мов | `lib/request-locale.test.ts` «is a language of the closed list only»; `app/sites/[host]/languages.test.tsx` «puts the language of the address in the page, and only a language of the closed list»; `lib/seo.test.ts` «ignores a language outside the site and outside the closed list», «escapes every location»; `blocks/src/layout/language-switcher.test.tsx` «ignores a language that is not on the closed list and an address that is not safe» |
+| Витік чернеток і непідписаних мов | `app/sites/[host]/seo.test.tsx` «leaves a language that is only a draft out of the index, its sitemap and the other sitemap», «shows only the pages published in a partly published language», «leaves out a language where this page is a draft or does not exist»; `app/sites/[host]/language-switcher.test.tsx` «lists only the languages that are published»; `languages.test.tsx` «answer 404 for a language that has not been published, never with the pages of another language» |
+| Підроблена мова із заголовка | `proxy.test.ts` «never lets the browser choose the language through the header», «drops a language header the browser sent on API, media and preview paths too» |
+| Кеш | `languages.test.tsx` «keeps the languages apart through a new publish and its rollback»; `proxy.test.ts` «does not let a shared cache keep a redirect, since the default language can change», «keeps the cart and checkout of a language out of every shared cache»; `seo.test.tsx` «follows a publish and a rollback, as the real cache is purged by the store tag»; `locales-api.test.ts` «purges the cache of the site, as a publish does, and not when nothing changed» |
+| Видалення мови | `locales.test.ts` «needs a confirmation and is never the default one», «erases its drafts and what was published in it and leaves the other languages alone»; `locales-api.test.ts` «is refused without a confirmation, whatever else is sent», «removes the language with its pages once confirmed, and purges the cache of the site», «does not remove the default language, a language the site lacks or a code outside the list»; `e2e/language-switch.spec.ts` (400 без підтвердження, 404 адреси мови після видалення) |
+| Форма й мова (перенаправлення) | `lib/form-post.test.ts` «keeps the visitor on the pages of the language the form was sent from», «takes the language from the form that was found, not from a value posted for another site», «does not take a language that belongs to another site»; небезпечна адреса `redirectTo` відкидається (тест із підміненою специфікацією, 9.3) |
+
+### Рев'ю фази за списком «Зручність»
+
+- **Власник знаходить мови:** вкладка «Languages» на сторінці сайту (9.6), мови власними назвами, бейдж «Default», «Add language» зі списком доступних мов і прапорцем копіювання, увімкненим за замовчуванням; кнопка вимкнена з поясненням при 5 мовах чи коли всі мови додано. Показано на знімках `render` у 9.6; кліки в самому інтерфейсі не перевіряли.
+- **Помилки людською мовою:** «This language is not on your site», «This address is reserved for a language», «Publish the home page in this language first», «Confirm that you want to delete this»; у вкладці код статусу й адреса не показуються (9.6). Відхилення від плану: повідомлення «This address is reserved for a language» без «: choose another».
+- **Безпечно пробувати:** нова мова не публікується сама; зміна мови за замовчуванням і видалення показують `defaultWarning` і `deleteWarning` з API дослівно.
+- **Відвідувач:** перемикач називає мови назвами, не кодами, веде на ту саму сторінку або на головну мови, не підставляє чужу мову; 404 мовою сайту.
+- **Не виконано (план обіцяв):** перемикач мови й «Create from <мова>» / «Start empty» у редакторі; «Not translated» є лише як рядок списку (прогалини 1 і 2). Знімок екрана Localization на дошці артефакту не складався: є знімки `render` у 9.6.
+
+### Відомі прогалини
+
+1. **Переклад у Meta4 редагувати неможливо.** У мові, відмінній від мови за замовчуванням, вкладка Pages ховає «Edit», «Preview», «Delete», «Set as Home» і «Add page», бо `page-editor` і `page-preview` не знають мови. Скопійовані сторінки можна змінити лише через API (`PUT …/pages/:slug?locale=`). Це головна прогалина фази: власник може додати мову, але не перекласти сторінки в інтерфейсі.
+2. **Перемикача мови в самому редакторі немає**, як і «Create from <мова>» / «Start empty» для сторінки, якої ще немає цією мовою (Review Focus 3 і «Зручність → Редактор»).
+3. **Окремого права на руйнівні дії немає** (CLAUDE.md: руйнівні дії потребують підтвердження й власного права): видалення мови й зміна мови за замовчуванням потребують лише власника сайту й `confirm: true`. Потрібне окреме право в моделі прав Meta4 (data-model §6).
+4. **Переклад назв і описів товарів** відсутній: показується мова за замовчуванням на всіх мовах (рішення 12; відкрите питання нижче). Назви системних сторінок магазинів у сидах лишаються англійськими.
+5. **`x-forwarded-proto`** довіряється без списку довірених проксі: протокол у `Location` відповіді `308` і в `canonical` береться з нього (лише `http` чи `https`; хост і порт ні). Підроблений заголовок дає лише схему, не хост. За реальним CDN потрібне «довіряти заголовку лише від проксі».
+6. **Порт у `Location` відповіді `308`** береться із заголовка `Host` запиту (відповідь `no-store`, тож не кешується). `canonical` і sitemap беруть порт лише з `PUBLIC_STOREFRONT_PORT`. За CDN, що ігнорує порт, `308` може вести на адресу з портом, якого CDN не знає.
+7. **Бракує тестів у трьох місцях:** (а) `?locale=xx`, `__proto__`, дуже довгий рядок на кожному маршруті сторінок, публікації й агента (перевірки є в шарі даних, на маршрутах лише `../x` у `stores-api.test.ts`); (б) slug-код мови під час дублювання й імпорту шаблону сторінки (перевірка `assertSlug` у `mock-data.ts` спільна, окремого тесту немає; суфікс `-copy` код мови не утворює); (в) `POST /api/agent/generate` з мовою, якої немає в сайту (відхиляє шар даних; тест маршруту лише для чужого тенанта).
+8. **Мова, де опубліковано лише `products`** (без жодної публічної сторінки), відповідає 200, але ні в sitemap, ні в `hreflang` її немає (лишок 9.4).
+9. **`<html lang>` на сторінці 404** не ставиться: Next віддає для `notFound()` власну оболонку без `lang` (обмеження Next).
+10. **`/_preview` без префікса мови;** посилання сторінок у превʼю чернетки ведуть на адреси мови за замовчуванням.
+11. **Сторінки з кодом мови як slug, що були до фази,** при додаванні мови не перевіряються (у PoC таких немає, стан PoC перезаписується `npm run dev:reset`).
+12. **`Accept-Language`, RTL, окремі домени на мову, переклад ШІ** не входять (див. відкриті питання).
 
 ## Результати перевірок
 
 - 9.5: vitest 3557, typecheck, `check:english` і збірка чисті; e2e (тимчасова копія, порти 3400-3403): 60 з 60. e2e у `poc/` на порту 3100 не запускалося, бо його займає `next dev` розробника.
+- 9.7 (з `poc/`, фінальний стан): vitest 3557 пройшли, 173 файли; typecheck чистий; `check:english` 0 рядків; збірка вітрини успішна (в тимчасовій копії, що й для e2e); e2e вітрини 60 з 60 (порти 3400-3403, копія видалена, `next dev` на 3100 не чіпали). e2e редактора в репозиторії немає; jest `storefront-cms` у Meta4 128 (результат 9.6, не перезапускався).
 
 ## Відкриті питання
 
@@ -232,3 +276,5 @@
 - Переклад ШІ (`Translate with AI`): не входить.
 - Мова за заголовком `Accept-Language` (автоперенаправлення на мову відвідувача): не входить, бо ламає кеш і передбачуваність адрес; за потреби пізніше як пропозиція в перемикачі.
 - Окремі домени на мову (`example.pl`, `example.com`): не входять; лише префікси шляху.
+- Окреме право на руйнівні дії для мов замість «власник сайту»: прогалина 3 стадії 9.7.
+- Редагування перекладу в Meta4 (редактор сторінки з параметром мови): прогалина 1 стадії 9.7.

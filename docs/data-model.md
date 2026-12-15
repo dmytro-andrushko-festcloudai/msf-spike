@@ -410,7 +410,7 @@ erDiagram
 | `Store.tenantId` (`'tenant-a'`, `'platform'`) | `*.tenant_id` (Int тенанта Meta4; платформа це окремий Int з конфігу) |
 | `Store.name` | `Website.name` |
 | `Store.legalEntityId`, `Store.workgroupId` (нові поля PoC) | `Website.legal_entity_fcp_id`, `Website.workgroup_fcp_id` |
-| `Store.layout` (`{ header, footer }`), `PublishVersion.layout` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
+| `Store.layouts` (`Record<locale, { header, footer }>`), `PublishVersion.layouts` | у схемі ще немає місця ([§10](#10-відкриті-питання)); header and footer exist once per language, so the record needs a language key |
 | `Store.homePageId` | `Page.is_home` (одна головна на сайт серед не видалених, §9) |
 | `PublishVersion.homeSlug` | `PublishVersionPage.is_home` |
 | `Store.shopEnabled`, `shopDisabled`, `supportsShop` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
@@ -419,7 +419,8 @@ erDiagram
 | `Store.subdomain` | `Domain.subdomain` (рядок SUBDOMAIN, не видалений) |
 | `Store.settings` (`seo.titleTemplate`, `seo.description`; порожнє означає вбудоване) | `Website.settings` (jsonb); копіюється зі створеного з шаблону сайту |
 | `Store.theme` (`SiteTheme`: `colors` групи з `source`, `neutrals`, `fonts`) | `WebsiteTheme.colors` і `neutrals` (+ `font_family`, `heading_font_family`, `logo_media_asset`); радіуси й відступи фіксовані токени, у темі їх немає |
-| `Store.locales` | `Website.locales`, + `Website.default_locale` (у PoC мовою за замовчуванням є `locales[0]`, `defaultLocaleOf`) |
+| `Store.locales` | `Website.locales`, + `Website.default_locale` (у PoC мовою за замовчуванням є `locales[0]`, `defaultLocaleOf`). In PoC the value is a closed list (`SUPPORTED_LOCALES`: `uk`, `en`, `pl`, at most 5 per site, no duplicates), which is the dictionary `storefront_locales` |
+| `Revision.locale`, `PublishVersion.pages[].locale`, `FormSubmission.locale` | `Page.locale`, `PublishVersionPage.locale`, `FormSubmission.locale`: every page, revision, published page and form message belongs to one language of the site; a slug is unique per `(website, locale)`, and no slug may be language-like (`en`, `pt-br`) |
 | `Catalog` (`catalogs`) | OMS `product_collections` через `SalesChannelCatalog.product_collection` каналу сайту |
 | `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
 | `StoreProduct` (`storeProducts`), `retiredProducts` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
@@ -533,6 +534,17 @@ query PageRevisions($page: String!) {
 
 Відновлення в цілі робить сервіс (не тенант напряму): insert ревізії з `source: RESTORE`, `based_on_page_revision_fcp_id`, `revision = max + 1`, `status: DRAFT` і запуск `storefront_revision_restore` (PAGES, OK) у журналі в одній транзакції.
 
+### Languages: `DataStore.locales`
+
+A site's languages live in `Store.locales` (the first is the default one). Four methods, all owner-only (another tenant gets `ForbiddenError`), return the list of `LocaleSummary { locale, name, isDefault, pages, published }` (`pages`: drafts of the language, `published`: its pages in the live version):
+
+- `locales.list(tenantId, storeId)`.
+- `locales.add(tenantId, storeId, { locale, copyFrom? })`: the language must be on the closed list, not already on the site, and the site must stay within 5 languages. `copyFrom: true` copies the default language's pages (and header and footer) as independent drafts; without it the language gets drafts of `404` and, for a site with a shop, of the system pages, from its own texts, and the default language's header and footer. Nothing is published.
+- `locales.setDefault(tenantId, storeId, locale)`: the language needs a home page, and a published one when the site is live; it moves to the front of `locales`.
+- `locales.remove(tenantId, storeId, locale, confirm)`: `confirm` must be exactly `true`; the default language cannot be removed. It erases the language's drafts, revisions, pages and header and footer, also from earlier published versions; form submissions stay until their retention ends.
+
+Every other method that takes a `locale` (`pages.create`, drafts, revisions, rename, duplicate, publish) refuses a language the site does not have («This language is not on your site»); `normalize()` turns a state with the old single `layout` into `layouts` of the default language. In Hasura the writes are the `Website.locales` and `default_locale` columns plus the `Page` rows of the language; `remove` needs its own permission and a confirmation, as for other destructive actions.
+
 ## 9. Обмеження поза мета-тегами
 
 Мета-теги прикладу не виражають складених унікальностей і partial index; їх треба додати міграцією або перевіркою сервісу:
@@ -551,7 +563,7 @@ query PageRevisions($page: String!) {
 
 Питання ревізії 2 закрито в ревізії 3: назва запису (Website), jsonb (підтверджено), корінь GraphQL і імена звʼязків (прийнято), `workflow_name` у WebsiteProvisioning (прийнято).
 
-1. **Header і footer сайту.** PoC зберігає їх один раз на сайт і в чернетці, і в знімку версії ([ADR 0011](decisions/0011-site-layout-and-editor-chrome.md)); `PageRevision.content` у PoC їх не містить. Схемі бракує поля чи запису для чернетки layout і його знімка в `PublishVersion`.
+1. **Header і footer сайту.** PoC зберігає їх один раз на сайт **і на мову** (`layouts`) і в чернетці, і в знімку версії ([ADR 0011](decisions/0011-site-layout-and-editor-chrome.md)); `PageRevision.content` у PoC їх не містить. Схемі бракує поля чи запису для чернетки layout і його знімка в `PublishVersion`, зараз також із ключем мови (наприклад, `locale` у такому записі).
 2. **Магазин сайту.** PoC тримає `Store.shopEnabled`, `shopDisabled`, у шаблону `supportsShop`, а товари сайту (власні й перекриття товарів платформи, `hidden`) у `storeProducts`. У схемі цьому відповідає лише `Website.sales_channel_fcp_id`; бракує прапорців магазину й запису товару сайту (або його місця в OMS). Головну сторінку покриває `Page.is_home` і `PublishVersionPage.is_home`.
 3. **Перейменування сторінки.** PoC уже міняє slug неопублікованої сторінки, переносячи ревізії під новий ключ; у схемі це оновлення `Page.slug` (пункт 6 [§8](#8-що-змінити-в-моку-msfdata) про `pageId` лишається).
 4. **PENDING у статусах домену.** `storefront_domain_verification_statuses` і `storefront_domain_tls_statuses` ще мають PENDING, тоді як журнал задач перейшов на IN_PROGRESS (meta4dev). Це життєвий цикл зовнішнього ресурсу (DNS, сертифікат), а не запуску, тож PENDING може лишитися; вирішити разом із задачею `storefront_domain_custom`.

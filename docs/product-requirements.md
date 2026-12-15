@@ -56,6 +56,7 @@
 - створення сайту з шаблону без розробника: магазин або простий сайт;
 - колекція товарів з OMS на сайті;
 - домен сайту;
+- мови сайту: власник додає другу й наступні мови, перекладає сторінки окремо для кожної, відвідувач бачить сайт своєю мовою за зрозумілою адресою ([§7](#7-мови-сайту));
 - редактор сторінок із блоків і генерація сторінки агентом лише з наявних блоків ([ADR 0003](decisions/0003-agent-page-generation.md));
 - публікація й відкат;
 - замовлення, які обробляє OMS.
@@ -70,7 +71,7 @@
 | --- | --- |
 | Гроші й закон | Платіжний акаунт тенанта, фіскалізація чеків, ключ доставки тенанта, юридичні сторінки в шаблоні |
 | Повідомлення | SMS для входу й листи про замовлення від імені магазину |
-| SEO на магазин | sitemap, robots (є в PoC), редіректи в даних, GTM, валюта, мови, регіональні обмеження |
+| SEO на магазин | sitemap, robots, `canonical` і `hreflang` (є в PoC), редіректи в даних, GTM, валюта, регіональні обмеження |
 | Експлуатація | Ліміти й тарифи, логи й метрики з `store_id`, блокування магазину, бекапи, без логування персональних даних і секретів |
 | Клієнтська логіка | Відокремити специфіку Pianavyshnia від ядра `msf_pv` |
 | Ролі | Модель Meta4 `<data_component>_<action>`: owner/admin, content editor, merchandiser, fulfilment; запрошення членів тенанта розгортає оркестратор |
@@ -83,3 +84,26 @@
 - Безпека (деталізація [§0.1](#01-безпека-понад-усе)): тести на крос-тенантний доступ, rate limit, CSRF для checkout, санітизація rich-text, обмеження tools агента.
 - Спостережуваність: логи й метрики з `tenant_id`/`store_id`.
 - Конфігурація в runtime (P7): один образ на всі середовища.
+
+## 7. Site languages
+
+A site can be offered in more than one language. The owner adds a language, translates each page separately, and the visitor sees the site in the language of the address, can switch language, and never gets another language put in silently. Search engines see every published language.
+
+**What the owner can do.** Pick languages from a closed list (Українська, English, Polski; at most 5 per site; adding a language outside the list is not possible); add a language with or without a copy of the default language's pages, header and footer; make another language the default one; remove a language. Nothing a new language holds is public until it is published. Header and footer, system pages (products, cart, checkout, order, 404) and the texts of blocks exist in every language. Product names and descriptions are shown in the default language on every language until product translations exist (an open question).
+
+**Addresses.** The default language has no prefix (`/about`); the others have one (`/en/about`). A page address cannot be a language code. A page a language does not have answers that language's 404, never a page in another language.
+
+**Search.** Every page has a canonical address and `hreflang` links to the languages it is published in; there is a sitemap per language and one index; draft languages appear nowhere.
+
+### 7.1. Security
+
+- **Who can attack:** a tenant (another site's language, or a free-text language used as a key), a visitor or bot (a crafted address to get an open redirect or a forged language header), the agent (a language outside the site).
+- **What stops them:** the language is always checked against the site's own list, which is a subset of a closed list, on every route and data method; only the owner changes the language list; the proxy removes a language header sent by a browser and builds a redirect that cannot leave the site; `hreflang`, sitemap and the switcher list only published pairs of page and language; the language name and `<html lang>` come from code, never from tenant data; deleting a language needs a confirmation.
+- **Tests:** see the review of phase 9 in the [plan](superpowers/plans/2026-12-15-phase-9-languages.md).
+
+### 7.2. Usability
+
+- **Who the user is:** a business owner who does not know language codes or address rules.
+- **How they find it:** the «Languages» tab on the site page; languages are shown by their own names, never by codes.
+- **What they see on an error:** plain sentences next to the action («This language is not on your site», «This address is reserved for a language», «Publish the home page in this language first»); changing the default language and deleting a language explain the consequences before they are confirmed.
+- **Safe to try:** a new language is invisible until published; copying pages is an option that is on by default.
