@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { RecordView, type BlockContext } from '@msf/blocks';
-import { DEFAULT_THEME, SHOP_PAGE_TITLES, defaultLocaleOf, SHOP_VIEWS, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
+import { DEFAULT_THEME, SHOP_PAGE_TITLES, defaultLocaleOf, SHOP_VIEWS, layoutOf, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
@@ -23,9 +23,9 @@ export async function loadShop(host: string): Promise<Store> {
 // A shop published before it had this page still answers, wearing the header and footer of its home page.
 async function unpublished(store: Store, slug: SystemPageSlug) {
   const home = await cachedPublished(store.id, '', DEFAULT_LOCALE);
-  const blocks = (type: 'Header' | 'Footer') => (home?.data.content ?? []).filter((b) => b.type === type);
+  const frame = layoutOf(home?.data.content ?? []);
   return {
-    data: systemPageData(slug, { header: blocks('Header'), footer: blocks('Footer') }),
+    data: systemPageData(slug, frame),
     theme: home?.theme ?? DEFAULT_THEME,
   };
 }

@@ -52,16 +52,6 @@ describe('Link safety', () => {
     expect(renderToStaticMarkup(<Link href={href}>x</Link>)).toContain(`href="${href}"`);
   });
 
-  it('never emits a javascript: href from any block and escapes text', () => {
-    const evil = 'javascript:alert(1)';
-    const html =
-      render('Header', { logoText: '<script>x</script>', links: [{ label: '<b>l</b>', href: evil }] }) +
-      render('Footer', { copyright: '<script>', links: [{ label: 'f', href: '//evil.com' }] });
-    expect(html).not.toContain('javascript:');
-    expect(html).not.toContain('//evil.com');
-    expect(html).not.toContain('<script>');
-    expect(html).not.toContain('<b>l</b>');
-  });
 });
 
 describe('buildPuckConfig', () => {
@@ -471,9 +461,9 @@ describe('buildPuckConfig categories', () => {
     expect(new Set(listed).size).toBe(listed.length);
   });
 
-  it('lists the five categories of the palette in order, then hides the layout and replaced blocks', () => {
+  it('lists the five categories of the palette in order, then hides the shop elements and system blocks', () => {
     const c = cats(true);
-    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system', 'hidden']);
+    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system']);
     expect(Object.entries(c).filter(([, v]) => v.visible !== false).map(([k]) => k)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks']);
   });
 
@@ -497,10 +487,9 @@ describe('buildPuckConfig categories', () => {
     expect(onProductPage.shopBlocks!.components).not.toContain('ProductGallery');
   });
 
-  it('hides the site layout and the blocks that sections replace', () => {
-    const c = cats(true);
-    expect(c.system).toMatchObject({ visible: false, components: ['Cart'] });
-    expect(c.hidden).toMatchObject({ visible: false, components: ['Header', 'Footer'] });
+  it('keeps the system blocks out of sight', () => {
+    expect(cats(true).system).toMatchObject({ visible: false, components: ['Cart'] });
+    expect(cats(true).hidden).toBeUndefined();
   });
 
   it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {

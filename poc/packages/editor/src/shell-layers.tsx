@@ -1,21 +1,22 @@
 'use client';
 
 import { Puck, createUsePuck } from '@puckeditor/core';
+import { layoutPartOf } from '@msf/block-schema';
 import { ICONS } from './shell-icons';
 
 const usePuck = createUsePuck();
 
 const GLOBAL_BLOCKS = [
-  { type: 'Header', flag: 'hideHeader' },
-  { type: 'Footer', flag: 'hideFooter' },
+  { part: 'header', label: 'Header', flag: 'hideHeader' },
+  { part: 'footer', label: 'Footer', flag: 'hideFooter' },
 ] as const;
 const ROOT_ZONE = 'root:default-zone';
 
 /** The site's header and footer as this page shows them; a string per block, so the hook's selector stays cheap to compare. */
 function useGlobalBlocks() {
   const found = usePuck((s) =>
-    GLOBAL_BLOCKS.map(({ type, flag }) => {
-      const index = s.appState.data.content.findIndex((node) => node.type === type);
+    GLOBAL_BLOCKS.map(({ part, flag }) => {
+      const index = s.appState.data.content.findIndex((node) => layoutPartOf(node as { props: { id: string } }) === part);
       const hidden = Boolean((s.appState.data.root.props as Record<string, unknown> | undefined)?.[flag]);
       return index < 0 ? '' : `${index}|${hidden ? 1 : 0}|${String(s.appState.data.content[index]!.props.id)}`;
     }).join('\n'),
@@ -33,18 +34,18 @@ function GlobalRow({ block }: { block: GlobalBlock }) {
   const dispatch = usePuck((s) => s.dispatch);
   const root = usePuck((s) => s.appState.data.root);
   const selected = usePuck((s) => s.selectedItem?.props.id === block.id);
-  const action = `${block.hidden ? 'Show' : 'Hide'} ${block.type.toLowerCase()} on this page`;
+  const action = `${block.hidden ? 'Show' : 'Hide'} ${block.part} on this page`;
 
   return (
     <div className="msf-layers__global" data-selected={selected || undefined} data-hidden={block.hidden || undefined}>
       <button type="button" className="msf-layers__name" onClick={() => dispatch({ type: 'setUi', ui: { itemSelector: { index: block.index, zone: ROOT_ZONE } } })}>
-        {block.type}
+        {block.label}
         <span className="msf-layers__badge">Global</span>
       </button>
       <button
         type="button"
         className="msf-shell__icon"
-        data-testid={`layers:${block.type.toLowerCase()}-visibility`}
+        data-testid={`layers:${block.part}-visibility`}
         aria-label={action}
         title={action}
         aria-pressed={!block.hidden}

@@ -169,15 +169,15 @@ describe('shop pages', () => {
     const data = createMockData();
     const shop = await data.stores.create(tenant, input('empty-shop', 'tpl-empty', { shopEnabled: true, catalogId: 'col-drinks' }), 'user-b');
     expect(await slugs(data, shop.id)).toEqual(added);
-    expect(await types(data, shop.id, 'home')).toEqual(['Header', 'ProductList', 'Footer']);
+    expect(await types(data, shop.id, 'home')).toEqual(['Stack', 'ProductList', 'Stack']);
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {
     const data = createMockData();
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
     expect(await slugs(data, 'site-b4')).toEqual([...added, 'services'].sort());
-    expect(await types(data, 'site-b4', 'home')).toEqual(['Header', 'HeroSection', 'TextSection', 'ProductList', 'Footer']);
-    expect(await types(data, 'site-b4', 'delivery')).toEqual(['Header', 'TextSection', 'Footer']);
+    expect(await types(data, 'site-b4', 'home')).toEqual(['Stack', 'HeroSection', 'TextSection', 'ProductList', 'Stack']);
+    expect(await types(data, 'site-b4', 'delivery')).toEqual(['Stack', 'TextSection', 'Stack']);
     expect(await data.pages.getPublished('site-b4', 'delivery', 'uk')).not.toBeNull();
     const live = await data.pages.getPublished('site-b4', 'home', 'uk');
     expect(live!.data.content.map((c) => c.type)).toContain('ProductList');

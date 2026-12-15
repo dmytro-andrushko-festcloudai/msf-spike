@@ -22,7 +22,7 @@ describe.each([
     expect(job.status).toBe('done');
 
     const reread = statePath ? createMockData({ statePath }) : data;
-    expect(contentTypes(await reread.pages.getPublished(job.storeId!, '', 'uk'))).toEqual(['Header', 'HeroSection', 'ProductList', 'Footer']);
+    expect(contentTypes(await reread.pages.getPublished(job.storeId!, '', 'uk'))).toEqual(['Stack', 'HeroSection', 'ProductList', 'Stack']);
     const pages = await reread.pages.list('tenant-a', job.storeId!);
     expect(pages.find((p) => p.slug === 'home')).toBeDefined();
   });

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { blockDefinitions, foreignMediaIssues, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
+import { blockDefinitions, foreignMediaIssues, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
@@ -253,12 +253,9 @@ function addShopPages(
 ): string[] {
   const homeKey = pageKey(store.id, 'home', locale);
   const home = Object.hasOwn(state.deletedPages, homeKey) ? undefined : own(state.pages, homeKey)?.at(-1);
-  const frame = (slug: string): PageFrame => {
-    const blocks = (type: 'Header' | 'Footer') =>
-      (home?.data.content ?? [])
-        .filter((b) => b.type === type)
-        .map((b) => ({ ...clone(b), props: { ...clone(b.props), id: `${slug}-${type.toLowerCase()}` } }) as typeof b);
-    return { header: blocks('Header'), footer: blocks('Footer') };
+  const frame = (): PageFrame => {
+    const blocks = (part: 'header' | 'footer') => clone(layoutOf(home?.data.content ?? [])[part]);
+    return { header: blocks('header'), footer: blocks('footer') };
   };
   const pages: [string, (name: string, frame: PageFrame) => PageData][] = [
     ...(Object.keys(SYSTEM_PAGE_PATHS) as SystemPageSlug[]).map(
@@ -270,7 +267,7 @@ function addShopPages(
   for (const [slug, build] of pages) {
     const key = pageKey(store.id, slug, locale);
     if (state.pages[key]) continue;
-    const data = build(store.name, frame(slug));
+    const data = build(store.name, frame());
     state.pages[key] = [{ ...rev(slug), storeId: store.id, slug, locale, number: 1, data, source: 'template', status: 'draft' }];
     added.push(slug);
   }
@@ -581,7 +578,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       if (home && !JSON.stringify(home.data).includes('"type":"ProductList"')) {
         const clean = isDeepStrictEqual(liveData(store.id, slug, locale), home.data);
         const data = clone(home.data);
-        const footerAt = data.content.findIndex((b) => b.type === 'Footer');
+        const footerAt = data.content.findIndex((b) => layoutPartOf(b) === 'footer');
         data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, productList('home-shop-grid', { loadMore: true, pageSize: 4 }));
         newRevision(store.id, slug, locale, data, 'editor', actor);
         added = true;

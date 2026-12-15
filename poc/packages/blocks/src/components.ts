@@ -1,7 +1,5 @@
 import type { ComponentType } from 'react';
 import type { FlatBlockType, PrimitiveType } from '@msf/block-schema';
-import { Header } from './header/header';
-import { Footer } from './footer/footer';
 import { Accordion } from './layout/accordion';
 import { Carousel } from './layout/carousel';
 import { List } from './layout/list';
@@ -27,8 +25,6 @@ import { Switcher } from './primitives/switcher';
 import { Image } from './primitives/image';
 
 export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
-  Header,
-  Footer,
   ProductGallery,
   ProductMeta,
 };

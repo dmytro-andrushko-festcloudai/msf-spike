@@ -37,21 +37,20 @@ test('GET /api/blocks gives a section a previewUrl that returns a PNG and every 
   }
 });
 
-test('/_blocks/Header without pt is 403', async ({ request }) => {
-  for (const path of ['/_blocks/Header', '/_blocks']) {
+test('/_blocks/Divider without pt is 403', async ({ request }) => {
+  for (const path of ['/_blocks/Divider', '/_blocks']) {
     const res = await request.get(`${STOREFRONT}${path}`);
     expect(res.status(), path).toBe(403);
     expect(await res.text(), path).toBe('Forbidden');
   }
 });
 
-test('/_blocks/Header?variant=0 with a platform preview token renders the header example', async ({ request }) => {
+test('/_blocks/Divider?variant=0 with a platform preview token renders the divider example', async ({ request }) => {
   const pt = await blocksToken(request);
-  const res = await request.get(`${STOREFRONT}/_blocks/Header?variant=0&theme=store-a&pt=${pt}`);
+  const res = await request.get(`${STOREFRONT}/_blocks/Divider?variant=0&theme=store-a&pt=${pt}`);
   expect(res.status()).toBe(200);
   const html = await res.text();
-  const example = blockDefinitions.Header.examples[0] as { logoText: string };
-  expect(html).toContain(example.logoText);
+  expect(html).toContain('<hr');
   expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"/);
   expect(res.headers()['cache-control']).toContain('no-store');
   expect(res.headers()['content-security-policy']).toBe(`frame-ancestors ${HARNESS}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`);
@@ -71,17 +70,17 @@ test('a tenant session cannot get a blocks token', async ({ request }) => {
 
 test('a preview-scope token does not open /_blocks', async ({ request }) => {
   const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
-  expect((await request.get(`${STOREFRONT}/_blocks/Header?pt=${pt}`)).status()).toBe(403);
+  expect((await request.get(`${STOREFRONT}/_blocks/Divider?pt=${pt}`)).status()).toBe(403);
   expect((await request.get(`${STOREFRONT}/_blocks?pt=${pt}`)).status()).toBe(403);
 });
 
 test('bad type or variant is a 404, never a crash', async ({ request }) => {
   const pt = await blocksToken(request);
   const paths = [
-    '/_blocks/Header?variant=999',
-    '/_blocks/Header?variant=-1',
-    '/_blocks/Header?variant=1.5',
-    '/_blocks/Header?variant=abc',
+    '/_blocks/Divider?variant=999',
+    '/_blocks/Divider?variant=-1',
+    '/_blocks/Divider?variant=1.5',
+    '/_blocks/Divider?variant=abc',
     '/_blocks/__proto__',
     '/_blocks/constructor',
     '/_blocks/toString',
@@ -92,7 +91,7 @@ test('bad type or variant is a 404, never a crash', async ({ request }) => {
     expect(res.status(), path).toBe(404);
   }
   for (const theme of ['nope', '__proto__', 'constructor', 'toString']) {
-    const res = await request.get(`${STOREFRONT}/_blocks/Header?theme=${theme}&pt=${pt}`);
+    const res = await request.get(`${STOREFRONT}/_blocks/Divider?theme=${theme}&pt=${pt}`);
     expect(res.status(), theme).toBe(200);
     expect(await res.text(), theme).toContain('--color-primary-default:#0b5fff');
   }

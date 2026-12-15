@@ -30,7 +30,7 @@ describe('validatePage', () => {
   it('rejects href "javascript:alert(1)" with a path ending in href', () => {
     const result = validatePage({
       content: [
-        { type: 'Header', props: { id: 'a', logoText: 'x', links: [{ label: 'l', href: 'javascript:alert(1)' }] } },
+        { type: 'Link', props: { id: 'a', text: 'l', href: 'javascript:alert(1)' } },
       ],
       root,
     });
@@ -72,15 +72,6 @@ describe('validatePage', () => {
         const props = result.data.content[0]!.props;
         for (const k of ['href', 'ariaLabel']) expect(k in props).toBe(false);
       }
-    });
-
-    it('still rejects "" for a required href inside an array item', () => {
-      const result = validatePage({
-        content: [{ type: 'Header', props: { id: 'a', logoText: 'L', links: [{ label: 'x', href: '' }] } }],
-        root,
-      });
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.issues.some((i) => i.path.endsWith('href'))).toBe(true);
     });
 
     it('still rejects a javascript: optional href', () => {

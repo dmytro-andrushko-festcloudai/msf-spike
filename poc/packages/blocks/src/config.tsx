@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
@@ -154,8 +154,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       label: def.label,
       fields,
       defaultProps: def.defaults,
-      // The site's header and footer: a page hides them instead of removing them
-      ...(type === 'Header' || type === 'Footer' ? { permissions: { delete: false, duplicate: false } } : {}),
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
@@ -178,6 +176,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       defaultProps: def.defaults,
       inline: true,
       ...(type === CART_BLOCK ? { permissions: { delete: false, duplicate: false, insert: false } } : {}),
+      // The site's header and footer are Stacks found by their reserved ids; a page hides them instead of removing them.
+      ...(type === 'Stack' ? { resolvePermissions: (data: { props: { id: string } }) => (layoutPartOf(data) ? { delete: false, duplicate: false } : {}) } : {}),
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
@@ -209,8 +209,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   }
 
   // Every component must be listed: Puck puts the rest into an "other" category.
-  // Header and Footer belong to the site layout: they stay hidden so the site's own copies still render.
-  const hiddenTypes: string[] = ['Header', 'Footer'];
   const productTypes: string[] = [...PRODUCT_ELEMENT_TYPES];
   // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
   // The product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
@@ -222,7 +220,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
     system: { title: 'System', components: [CART_BLOCK], visible: false },
-    hidden: { title: 'Hidden', components: hiddenTypes, visible: false },
   };
 
   const shown = (label: string) => ({

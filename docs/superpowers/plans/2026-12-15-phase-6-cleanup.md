@@ -92,9 +92,17 @@
 
 ## Стадія 6.3. Шапка й підвал з базових блоків
 
-- [ ] Тести: `defaultLayout` дає Stack `site-header` і `site-footer`; `layoutOf` і `bodyOf` розпізнають їх за `id`; `validatePage` приймає зарезервований `id` лише на верхньому рівні, лише на Stack із `as: header|footer`, не більше одного; `hideHeader` і `hideFooter` ховають їх за `id`; сервер вітрини збирає сторінку з макета (`system-page`); Layers показує Global-рядки за `id`; `RequiredActionBar` не дає видалити чи дублювати.
-- [ ] Реалізація: нова `defaultLayout` (шапка рядком, адаптивно колонка на телефоні, підвал); `Header` і `Footer` з типів, `components.ts`, `config.tsx` і схеми; seed (`header()`, `footer()` у `seed.ts`); `mock-data.ts` (місця, що шукали `type === 'Footer'`); e2e-стенд редактора.
-- [ ] e2e редактора: шапка видна з позначкою Global, «Hide header on this page» ховає її, посилання додається перетягуванням у `nav`.
+- [x] Тести: `defaultLayout` дає Stack `site-header` і `site-footer`; `layoutOf` і `bodyOf` розпізнають їх за `id`; `validatePage` приймає зарезервований `id` лише на верхньому рівні, лише на Stack із `as: header|footer`, не більше одного; `hideHeader` і `hideFooter` ховають їх за `id`; сервер вітрини збирає сторінку з макета (`system-page`); Layers показує Global-рядки за `id`; `RequiredActionBar` не дає видалити чи дублювати.
+- [x] Реалізація: нова `defaultLayout` (шапка рядком, адаптивно колонка на телефоні, підвал); `Header` і `Footer` з типів, `components.ts`, `config.tsx` і схеми; seed (`header()`, `footer()` у `seed.ts`); `mock-data.ts` (місця, що шукали `type === 'Footer'`); e2e-стенд редактора.
+- [x] e2e редактора: шапка видна з позначкою Global, «Hide header on this page» ховає її, посилання додається перетягуванням у `nav`.
+
+**Результат 6.3 (2026-12-15):**
+- **Шапка й підвал це Stack із примітивів** (`siteHeader`, `siteFooter` у `data/src/layout.ts`): шапка рядком (назва-посилання на `/` і `nav` із посиланнями), на телефоні колонка; підвал із `nav` і рядком дрібного тексту, притиснутий донизу (`margin: auto 0 0`). Типи `Header` і `Footer` видалено зі схеми, компонентів, конфігу Puck, іконок, seed, агента й стенда; плоских блоків лишилось два (`ProductGallery`, `ProductMeta`), усього 28.
+- **Розпізнавання за зарезервованим `id`** (`LAYOUT_PARTS` у `block-schema`): `site-header` і `site-footer`. `validateTree` приймає такий `id` лише на верхньому рівні, лише на Stack із відповідним `as` (повідомлення «The site header must be a container of type header at the top of the page»); `layoutOf`, `bodyOf`, `hideHeader` і `hideFooter`, збирання сторінки вітрини, Layers і рядок Global у панелі дій працюють за `id`, а не за типом. Звичайний Stack із `as: header` це звичайний блок.
+- **Редактор:** `resolvePermissions` для Stack забороняє видалення й дублювання вузлів із зарезервованим `id`; `RequiredActionBar` показує для них «Global». `addShopPages` більше не перейменовує блоки шапки під кожну сторінку.
+- **Тести:** `layout-parts.test.ts` (5) і `layout.test.ts` (8), оновлено тести схеми, блоків, даних, агента, проксі й e2e; видалено тести лише для Header/Footer (посилання в масиві). Нижня межа в `canvas-isolation` знижена до 65 (було 74 без Header і Footer). Новий e2e `site-layout.spec.ts` (3): рядки Global у Layers і приховування, заборона видалення, звичайний Stack видаляється.
+- **Не зроблено:** перетягування посилання в `nav` окремим e2e не покрито (редагується як будь-який Stack); старі збережені макети з типами `Header`/`Footer` не мігруються, бо дані мока створюються заново.
+- Перевірено: vitest 3186 тестів; typecheck і `check:english` чисті; збірка вітрини успішна; e2e редактора 63, вітрини 50 з 50.
 
 ## Стадія 6.4. Підчищення й закриття
 

@@ -73,7 +73,7 @@ describe('frame-src', () => {
 describe('frame-ancestors', () => {
   it('lets Meta4 frame /_preview and /_blocks', async () => {
     const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
-    for (const path of [`/_preview/store-a/home?pt=${pt}`, '/_blocks', '/_blocks/Header']) {
+    for (const path of [`/_preview/store-a/home?pt=${pt}`, '/_blocks', '/_blocks/Divider']) {
       expect((await run(path)).headers.get('content-security-policy'), path).toBe(ALLOWED);
     }
   });
@@ -111,9 +111,9 @@ describe('host rewrite is unchanged', () => {
     for (const path of [
       '/api/stores',
       '/_next/static/x.js',
-      `/_blocks/Header?pt=${blocks}`,
+      `/_blocks/Divider?pt=${blocks}`,
       '/block-previews/HeroSection.png',
-      '/block-icons/Header.svg',
+      '/block-icons/Divider.svg',
       '/block-assets/placeholder-square.svg',
       '/bench/mui',
       '/bench/base-ui',
@@ -196,7 +196,7 @@ describe('/_blocks gate', () => {
 
   it('passes bare /_blocks and /_blocks/<type> with a blocks token, with no-store and noindex', async () => {
     const pt = await blocks();
-    for (const path of [`/_blocks?pt=${pt}`, `/_blocks/Header?pt=${pt}&variant=1`]) {
+    for (const path of [`/_blocks?pt=${pt}`, `/_blocks/Divider?pt=${pt}&variant=1`]) {
       const res = await run(path);
       expect(res.status, path).toBe(200);
       expect(res.headers.get('x-middleware-rewrite'), path).toBeNull();
@@ -216,10 +216,10 @@ describe('/_blocks gate', () => {
     const preview = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
     const cases = [
       '/_blocks',
-      '/_blocks/Header',
-      '/_blocks/Header?pt=garbage',
-      `/_blocks/Header?pt=${await blocks(-10)}`,
-      `/_blocks/Header?pt=${preview}`,
+      '/_blocks/Divider',
+      '/_blocks/Divider?pt=garbage',
+      `/_blocks/Divider?pt=${await blocks(-10)}`,
+      `/_blocks/Divider?pt=${preview}`,
       `/_blocks?pt=${preview}`,
     ];
     for (const path of cases) {

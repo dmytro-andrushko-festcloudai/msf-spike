@@ -4,6 +4,7 @@ import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
 import { themeFromPrimary, walkNodes } from '@msf/block-schema';
+import { siteFooter, siteHeader } from './layout';
 import { hero, textSection } from './content-blocks';
 import type {
   Catalog,
@@ -270,15 +271,9 @@ const TEMPLATE_NAV: Partial<Record<Layout, { label: string; href: string }[]>> =
   ],
 };
 
-const header = (f: Flavor, key: string) => ({
-  type: 'Header' as const,
-  props: { id: `${key}-header`, logoText: f.name, links: (f.isTemplate ? TEMPLATE_NAV[f.layout] : undefined) ?? NAV[f.layout] },
-});
+const header = (f: Flavor, _key: string) => siteHeader(f.name, (f.isTemplate ? TEMPLATE_NAV[f.layout] : undefined) ?? NAV[f.layout]);
 
-const footer = (f: Flavor, key: string) => ({
-  type: 'Footer' as const,
-  props: { id: `${key}-footer`, copyright: `© 2026 ${f.name}`, links: [{ label: 'Контакти', href: '/contact' }] },
-});
+const footer = (f: Flavor, _key: string) => siteFooter(`© 2026 ${f.name}`, [{ label: 'Контакти', href: '/contact' }]);
 
 /** The page as it was at `at`, with the edits made by then. */
 function pageAt(f: Flavor, h: History | undefined, slug: Slug, now: number, at: string): PageData {

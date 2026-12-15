@@ -178,7 +178,7 @@ const ID = (id: string) => `.b-${id}`;
 const mark = (props: Record<string, unknown>) => ({ ...props, customCss: 'opacity: 1' });
 
 const MEASURED: TreeNode[] = [
-  node('Header', { id: 'banner', logoText: 'Heading', links: [{ label: 'Catalog', href: '/catalog' }] }),
+  node('Stack', { id: 'banner', as: 'header', children: [node('Text', { id: 'bannerText', text: 'Heading' })] }),
   node('Stack', mark({ id: 'topAuto', margin: '0 auto', padding: '10px', children: [node('Button', mark({ id: 'topBtn', label: 'Button', href: '/x' }))] })),
   node('Stack', mark({ id: 'topMax', maxWidth: '400px', margin: '0 auto', children: [node('Text', mark({ id: 'topMaxText', text: 'Narrow' }))] })),
   node('Stack', mark({ id: 'topA', margin: '20px 0', children: [node('Text', mark({ id: 'topAText', text: 'First' }))] })),
@@ -194,7 +194,7 @@ const MEASURED: TreeNode[] = [
     ],
   })),
   node('Stack', mark({ id: 'emptyOne', children: [] })),
-  node('Footer', { id: 'foot', copyright: 'c 2026', links: [] }),
+  node('Stack', { id: 'foot', as: 'footer', margin: 'auto 0 0', children: [node('Text', { id: 'footText', text: 'c 2026' })] }),
 ];
 const MEASURED_IDS = ['topAuto', 'topBtn', 'topMax', 'topMaxText', 'topA', 'topB', 'topFill', 'rowBox', 'rowHug', 'rowFill', 'rowFillText'];
 

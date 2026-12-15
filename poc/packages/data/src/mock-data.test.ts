@@ -254,7 +254,7 @@ describe('mock data', () => {
     const rev = await d.pages.create('tenant-a', 'store-a', { slug: 'news', locale: 'uk', title: 'News' });
     expect(rev.source).toBe('editor');
     // A new page arrives wearing the site's header and footer
-    expect(rev.data.content.map((b) => b.type)).toEqual(['Header', 'Footer']);
+    expect(rev.data.content.map((b) => b.type)).toEqual(['Stack', 'Stack']);
     expect(rev.data.root).toEqual({ props: { title: 'News' } });
     expect((await d.pages.list('tenant-a', 'store-a')).map((p) => p.slug)).toContain('news');
     expect(await d.pages.getPublished('store-a', 'news', 'uk')).toBeNull();

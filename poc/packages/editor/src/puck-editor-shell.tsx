@@ -1,5 +1,6 @@
 'use client';
 
+import { layoutPartOf } from '@msf/block-schema';
 import '@puckeditor/core/puck.css';
 import './canvas-tokens.css';
 import './canvas-reset.css';
@@ -34,8 +35,8 @@ function useZoomState(): ZoomState {
 
 // Puck only leaves Delete out of the bar; this says why.
 function RequiredActionBar({ label, children, parentAction }: { label?: string; children: ReactNode; parentAction: ReactNode }) {
-  const global = usePuck((s) => s.selectedItem?.type === 'Header' || s.selectedItem?.type === 'Footer');
-  const required = usePuck((s) => (s.selectedItem ? s.config.components[s.selectedItem.type]?.permissions?.delete === false : false));
+  const global = usePuck((s) => s.selectedItem ? layoutPartOf(s.selectedItem as { props: { id: string } }) !== undefined : false);
+  const required = usePuck((s) => (s.selectedItem ? s.config.components[s.selectedItem.type]?.permissions?.delete === false : false)) || global;
   return (
     <ActionBar>
       <ActionBar.Group>

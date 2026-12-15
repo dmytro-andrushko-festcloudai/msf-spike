@@ -1,4 +1,5 @@
 import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
+import { LAYOUT_PARTS, layoutPartOf } from './layout-parts';
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
 /** Blocks that render their children once per item; a control inside one cannot name a single block to control. */
@@ -46,6 +47,11 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     ancestors.length = info.depth - 1;
     const { props } = node;
     const report = (field: string, message: string) => issues.push({ path: `${info.path}.props.${field}`, message });
+
+    const part = layoutPartOf(node);
+    if (part && (info.depth !== 1 || node.type !== 'Stack' || props.as !== LAYOUT_PARTS[part].as)) {
+      report('id', `The site ${part} must be a container of type ${part} at the top of the page`);
+    }
 
     if (node.type === 'Button' && !text(props.label)?.trim() && !text(props.ariaLabel)?.trim()) {
       report('ariaLabel', 'Add a label so screen readers can describe this button');

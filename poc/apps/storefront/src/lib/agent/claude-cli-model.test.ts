@@ -10,7 +10,7 @@ import { AgentUnavailableError, claudeCliAgentModel, getAgentModel, runAgent, se
 import { mockAgentModel } from './mock-model';
 import { PAGE_LANGUAGE_INSTRUCTION } from './page-schema';
 
-const validPage = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Grain', links: [] } }], root: { props: { title: 'Home' } } };
+const validPage = { content: [{ type: 'Text', props: { id: 'h1', text: 'Grain' } }], root: { props: { title: 'Home' } } };
 const invalidPage = { content: [{ type: 'Evil', props: { id: 'e1' } }], root: { props: {} } };
 
 // The child env is an allowlist, so the mode and the log path are baked into each stub file.
@@ -390,7 +390,7 @@ describe('POST /api/agent/generate through the CLI', () => {
     expect(draft).toMatchObject({ id: r.body.revisionId, source: 'agent_generated' });
     // The published site keeps its own header and footer
     expect(draft.data.root).toEqual(validPage.root);
-    expect(draft.data.content.map((b) => b.type)).toEqual(['Header', 'Footer']);
+    expect(draft.data.content.map((b) => b.type)).toEqual(['Stack', 'Text', 'Stack']);
     expect(await getData().publish.list('tenant-a', 'store-a')).toEqual(before);
     expect(calls()).toHaveLength(1);
   });

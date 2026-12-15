@@ -7,7 +7,7 @@ import { runAgent, setAgentModelForTests, type AgentModel } from './index';
 import { mockAgentModel } from './mock-model';
 
 const validPage = (id = 'h1') => ({
-  content: [{ type: 'Header', props: { id, logoText: 'X', links: [] } }],
+  content: [{ type: 'Text', props: { id, text: 'X' } }],
   root: { props: {} },
 });
 const seq = (...answers: unknown[]): AgentModel & { calls: number } => {
@@ -60,7 +60,7 @@ describe('runAgent', () => {
   });
 
   it('rejects a javascript: href from the model', async () => {
-    const page = { content: [{ type: 'Header', props: { id: 'h', logoText: 'X', links: [{ label: 'a', href: 'javascript:alert(1)' }] } }], root: { props: {} } };
+    const page = { content: [{ type: 'Link', props: { id: 'h', text: 'a', href: 'javascript:alert(1)' } }], root: { props: {} } };
     expect((await runAgent(seq(page), 'x')).ok).toBe(false);
   });
 

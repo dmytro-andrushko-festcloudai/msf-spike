@@ -891,7 +891,7 @@ describe('colours and SEO in the plan', () => {
 });
 
 const planFromCli = { name: 'Grain', subdomain: 'grain-cli', serveType: 'static', pages: [{ slug: 'home', title: 'Home', brief: 'A hero' }, { slug: 'contacts', title: 'Contacts', brief: 'contacts' }] };
-const pageFromCli = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Grain', links: [] } }], root: { props: { title: 'Home' } } };
+const pageFromCli = { content: [{ type: 'Text', props: { id: 'h1', text: 'Grain' } }], root: { props: { title: 'Home' } } };
 
 describe('with the Claude Code CLI (stub)', () => {
   let dir: string;
@@ -921,7 +921,7 @@ process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_err
     expect(final.status).toBe('done');
     const home = await getData().pages.getDraft('tenant-a', final.storeId, 'home', 'uk');
     expect(home).toMatchObject({ source: 'agent_generated' });
-    expect(home.data.content[0]!.props.logoText).toBe('Grain');
+    expect(home.data.content.find((b) => b.type === 'Text')!.props.text).toBe('Grain');
   });
 
   it('passes a clarify question from the CLI through and creates nothing', async () => {

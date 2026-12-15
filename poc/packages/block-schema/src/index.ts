@@ -16,6 +16,7 @@ export * from './shop-blocks';
 export * from './props';
 export * from './actions';
 export * from './tree-rules';
+export * from './layout-parts';
 export * from './sections';
 export * from './custom-css';
 export * from './color';

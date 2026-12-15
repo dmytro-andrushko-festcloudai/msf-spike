@@ -12,17 +12,17 @@ it("every definition's defaults and examples satisfy its own schema", () => {
 });
 
 it('Href rejects protocol-relative and backslash hosts but accepts paths and https', () => {
-  const header = (href: string) => blockDefinitions.Header.schema.safeParse({ logoText: 'L', links: [{ label: 'a', href }] }).success;
+  const header = (href: string) => blockDefinitions.Link.schema.safeParse({ text: 'a', href }).success;
   expect(header('//evil.com')).toBe(false);
   expect(header('/\\evil.com')).toBe(false);
   expect(header('/x')).toBe(true);
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the four flat blocks, the twenty-one primitives and the five sections', () => {
-  expect(BLOCK_TYPES).toHaveLength(4);
+it('ALL_BLOCK_TYPES is the two flat blocks, the twenty-one primitives and the five sections', () => {
+  expect(BLOCK_TYPES).toHaveLength(2);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(30);
+  expect(Object.keys(blockDefinitions)).toHaveLength(28);
 });
 
 it('has no old product blocks: the product page is made of text, a number field and a button', () => {
@@ -33,8 +33,8 @@ it('has no old product blocks: the product page is made of text, a number field 
   }
 });
 
-it('has no Banner, RichText, ContactForm or form section: sections and Text replace them', () => {
-  for (const type of ['Banner', 'RichText', 'ContactForm', 'FormSection']) {
+it('has no Banner, RichText, ContactForm, form section, Header or Footer: sections, Text and the site layout replace them', () => {
+  for (const type of ['Banner', 'RichText', 'ContactForm', 'FormSection', 'Header', 'Footer']) {
     expect([...ALL_BLOCK_TYPES], type).not.toContain(type);
     expect(validatePage({ root: { props: {} }, content: [{ type, props: { id: 'x' } }] }).ok, type).toBe(false);
   }

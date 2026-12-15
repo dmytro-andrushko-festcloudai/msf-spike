@@ -39,11 +39,11 @@ function cannedPage(prompt: string) {
     );
   };
   if (p.includes('landing')) {
-    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'HeroSection', 'TextSection', 'ProductList', 'Accordion', 'Footer']);
+    return make('Landing', 'Main offer, products and answers to common questions', ['HeroSection', 'TextSection', 'ProductList', 'Accordion']);
   }
-  if (p.includes('faq')) return make('FAQ', 'Answers to common questions', ['Header', 'Accordion', 'Footer']);
-  if (p.includes('contacts')) return make('Contacts', 'Contact details', ['Header', 'TextSection', 'Footer']);
-  return make('New page', 'Page description', ['Header', 'HeroSection', 'Footer']);
+  if (p.includes('faq')) return make('FAQ', 'Answers to common questions', ['Accordion']);
+  if (p.includes('contacts')) return make('Contacts', 'Contact details', ['TextSection']);
+  return make('New page', 'Page description', ['HeroSection']);
 }
 
 const invalidPage = {

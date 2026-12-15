@@ -4,6 +4,7 @@ import { parseCustomCss } from './custom-css';
 import { MAX_DEPTH, MAX_NODES, NodeId } from './layout';
 import { PRIMITIVE_TYPES } from './primitives';
 import { SECTION_TYPES, SectionSchema } from './sections';
+import { layoutPartOf } from './layout-parts';
 import { validateTree } from './tree-rules';
 
 export const MAX_PAGE_BYTES = 200_000;
@@ -258,5 +259,5 @@ export function validatePage(input: unknown): ValidationResult {
 export function visibleContent(data: PageData): PageData {
   const { hideHeader, hideFooter } = data.root.props;
   if (!hideHeader && !hideFooter) return data;
-  return { ...data, content: data.content.filter((node) => !(hideHeader && node.type === 'Header') && !(hideFooter && node.type === 'Footer')) };
+  return { ...data, content: data.content.filter((node) => !(hideHeader && layoutPartOf(node) === 'header') && !(hideFooter && layoutPartOf(node) === 'footer')) };
 }

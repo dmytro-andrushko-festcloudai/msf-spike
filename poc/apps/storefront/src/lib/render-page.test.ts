@@ -12,7 +12,7 @@ const stack = (id: string, children: unknown[]) => ({ type: 'Stack' as const, pr
 
 const mixed: PageData = {
   content: [
-    { type: 'Header', props: { id: 'b1', logoText: 'Flat header', links: [{ label: 'Go', href: '/catalog' }] } },
+    { type: 'Link', props: { id: 'b1', text: 'Flat link', href: '/catalog' } },
     stack('s1', [
       { type: 'Text', props: { id: 't1', text: 'Hello' } },
       stack('s2', [grid('g1', 'featured'), { type: 'Text', props: { id: 't2', text: 'Hello' } }]),
@@ -34,7 +34,7 @@ describe('renderPage with trees', () => {
   it('renders flat blocks and the Stack tree inside <main>, with products for the nested grid', () => {
     const html = render(mixed);
     const main = /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)![1]!;
-    expect(main).toContain('Flat header');
+    expect(main).toContain('Flat link');
     expect(main).toContain('Nested product');
     expect(main.match(/data-product-grid/g)).toHaveLength(2);
     expect(main.match(/<h3[^>]*>Nested product/g)).toHaveLength(2);

@@ -62,7 +62,7 @@ const dropStylesheet = (id: string) => (page: Page) =>
 test.describe('canvas isolation from the host application', () => {
   test('every block element has the computed style it has on the public site, inside a CssBaseline and Meta4-style host', async ({ page }) => {
     const { compared, differences } = await compare(page);
-    expect(compared).toBeGreaterThan(80);
+    expect(compared).toBeGreaterThan(65);
     if (process.env.ISOLATION_DUMP) console.log(differences.join('\n'));
     expect(differences).toEqual([]);
   });
@@ -86,7 +86,7 @@ test.describe('canvas isolation from the host application', () => {
   test('with a themed primary colour and no :root tokens, only canvas-tokens.css supplies the tokens and the canvas still matches the site', async ({ page }) => {
     const query = '&primary=%23d81b60';
     const { compared, differences } = await compare(page, { query: `?tokens=scoped${query}`, siteQuery: query });
-    expect(compared).toBeGreaterThan(80);
+    expect(compared).toBeGreaterThan(65);
     expect(differences).toEqual([]);
   });
 

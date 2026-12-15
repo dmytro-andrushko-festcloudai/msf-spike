@@ -5,7 +5,7 @@ export * from './history';
 export { DEFAULT_THEME, MAX_THEME_GROUPS, parseTheme, themeFromPrimary, themeOrDefault, type SiteTheme } from '@msf/block-schema';
 export { seedJobs, seedState, type SeedJob } from './seed';
 export * from './settings-rules';
-export type { SiteLayout } from './layout';
+export { layoutOf, siteFooter, siteHeader, type SiteLayout } from './layout';
 export * from './page-templates';
 export { slugify } from './slug';
 export * from './prices';

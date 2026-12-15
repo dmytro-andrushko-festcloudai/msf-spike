@@ -3,7 +3,7 @@ import { Href } from './href';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
-export type FlatBlockType = 'Header' | 'Footer' | ProductBlockType;
+export type FlatBlockType = ProductBlockType;
 /** The blocks of a product page that no base block replaces: they take the product from the page. */
 export const PRODUCT_ELEMENT_TYPES = ['ProductGallery', 'ProductMeta'] as const;
 export type ProductBlockType = (typeof PRODUCT_ELEMENT_TYPES)[number];
@@ -12,8 +12,6 @@ export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 
 // The flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.
 export const BLOCK_TYPES: readonly FlatBlockType[] = [
-  'Header',
-  'Footer',
   ...PRODUCT_ELEMENT_TYPES,
 ];
 
@@ -31,18 +29,6 @@ export interface BlockDefinition<P = unknown> {
   examples: P[];
 }
 
-const Link = z.strictObject({ label: z.string(), href: Href });
-
-const HeaderSchema = z.strictObject({
-  logoText: z.string().min(1).max(40),
-  links: z.array(Link).max(8),
-});
-
-const FooterSchema = z.strictObject({
-  copyright: z.string(),
-  links: z.array(Link).max(12),
-});
-
 const ProductGallerySchema = z.strictObject({
   thumbnails: z.enum(['bottom', 'left']),
   aspectRatio: z.enum(['1/1', '4/3', '3/4', '16/9']),
@@ -56,37 +42,6 @@ function def<P>(d: BlockDefinition<P>): BlockDefinition {
 export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
   ...primitiveDefinitions,
   ...sectionDefinitions,
-  Header: def({
-    type: 'Header',
-    label: 'Header',
-    category: 'layout',
-    description: 'Top of the page with the store name and navigation links.',
-    schema: HeaderSchema,
-    defaults: { logoText: 'My store', links: [] },
-    examples: [
-      {
-        logoText: 'My store',
-        links: [
-          { label: 'Catalog', href: '/catalog' },
-          { label: 'Contacts', href: '/contacts' },
-        ],
-      },
-    ],
-  }),
-  Footer: def({
-    type: 'Footer',
-    label: 'Footer',
-    category: 'layout',
-    description: 'Bottom of the page with the copyright notice and links.',
-    schema: FooterSchema,
-    defaults: { copyright: '© My store', links: [] },
-    examples: [
-      {
-        copyright: '© 2026 My store',
-        links: [{ label: 'Delivery and payment', href: '/delivery' }],
-      },
-    ],
-  }),
   ProductGallery: def({
     type: 'ProductGallery',
     label: 'Product Gallery',
