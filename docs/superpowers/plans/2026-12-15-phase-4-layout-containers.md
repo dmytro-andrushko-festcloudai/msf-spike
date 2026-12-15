@@ -85,9 +85,17 @@
 
 ## Стадія 4.1. Accordion (заміна Faq)
 
-- [ ] Тести схеми: `items` 1–30 пунктів, питання 1–200, відповідь 1–2000, `allowMultiple`, `openItem` у межах кількості пунктів (правило дерева, повідомлення «Choose one of the questions»); `<script>` приймається як текст.
-- [ ] Тести рендера: `<details name>` із `<summary>` на пункт, спільний `name` без `allowMultiple` і без `name` з ним, `open` на `openItem`, відповідь як текст, без клієнтського коду; клікабельний контейнер не може його містити.
-- [ ] Реалізація, панель «Items» (список із «Add question», як `OptionListField`, але пари), seed, `page-templates.ts`, `mock-model.ts`, прибрати `faq/`.
+- [x] Тести схеми: `items` 1–30 пунктів, питання 1–200, відповідь 1–2000, `allowMultiple`, `openItem` у межах кількості пунктів (правило дерева, повідомлення «Choose one of the questions»); `<script>` приймається як текст.
+- [x] Тести рендера: `<details name>` із `<summary>` на пункт, спільний `name` без `allowMultiple` і без `name` з ним, `open` на `openItem`, відповідь як текст, без клієнтського коду; клікабельний контейнер не може його містити.
+- [x] Реалізація, панель «Items» (список із «Add question», як `OptionListField`, але пари), seed, `page-templates.ts`, `mock-model.ts`, прибрати `faq/`.
+
+**Результат 4.1 (2026-12-15) і відхилення від тексту вище:**
+- Схема в новому `layout-blocks.ts` (`LAYOUT_TYPES`, `layoutDefinitions`); Accordion це примітив реєстру, як поля форм, а `Faq` повністю видалено з `blocks.ts`, конфігу, компонентів, seed, шаблонів сторінок, мок-моделі агента й каталогу превʼю (`Faq.png` замінено на `Accordion.png`). Правило «`openItem` не більший за кількість пунктів» у `validateTree` («Choose one of the questions»).
+- Рендер без клієнтського коду: `<details name={id}>` без `allowMultiple`, `name` не ставиться з ним; `open` на `openItem`. У редакторі `key` перемонтовує пункти, коли змінюється `openItem`, бо `open` діє лише при монтуванні.
+- Панель: загальний `ItemListField` (`editor/item-list-field.tsx`: поля пункту, «Add question», «Move question up/down», «Remove question», у сховище йде лише список, який приймає схема, причину видно біля списку); для List у 4.4 він знадобиться ще раз. Мітка поля `items` стала «Items» (для Breadcrumbs було «Steps»). Скорочення пунктів скидає `openItem`, якщо його вже немає.
+- Seed і шаблони тепер містять `allowMultiple: false`: публікація зберігає розібрану схемою копію з типовими значеннями, і без цього чернетка й опублікована версія відрізнялись, а `draftVersion` не очищався.
+- Meta4 (не змінено): `apps/storefront-cms/lowcode/src/scripts/addPage.txt` і сторінки low-code малюють ескіз блока `Faq` у каталозі шаблонів; для `Accordion` буде загальний ескіз, доки його не оновити (потрібне ваше схвалення на зміни в Meta4).
+- Тести: `layout-blocks.test`, `accordion.test`, `item-list-field.test`, `tree-rules`, e2e `layout-containers.spec.ts`; превʼю `Accordion.png`.
 
 ## Стадія 4.2. Modal
 

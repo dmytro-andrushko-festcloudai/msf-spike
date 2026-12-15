@@ -53,15 +53,6 @@ describe('blocks', () => {
     expect(html).toContain('href="/products/own-1"');
     expect(html).not.toContain('<img');
   });
-
-  it('Faq renders every question', () => {
-    const items = [
-      { question: 'First?', answer: 'Yes' },
-      { question: 'Second?', answer: 'No' },
-    ];
-    const html = render('Faq', { items });
-    for (const i of items) expect(html).toContain(i.question);
-  });
 });
 
 describe('Link safety', () => {
@@ -107,7 +98,7 @@ describe('buildPuckConfig', () => {
     expect(f.limit!.type).toBe('number');
     expect(f.columns!.type).toBe('select');
     expect(f.collectionId).toBeUndefined();
-    expect((buildPuckConfig().components.Faq!.fields as Record<string, { type: string }>).items!.type).toBe('array');
+    expect((buildPuckConfig().components.Accordion!.fields as Record<string, { type: string }>).items!.type).toBe('array');
   });
 
   it('ProductGrid on a shop site links each card and enables add to cart', () => {
@@ -515,7 +506,7 @@ describe('buildPuckConfig categories', () => {
     const c = cats(true);
     expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] });
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] });
-    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Faq'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Accordion'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
     expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductGrid'] });
   });

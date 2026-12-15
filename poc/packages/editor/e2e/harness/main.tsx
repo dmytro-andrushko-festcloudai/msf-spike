@@ -28,7 +28,7 @@ function allTree() {
     nd('Image', { src: '/block-assets/placeholder-square.svg', alt: 'Picture', fit: 'cover' }),
     ...['section', 'header', 'footer', 'nav', 'form', 'div'].map((as) => nd('Stack', { as, direction: 'row', gap: '8px', padding: '8px', bgColor: '#eee' }, [text('body'), nd('Button', { label: as, href: '/y' })])),
   ]);
-  const legacy = Object.entries(blockDefinitions).filter(([type]) => !(SECTION_TYPES as readonly string[]).includes(type) && (blockDefinitions as any)[type].examples?.[0] && ['Header', 'Footer', 'Banner', 'RichText', 'ProductGrid', 'Faq', 'ContactForm'].includes(type)).map(([type, d]) => nd(type, (d as any).examples[0]));
+  const legacy = Object.entries(blockDefinitions).filter(([type]) => !(SECTION_TYPES as readonly string[]).includes(type) && (blockDefinitions as any)[type].examples?.[0] && ['Header', 'Footer', 'Banner', 'RichText', 'ProductGrid', 'ContactForm'].includes(type)).map(([type, d]) => nd(type, (d as any).examples[0]));
   return [...legacy.filter((x) => x.type === 'Header'), ...SECTION_TYPES.flatMap((t) => sectionTree(t) as any[]), primitives, ...legacy.filter((x) => x.type !== 'Header' && x.type !== 'Footer'), ...legacy.filter((x) => x.type === 'Footer')];
 }
 const raw = (window as any).__tree;

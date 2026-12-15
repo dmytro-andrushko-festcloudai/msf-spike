@@ -11,6 +11,7 @@ export * from './media-url';
 export * from './media-owner';
 export * from './base-blocks';
 export * from './form-blocks';
+export * from './layout-blocks';
 export * from './props';
 export * from './actions';
 export * from './tree-rules';

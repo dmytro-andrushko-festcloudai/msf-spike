@@ -36,7 +36,7 @@ const PHOTOS = ['/block-assets/placeholder-square.svg', '/block-assets/placehold
 const banner = (title: string, subtitle: string, ctaLabel?: string, ctaHref = '/contact') =>
   block('Banner', { title, subtitle, ...(ctaLabel ? { ctaLabel, ctaHref } : {}) });
 const richText = (heading: string, body: string) => block('RichText', { heading, body });
-const faq = (...items: [string, string][]) => block('Faq', { items: items.map(([question, answer]) => ({ question, answer })) });
+const faq = (...items: [string, string][]) => block('Accordion', { allowMultiple: false, items: items.map(([question, answer]) => ({ question, answer })) });
 const contactForm = (title: string, submitLabel: string) => block('ContactForm', { title, submitLabel });
 const text = (value: string, variant: 'h2' | 'h3' | 'body') => block('Text', { text: value, variant, align: 'center' });
 

@@ -5,7 +5,7 @@ import { Footer } from './footer/footer';
 import { Banner } from './banner/banner';
 import { RichText } from './rich-text/rich-text';
 import { ProductGrid } from './product-grid/product-grid';
-import { Faq } from './faq/faq';
+import { Accordion } from './layout/accordion';
 import { ContactForm } from './contact-form/contact-form';
 import { ShopContent } from './shop-content/shop-content';
 import { BuyButton } from './product/buy-button';
@@ -33,7 +33,6 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Banner,
   RichText,
   ProductGrid,
-  Faq,
   ContactForm,
   ShopContent,
   ProductSection,
@@ -62,4 +61,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Select,
   Checkbox,
   Switcher,
+  Accordion,
 };

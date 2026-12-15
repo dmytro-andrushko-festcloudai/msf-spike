@@ -120,7 +120,7 @@ describe('Checkbox', () => {
     expect(d.schema.safeParse(d.defaults).success).toBe(true);
     for (const e of d.examples) {
       expect(d.schema.safeParse(e).success).toBe(true);
-      const page = [{ type: 'Checkbox', props: { id: 'c', ...e } }] as PageNode[];
+      const page = [{ type: 'Checkbox', props: { id: 'c', ...(e as object) } }] as PageNode[];
       expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
       expect(validateTree(page)).toEqual([]);
     }
@@ -164,7 +164,7 @@ describe('Switcher', () => {
     expect(d.schema.safeParse(d.defaults).success).toBe(true);
     for (const e of d.examples) {
       expect(d.schema.safeParse(e).success).toBe(true);
-      const page = [{ type: 'Switcher', props: { id: 'sw', ...e } }] as PageNode[];
+      const page = [{ type: 'Switcher', props: { id: 'sw', ...(e as object) } }] as PageNode[];
       expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
       expect(validateTree(page)).toEqual([]);
     }

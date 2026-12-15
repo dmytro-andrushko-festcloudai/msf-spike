@@ -53,6 +53,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Switcher' && text(props.defaultValue) && !(Array.isArray(props.options) && props.options.includes(props.defaultValue))) {
       report('defaultValue', 'Choose one of the options');
     }
+    if (node.type === 'Accordion' && typeof props.openItem === 'number' && !(Array.isArray(props.items) && props.openItem <= props.items.length)) {
+      report('openItem', 'Choose one of the questions');
+    }
     if (node.type === 'Checkbox') {
       if (text(props.linkLabel) && !text(props.href)) report('href', 'Add the link address too');
       if (text(props.href) && !text(props.linkLabel)) report('linkLabel', 'Add the link text too');
@@ -134,7 +137,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

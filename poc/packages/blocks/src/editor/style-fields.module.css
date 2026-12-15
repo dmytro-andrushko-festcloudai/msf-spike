@@ -88,3 +88,23 @@
   flex: 1;
   min-width: 0;
 }
+
+.itemRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--puck-color-border, #dcdcdc);
+  border-radius: 6px;
+}
+
+.itemRow textarea {
+  resize: vertical;
+}
+
+.itemButtons {
+  display: flex;
+  gap: 4px;
+}

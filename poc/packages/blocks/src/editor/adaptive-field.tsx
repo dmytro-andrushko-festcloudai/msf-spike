@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
+import { ACCORDION_MAX_ITEMS, AccordionItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
 import { applyClick } from './on-click';
@@ -10,6 +10,7 @@ import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
 import { DefaultOptionField } from './default-option-field';
+import { ItemListField } from './item-list-field';
 import { OptionListField } from './option-list-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
@@ -201,6 +202,25 @@ export function AdaptiveGroup({
                   ...(typeof current.defaultValue === 'string' && !next.includes(current.defaultValue) ? { defaultValue: undefined } : {}),
                 }))
               }
+            />
+          ) : key === 'items' && type === 'Accordion' ? (
+            <ItemListField
+              value={Array.isArray(props.items) ? (props.items as { question: string; answer: string }[]) : []}
+              onChange={(next) =>
+                commit((current) => ({
+                  ...current,
+                  items: next,
+                  ...(typeof current.openItem === 'number' && current.openItem > next.length ? { openItem: undefined } : {}),
+                }))
+              }
+              fields={[
+                { key: 'question', label: 'Question', maxLength: 200 },
+                { key: 'answer', label: 'Answer', multiline: true, maxLength: 2000 },
+              ]}
+              schema={AccordionItems}
+              itemLabel="Question"
+              addLabel="Add question"
+              max={ACCORDION_MAX_ITEMS}
             />
           ) : key === 'defaultValue' ? (
             <DefaultOptionField
