@@ -1,6 +1,6 @@
 import { ALL_BLOCK_TYPES, DEFAULT_THEME, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, blockDefinitions, type BlockType, type PageNode, type SectionType, type SiteTheme } from '@msf/block-schema';
 import { sectionTree } from '@msf/blocks';
-import { NotFoundError, productSection } from '@msf/data';
+import { NotFoundError, productPage } from '@msf/data';
 import { getData } from './data';
 
 // The example's own collection does not exist in the mock catalog; the seeded demo collection gives the grid products.
@@ -41,7 +41,7 @@ const sample = (id: string, n: number): PageNode =>
 /** What a block's preview shows: a section as the blocks it is made of, an empty container with samples inside. */
 export function previewTree(type: BlockType, example: Record<string, unknown>, id: string): PageNode[] {
   if ((SECTION_TYPES as readonly string[]).includes(type)) return sectionTree(type as SectionType);
-  if (type === 'ProductSection') return [productSection()];
+  if (type === 'ProductSection') return productPage();
   const children = Array.isArray(example.children) ? (example.children as PageNode[]) : [];
   const samples = type === 'Stack' ? 3 : type === 'Grid' ? 6 : 0;
   const shown = samples > 0 && children.length === 0 ? Array.from({ length: samples }, (_, i) => sample(id, i + 1)) : children;

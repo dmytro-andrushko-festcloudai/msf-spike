@@ -58,24 +58,42 @@ export function cleanShopTitle(slug: string, title: string | undefined): string 
   return SHOP_PAGE_TITLES[slug as ShopPageSlug];
 }
 
-export function productSection(): PageNode {
-  const element = (type: PageNode['type'], id: string): PageNode => ({ type, props: { id, ...clone(blockDefinitions[type].defaults as object) } });
-  return {
-    type: 'ProductSection',
-    props: {
-      id: 'product-section',
-      layout: '2-columns',
-      media: [element('ProductGallery', 'product-gallery')],
+const PRODUCT_QUANTITY_ID = 'product-quantity';
+
+const made = (type: PageNode['type'], { id, ...own }: Record<string, unknown>): PageNode => ({
+  type,
+  props: { id, ...(blockDefinitions[type].schema.parse(own) as object) } as PageNode['props'],
+});
+
+/** The product page: the gallery beside the name, price, availability, description, a quantity field and the Add to cart button. */
+export function productPage(): PageNode[] {
+  const text = (id: string, source: string, variant: string): PageNode => made('Text', { id, text: 'Product', source, variant });
+  return [
+    made('Grid', {
+      id: 'product-grid',
+      columns: 2,
+      gap: '32px',
+      adaptive: { tablet: { columns: 1 }, mobile: { columns: 1 } },
       children: [
-        element('ProductTitle', 'product-title'),
-        element('ProductPrice', 'product-price'),
-        element('StockStatus', 'product-stock'),
-        element('ProductDescription', 'product-description'),
-        element('BuyButton', 'product-buy'),
-        element('ProductMeta', 'product-meta'),
+        { type: 'ProductGallery', props: { id: 'product-gallery', ...clone(blockDefinitions.ProductGallery.defaults as object) } },
+        made('Stack', {
+          id: 'product-details',
+          direction: 'column',
+          gap: '16px',
+          children: [
+            text('product-name', 'product.name', 'h1'),
+            text('product-price', 'product.price', 'h2'),
+            text('product-old-price', 'product.compareAtPrice', 'small'),
+            text('product-stock', 'product.stockStatus', 'small'),
+            text('product-description', 'product.description', 'body'),
+            made('Input', { id: PRODUCT_QUANTITY_ID, name: 'quantity', label: 'Quantity', type: 'number', min: 1, max: 99, step: 1, stepper: true, placeholder: '1' }),
+            made('Button', { id: 'product-add', label: 'Add to cart', action: 'addToCart', quantityFrom: PRODUCT_QUANTITY_ID, variant: 'primary', size: 'lg' }),
+            { type: 'ProductMeta', props: { id: 'product-meta', ...clone(blockDefinitions.ProductMeta.defaults as object) } },
+          ],
+        }),
       ],
-    },
-  };
+    }),
+  ];
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -85,11 +103,13 @@ export function systemPageData(slug: SystemPageSlug, frame: PageFrame): PageData
     root: { props: { title: SHOP_PAGE_TITLES[slug] } },
     content: [
       ...frame.header,
-      slug === 'product'
-        ? productSection()
-        : slug === 'products'
-          ? productList('products-content', { search: true, sort: true, pagination: true })
-          : { type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } },
+      ...(slug === 'product'
+        ? productPage()
+        : [
+            slug === 'products'
+              ? productList('products-content', { search: true, sort: true, pagination: true })
+              : ({ type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } } as PageNode),
+          ]),
       ...frame.footer,
     ],
   };

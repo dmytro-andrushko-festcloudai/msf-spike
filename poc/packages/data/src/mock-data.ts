@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { blockDefinitions, foreignMediaIssues, REQUIRED_PRODUCT_BLOCKS, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
+import { blockDefinitions, foreignMediaIssues, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
@@ -34,7 +34,7 @@ import {
   takenSkus,
 } from './shop';
 import { setPrices, siteCurrency, startingPrices } from './prices';
-import { cleanShopTitle, isSystemSlug, productSection, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
+import { cleanShopTitle, isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
   PLATFORM_TENANT,
@@ -215,14 +215,19 @@ function refreshSeedTemplates(state: State): void {
   }
 }
 
+const ADD_TO_CART = 'addToCart';
+
 // What a system page cannot be saved without, as messages for the owner.
 function missingBlocks(slug: SystemPageSlug, data: PageData): string[] {
   const found = new Set<string>();
   walkNodes(data.content, (node) => {
-    found.add(node.type === 'Cart' ? `Cart:${String(node.props.view)}` : node.type);
+    if (node.type === 'Cart') found.add(`Cart:${String(node.props.view)}`);
+    else if ((node.type === 'Button' || node.type === 'Image') && node.props.action === 'addToCart') found.add(ADD_TO_CART);
+    found.add(node.type);
   });
-  const needed = slug === 'product' ? [...REQUIRED_PRODUCT_BLOCKS] : slug === 'products' ? ['ProductList'] : [`Cart:${SHOP_VIEWS[slug]}`];
-  return needed.filter((type) => !found.has(type)).map((type) => blockDefinitions[type.split(':')[0] as BlockType].label);
+  if (slug === 'product') return found.has(ADD_TO_CART) || found.has('BuyButton') ? [] : ['Add to cart button'];
+  const needed = slug === 'products' ? 'ProductList' : `Cart:${SHOP_VIEWS[slug]}`;
+  return found.has(needed) ? [] : [blockDefinitions[needed.split(':')[0] as BlockType].label];
 }
 
 // Drafts and published snapshots alike, so renaming does not turn a published page into a changed one.

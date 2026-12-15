@@ -25,6 +25,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
   await page.getByRole('link', { name: 'Фільтр-кава Ефіопія 250 г' }).click(); // uk-input: seed data
   await expect(page).toHaveURL(/\/products\/dr-1$/);
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem('msf:recent'))).toBe('["dr-1"]');
+  await page.getByLabel('Quantity').fill('3');
   await page.getByRole('button', { name: 'Add to cart' }).click();
 
   await page.goto(`http://${HOST}/cart`);
@@ -37,7 +38,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
 
   const orders = await api(request, 'get', `/api/stores/${storeId}/orders`);
   expect(orders.body.orders[0]).toMatchObject({ number: 1, customer: { name: 'Ann' } });
-  expect(orders.body.orders[0].lines[0]).toMatchObject({ productId: 'dr-1', quantity: 1 });
+  expect(orders.body.orders[0].lines[0]).toMatchObject({ productId: 'dr-1', quantity: 3 });
 });
 
 test('a site without a catalog has no cart page', async ({ request }) => {

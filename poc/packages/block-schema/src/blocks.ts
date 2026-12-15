@@ -17,9 +17,6 @@ export const PRODUCT_ELEMENT_TYPES = [
 ] as const;
 export type ProductBlockType = 'ProductSection' | (typeof PRODUCT_ELEMENT_TYPES)[number];
 
-/** A product page without any of these cannot sell its product. */
-export const REQUIRED_PRODUCT_BLOCKS = ['ProductSection', 'ProductTitle', 'ProductPrice', 'BuyButton'] as const;
-
 export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 
 // The seven flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.

@@ -29,8 +29,11 @@ describe('product page', () => {
     const html = renderToStaticMarkup(element);
     const product = (await getData().shop.products('tenant-a', 'store-a')).find((p) => p.id === 'mr-1')!;
     expect(html).toContain(product.name);
-    expect(html).toContain(product.price.amount.toFixed(2));
+    expect(html).toMatch(new RegExp(`${Math.trunc(product.price.amount)}[.,]00`));
+    expect(html).toContain(product.description!.slice(0, 20));
+    expect(html).toMatch(/In stock|Out of stock/);
     expect(html).toContain('Add to cart');
+    expect(html).toContain('name="quantity"');
   });
 
   it('shows a product without an image', async () => {

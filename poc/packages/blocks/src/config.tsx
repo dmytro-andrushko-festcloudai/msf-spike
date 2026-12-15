@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, REQUIRED_PRODUCT_BLOCKS, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
@@ -163,9 +163,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       label: def.label,
       fields,
       defaultProps: def.defaults,
-      ...((REQUIRED_PRODUCT_BLOCKS as readonly string[]).includes(type)
-        ? { permissions: { delete: false, duplicate: false, insert: false } }
-        : {}),
       // The site's header and footer: a page hides them instead of removing them
       ...(type === 'Header' || type === 'Footer' ? { permissions: { delete: false, duplicate: false } } : {}),
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
