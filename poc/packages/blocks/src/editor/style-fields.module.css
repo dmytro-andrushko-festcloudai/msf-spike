@@ -77,3 +77,14 @@
   color: var(--puck-color-text-secondary, #5a5a5a);
   font-size: 12px;
 }
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.optionRow input {
+  flex: 1;
+  min-width: 0;
+}

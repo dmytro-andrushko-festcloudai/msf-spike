@@ -2,11 +2,12 @@ import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { actionProps, linkProps } from './actions';
 import { ARIA_LABEL, BASE, BASE_TYPES, baseDefinitions, type BaseType } from './base-blocks';
+import { FORM_TYPES, FieldName, formDefinitions, type FormType } from './form-blocks';
 import { SizeValue } from './layout';
 import { MediaId, MediaUrl } from './media-url';
 import { adaptive, blockSchema } from './props';
 
-export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES] as const;
+export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES, ...FORM_TYPES] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
 export const AspectRatio = z
@@ -61,7 +62,7 @@ const ButtonSchema = blockSchema({
 const NumberBound = z.number().min(-1e9).max(1e9);
 
 const InputSchema = blockSchema({
-  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, { message: 'name: a letter, then letters, digits, "_" or "-", up to 64 characters' }),
+  name: FieldName,
   label: z.string().max(120).optional(),
   type: z.enum(['text', 'email', 'tel', 'number']).default('text'),
   multiline: z.boolean().optional(),
@@ -86,7 +87,7 @@ const ImageSchema = blockSchema({
   ...actionProps,
 }, BASE);
 
-function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType> }): BlockDefinition {
+function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType | FormType> }): BlockDefinition {
   return d as unknown as BlockDefinition;
 }
 
@@ -150,4 +151,5 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     examples: [{ src: '/block-assets/placeholder-16x9.svg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
   }),
   ...baseDefinitions,
+  ...formDefinitions,
 };

@@ -85,9 +85,15 @@
 
 ## Стадія 3.2. Select
 
-- [ ] Тести схеми: `options` 2–100 рядків по 1–80 символів без розривів рядка, без дублікатів; `placeholder` до 80; `name` як у Input; `required`.
-- [ ] Тести рендера: `<label><span>…</span><select name>` з першим порожнім `<option value="" disabled selected>` лише при `placeholder`; кожен варіант `<option>` з текстом; `<script>` у варіанті дає екранований текст; обовʼязкове поле має `required`.
-- [ ] Реалізація й панель «Options» (список із «Add option», перетягування).
+- [x] Тести схеми: `options` 2–100 рядків по 1–80 символів без розривів рядка, без дублікатів; `placeholder` до 80; `name` як у Input; `required`.
+- [x] Тести рендера: `<label><span>…</span><select name>` з першим порожнім `<option value="" disabled selected>` лише при `placeholder`; кожен варіант `<option>` з текстом; `<script>` у варіанті дає екранований текст; обовʼязкове поле має `required`.
+- [x] Реалізація й панель «Options» (список із «Add option», перетягування).
+
+**Результат 3.2 (2026-12-15) і відхилення від тексту вище:**
+- Список варіантів — власний контрол `OptionListField` (`editor/option-list-field.tsx`): Puck не вміє масив рядків, а `fieldFor` зробив би з нього одне текстове поле. Замість перетягування кожен рядок має кнопки «Move option up/down» і «Remove option»: так працює з клавіатури й без бібліотеки перетягування.
+- У збережені пропси потрапляє лише валідний список. Порожні рядки лишаються чернеткою в полі; дублікат чи менше двох варіантів показують причину з схеми («Each option must be different», «Add at least two options») біля списку, а збережене значення не змінюється.
+- `FieldName` і `optionList` винесено в `form-blocks.ts`, `Input` використовує той самий `FieldName`. Спільну розмітку полів (`field-style.ts`) винесено з `input.tsx`: підпис отримує розкладку, контрол — вигляд.
+- Превʼю `Select.png` додано в `BLOCK_PREVIEWS`. Тести: `form-blocks.test`, `select.test`, `option-list-field.test`, e2e `form-inputs.spec.ts`.
 
 ## Стадія 3.3. Checkbox
 

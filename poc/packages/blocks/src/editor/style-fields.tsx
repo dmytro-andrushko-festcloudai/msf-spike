@@ -56,6 +56,7 @@ export const FIELD_LABELS: Record<string, string> = {
   size: 'Size',
   type: 'Type',
   name: 'Field name',
+  options: 'Options',
   multiline: 'Multi-line',
   rows: 'Rows',
   min: 'Smallest',

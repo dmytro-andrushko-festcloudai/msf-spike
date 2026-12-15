@@ -28,3 +28,27 @@ test.describe('Input field in the panel', () => {
     await expect(page.locator('[data-style-group="extra"] [data-field="name"]')).toBeVisible();
   });
 });
+
+const SELECT_TREE: TreeNode[] = [
+  node('Stack', { id: 'box', children: [node('Select', { id: 'pick', name: 'size', label: 'Size', options: ['Small', 'Large'] })] }),
+];
+
+test.describe('Select field in the panel', () => {
+  test('edits the options and explains a duplicate next to the list', async ({ page }) => {
+    const open = await openEditor(page, SELECT_TREE);
+    await open.canvas.locator('[data-puck-component="pick"]').click();
+    const list = page.locator('[data-style-group="properties"] [data-option-list]');
+    await expect(list.getByRole('textbox')).toHaveCount(2);
+
+    await list.getByRole('button', { name: 'Add option' }).click();
+    await list.getByRole('textbox').nth(2).fill('Medium');
+    await expect(open.canvas.locator('select option')).toHaveText(['Small', 'Large', 'Medium']);
+
+    await list.getByRole('button', { name: 'Move option up' }).nth(2).click();
+    await expect(open.canvas.locator('select option')).toHaveText(['Small', 'Medium', 'Large']);
+
+    await list.getByRole('textbox').nth(1).fill('Small');
+    await expect(list.getByRole('alert')).toHaveText('Each option must be different');
+  });
+});
+

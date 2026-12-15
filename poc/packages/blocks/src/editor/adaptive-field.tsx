@@ -9,6 +9,7 @@ import { applyClick } from './on-click';
 import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
+import { OptionListField } from './option-list-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
@@ -186,6 +187,12 @@ export function AdaptiveGroup({
               page={page}
               selfId={id}
               hasProduct={productPage}
+            />
+          ) : key === 'options' ? (
+            <OptionListField
+              key={id}
+              value={Array.isArray(props.options) ? (props.options as string[]) : []}
+              onChange={(next) => commit((current) => ({ ...current, options: next }))}
             />
           ) : presetKindOf(key) && id ? (
             <PresetField

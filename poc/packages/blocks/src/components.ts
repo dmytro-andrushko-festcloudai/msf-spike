@@ -22,6 +22,7 @@ import { Stack } from './primitives/stack';
 import { Text } from './primitives/text';
 import { Button } from './primitives/button';
 import { Input } from './primitives/input';
+import { Select } from './primitives/select';
 import { Image } from './primitives/image';
 
 export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
@@ -56,4 +57,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Button,
   Input,
   Image,
+  Select,
 };

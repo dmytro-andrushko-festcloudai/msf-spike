@@ -21,6 +21,7 @@ export const BLOCK_PREVIEWS: readonly string[] = [
   'Iframe',
   'Image',
   'Input',
+  'Select',
   'Link',
   'ProductDescription',
   'ProductGallery',
