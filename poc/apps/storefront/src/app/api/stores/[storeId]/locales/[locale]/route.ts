@@ -1,6 +1,6 @@
 import { requireClaims } from '../../../../../../lib/auth';
 import { getData } from '../../../../../../lib/data';
-import { BadRequest, handle, json, readJsonObject } from '../../../../../../lib/http';
+import { BadRequest, handle, json, parseJsonObject, readJsonObject } from '../../../../../../lib/http';
 import { localesView } from '../../../../../../lib/locale-admin';
 import { revalidateStore } from '../../../../../../lib/store-api';
 
@@ -22,7 +22,8 @@ export function DELETE(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId, locale } = await ctx.params;
-    const confirm = (await req.clone().text()).trim() === '' ? undefined : (await readJsonObject(req)).confirm;
+    const text = await req.text();
+    const confirm = text.trim() === '' ? undefined : parseJsonObject(text).confirm;
     const locales = await getData().locales.remove(claims.tenantId, storeId, locale, confirm);
     revalidateStore(storeId);
     return json(await localesView(claims.tenantId, storeId, locales));

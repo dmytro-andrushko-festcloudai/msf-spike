@@ -252,6 +252,27 @@ describe('the language of the page after sending', () => {
     expect(res.headers.get('location')).toBe('/');
   });
 
+  it('stores nothing under a forged language and answers on the pages of the default one', async () => {
+    const s = await inEnglish();
+    for (const locale of ['__proto__', 'constructor', 'x'.repeat(5000), 'EN', 'en-US', '../en', 'pl']) {
+      const res = await postForm(formReq({ name: 'Ann', _locale: locale }), 'contact-form', s.deps);
+      expect(res.status, locale.slice(0, 12)).toBeLessThan(400);
+      expect(res.headers.get('location'), locale.slice(0, 12)).toBe('/');
+      const json = await postForm(jsonReq({ values: { name: 'Ann' }, locale }), 'contact-form', s.deps);
+      expect(json.status, locale.slice(0, 12)).toBeLessThan(500);
+    }
+    expect((await stored(s)).every((m) => m.locale === 'uk')).toBe(true);
+  });
+
+  it('does not take a language that belongs to another site', async () => {
+    const s = await inEnglish();
+    const other = await s.data.stores.create(T, { name: 'Other', subdomain: 'other-forms', templateId: 'tpl-fashion' }, 'user-a');
+    await s.data.locales.add(T, other.id, { locale: 'pl', copyFrom: true });
+    const res = await postForm(formReq({ name: 'Ann', _locale: 'pl' }), 'contact-form', s.deps);
+    expect(res.headers.get('location')).toBe('/');
+    expect((await stored(s)).every((m) => m.locale !== 'pl')).toBe(true);
+  });
+
   it('never sends the visitor off the site, whatever address the form data holds', async () => {
     const s = await inEnglish();
     for (const redirectTo of ['//evil.test', 'https://evil.test/x', '/\\evil.test', 'javascript:alert(1)']) {

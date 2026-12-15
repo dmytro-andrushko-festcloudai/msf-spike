@@ -23,7 +23,7 @@ export default defineConfig({
       port: 3100,
       reuseExistingServer: false,
       timeout: 240_000,
-      env: { DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, MEDIA_DIR: process.env.MEDIA_DIR, MEDIA_SIGNING_SECRET: process.env.MEDIA_SIGNING_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
+      env: { PUBLIC_STOREFRONT_PORT: '3100', DATA_STATE_PATH: process.env.DATA_STATE_PATH, POC_JWT_SECRET: process.env.POC_JWT_SECRET, MEDIA_DIR: process.env.MEDIA_DIR, MEDIA_SIGNING_SECRET: process.env.MEDIA_SIGNING_SECRET, META4_ORIGIN: HARNESS_ORIGIN, POC_ALLOW_FAIL_AT: '1', ANTHROPIC_API_KEY: '' },
     },
     {
       command: 'next start -p 3103',

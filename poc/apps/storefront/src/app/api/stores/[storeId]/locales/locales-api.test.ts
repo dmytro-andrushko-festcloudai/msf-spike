@@ -59,7 +59,11 @@ describe('GET /api/stores/:id/locales', () => {
     expect(uk.deleteWarning).toBeNull();
     expect(uk.defaultWarning).toBeNull();
     expect(en.defaultWarning).toBe('Addresses without a language prefix will show English');
-    expect(en.deleteWarning).toBe(`This deletes ${en.pages} pages in English and cannot be undone`);
+    const own = (await getData().pages.list('tenant-a', 'store-a')).filter((p) => p.locale === 'en' && !['cart', 'checkout', 'order', 'product', 'products', '404'].includes(p.slug)).length;
+    expect(own).toBeGreaterThan(0);
+    expect(en.deleteWarning).toBe(
+      `This deletes ${own} pages in English and its standard pages, removes English from earlier published versions so a rollback cannot bring it back, and cannot be undone`,
+    );
   });
 
   it('is for the owner only: another tenant is refused, and so is a visitor without a token', async () => {

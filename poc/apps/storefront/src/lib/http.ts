@@ -40,7 +40,10 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
 }
 
 export async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
-  const text = await req.text();
+  return parseJsonObject(await req.text());
+}
+
+export function parseJsonObject(text: string): Record<string, unknown> {
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) throw new BadRequest('Body too large');
   let parsed: unknown;
   try {

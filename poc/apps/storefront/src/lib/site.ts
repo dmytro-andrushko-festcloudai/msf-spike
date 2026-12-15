@@ -9,5 +9,5 @@ export async function resolveSite(rawHost: string) {
 }
 
 export function originOf(req: Request, fallbackHost: string) {
-  return siteOrigin(req.headers.get('host'), req.headers.get('x-forwarded-proto'), fallbackHost);
+  return siteOrigin(req.headers.get('x-forwarded-proto'), fallbackHost);
 }

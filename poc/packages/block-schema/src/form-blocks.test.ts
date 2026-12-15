@@ -170,3 +170,14 @@ describe('Switcher', () => {
     }
   });
 });
+
+describe('field names and the fields the site adds itself', () => {
+  it('cannot be the name of the language or the trap field, which start with an underscore', () => {
+    for (const name of ['_locale', '_gotcha']) {
+      expect(valid('Select', { name, options: ['A', 'B'] }), name).toBe(false);
+      expect(valid('Checkbox', { name, label: 'x' }), name).toBe(false);
+      expect(valid('Switcher', { name, options: ['A', 'B'] }), name).toBe(false);
+      expect(validatePage({ root: { props: { title: 'T' } }, content: [{ type: 'Input', props: { id: 'i', name } }] }).ok, name).toBe(false);
+    }
+  });
+});

@@ -29,12 +29,12 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
   await page.getByRole('button', { name: 'Add to cart' }).click();
 
   await page.goto(`http://${HOST}/cart`);
-  await page.getByRole('link', { name: 'Checkout' }).click();
-  await page.getByLabel('Name').fill('Ann');
-  await page.getByLabel('Phone').fill('+380 50 123 45 67');
-  await page.getByRole('button', { name: 'Place order' }).click();
+  await page.getByRole('link', { name: 'Оформити замовлення' }).click(); // uk-input
+  await page.getByLabel('Ім\'я').fill('Ann'); // uk-input
+  await page.getByLabel('Телефон').fill('+380 50 123 45 67'); // uk-input
+  await page.getByRole('button', { name: 'Замовити' }).click(); // uk-input
   await expect(page).toHaveURL(/\/order\/[\w-]+$/);
-  await expect(page.getByRole('heading', { name: 'Order #1' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Замовлення №1' })).toBeVisible(); // uk-input
 
   const orders = await api(request, 'get', `/api/stores/${storeId}/orders`);
   expect(orders.body.orders[0]).toMatchObject({ number: 1, customer: { name: 'Ann' } });

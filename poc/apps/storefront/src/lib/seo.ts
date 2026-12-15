@@ -32,15 +32,14 @@ const XML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '
 export const xmlEscape = (value: string): string => value.replace(/[&<>"']/g, (c) => XML_ENTITIES[c]!);
 
 /**
- * The origin the site is reached at. The Host header is a request header, so it only decides the port, and only
- * when it names the host the site was resolved by; any other value gives way to that host.
+ * The origin the site is reached at: the host the site was resolved by, a known protocol, and a port only when the
+ * deployment names one (`PUBLIC_STOREFRONT_PORT`, for a development server). Nothing but the protocol comes from the
+ * request, so a client cannot give one page several canonical addresses behind a cache.
  */
-export function siteOrigin(hostHeader: string | null, proto: string | null, resolvedHost: string): string {
+export function siteOrigin(proto: string | null, resolvedHost: string, configuredPort: string | undefined = process.env.PUBLIC_STOREFRONT_PORT): string {
   const scheme = proto === 'https' ? 'https' : 'http';
-  const match = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/i.exec(hostHeader?.trim() ?? '');
-  const port = Number(match?.[2]);
-  const sameHost = match && normalizeHost(match[1]!) === normalizeHost(resolvedHost);
-  const portPart = sameHost && match?.[2] && port >= 1 && port <= 65535 ? `:${port}` : '';
+  const port = /^\d{1,5}$/.test(configuredPort ?? '') ? Number(configuredPort) : 0;
+  const portPart = port >= 1 && port <= 65535 ? `:${port}` : '';
   return `${scheme}://${normalizeHost(resolvedHost) ?? resolvedHost}${portPart}`;
 }
 

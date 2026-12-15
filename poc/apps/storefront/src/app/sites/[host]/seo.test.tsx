@@ -40,6 +40,7 @@ const list = (locale: string) => fetchXml(`/${locale}/sitemap.xml`, { 'x-site-lo
 const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(String(m[1])).pathname);
 
 beforeEach(() => {
+  process.env.PUBLIC_STOREFRONT_PORT = '3100';
   delete (globalThis as { __pocData?: unknown }).__pocData;
   incoming = {};
   memo.clear();
@@ -153,7 +154,7 @@ describe('robots.txt', () => {
     await withLocale('en');
     await publish();
     const text = await (await call()).text();
-    expect(text).toContain('Sitemap: http://store-a.localhost/sitemap.xml\n');
+    expect(text).toContain('Sitemap: http://store-a.localhost:3100/sitemap.xml\n');
     expect(text.match(/Sitemap:/g)).toHaveLength(1);
   });
 
@@ -224,7 +225,7 @@ describe('hreflang and canonical of a page', () => {
     await publish();
     incoming = { host: 'evil.test/"><x', 'x-site-locale': 'uk' };
     const { alternates } = await generateMetadata({ params: params(['about']) });
-    expect(alternates?.canonical).toBe('http://store-a.localhost/about');
+    expect(alternates?.canonical).toBe('http://store-a.localhost:3100/about');
   });
 
   it('is on the product list too, and not on private pages', async () => {
@@ -303,5 +304,30 @@ describe('shop pages in the sitemap and in hreflang', () => {
     await publish();
     expect(locs((await list('en')).text)).toContain('/en/products');
     expect(Object.keys((await shopAlternates('uk'))?.languages ?? {})).toEqual(['uk', 'en', 'x-default']);
+  });
+});
+
+describe('a port named by the request', () => {
+  const forged = { host: 'store-a.localhost:9999', 'x-forwarded-host': 'evil.test:9999' };
+
+  it.each([[undefined], ['3100']])('never reaches the canonical, hreflang, sitemap or robots (configured port %s)', async (configured) => {
+    if (configured) process.env.PUBLIC_STOREFRONT_PORT = configured;
+    else delete process.env.PUBLIC_STOREFRONT_PORT;
+    const expected = `http://store-a.localhost${configured ? `:${configured}` : ''}`;
+    await withLocale('en');
+    await publish();
+    incoming = { ...forged, 'x-site-locale': 'en' };
+    const { alternates } = await generateMetadata({ params: params(['about']) });
+    expect(alternates?.canonical).toBe(`${expected}/en/about`);
+    expect(Object.values(alternates?.languages ?? {})).toEqual([`${expected}/about`, `${expected}/en/about`, `${expected}/about`]);
+    const sitemaps = [await fetchXml('/sitemap.xml', forged), await fetchXml('/en/sitemap.xml', { ...forged, 'x-site-locale': 'en', 'x-site-sitemap': 'en' })];
+    for (const { text } of sitemaps) {
+      expect(text).toContain(expected);
+      expect(text).not.toContain('9999');
+      expect(text).not.toContain('evil.test');
+    }
+    const txt = await (await robots(new Request(`http://${host}/robots.txt`, { headers: forged }), { params: Promise.resolve({ host }) })).text();
+    expect(txt).toContain(`Sitemap: ${expected}/sitemap.xml`);
+    expect(txt).not.toContain('9999');
   });
 });

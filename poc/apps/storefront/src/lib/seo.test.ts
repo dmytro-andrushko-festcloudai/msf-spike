@@ -46,41 +46,21 @@ describe('xmlEscape', () => {
 });
 
 describe('siteOrigin', () => {
-  it('uses the resolved host, with the port of the request and a known protocol', () => {
-    expect(siteOrigin('Store-A.localhost:3100', 'https', 'store-a.localhost')).toBe('https://store-a.localhost:3100');
-    expect(siteOrigin('shop.example.', null, 'shop.example')).toBe('http://shop.example');
-    expect(siteOrigin('shop.example:65535', null, 'shop.example')).toBe('http://shop.example:65535');
+  it('is the resolved host with a known protocol, and the port only from configuration', () => {
+    expect(siteOrigin('https', 'store-a.localhost', undefined)).toBe('https://store-a.localhost');
+    expect(siteOrigin(null, 'Shop.Example.', undefined)).toBe('http://shop.example');
+    expect(siteOrigin(null, 'store-a.localhost', '3100')).toBe('http://store-a.localhost:3100');
+    expect(siteOrigin(null, 'shop.example', '65535')).toBe('http://shop.example:65535');
   });
 
-  it.each([
-    ['shop.test:65536'],
-    ['shop.test:0'],
-    ['shop.test:99999999'],
-    ['shop.test:80a'],
-    ['shop.test:'],
-  ])('leaves a port that is not 1 to 65535 out: %j', (host) => {
-    expect(siteOrigin(host, 'http', 'shop.test')).toBe('http://shop.test');
-  });
-
-  it.each([
-    ['evil.test'],
-    ['evil.test:3000'],
-    ['shop.test@evil.test'],
-    ['shop.test/x'],
-    ['shop test'],
-    ['<script>.test'],
-    ['shop.test"><x'],
-    ['a:b:3000'],
-    [''],
-    [null],
-  ])('never takes %j in place of the resolved host', (host) => {
-    expect(siteOrigin(host, 'http', 'shop.test')).toBe('http://shop.test');
+  it.each([['65536'], ['0'], ['99999999'], ['80a'], [''], [':80'], ['-1']])('leaves a configured port that is not 1 to 65535 out: %j', (port) => {
+    expect(siteOrigin('http', 'shop.test', port)).toBe('http://shop.test');
   });
 
   it('never takes a protocol outside http and https', () => {
-    expect(siteOrigin('a.test', 'javascript', 'a.test')).toBe('http://a.test');
-    expect(siteOrigin('a.test', 'https://evil.test/', 'a.test')).toBe('http://a.test');
-    expect(siteOrigin('a.test', 'HTTPS', 'a.test')).toBe('http://a.test');
+    expect(siteOrigin('javascript', 'a.test', undefined)).toBe('http://a.test');
+    expect(siteOrigin('https://evil.test/', 'a.test', undefined)).toBe('http://a.test');
+    expect(siteOrigin('HTTPS', 'a.test', undefined)).toBe('http://a.test');
   });
 });
 

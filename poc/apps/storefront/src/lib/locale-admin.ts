@@ -1,9 +1,19 @@
 import { LOCALE_NAMES, MAX_SITE_LOCALES, SUPPORTED_LOCALES, isSiteLocale } from '@msf/block-schema';
-import type { LocaleSummary, Store } from '@msf/data';
+import { NOT_FOUND_SLUG, isSystemSlug, type LocaleSummary, type Store } from '@msf/data';
 import { getData } from './data';
 import { hasLanguageSwitcher } from './language-links';
 
 const nameOf = (locale: string) => (isSiteLocale(locale) ? LOCALE_NAMES[locale] : locale);
+
+/** The pages the owner can see in each language: the cart, checkout and 404 pages come with a language and are not counted. */
+async function ownPages(tenantId: string, storeId: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const p of await getData().pages.list(tenantId, storeId)) {
+    if (p.status === 'removed' || isSystemSlug(p.slug) || p.slug === NOT_FOUND_SLUG) continue;
+    counts[p.locale] = (counts[p.locale] ?? 0) + 1;
+  }
+  return counts;
+}
 
 const pagesIn = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
 
@@ -15,11 +25,12 @@ export async function localesView(tenantId: string, storeId: string, locales?: L
   const data = getData();
   const store = await data.stores.get(tenantId, storeId);
   const summaries = locales ?? (await data.locales.list(tenantId, storeId));
+  const own = await ownPages(tenantId, storeId);
   return {
     locales: summaries.map((l) => ({
       ...l,
       defaultWarning: l.isDefault ? null : `Addresses without a language prefix will show ${l.name}`,
-      deleteWarning: l.isDefault ? null : `This deletes ${pagesIn(l.pages)} in ${l.name} and cannot be undone`,
+      deleteWarning: l.isDefault ? null : `This deletes ${pagesIn(own[l.locale] ?? 0)} in ${l.name} and its standard pages, removes ${l.name} from earlier published versions so a rollback cannot bring it back, and cannot be undone`,
     })),
     available: store.locales.length >= MAX_SITE_LOCALES ? [] : SUPPORTED_LOCALES.filter((code) => !store.locales.includes(code)).map((locale) => ({ locale, name: nameOf(locale) })),
     maxLocales: MAX_SITE_LOCALES,
