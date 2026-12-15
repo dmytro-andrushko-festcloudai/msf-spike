@@ -262,7 +262,7 @@ erDiagram
 
 ### FormSubmission (`form_submissions`)
 
-`website`, `page` (null), `form_key` (id блоку Puck), `form_name` (читабельна назва форми з `displayName`), `locale`, `content` jsonb (значення полів; персональні дані, не логувати), `metadata` jsonb (referrer, utm, userAgent; персональні дані), `status` (`storefront_form_submission_statuses`). Запис робить лише сервер вітрини із серверними правами; публічна роль не має ні читання, ні запису (змінює правило insert у §6: форма йде через маршрут вітрини, а не напряму в Hasura). Вкладка Submissions у CMS читає таблицю для членів робочої групи сайту.
+`website`, `page` (null), `form_key` (id блоку Puck), `form_name` (читабельна назва форми з `displayName`), `locale`, `content` jsonb (значення полів; персональні дані, не логувати), `metadata` jsonb (referrer, utm, userAgent; персональні дані), `status` (`storefront_form_submission_statuses`). `status` NEW → READ при відкритті, SPAM для пастки (з порожнім `content`); `metadata` лише `referrer` без query й fragment та `userAgent` до 200 символів, IP не зберігається. Заявки живуть 12 місяців від створення, потім сервер їх стирає; власник може видалити одну заявку чи всі заявки форми лише з підтвердженням, видалення сайту стирає все, видалення форми зі сторінки заявок не стирає. Запис робить лише сервер вітрини із серверними правами; публічна роль не має ні читання, ні запису (змінює правило insert у §6: форма йде через маршрут вітрини, а не напряму в Hasura). Вкладка Submissions у CMS читає таблицю для членів робочої групи сайту.
 
 ## 3. Словники
 
