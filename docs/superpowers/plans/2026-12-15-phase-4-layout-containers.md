@@ -164,15 +164,25 @@
 
 ## Стадія 4.6. Палітра, JSON Schema, документація
 
-- [ ] Категорія Layout: Stack, Grid, Carousel, List, Modal, Accordion (`blocks.test.tsx`: рівно одна категорія для кожного, порядок); `json-schema.test` покриває нові схеми й межі (`maxItems`).
-- [ ] Перевірка слів у панелі: у підписах немає `id`, `method`, `target`, `slot`, `source` (як у `style-fields.test`).
-- [ ] Каталог блоків `/_blocks` і PNG-превʼю: `ONLY=Accordion,Modal,Carousel,List npm run capture-previews`; `BLOCK_PREVIEWS` без `Faq` і збігається з текою.
-- [ ] Документи: розділ «Що є зараз» палітри, `architecture.md`, результати перевірок цього плану.
-- [ ] Повний прогін: vitest, typecheck, `check:english`, збірка вітрини, e2e редактора (новий `layout-containers.spec.ts`: додати Accordion і змінити пункти, додати Modal, відкрити його кнопкою в перегляді, додати слайди в Carousel, створити List і побачити помилку для `item.*` поза ним) і e2e вітрини.
+- [x] Категорія Layout: Stack, Grid, Carousel, List, Modal, Accordion (`blocks.test.tsx`: рівно одна категорія для кожного, порядок); `json-schema.test` покриває нові схеми й межі (`maxItems`).
+- [x] Перевірка слів у панелі: у підписах немає `id`, `method`, `target`, `slot`, `source` (як у `style-fields.test`).
+- [x] Каталог блоків `/_blocks` і PNG-превʼю: `ONLY=Accordion,Modal,Carousel,List npm run capture-previews`; `BLOCK_PREVIEWS` без `Faq` і збігається з текою.
+- [x] Документи: розділ «Що є зараз» палітри, `architecture.md`, результати перевірок цього плану.
+- [x] Повний прогін: vitest, typecheck, `check:english`, збірка вітрини, e2e редактора (новий `layout-containers.spec.ts`: додати Accordion і змінити пункти, додати Modal, відкрити його кнопкою в перегляді, додати слайди в Carousel, створити List і побачити помилку для `item.*` поза ним) і e2e вітрини.
+
+**Результат 4.6 (2026-12-15):**
+- Порядок категорії Layout (Stack, Grid, Carousel, List, Modal, Accordion) і превʼю `Accordion`, `Modal`, `Carousel`, `List` вже перевіряли тести попередніх стадій; `Faq` ніде не лишився.
+- Нові тести: підписи панелі контейнерів без технічних слів (`id`, `method`, `target`, `slot`, `source`, `children`...); JSON Schema для агента містить межі контейнерів (Accordion до 30 питань, List до 100 елементів і 50 на сторінку, Carousel 1–6 слайдів на екрані).
+- Документи: розділ «Що є зараз» палітри й `architecture.md` (з нього прибрано Faq).
 
 ## Результати перевірок
 
-(заповнюється після виконання)
+Фаза 4 завершена (2026-12-15):
+- vitest: 139 файлів, 3082 тести, усе пройшло.
+- `npm run typecheck`: 0 помилок; `npm run check:english`: 0 нечистих рядків; збірка вітрини успішна.
+- e2e редактора: 58 з 58. e2e вітрини (на зсунутих портах, бо 3100 зайнятий чужим процесом): 49 з 49.
+- Відхилення від переліку 4.6: окремого e2e-кроку «Item data поза List» у редакторі немає, правило перевіряють тести схеми (`layout-blocks.test`); у редакторі помилки дерева показує публікація, а не полотно.
+- Не перевірено вручну: крок числового поля в справжньому браузері, вибір Button кліком у стенді e2e (Puck перехоплює клік), сторінка «Editor: Layout containers» для дошки артефактів не створена, ескіз Faq у Meta4 (`addPage.txt`) застарів і потребує погодження.
 
 ## Відкриті питання
 

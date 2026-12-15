@@ -72,6 +72,16 @@ describe('pageJsonSchema', () => {
     expect(variant('Checkbox')).toContain('linkLabel');
   });
 
+  it('gives the agent the limits of the layout containers', () => {
+    const defs = schema.$defs as Record<string, any>;
+    const variant = (type: string) => JSON.stringify(Object.values(defs).flatMap((d: any) => d.oneOf ?? []).find((v: any) => v.properties?.type?.const === type));
+    expect(variant('Accordion')).toContain('"maxItems":30');
+    expect(variant('List')).toContain('"maxItems":100');
+    expect(variant('List')).toContain('"maximum":50');
+    const carousel = Object.values(defs).flatMap((d: any) => d.oneOf ?? []).find((v: any) => v.properties?.type?.const === 'Carousel');
+    expect(defs[carousel.properties.props.properties.slidesPerView.$ref.split('/').pop()]).toMatchObject({ minimum: 1, maximum: 6 });
+  });
+
   it('keeps the root contract', () => {
     expect(schema.type).toBe('object');
     expect(schema.required).toEqual(['content', 'root']);
