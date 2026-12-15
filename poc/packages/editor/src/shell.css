@@ -321,3 +321,10 @@
   font: 600 11px/1.6 system-ui, sans-serif;
   pointer-events: none;
 }
+
+/* Blocks are tiles in rows of three or so; Puck's class names are hashed, so only their stable part is matched */
+.msf-shell__components [class*='_Drawer_'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 12px 8px;
+}

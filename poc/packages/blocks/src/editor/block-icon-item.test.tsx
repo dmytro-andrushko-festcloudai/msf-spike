@@ -10,14 +10,15 @@ describe('the icon of a block in the Add panel', () => {
     expect(Object.keys(BLOCK_ICON_SVG).sort()).toEqual([...BLOCK_ICONS].sort());
     for (const type of BLOCK_ICONS) {
       const file = readFileSync(new URL(`../../../../apps/storefront/public/block-icons/${type}.svg`, import.meta.url), 'utf8');
-      expect(file.replace(/\s*\n\s*/g, '').replace(/ id="[^"]*"/, '').trim(), type).toBe(BLOCK_ICON_SVG[type]);
+      expect(file.replace(/\s*\n\s*/g, ' ').replace(/ id="[^"]*"/, '').trim(), type).toBe(BLOCK_ICON_SVG[type]);
     }
   });
 
-  it('shows beside the card of a block', () => {
-    const html = renderToStaticMarkup(<BlockIconItem name="Text">card</BlockIconItem>);
+  it('stands above the name of the block in its tile', () => {
+    const html = renderToStaticMarkup(<BlockIconItem name="Iframe">card</BlockIconItem>);
     expect(html).toContain('data:image/svg+xml,');
-    expect(html).toContain('card');
+    expect(html).toContain('Embed');
+    expect(html).not.toContain('card');
     expect(html).toContain('alt=""');
   });
 

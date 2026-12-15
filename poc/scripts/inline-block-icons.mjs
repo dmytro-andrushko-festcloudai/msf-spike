@@ -6,7 +6,7 @@ const rows = readdirSync(dir)
   .filter((f) => f.endsWith('.svg'))
   .sort()
   .map((f) => {
-    const svg = readFileSync(new URL(f, dir), 'utf8').replace(/\s*\n\s*/g, '').replace(/ id="[^"]*"/, '').trim();
+    const svg = readFileSync(new URL(f, dir), 'utf8').replace(/\s*\n\s*/g, ' ').replace(/ id="[^"]*"/, '').trim();
     return `  ${f.slice(0, -4)}: ${JSON.stringify(svg)},`;
   });
 
