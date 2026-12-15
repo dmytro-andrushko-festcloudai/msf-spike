@@ -1,7 +1,7 @@
-import { isSystemSlug, NOT_FOUND_SLUG } from '@msf/data';
+import { defaultLocaleOf, isSystemSlug, NOT_FOUND_SLUG } from '@msf/data';
 import { getData } from '../../../../lib/data';
 import { siteShopOf } from '../../../../lib/shop-products';
-import { DEFAULT_LOCALE, originOf, resolveSite } from '../../../../lib/site';
+import { originOf, resolveSite } from '../../../../lib/site';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,9 +12,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ host: st
   const store = await getData().stores.get(site.tenantId, site.storeId);
   const pages = await getData().pages.list(site.tenantId, site.storeId);
   const home = await getData().pages.publishedHome(store.id);
+  const locale = defaultLocaleOf(store);
   const published: string[] = [];
   for (const p of pages) {
-    if (p.locale !== DEFAULT_LOCALE || p.status === 'removed' || isSystemSlug(p.slug) || p.slug === NOT_FOUND_SLUG) continue;
+    if (p.locale !== locale || p.status === 'removed' || isSystemSlug(p.slug) || p.slug === NOT_FOUND_SLUG) continue;
     if (await getData().pages.getPublished(store.id, p.slug, p.locale)) published.push(p.slug);
   }
   const shop = await siteShopOf(store);

@@ -9,7 +9,6 @@ import { previewTokenMatches } from '../../../../lib/preview';
 import { buildMetadata } from '../../../../lib/seo';
 import { renderPage } from '../../../../lib/render-page';
 import { productContextOf, siteShopOf } from '../../../../lib/shop-products';
-import { DEFAULT_LOCALE } from '../../../../lib/site';
 
 const ROBOTS: Metadata = { robots: { index: false, follow: false } };
 
@@ -22,7 +21,7 @@ async function loadDraft(storeId: string, slug: string) {
     // The preview token, not a session, authorizes this read, so the owner comes from the store record.
     const tenantId = await data.stores.ownerOf(storeId);
     const store = await data.stores.get(tenantId, storeId);
-    const draft = await data.pages.getDraft(tenantId, storeId, slug, DEFAULT_LOCALE);
+    const draft = await data.pages.getDraft(tenantId, storeId, slug, defaultLocaleOf(store));
     // A preview has no product pages or cart of its own: the grid shows the products without links or buying.
     return { store, draft, site: { ...(await siteShopOf(store)), shop: false } };
   } catch (e) {

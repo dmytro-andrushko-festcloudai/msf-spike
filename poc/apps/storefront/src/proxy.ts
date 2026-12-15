@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { publicCacheHeaders } from './lib/cache-policy';
+import { cacheHeadersOf, storeOfHost } from './lib/cache-policy';
+import { SITE_LOCALE_HEADER, parseLocalePath } from './lib/locale-path';
 import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
@@ -51,11 +52,28 @@ async function route(req: NextRequest): Promise<NextResponse> {
   if (PASS_THROUGH.test(path)) return NextResponse.next();
   const host = normalizeHost(req.headers.get('host'));
   if (!host) return new NextResponse('Not found', { status: 404 });
+  const store = await storeOfHost(host);
+  const parsed = store ? parseLocalePath(path, store) : null;
+  if (parsed?.kind === 'redirect') {
+    // The location is a path of this host: parseLocalePath leaves no leading `//` or `\`, and the query stays as sent.
+    const target = req.nextUrl.clone();
+    target.pathname = parsed.location;
+    const proto = req.headers.get('x-forwarded-proto');
+    if (proto === 'https' || proto === 'http') target.protocol = proto;
+    const res = NextResponse.redirect(target, 308);
+    // A permanent redirect is kept by browsers for good, and the default language can change.
+    res.headers.set('Cache-Control', 'no-store');
+    return res;
+  }
+  const sitePath = parsed?.path ?? path;
   const url = req.nextUrl.clone();
-  url.pathname = `/sites/${host}${path === '/' ? '' : path}`;
-  const res = NextResponse.rewrite(url);
+  url.pathname = `/sites/${host}${sitePath === '/' ? '' : sitePath}`;
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete(SITE_LOCALE_HEADER);
+  if (parsed) requestHeaders.set(SITE_LOCALE_HEADER, parsed.locale);
+  const res = NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   // A page cannot set its own response headers, and Next keeps a Cache-Control that is already set.
-  const headers = PERSONAL.test(path) ? { 'Cache-Control': 'no-store' } : ((await publicCacheHeaders(host)) ?? {});
+  const headers = PERSONAL.test(sitePath) ? { 'Cache-Control': 'no-store' } : store ? cacheHeadersOf(store) : {};
   for (const [name, value] of Object.entries(headers)) res.headers.set(name, value);
   return res;
 }

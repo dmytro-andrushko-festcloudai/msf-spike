@@ -8,6 +8,6 @@ export function GET(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId, slug } = await ctx.params;
-    return json(await getData().pages.listRevisions(claims.tenantId, storeId, slug, localeParam(req)));
+    return json(await getData().pages.listRevisions(claims.tenantId, storeId, slug, await localeParam(req, claims.tenantId, storeId)));
   });
 }

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const published = vi.fn();
 vi.mock('../../../../lib/site', () => ({
-  DEFAULT_LOCALE: 'uk',
   resolveSite: async () => ({ tenantId: 't', storeId: 's1' }),
 }));
 vi.mock('../../../../lib/cache', () => ({ cachedPublished: (...a: unknown[]) => published(...a) }));
 vi.mock('../../../../lib/data', () => ({
-  getData: () => ({ stores: { get: async () => ({ name: 'Coffee' }) } }),
+  getData: () => ({ stores: { get: async () => ({ name: 'Coffee', locales: ['uk'] }) } }),
 }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('notFound'); } }));
 vi.mock('../../../../lib/render-page', () => ({ renderPage: () => null }));
 

@@ -31,6 +31,7 @@ const EN = {
   cartPlaceholder: 'The cart is shown here.',
   checkoutPlaceholder: 'The checkout form is shown here.',
   orderPlaceholder: 'The order is shown here.',
+  pageNotFound: 'This page could not be found.',
   formThanks: 'Thank you! We will get in touch.',
 } as const;
 

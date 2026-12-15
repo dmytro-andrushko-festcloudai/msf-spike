@@ -17,17 +17,27 @@ export function cacheControlOf(store: Pick<Store, 'serveType' | 'tier' | 'shopEn
   return CACHE_CONTROL[effective];
 }
 
-/** CDN headers for the public pages of the store a host resolves to; null for a host no store has. */
-export async function publicCacheHeaders(host: string): Promise<Record<string, string> | null> {
+/** The store a host resolves to; null for a host no store has. */
+export async function storeOfHost(host: string): Promise<Store | null> {
   const data = getData();
   const site = await data.domains.resolve(host);
   if (!site) return null;
   try {
-    const store = await data.stores.get(site.tenantId, site.storeId);
-    return { 'Cache-Control': cacheControlOf(store), 'Cache-Tag': `store:${store.id}` };
+    return await data.stores.get(site.tenantId, site.storeId);
   } catch (e) {
     // Removed between the two reads: the page itself will answer 404.
     if (e instanceof NotFoundError) return null;
     throw e;
   }
+}
+
+export const cacheHeadersOf = (store: Store): Record<string, string> => ({
+  'Cache-Control': cacheControlOf(store),
+  'Cache-Tag': `store:${store.id}`,
+});
+
+/** CDN headers for the public pages of the store a host resolves to; null for a host no store has. */
+export async function publicCacheHeaders(host: string): Promise<Record<string, string> | null> {
+  const store = await storeOfHost(host);
+  return store && cacheHeadersOf(store);
 }

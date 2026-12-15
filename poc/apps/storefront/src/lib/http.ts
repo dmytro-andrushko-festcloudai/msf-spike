@@ -1,11 +1,11 @@
 import { MAX_PAGE_BYTES } from '@msf/block-schema';
-import { ConflictError, ForbiddenError, GoneError, NotFoundError, ValidationError } from '@msf/data';
+import { ConflictError, ForbiddenError, GoneError, NotFoundError, ValidationError, defaultLocaleOf } from '@msf/data';
 import { AuthError } from './auth';
+import { getData } from './data';
 
 const ENVELOPE_ALLOWANCE = 1_000;
 export const MAX_BODY_BYTES = MAX_PAGE_BYTES + ENVELOPE_ALLOWANCE;
 export const LOCALE_RE = /^[a-z]{2}(-[A-Z]{2})?$/;
-export const DEFAULT_LOCALE = 'uk';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -54,9 +54,14 @@ export async function readJsonObject(req: Request): Promise<Record<string, unkno
   return parsed as Record<string, unknown>;
 }
 
-export function localeParam(req: Request): string {
+export async function siteDefaultLocale(tenantId: string, storeId: string): Promise<string> {
+  return defaultLocaleOf(await getData().stores.get(tenantId, storeId));
+}
+
+/** `?locale=` when given, else the default language of the site; whether the site has the language is checked by the data layer. */
+export async function localeParam(req: Request, tenantId: string, storeId: string): Promise<string> {
   const v = new URL(req.url).searchParams.get('locale');
-  if (v === null) return DEFAULT_LOCALE;
+  if (v === null) return siteDefaultLocale(tenantId, storeId);
   if (!LOCALE_RE.test(v)) throw new BadRequest('Invalid locale');
   return v;
 }

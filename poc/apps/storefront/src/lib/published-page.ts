@@ -4,8 +4,8 @@ import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
+import { requestLocale } from './request-locale';
 import { buildMetadata } from './seo';
-import { DEFAULT_LOCALE } from './site';
 
 type Data = ReturnType<typeof getData>;
 type Store = Awaited<ReturnType<Data['stores']['get']>>;
@@ -14,6 +14,8 @@ export type PublishedFetcher = (storeId: string, slug: string, locale: string) =
 export interface PublishedPage {
   store: Store;
   published: Published;
+  /** The language the page was read in, which is the one it is shown in. */
+  locale: string;
 }
 
 export async function loadPublishedPage(
@@ -22,9 +24,21 @@ export async function loadPublishedPage(
   slug: string,
   fetchPublished: PublishedFetcher,
 ): Promise<PublishedPage | null> {
-  const published = await fetchPublished(storeId, slug, DEFAULT_LOCALE);
-  if (!published) return null;
-  return { store: await getData().stores.get(tenantId, storeId), published };
+  const store = await getData().stores.get(tenantId, storeId);
+  const locale = await requestLocale(store);
+  const published = await fetchPublished(storeId, slug, locale);
+  return published ? { store, published, locale } : null;
+}
+
+/** The 404 page of the language of the address, else the one of the default language; never another language's. */
+export async function loadNotFoundPage(store: Store, slug: string, fetchPublished: PublishedFetcher): Promise<PublishedPage | null> {
+  const locale = await requestLocale(store);
+  const own = await fetchPublished(store.id, slug, locale);
+  if (own) return { store, published: own, locale };
+  const fallback = defaultLocaleOf(store);
+  if (fallback === locale) return null;
+  const published = await fetchPublished(store.id, slug, fallback);
+  return published ? { store, published, locale: fallback } : null;
 }
 
 export function publishedMetadata({ store, published }: PublishedPage): Metadata {
@@ -37,9 +51,9 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
   });
 }
 
-export async function renderPublished({ store, published }: PublishedPage) {
+export async function renderPublished({ store, published, locale }: PublishedPage) {
   return renderPage(published.data, published.theme, await siteShopOf(store), {
-    locale: defaultLocaleOf(store),
+    locale,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
   });
 }

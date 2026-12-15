@@ -8,7 +8,7 @@ export function POST(req: Request, ctx: Ctx): Promise<Response> {
   return handle(async () => {
     const claims = await requireClaims(req);
     const { storeId, slug, revisionId } = await ctx.params;
-    const page = { slug, locale: localeParam(req) };
+    const page = { slug, locale: await localeParam(req, claims.tenantId, storeId) };
     const body = (await req.clone().text()) === '' ? {} : await readJsonObject(req);
     const basedOnId = body.basedOnId === undefined ? undefined : str(body.basedOnId, 'basedOnId');
     const rev = await getData().pages.restoreRevision(claims.tenantId, storeId, revisionId, claims.sub, {

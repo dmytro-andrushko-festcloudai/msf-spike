@@ -1,8 +1,6 @@
 import { getData } from './data';
 import { normalizeHost } from './host';
 
-export const DEFAULT_LOCALE = 'uk';
-
 export async function resolveSite(rawHost: string) {
   const host = normalizeHost(decodeURIComponent(rawHost));
   if (!host || host !== decodeURIComponent(rawHost)) return null;

@@ -10,9 +10,9 @@ export function GET(req: Request, ctx: Ctx): Promise<Response> {
     const claims = await requireClaims(req);
     const { storeId, slug } = await ctx.params;
     // getPublished takes no tenant, so the ownership check has to happen here.
-    if (claims.role === 'platform') await getData().stores.ownerOf(storeId);
-    else await getData().stores.get(claims.tenantId, storeId);
-    const published = await getData().pages.getPublished(storeId, slug, localeParam(req));
+    const tenantId = claims.role === 'platform' ? await getData().stores.ownerOf(storeId) : claims.tenantId;
+    await getData().stores.get(tenantId, storeId);
+    const published = await getData().pages.getPublished(storeId, slug, await localeParam(req, tenantId, storeId));
     if (!published) throw new NotFoundError('Page is not published');
     return json({ data: published.data, theme: published.theme });
   });

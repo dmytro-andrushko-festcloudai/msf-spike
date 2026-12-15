@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const published = vi.fn();
 vi.mock('../../../lib/cache', () => ({ cachedPublished: (...a: unknown[]) => published(...a) }));
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('notFound');

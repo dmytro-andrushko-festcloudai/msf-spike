@@ -1,6 +1,5 @@
 import { validatePage, type PageData, contrastRatio, parseColor } from '@msf/block-schema';
-import { ConflictError, NotFoundError, ValidationError, PLATFORM_TENANT, type DataStore, type Job, type JobsApi } from '@msf/data';
-import { DEFAULT_LOCALE } from '../http';
+import { ConflictError, NotFoundError, ValidationError, PLATFORM_TENANT, defaultLocaleOf, type DataStore, type Job, type JobsApi } from '@msf/data';
 import { AgentAbortedError, AgentUnavailableError, runAgent, type AgentModel } from './index';
 import { applyPlanColors, themeColor } from './plan-colors';
 import type { SitePlan } from './site-plan';
@@ -253,6 +252,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   }
   create.status = 'done';
   const storeId = run.storeId!;
+  const locale = defaultLocaleOf(await data.stores.get(tenantId, storeId));
 
   if (cancelled()) return;
   const themeStep = step(run, 'apply_theme');
@@ -329,13 +329,13 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
         run.warnings.push(pageWarning(page.slug, s.error));
         continue;
       }
-      const before = await data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE).catch(async (e: unknown) => {
+      const before = await data.pages.getDraft(tenantId, storeId, page.slug, locale).catch(async (e: unknown) => {
         if (!(e instanceof NotFoundError)) throw e;
-        await data.pages.create(tenantId, storeId, { slug: page.slug, locale: DEFAULT_LOCALE, title: page.title }, actor);
-        return data.pages.getDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE);
+        await data.pages.create(tenantId, storeId, { slug: page.slug, locale, title: page.title }, actor);
+        return data.pages.getDraft(tenantId, storeId, page.slug, locale);
       });
       previous.set(page.slug, before.data);
-      await data.pages.saveDraft(tenantId, storeId, page.slug, DEFAULT_LOCALE, result.data, 'agent_generated', actor, {
+      await data.pages.saveDraft(tenantId, storeId, page.slug, locale, result.data, 'agent_generated', actor, {
         setsLayout: page.slug === 'home',
       });
       // The template may open on another page; a generated site opens on its generated home.
@@ -360,7 +360,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
   check.status = 'running';
   const invalid: string[] = [];
   for (const slug of generated) {
-    const draft = await data.pages.getDraft(tenantId, storeId, slug, DEFAULT_LOCALE);
+    const draft = await data.pages.getDraft(tenantId, storeId, slug, locale);
     const v = validatePage(draft.data);
     if (!v.ok) {
       const state = run.pages.find((p) => p.slug === slug)!;
@@ -370,7 +370,7 @@ async function execute(run: SiteRun, deps: SiteRunDeps): Promise<void> {
       gen.status = 'failed';
       gen.error = state.error;
       // The stored draft failed the check: put back what the page had, so a failed page never keeps agent data.
-      await data.pages.saveDraft(tenantId, storeId, slug, DEFAULT_LOCALE, previous.get(slug)!, 'restore', actor);
+      await data.pages.saveDraft(tenantId, storeId, slug, locale, previous.get(slug)!, 'restore', actor);
       run.warnings.push(pageWarning(slug, state.error));
       invalid.push(slug);
     }

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import '@msf/blocks/src/tokens.css';
+import { htmlLang } from '../lib/request-locale';
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="uk">
+    <html lang={await htmlLang()}>
       <body>{children}</body>
     </html>
   );

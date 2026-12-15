@@ -406,3 +406,103 @@ describe('shop order route', () => {
     expect(res.status).not.toBe(403);
   });
 });
+
+describe('language prefixes', () => {
+  const HOST = 'store-a.localhost:3100';
+  const reset = () => delete (globalThis as { __pocData?: unknown }).__pocData;
+  const requestLocale = (res: Response) => res.headers.get('x-middleware-request-x-site-locale');
+  const withEnglish = async () => {
+    reset();
+    await getData().locales.add('tenant-a', 'store-a', { locale: 'en', copyFrom: true });
+  };
+  afterEach(reset);
+
+  it('rewrites a prefixed address to the page of that language and tells the page the language', async () => {
+    await withEnglish();
+    const res = await run('/en/about', HOST);
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3100/sites/store-a.localhost/about');
+    expect(requestLocale(res)).toBe('en');
+    const home = await run('/en', HOST);
+    expect(home.headers.get('x-middleware-rewrite')).toBe('http://localhost:3100/sites/store-a.localhost');
+    expect(requestLocale(home)).toBe('en');
+  });
+
+  it('serves an address without a prefix in the default language', async () => {
+    await withEnglish();
+    const res = await run('/about', HOST);
+    expect(res.headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/about');
+    expect(requestLocale(res)).toBe('uk');
+  });
+
+  it('answers 308 from the prefix of the default language, keeping the query', async () => {
+    await withEnglish();
+    const res = await run('/uk/about?x=1&y=a%20b', HOST);
+    expect(res.status).toBe(308);
+    expect(res.headers.get('location')).toBe('http://localhost:3100/about?x=1&y=a%20b');
+    expect((await run('/uk', HOST)).headers.get('location')).toBe('http://localhost:3100/');
+    expect((await run('/EN/about', HOST)).headers.get('location')).toBe('http://localhost:3100/en/about');
+  });
+
+  it('reads a code the site does not have as a page address', async () => {
+    await withEnglish();
+    const de = await run('/de/about', HOST);
+    expect(de.status).toBe(200);
+    expect(de.headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/de/about');
+    expect(requestLocale(de)).toBe('uk');
+    reset();
+    const noEnglish = await run('/en/about', HOST);
+    expect(noEnglish.headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/en/about');
+    expect(requestLocale(noEnglish)).toBe('uk');
+  });
+
+  it('never lets the browser choose the language through the header', async () => {
+    await withEnglish();
+    const res = await proxy(new NextRequest('http://localhost:3100/about', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
+    expect(requestLocale(res)).toBe('uk');
+  });
+
+  it('never redirects to another host', async () => {
+    await withEnglish();
+    for (const path of ['/uk//evil.test', '/uk/\\evil.test', '/uk/%2F%2Fevil.test', '/EN//evil.test', '/uk///evil.test/x?next=//evil.test']) {
+      const res = await run(path, HOST);
+      expect(res.status, path).toBe(308);
+      const location = new URL(res.headers.get('location')!);
+      expect(location.host, path).toBe('localhost:3100');
+      expect(location.pathname.startsWith('//'), path).toBe(false);
+      expect(location.pathname.includes('\\'), path).toBe(false);
+    }
+  });
+
+  it('keeps https when the request came in over it behind a proxy', async () => {
+    await withEnglish();
+    const res = await proxy(new NextRequest('http://localhost:3100/uk/about', { headers: { host: HOST, 'x-forwarded-proto': 'https' } }));
+    expect(res.headers.get('location')).toBe('https://localhost:3100/about');
+  });
+
+  it('does not let a shared cache keep a redirect, since the default language can change', async () => {
+    await withEnglish();
+    const res = await run('/uk/about', HOST);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('cache-tag')).toBeNull();
+  });
+
+  it('keeps the cart and checkout of a language out of every shared cache', async () => {
+    await withEnglish();
+    expect((await run('/en/cart', HOST)).headers.get('cache-control')).toBe('no-store');
+    expect((await run('/en/order/abc', HOST)).headers.get('cache-control')).toBe('no-store');
+    expect((await run('/en/about', HOST)).headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300');
+  });
+
+  it('does not take a prefixed API or media path for a real one: the redirect lands on it', async () => {
+    await withEnglish();
+    expect((await run('/en/api/stores', HOST)).headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/api/stores');
+    expect((await run('/api/stores', HOST)).headers.get('x-middleware-next')).toBe('1');
+    expect((await run('/uk/media/x.png', HOST)).status).toBe(308);
+  });
+
+  it('knows nothing of prefixes on a host no store has', async () => {
+    const res = await run('/uk/about', 'nobody.localhost:3100');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3100/sites/nobody.localhost/uk/about');
+  });
+});

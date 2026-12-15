@@ -1,7 +1,7 @@
 import { requireClaims } from '../../../../lib/auth';
 import { getData } from '../../../../lib/data';
 import { AgentAbortedError, AgentUnavailableError, getAgentModel, runAgent } from '../../../../lib/agent';
-import { BadRequest, DEFAULT_LOCALE, handle, json, readJsonObject, str } from '../../../../lib/http';
+import { BadRequest, LOCALE_RE, handle, json, readJsonObject, siteDefaultLocale, str } from '../../../../lib/http';
 
 const MAX_PROMPT = 4000;
 
@@ -16,8 +16,9 @@ export function POST(req: Request): Promise<Response> {
 
     const data = getData();
     // Ownership and page existence are checked before any model call is paid for.
-    await data.stores.get(claims.tenantId, storeId);
-    const current = await data.pages.getDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE);
+    const locale = body.locale === undefined ? await siteDefaultLocale(claims.tenantId, storeId) : str(body.locale, 'locale', 10);
+    if (!LOCALE_RE.test(locale)) throw new BadRequest('Invalid locale');
+    const current = await data.pages.getDraft(claims.tenantId, storeId, slug, locale);
     const { title, description } = current.data.root.props;
     const context = [
       title ? `Current page title: ${JSON.stringify(title)}` : '',
@@ -45,7 +46,7 @@ export function POST(req: Request): Promise<Response> {
         ...(given.description?.trim() ? { description: given.description } : {}),
       },
     };
-    const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, DEFAULT_LOCALE, result.data, 'agent_generated', claims.sub);
+    const rev = await data.pages.saveDraft(claims.tenantId, storeId, slug, locale, result.data, 'agent_generated', claims.sub);
     return json({ result, revisionId: rev.id });
   });
 }
