@@ -525,6 +525,8 @@ export interface DataStore {
       slug: string,
       locale: string,
     ): Promise<{ data: PageData; theme: SiteTheme; settings: SiteSettings; versionId: string } | null>;
+    /** The settings of the live version; null while nothing is published. Public like `getPublished`: no tenant. */
+    getLiveSettings(storeId: string): Promise<SiteSettings | null>;
   };
   publish: {
     /** Appends a publish run, or with `inRun` sets the version on that run instead. */

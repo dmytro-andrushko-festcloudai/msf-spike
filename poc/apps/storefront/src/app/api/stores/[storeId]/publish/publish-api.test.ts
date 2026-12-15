@@ -167,3 +167,41 @@ describe('store summary and revision versions', () => {
     expect(list[1]?.versions).toEqual(before);
   });
 });
+
+describe('the cache of a site that goes into or out of maintenance', () => {
+  const closed = (on: boolean) => getData().stores.updateSettings('tenant-a', 'store-a', { maintenance: { enabled: on } }, 'user-a');
+
+  it('is reset by a publish of the settings alone, in both directions', async () => {
+    await closed(true);
+    expect((await post('a', { pages: [], theme: false, settings: true })).status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
+    expect(await getData().pages.getLiveSettings('store-a')).toMatchObject({ maintenance: { enabled: true } });
+    vi.mocked(revalidateTag).mockClear();
+    await closed(false);
+    expect((await post('a', { pages: [], theme: false, settings: true })).status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
+    expect((await getData().pages.getLiveSettings('store-a'))?.maintenance).toBeUndefined();
+  });
+
+  it('is reset by a rollback to a version with or without it', async () => {
+    const open = (await getData().publish.current('tenant-a', 'store-a'))!;
+    await closed(true);
+    await post('a', { pages: [], theme: false, settings: true });
+    const shut = (await getData().publish.current('tenant-a', 'store-a'))!;
+    vi.mocked(revalidateTag).mockClear();
+    expect((await call(rollback, 'a', { ...store, versionId: open }, { method: 'POST' })).status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
+    expect((await getData().pages.getLiveSettings('store-a'))?.maintenance).toBeUndefined();
+    vi.mocked(revalidateTag).mockClear();
+    expect((await call(rollback, 'a', { ...store, versionId: shut }, { method: 'POST' })).status).toBe(200);
+    expect(revalidateTag).toHaveBeenCalledWith('store:store-a', { expire: 0 });
+    expect(await getData().pages.getLiveSettings('store-a')).toMatchObject({ maintenance: { enabled: true } });
+  });
+
+  it('is not reset by a publish of another tenant, which is refused', async () => {
+    await closed(true);
+    expect((await post('b', { settings: true })).status).toBe(403);
+    expect(revalidateTag).not.toHaveBeenCalled();
+    expect(await getData().pages.getLiveSettings('store-a')).not.toMatchObject({ maintenance: { enabled: true } });
+  });
+});

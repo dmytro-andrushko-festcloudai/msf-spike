@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken } from './lib/auth';
 import { getData } from './lib/data';
 import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
+import { MAINTENANCE_TEXTS } from './lib/maintenance-texts';
 import { proxy } from './proxy';
 
 beforeEach(() => vi.stubEnv('META4_ORIGIN', 'http://127.0.0.1:3101,https://meta4.example'));
@@ -544,5 +545,94 @@ describe('language prefixes', () => {
     expect(api.headers.get('x-middleware-next')).toBe('1');
     const media = await proxy(new NextRequest('http://localhost:3100/media/a/b.png', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
     expect(media.headers.get('x-middleware-override-headers')).not.toContain('x-site-locale');
+  });
+});
+
+describe('maintenance mode', () => {
+  const HOST = 'store-a.localhost:3100';
+  const reset = () => delete (globalThis as { __pocData?: unknown }).__pocData;
+  const close = async (storeId = 'store-a', tenantId = 'tenant-a', text?: string) => {
+    const data = getData();
+    await data.stores.updateSettings(tenantId, storeId, { maintenance: { enabled: true, ...(text ? { text } : {}) } }, 'user');
+    await data.publish.create(tenantId, storeId, 'user', { settings: true });
+  };
+  const SELF = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
+  afterEach(reset);
+
+  it('answers 503 for every path of the host, with no cache and no tag', async () => {
+    await getData().locales.add('tenant-a', 'store-a', { locale: 'en', copyFrom: true });
+    await close();
+    for (const path of ['/', '/about', '/en/about', '/cart', '/order/x', '/checkout', '/products', '/sitemap.xml', '/uk/sitemap.xml', '/en/sitemap.xml', '/robots.txt', '/uk/about', '/uk', '/uk/']) {
+      const res = await run(path, HOST);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get('retry-after'), path).toBe('3600');
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('cache-tag'), path).toBeNull();
+      expect(res.headers.get('location'), path).toBeNull();
+      expect(res.headers.get('x-middleware-rewrite'), path).toBeNull();
+    }
+  });
+
+  it('keeps its own policy and shows only the heading, the message and the site name', async () => {
+    await close('store-a', 'tenant-a', 'Back at noon');
+    const res = await run('/', HOST);
+    expect(res.headers.get('content-security-policy')).toBe(SELF);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain(MAINTENANCE_TEXTS.uk.title);
+    expect(html).toContain('Back at noon');
+    expect(html).not.toContain('<script');
+    expect(html).not.toMatch(/<(?:a|nav|header|footer|img)\b/);
+  });
+
+  it('serves the preview, the blocks, the media and the assets as before', async () => {
+    await close();
+    const pt = await signPreviewToken({ storeId: 'store-a', slug: 'home', scope: 'preview' });
+    const blocks = await signPreviewToken({ storeId: '*', slug: '*', scope: 'blocks' });
+    for (const path of [`/_preview/store-a/home?pt=${pt}`, `/_blocks?pt=${blocks}`, '/media/tenant-a/websites/store-a/x.png', '/_next/static/x.js', '/api/stores']) {
+      const res = await run(path, HOST);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('x-middleware-next'), path).toBe('1');
+    }
+    expect((await run('/_preview/store-a/home', HOST)).status).toBe(403);
+  });
+
+  it('does not touch another site', async () => {
+    await close();
+    const res = await run('/', 'store-b1.localhost:3100');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-tag')).toBe('store:store-b1');
+  });
+
+  it('does not close a site because of its draft, and a site never published stays open', async () => {
+    await getData().stores.updateSettings('tenant-a', 'store-a', { maintenance: { enabled: true } }, 'user');
+    expect((await run('/', HOST)).status).toBe(200);
+  });
+
+  it('opens the site again at once when the version without it is live again', async () => {
+    const data = getData();
+    const before = (await data.publish.list('tenant-a', 'store-a'))[0]!;
+    await close();
+    expect((await run('/', HOST)).status).toBe(503);
+    await data.publish.rollback('tenant-a', 'store-a', before.id, 'user');
+    const open = await run('/', HOST);
+    expect(open.status).toBe(200);
+    expect(open.headers.get('cache-tag')).toBe('store:store-a');
+    expect(open.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=300');
+  });
+
+  it('opens the site once maintenance is switched off and published', async () => {
+    await close();
+    const data = getData();
+    await data.stores.updateSettings('tenant-a', 'store-a', { maintenance: { enabled: false } }, 'user');
+    expect((await run('/', HOST)).status).toBe(503);
+    await data.publish.create('tenant-a', 'store-a', 'user', { settings: true });
+    expect((await run('/', HOST)).status).toBe(200);
+  });
+
+  it('closes a site only when the published settings say so, even when the host has other casing', async () => {
+    await close();
+    expect((await run('/', 'STORE-A.localhost:3100')).status).toBe(503);
   });
 });

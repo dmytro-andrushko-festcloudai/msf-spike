@@ -586,3 +586,36 @@ describe('maintenance text and the other fixes of the review', () => {
     expect(errorOf(section('analytics', { searchConsole: 'x' }))).toContain('exactly as Google shows it');
   });
 });
+
+describe('pages.getLiveSettings', () => {
+  const on = { maintenance: { enabled: true, text: 'Soon' } };
+
+  it('reads the live version, not the draft', async () => {
+    const data = createMockData({});
+    expect(await data.pages.getLiveSettings('store-a')).toEqual(DEFAULT);
+    await data.stores.updateSettings(T, 'store-a', on, 'user-a');
+    expect(await data.pages.getLiveSettings('store-a')).toEqual(DEFAULT);
+    await data.publish.create(T, 'store-a', 'user-a', { settings: true });
+    expect(await data.pages.getLiveSettings('store-a')).toEqual({ ...DEFAULT, ...on });
+    await data.stores.updateSettings(T, 'store-a', { maintenance: { enabled: false } }, 'user-a');
+    expect((await data.pages.getLiveSettings('store-a'))?.maintenance?.enabled).toBe(true);
+  });
+
+  it('is null for a site that was never published and for an unknown site', async () => {
+    const data = createMockData({});
+    const created = await data.stores.create(T, { name: 'N', subdomain: 'fresh', templateId: 'tpl-fashion' }, 'user-a');
+    await data.stores.updateSettings(T, created.id, on, 'user-a');
+    expect(await data.pages.getLiveSettings(created.id)).toBeNull();
+    expect(await data.pages.getLiveSettings('nope')).toBeNull();
+  });
+
+  it('does not show the settings of one site for another, and follows a rollback', async () => {
+    const data = createMockData({});
+    const first = (await data.publish.list(T, 'store-a'))[0]!;
+    await data.stores.updateSettings(T, 'store-a', on, 'user-a');
+    await data.publish.create(T, 'store-a', 'user-a', { settings: true });
+    expect((await data.pages.getLiveSettings('store-b1'))?.maintenance).toBeUndefined();
+    await data.publish.rollback(T, 'store-a', first.id, 'user-a');
+    expect((await data.pages.getLiveSettings('store-a'))?.maintenance).toBeUndefined();
+  });
+});

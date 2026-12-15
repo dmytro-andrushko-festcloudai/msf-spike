@@ -1346,6 +1346,11 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const page = version?.pages.find((p) => p.slug === wanted && p.locale === locale);
           return version && page ? { data: shownIn(version, page.data, locale), theme: version.theme, settings: version.settings, versionId: version.id } : null;
         }),
+
+      getLiveSettings: (storeId) => read(() => {
+        const version = liveVersion(storeId);
+        return version ? settingsOrDefault(version.settings) : null;
+      }),
     },
 
     publish: {

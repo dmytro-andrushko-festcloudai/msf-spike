@@ -4,6 +4,7 @@ import { SITEMAP_LOCALE_HEADER, SITE_LOCALE_HEADER, parseLocalePath, sitemapLoca
 import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
+import { liveMaintenance, maintenancePageOf } from './lib/maintenance';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
@@ -61,6 +62,12 @@ async function route(req: NextRequest): Promise<NextResponse> {
   const host = normalizeHost(req.headers.get('host'));
   if (!host) return new NextResponse('Not found', { status: 404 });
   const store = await storeOfHost(host);
+  // Read straight from the data, like `storeOfHost`: a cached answer could keep the site closed after it is opened.
+  const closed = store && (await liveMaintenance(store));
+  if (store && closed) {
+    const page = maintenancePageOf(store, closed.text);
+    return new NextResponse(page.body, { status: page.status, headers: page.headers });
+  }
   const listed = store ? sitemapLocaleOf(path, store) : null;
   const parsed = store ? (listed ? ({ kind: 'serve', locale: listed, path: '/sitemap.xml' } as const) : parseLocalePath(path, store)) : null;
   if (parsed?.kind === 'redirect') {
@@ -124,12 +131,15 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   if (isApi && !answered) applyCors(req, res);
   const framed = FRAMEABLE.test(path);
   // A file of the library never runs and is never framed, whatever its bytes turn out to be.
-  res.headers.set(
-    'Content-Security-Policy',
-    MEDIA.test(path)
-      ? "sandbox; default-src 'none'; frame-ancestors 'none'"
-      : `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
-  );
+  // The maintenance page brings a policy of its own, stricter than this one.
+  if (!res.headers.has('Content-Security-Policy')) {
+    res.headers.set(
+      'Content-Security-Policy',
+      MEDIA.test(path)
+        ? "sandbox; default-src 'none'; frame-ancestors 'none'"
+        : `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
+    );
+  }
   res.headers.set('X-Content-Type-Options', 'nosniff');
   // Preview tokens travel in the query string.
   res.headers.set('Referrer-Policy', 'no-referrer');

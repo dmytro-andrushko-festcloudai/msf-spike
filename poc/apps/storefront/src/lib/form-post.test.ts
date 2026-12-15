@@ -290,3 +290,50 @@ describe('the language of the page after sending', () => {
     }
   });
 });
+
+describe('posting a form while the site is closed', () => {
+  const close = async (s: Awaited<ReturnType<typeof setup>>) => {
+    await s.data.stores.updateSettings(T, s.store.id, { maintenance: { enabled: true } }, 'user-a');
+    await s.data.publish.create(T, s.store.id, 'user-a', { settings: true });
+  };
+
+  it('answers 503 to a script and to a plain form, and stores nothing', async () => {
+    const s = await setup();
+    await close(s);
+    const scripted = await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', s.deps);
+    expect(scripted.status).toBe(503);
+    expect(scripted.headers.get('retry-after')).toBe('3600');
+    expect(scripted.headers.get('cache-control')).toBe('no-store');
+    expect(await scripted.json()).toEqual({ error: expect.any(String) });
+    const plain = await postForm(formReq({ name: 'Ann' }), 'contact-form', s.deps);
+    expect(plain.status).toBe(503);
+    expect(plain.headers.get('content-type')).toContain('text/html');
+    expect(await stored(s)).toHaveLength(0);
+  });
+
+  it('does not spend the visitor budget of the sender', async () => {
+    const s = await setup(formNode(), { ip: 1 });
+    await close(s);
+    expect((await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', s.deps)).status).toBe(503);
+    expect((await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', s.deps)).status).toBe(503);
+  });
+
+  it('takes messages again once the site is open', async () => {
+    const s = await setup();
+    await close(s);
+    await s.data.stores.updateSettings(T, s.store.id, { maintenance: { enabled: false } }, 'user-a');
+    await s.data.publish.create(T, s.store.id, 'user-a', { settings: true });
+    expect((await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', s.deps)).status).toBe(200);
+    expect(await stored(s)).toHaveLength(1);
+  });
+
+  it('closes only the site that is closed, and a draft that is on does not close it', async () => {
+    const s = await setup();
+    await s.data.stores.updateSettings(T, s.store.id, { maintenance: { enabled: true } }, 'user-a');
+    expect((await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', s.deps)).status).toBe(200);
+    const other = await setup();
+    await close(other);
+    const first = await setup();
+    expect((await postForm(jsonReq({ values: { name: 'Bo' } }), 'contact-form', first.deps)).status).toBe(200);
+  });
+});

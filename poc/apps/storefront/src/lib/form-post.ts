@@ -2,6 +2,7 @@ import { NotFoundError, ValidationError, type DataStore } from '@msf/data';
 import { isSafeHrefValue } from '@msf/block-schema';
 import { errorResponse, json, LOCALE_RE } from './http';
 import { prefixHref } from './locale-path';
+import { refuseWhileClosed } from './maintenance';
 import type { RateLimiter } from './rate-limit';
 
 export const FORM_MAX_BODY_BYTES = 32 * 1024;
@@ -109,6 +110,9 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
   const wantsJson = (req.headers.get('content-type') ?? '').includes('application/json') || (req.headers.get('accept') ?? '').includes('application/json');
   try {
     if (!sameOrigin(req)) return json({ error: 'Forbidden' }, 403);
+    const store = await data.stores.get(site.tenantId, site.storeId);
+    const closed = await refuseWhileClosed(store, wantsJson ? 'json' : 'page', data);
+    if (closed) return closed;
     if (!deps.byIp.hit(ipOf(req))) return busy();
 
     let text: string;
@@ -123,7 +127,6 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
     if (!known) throw new NotFoundError('Form not found');
     if (!deps.byForm.hit(`${site.storeId}:${formId}`)) return busy();
 
-    const store = await data.stores.get(site.tenantId, site.storeId);
     const pagePath = pageIn(known.pageSlug, known.locale, store);
     let posted: Posted;
     try {

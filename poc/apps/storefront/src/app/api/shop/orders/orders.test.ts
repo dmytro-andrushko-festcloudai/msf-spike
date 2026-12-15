@@ -58,3 +58,42 @@ describe('POST /api/shop/orders', () => {
     expect(r.body.error).toBe('Mug is no longer available');
   });
 });
+
+describe('POST /api/shop/orders while the site is closed', () => {
+  const close = async (storeId = 'store-a', tenant = 'tenant-a') => {
+    const data = getData();
+    await data.stores.updateSettings(tenant, storeId, { maintenance: { enabled: true } }, 'user');
+    await data.publish.create(tenant, storeId, 'user', { settings: true });
+  };
+  const order = { ...customer, lines: [{ productId: 'mr-1', quantity: 1 }] };
+  const orders = async () => (await getData().shop.orders('tenant-a', 'store-a')).length;
+
+  it('answers 503 with no cache and places nothing', async () => {
+    await close();
+    const r = await place(host, order);
+    expect(r.status).toBe(503);
+    expect(r.cache).toBe('no-store');
+    expect(r.body).toEqual({ error: expect.any(String) });
+    expect(await orders()).toBe(0);
+  });
+
+  it('answers 503 even for a bad order, so nothing about the shop leaks', async () => {
+    await close();
+    expect((await place(host, { lines: [] })).status).toBe(503);
+  });
+
+  it('does not close the shop because of a draft, or another site that is closed', async () => {
+    await getData().stores.updateSettings('tenant-a', 'store-a', { maintenance: { enabled: true } }, 'user');
+    expect((await place(host, order)).status).toBe(201);
+    await close('store-b1', 'tenant-b');
+    expect((await place(host, order)).status).toBe(201);
+  });
+
+  it('places orders again after the site is open', async () => {
+    await close();
+    await getData().stores.updateSettings('tenant-a', 'store-a', { maintenance: { enabled: false } }, 'user');
+    await getData().publish.create('tenant-a', 'store-a', 'user', { settings: true });
+    expect((await place(host, order)).status).toBe(201);
+  });
+});
+
