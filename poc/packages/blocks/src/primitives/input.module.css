@@ -37,3 +37,31 @@
   min-height: 6rem;
   resize: vertical;
 }
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.stepper .control {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.stepButton {
+  flex: none;
+  min-width: 2.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stepButton:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 1px;
+}

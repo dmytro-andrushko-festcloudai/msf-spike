@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
-import { CUSTOM_CSS_HINT, FIELD_LABELS, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
+import { CUSTOM_CSS_HINT, FIELD_LABELS, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 
 type P = Record<string, unknown>;
@@ -200,7 +200,7 @@ describe('English labels', () => {
   it('has a label for every key the panel renders, for every primitive and section', () => {
     for (const type of TYPES) {
       for (const key of styleGroupsOf(type).flatMap((g) => g.keys)) {
-        expect(FIELD_LABELS[key], `${type}.${key}`).toMatch(/^[A-Z][A-Za-z ().]+$/);
+        expect(FIELD_LABELS[key], `${type}.${key}`).toMatch(/^[A-Z][A-Za-z ().-]+$/);
       }
     }
   });
@@ -304,5 +304,49 @@ describe('field messages', () => {
     const stack = { id: 's', as: 'div', direction: 'column', children: [] };
     expect(applyEdit('Stack', stack, 'desktop', 'padding', '8').error).toBe('Spacing: 1 to 4 sizes separated by single spaces');
     expect(applyEdit('Stack', stack, 'desktop', 'direction', 'diagonal').error).toBe('This value is not valid. Check it and try again.');
+  });
+});
+
+describe('Input settings in the panel', () => {
+  const keys = (title: string) => styleGroupsOf('Input').find((g) => g.title === title)?.keys;
+
+  it('keeps the field name out of the way, in Advanced', () => {
+    expect(keys('General')).toEqual(['label', 'type', 'multiline', 'rows', 'min', 'max', 'step', 'stepper', 'placeholder', 'required']);
+    expect(keys('Advanced')).toEqual(['customCss', 'displayName', 'name']);
+  });
+
+  it('names the new settings in plain words', () => {
+    expect(FIELD_LABELS).toMatchObject({ multiline: 'Multi-line', rows: 'Rows', min: 'Smallest', max: 'Largest', step: 'Step', stepper: 'Number buttons', name: 'Field name' });
+  });
+
+  it('shows Rows only for a multi-line field, and the number settings only for a number field', () => {
+    const shown = (values: P, key: string) => isFieldShown('Input', values, key);
+    expect(shown({ type: 'text' }, 'rows')).toBe(false);
+    expect(shown({ type: 'text', multiline: true }, 'rows')).toBe(true);
+    for (const key of ['min', 'max', 'step', 'stepper']) {
+      expect(shown({ type: 'text' }, key), key).toBe(false);
+      expect(shown({ type: 'email' }, key), key).toBe(false);
+      expect(shown({ type: 'number' }, key), key).toBe(true);
+    }
+  });
+
+  it('offers Multi-line only for plain text, so the choices never contradict each other', () => {
+    expect(isFieldShown('Input', { type: 'text' }, 'multiline')).toBe(true);
+    for (const type of ['email', 'tel', 'number']) expect(isFieldShown('Input', { type }, 'multiline'), type).toBe(false);
+  });
+
+  it('shows every other field of every block, and Input fields that are not conditional', () => {
+    expect(isFieldShown('Input', { type: 'email' }, 'label')).toBe(true);
+    expect(isFieldShown('Stack', {}, 'rows')).toBe(true);
+    expect(isFieldShown('Text', {}, 'min')).toBe(true);
+  });
+
+  it('draws only the fields that are shown', () => {
+    const group = styleGroupsOf('Input').find((g) => g.id === 'properties')!;
+    const html = renderToStaticMarkup(
+      <StyleGroupView group={group} device="desktop" values={{ type: 'text' }} errors={{}} overridden={[]} Control={({ fieldKey }) => <input data-control={fieldKey} />} visible={(key) => isFieldShown('Input', { type: 'text' }, key)} onChange={() => {}} onReset={() => {}} />,
+    );
+    expect(html).toContain('data-field="multiline"');
+    for (const key of ['rows', 'min', 'max', 'step', 'stepper']) expect(html, key).not.toContain(`data-field="${key}"`);
   });
 });

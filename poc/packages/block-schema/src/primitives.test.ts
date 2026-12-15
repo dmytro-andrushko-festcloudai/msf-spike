@@ -214,12 +214,23 @@ describe('Input', () => {
   it('applies defaults', () => {
     expect(parse('Input', MIN.Input).data).toMatchObject({ type: 'text', required: false });
   });
-  it.each(['text', 'email', 'tel', 'textarea'])('accepts type %s', (type) => {
+  it.each(['text', 'email', 'tel', 'number'])('accepts type %s', (type) => {
     expect(valid('Input', { ...MIN.Input, type })).toBe(true);
   });
-  it('rejects bad type', () => {
-    expect(valid('Input', { ...MIN.Input, type: 'password' })).toBe(false);
-    expect(valid('Input', { ...MIN.Input, type: 'file' })).toBe(false);
+  it('rejects bad type, textarea included: a multi-line field is a setting, not a type', () => {
+    for (const type of ['password', 'file', 'hidden', 'textarea']) expect(valid('Input', { ...MIN.Input, type }), type).toBe(false);
+  });
+  it('multiline is a flag and rows is 2 to 12 whole lines', () => {
+    expect(valid('Input', { ...MIN.Input, multiline: true, rows: 2 })).toBe(true);
+    expect(valid('Input', { ...MIN.Input, multiline: true, rows: 12 })).toBe(true);
+    for (const rows of [0, 1, 13, 2.5, -3, '4']) expect(valid('Input', { ...MIN.Input, multiline: true, rows }), String(rows)).toBe(false);
+    expect(valid('Input', { ...MIN.Input, multiline: 'yes' })).toBe(false);
+  });
+  it('min, max and step are finite numbers within one billion, and step is above zero', () => {
+    expect(valid('Input', { ...MIN.Input, type: 'number', min: -1e9, max: 1e9, step: 0.5, stepper: true })).toBe(true);
+    for (const patch of [{ min: 1e9 + 1 }, { max: -1e9 - 1 }, { min: 1e309 }, { step: 0 }, { step: -1 }, { step: 1e9 + 1 }, { min: '1' }, { stepper: 'yes' }]) {
+      expect(valid('Input', { ...MIN.Input, type: 'number', ...patch }), JSON.stringify(patch)).toBe(false);
+    }
   });
   it('name follows ^[A-Za-z][A-Za-z0-9_-]{0,63}$', () => {
     for (const name of ['a', 'A_b-1', 'a'.repeat(64)]) expect(valid('Input', { name })).toBe(true);

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProductContext } from '../product/context';
 import { Button } from '../primitives/button';
+import { Input } from '../primitives/input';
 import { Stack } from '../primitives/stack';
 import { Text } from '../primitives/text';
 import { readCart } from '../shop/cart';
@@ -132,5 +133,37 @@ describe('ActionDispatcher on rendered blocks', () => {
     await mount(<Button id="b" label="Buy" action="addToCart" product={product} />);
     await act(async () => host.querySelector('button')!.click());
     expect(readCart()).toEqual([]);
+  });
+});
+
+describe('ActionDispatcher on a number field', () => {
+  const field = () => host.querySelector('input[type="number"]') as HTMLInputElement;
+  const control = (method: string) => (
+    <>
+      <ActionDispatcher />
+      <Input id="qty" name="qty" type="number" min={0} max={3} step={1} />
+      <Button id="b" label="Go" action="invoke" target="qty" method={method} />
+    </>
+  );
+
+  it('steps the field when a button asks for stepUp or stepDown, within its limits', async () => {
+    await mount(control('stepUp'));
+    for (let i = 0; i < 5; i++) await act(async () => host.querySelector('button')!.click());
+    expect(field().value).toBe('3');
+    await mount(control('stepDown'));
+    for (let i = 0; i < 5; i++) await act(async () => host.querySelector('button')!.click());
+    expect(field().value).toBe('0');
+  });
+
+  it('does nothing when the target is not a number field', async () => {
+    await mount(
+      <>
+        <ActionDispatcher />
+        <Input id="qty" name="qty" type="email" />
+        <Button id="b" label="Go" action="invoke" target="qty" method="stepUp" />
+      </>,
+    );
+    await act(async () => host.querySelector('button')!.click());
+    expect((host.querySelector('input') as HTMLInputElement).value).toBe('');
   });
 });

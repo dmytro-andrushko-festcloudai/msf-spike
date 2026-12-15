@@ -7,7 +7,7 @@ export const formSection = () =>
       node('Text', { text: 'Write to us', variant: 'h2' }),
       node('Input', { name: 'name', label: 'Your name', type: 'text', required: true }),
       node('Input', { name: 'email', label: 'Email', type: 'email', placeholder: 'name@example.com', required: true }),
-      node('Input', { name: 'message', label: 'Message', type: 'textarea', required: false }),
+      node('Input', { name: 'message', label: 'Message', multiline: true, required: false }),
       node('Button', { label: 'Send', variant: 'primary', size: 'md', action: 'submit' }),
     ]),
   ]);

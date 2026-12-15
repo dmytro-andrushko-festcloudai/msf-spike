@@ -22,8 +22,10 @@ function isClickable(node: PageNode): boolean {
 export function validateTree(content: PageNode[], options: TreeOptions = {}): ValidationIssue[] {
   const repeating = options.repeating ?? REPEATING_TYPES;
   const typeOfId = new Map<string, string>();
+  const propsOfId = new Map<string, PageNode['props']>();
   walkNodes(content, (node) => {
     typeOfId.set(node.props.id, node.type);
+    propsOfId.set(node.props.id, node.props);
   });
 
   const issues: ValidationIssue[] = [];
@@ -46,6 +48,8 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Icon' && isClickable(node) && !text(props.ariaLabel)?.trim()) {
       report('ariaLabel', 'Add a label so screen readers can describe this icon');
     }
+
+    if (node.type === 'Input') inputIssues(props, report);
 
     if (node.type === 'Breadcrumbs' && Array.isArray(props.items)) {
       props.items.forEach((step: { href?: unknown }, i) => {
@@ -91,7 +95,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
       const target = text(props.target);
       const method = text(props.method);
       if (target !== undefined && !typeOfId.has(target)) report('target', 'The block to control is not on this page');
-      else if (target !== undefined && method !== undefined && !canDo(typeOfId.get(target)!, method)) {
+      else if (target !== undefined && method !== undefined && !canDo(typeOfId.get(target)!, propsOfId.get(target)!, method)) {
         report('method', 'This block cannot do that');
       }
       if (ancestors.some((a) => repeating.has(a.node.type))) {
@@ -101,10 +105,26 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   }
 }
 
-function canDo(type: string, method: string): boolean {
+const STEP_METHODS: ReadonlySet<string> = new Set(['stepUp', 'stepDown']);
+
+function canDo(type: string, props: PageNode['props'], method: string): boolean {
   if ((GENERAL_METHODS as readonly string[]).includes(method)) return true;
   const own = (methodRegistry as Record<string, Record<string, unknown> | undefined>)[type];
-  return own !== undefined && Object.hasOwn(own, method);
+  if (own === undefined || !Object.hasOwn(own, method)) return false;
+  return !STEP_METHODS.has(method) || props.type === 'number';
+}
+
+const NUMBER_SETTINGS = ['min', 'max', 'step', 'stepper'] as const;
+
+function inputIssues(props: PageNode['props'], report: (field: string, message: string) => void) {
+  const number = props.type === 'number';
+  const used = NUMBER_SETTINGS.find((key) => props[key] !== undefined);
+  if (!number && used) report(used, 'Number settings need the Number type');
+  if (number && typeof props.min === 'number' && typeof props.max === 'number' && props.min > props.max) {
+    report('min', 'Smallest must not be larger than Largest');
+  }
+  if (props.multiline === true && props.type !== undefined && props.type !== 'text') report('multiline', 'A multi-line field is plain text');
+  if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
 const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input']);

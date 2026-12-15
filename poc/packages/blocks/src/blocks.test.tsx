@@ -266,9 +266,24 @@ describe('primitives', () => {
     expect(html).toMatch(/<input [^>]*required/);
   });
 
-  it('Input textarea renders a <textarea> and a missing label renders no label text', () => {
-    const html = noStyle(renderToStaticMarkup(<Input id="i" name="msg" type="textarea" />));
+  it('Input multiline renders a <textarea> with its rows and a missing label renders no label text', () => {
+    const html = noStyle(renderToStaticMarkup(<Input id="i" name="msg" multiline />));
     expect(html).toMatch(/^<label id="[^"]*" class="[^"]*"><textarea [^>]*name="msg"[^>]*><\/textarea><\/label>$/);
+    expect(html).toContain('rows="4"');
+    expect(renderToStaticMarkup(<Input id="i" name="msg" multiline rows={9} />)).toContain('rows="9"');
+  });
+
+  it('Input number renders a number field with its limits and no buttons before the page is live', () => {
+    const html = renderToStaticMarkup(<Input id="i" name="qty" type="number" min={1} max={9} step={2} stepper />);
+    expect(html).toMatch(/<input [^>]*type="number"/);
+    for (const attribute of ['min="1"', 'max="9"', 'step="2"']) expect(html).toContain(attribute);
+    expect(html).not.toContain('<button');
+  });
+
+  it('Input leaves the number limits out of any other field and falls back to text for an unknown type', () => {
+    const html = renderToStaticMarkup(<Input id="i" name="n" type="email" min={1} max={9} step={2} />);
+    expect(html).not.toMatch(/\b(min|max|step)=/);
+    expect(renderToStaticMarkup(<Input id="i" name="n" type="password" />)).toContain('type="text"');
   });
 
   it('Input puts bgColor, borderColor and borderRadius on the field and keeps the layout on the label', () => {
@@ -293,7 +308,7 @@ describe('primitives', () => {
   it('Input without visual props adds no atom classes to the field, and a textarea gets them too', () => {
     const plain = renderToStaticMarkup(<Input id="i" name="n" />);
     expect(plain.match(/<input class="([^"]*)"/)![1]).not.toMatch(/\ba-/);
-    const area = renderToStaticMarkup(<Input id="i" name="n" type="textarea" bgColor="#fff" />);
+    const area = renderToStaticMarkup(<Input id="i" name="n" multiline bgColor="#fff" />);
     expect(area.match(/<textarea class="([^"]*)"/)![1]).toMatch(/\ba-/);
   });
 

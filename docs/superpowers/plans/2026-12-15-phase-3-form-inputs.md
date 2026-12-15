@@ -69,11 +69,19 @@
 
 ## Стадія 3.1. Input
 
-- [ ] Тести схеми: `type` приймає text, email, tel, number і відхиляє `password`, `file`, `hidden`, `textarea`; `multiline` з `rows` 2–12; `rows` поза межами відхилено; для `number` `min` ≤ `max`, `step` > 0, значення в ±1e9, скінченні; `min`/`max`/`step` без `type: number` відхилено («Number settings need the Number type»).
-- [ ] Тести рендера: `multiline` дає `<textarea rows>`; `number` дає `<input type="number" min max step>`; без `stepper` кнопок немає; зі `stepper` дві кнопки з `aria-label` «Decrease» і «Increase» поруч із полем; без JS поле лишається нативним числовим.
-- [ ] Тест реєстру: `invoke` з `target` Input number і методом `stepUp`/`stepDown` проходить; на Input без `number` чи на інший блок відхиляється з повідомленням.
-- [ ] Реалізація: `number-stepper.tsx` (`'use client'`, кнопки викликають `stepUp()`/`stepDown()` нативного поля й подію `input`), стилі, панель: поля умовно видимі.
-- [ ] `form-section.ts` і seed: `multiline: true`.
+- [x] Тести схеми: `type` приймає text, email, tel, number і відхиляє `password`, `file`, `hidden`, `textarea`; `multiline` з `rows` 2–12; `rows` поза межами відхилено; для `number` `min` ≤ `max`, `step` > 0, значення в ±1e9, скінченні; `min`/`max`/`step` без `type: number` відхилено («Number settings need the Number type»).
+- [x] Тести рендера: `multiline` дає `<textarea rows>`; `number` дає `<input type="number" min max step>`; без `stepper` кнопок немає; зі `stepper` дві кнопки з `aria-label` «Decrease» і «Increase» поруч із полем; без JS поле лишається нативним числовим.
+- [x] Тест реєстру: `invoke` з `target` Input number і методом `stepUp`/`stepDown` проходить; на Input без `number` чи на інший блок відхиляється з повідомленням.
+- [x] Реалізація: `number-stepper.tsx` (`'use client'`, кнопки викликають `stepUp()`/`stepDown()` нативного поля й подію `input`), стилі, панель: поля умовно видимі.
+- [x] `form-section.ts` і seed: `multiline: true`.
+
+**Результат 3.1 (2026-12-15) і відхилення від тексту вище:**
+- Правила з кількох полів (`min` ≤ `max`, налаштування числа без `type: number`, `rows` без `multiline`, `multiline` не для email, tel, number) живуть у `validateTree` (`tree-rules.ts`, `inputIssues`), а не в zod-схемі: так само, як правила фази 0; схема тримає лише межі окремих полів.
+- `canDo` у `tree-rules.ts` тепер бачить пропси цілі: `stepUp` і `stepDown` проходять лише для Input з `type: number`. Виконання: `DispatchDeps.stepNumber(id, direction)`, `dispatcher.tsx` шукає числове поле всередині блока й викликає `stepNumber` (`primitives/number-step.ts`), яке ще й шле подію `input`.
+- Кнопки «−» і «+» зʼявляються лише після завантаження сторінки (`NumberStepper`, `useEffect`): у розмітці сервера їх немає, тож без JS лишається нативне числове поле, а не мертві кнопки. У редакторі кнопки видно, але вони нічого не роблять. Мітка називає поле явно (`htmlFor`), бо інакше клік по підпису потрапляв би на першу кнопку.
+- Поле `name` перенесено в Advanced під підписом «Field name» (`PLUMBING_KEYS` у `style-fields.tsx`); виведення типового імені з підпису при створенні не робилось: Puck не вміє обчислювати значення за замовчуванням з інших полів, це лишається для фази 8.
+- Панель: `isFieldShown` ховає Rows поза «Multi-line», Smallest/Largest/Step/Number buttons поза Number, а «Multi-line» для email, tel і number. Тести: `primitives.test`, `tree-rules.test`, `dispatch.test`, `dispatcher.test`, `input.test`, `style-fields.test`, e2e `form-inputs.spec.ts`.
+- Справжню поведінку кроку в браузері не перевірено: `happy-dom` реалізує `stepUp` через `stepDown`, тож тест перевіряє виклики, а межі `min`/`max` вирішує браузер.
 
 ## Стадія 3.2. Select
 

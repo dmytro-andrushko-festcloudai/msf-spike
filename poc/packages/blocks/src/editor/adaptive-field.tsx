@@ -12,7 +12,7 @@ import { OnClickField } from './on-click-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
-import { FIELD_LABELS, StyleGroupView, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
+import { FIELD_LABELS, StyleGroupView, isFieldShown, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
 
 const usePuck = createUsePuck();
@@ -170,6 +170,7 @@ export function AdaptiveGroup({
         errors={errors}
         overridden={overriddenKeys(props, device, group.keys)}
         Control={Control}
+        visible={(key) => isFieldShown(type, values, key)}
         special={(key) =>
           key in MEDIA_KEYS ? (
             <MediaField

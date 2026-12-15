@@ -277,3 +277,50 @@ describe('Image in the tree', () => {
     expect(validatePage(page([pic({})])).ok).toBe(false);
   });
 });
+
+describe('Input settings', () => {
+  const input = (id: string, props: Props = {}): PageNode => ({ type: 'Input', props: { id, name: 'f', ...props } }) as PageNode;
+  const messages = (node: PageNode) => issues([node]).map((i) => `${i.path.replace(/^content\.0\.props\./, '')}: ${i.message}`);
+
+  it('accepts a plain field, a multi-line field and a number field with its settings', () => {
+    expect(messages(input('a'))).toEqual([]);
+    expect(messages(input('a', { multiline: true, rows: 6 }))).toEqual([]);
+    expect(messages(input('a', { type: 'number', min: 1, max: 5, step: 1, stepper: true }))).toEqual([]);
+  });
+
+  it('asks for the Number type when a number setting is used without it', () => {
+    for (const patch of [{ min: 1 }, { max: 9 }, { step: 1 }, { stepper: true }]) {
+      expect(messages(input('a', patch)), JSON.stringify(patch)).toEqual([`${Object.keys(patch)[0]}: Number settings need the Number type`]);
+    }
+    expect(messages(input('a', { type: 'email', min: 1 }))).toEqual(['min: Number settings need the Number type']);
+  });
+
+  it('says when the smallest number is larger than the largest', () => {
+    expect(messages(input('a', { type: 'number', min: 5, max: 1 }))).toEqual(['min: Smallest must not be larger than Largest']);
+    expect(messages(input('a', { type: 'number', min: 3, max: 3 }))).toEqual([]);
+  });
+
+  it('keeps rows and a multi-line field to plain text', () => {
+    expect(messages(input('a', { rows: 4 }))).toEqual(['rows: Rows apply to a multi-line field']);
+    expect(messages(input('a', { multiline: true, type: 'number' }))).toEqual(['multiline: A multi-line field is plain text']);
+    expect(messages(input('a', { multiline: true, type: 'email' }))).toEqual(['multiline: A multi-line field is plain text']);
+    expect(messages(input('a', { multiline: false, rows: 4 }))).toEqual(['rows: Rows apply to a multi-line field']);
+  });
+});
+
+describe('invoke on a number field', () => {
+  const field = (id: string, type?: string): PageNode => ({ type: 'Input', props: { id, name: 'f', ...(type ? { type } : {}) } }) as PageNode;
+  const step = (method: string, target: string) => button('b', { action: 'invoke', target, method });
+
+  it('can step a number field up and down', () => {
+    for (const method of ['stepUp', 'stepDown']) expect(issues([field('qty', 'number'), step(method, 'qty')]), method).toEqual([]);
+  });
+
+  it('cannot step a field that is not a number, or any other block', () => {
+    for (const method of ['stepUp', 'stepDown']) {
+      expect(issues([field('qty'), step(method, 'qty')]).map((i) => i.message), method).toEqual(['This block cannot do that']);
+      expect(issues([field('qty', 'email'), step(method, 'qty')]).map((i) => i.message), method).toEqual(['This block cannot do that']);
+      expect(issues([text('t'), step(method, 't')]).map((i) => i.message), method).toEqual(['This block cannot do that']);
+    }
+  });
+});

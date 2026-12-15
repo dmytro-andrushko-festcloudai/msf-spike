@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ATTRIBUTE_NAMES, closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function deps(overrides: Partial<DispatchDeps> = {}, elements: Record<string, { hidden: boolean }> = {}) {
-  const calls: { cart: unknown[]; wishlist: string[] } = { cart: [], wishlist: [] };
+  const calls: { cart: unknown[]; wishlist: string[]; steps: [string, number][] } = { cart: [], wishlist: [], steps: [] };
   const value: DispatchDeps = {
     addToCart: (item) => calls.cart.push(item),
     toggleWishlist: (id) => calls.wishlist.push(id),
     element: (id) => (Object.hasOwn(elements, id) ? elements[id]! : null),
+    stepNumber: (id, direction) => calls.steps.push([id, direction]),
     ...overrides,
   };
   return { deps: value, calls };
@@ -122,7 +123,7 @@ describe('everything else', () => {
   it('lets submit through untouched so the form sends itself', () => {
     const { deps: d, calls } = deps();
     expect(dispatch({ action: 'submit' }, d)).toEqual({ handled: true, action: 'submit' });
-    expect(calls).toEqual({ cart: [], wishlist: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [] });
   });
 
   it('does nothing in the editor', () => {
@@ -131,7 +132,7 @@ describe('everything else', () => {
     dispatch(add(), d);
     dispatch({ action: 'toggleWishlist', product: 'p1' }, d);
     dispatch({ action: 'invoke', target: 'popup', method: 'toggle' }, d);
-    expect(calls).toEqual({ cart: [], wishlist: [] });
+    expect(calls).toEqual({ cart: [], wishlist: [], steps: [] });
     expect(popup.hidden).toBe(false);
   });
 });
@@ -168,5 +169,30 @@ describe('closestAction', () => {
 
   it('names exactly the seven attributes the markup may carry', () => {
     expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price']);
+  });
+});
+
+describe('invoke stepUp and stepDown', () => {
+  const step = (method: string, target = 'qty') => ({ action: 'invoke', target, method });
+
+  it('steps the number field up and down', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(step('stepUp'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(dispatch(step('stepDown'), d)).toEqual({ handled: true, action: 'invoke' });
+    expect(calls.steps).toEqual([['qty', 1], ['qty', -1]]);
+  });
+
+  it('ignores a target that is not a block id, and does nothing in the editor', () => {
+    const { deps: d, calls } = deps();
+    expect(dispatch(step('stepUp', 'a b'), d)).toEqual({ handled: false });
+    expect(dispatch(step('stepUp', ''), d)).toEqual({ handled: false });
+    expect(dispatch(step('stepUp'), { ...d, editor: true })).toEqual({ handled: false });
+    expect(calls.steps).toEqual([]);
+  });
+
+  it('does not take other method names for a step', () => {
+    const { deps: d, calls } = deps();
+    for (const method of ['step', 'stepup', 'stepBy', 'value']) expect(dispatch(step(method), d), method).toEqual({ handled: false });
+    expect(calls.steps).toEqual([]);
   });
 });

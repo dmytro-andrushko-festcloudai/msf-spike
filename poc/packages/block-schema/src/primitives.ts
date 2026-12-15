@@ -58,10 +58,18 @@ const ButtonSchema = blockSchema({
   size: adaptive(z.enum(['sm', 'md', 'lg']).default('md')),
 }, BASE);
 
+const NumberBound = z.number().min(-1e9).max(1e9);
+
 const InputSchema = blockSchema({
   name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, { message: 'name: a letter, then letters, digits, "_" or "-", up to 64 characters' }),
   label: z.string().max(120).optional(),
-  type: z.enum(['text', 'email', 'tel', 'textarea']).default('text'),
+  type: z.enum(['text', 'email', 'tel', 'number']).default('text'),
+  multiline: z.boolean().optional(),
+  rows: z.number().int().min(2).max(12).optional(),
+  min: NumberBound.optional(),
+  max: NumberBound.optional(),
+  step: NumberBound.positive().optional(),
+  stepper: z.boolean().optional(),
   placeholder: z.string().max(120).optional(),
   required: z.boolean().default(false),
 }, BASE);
@@ -126,7 +134,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     type: 'Input',
     label: 'Input field',
     category: 'forms',
-    description: 'Form field with a label: text, email, tel or multi-line textarea. The name field is the field name in Latin letters.',
+    description: 'Form field with a label: text, email, tel or number; multiline makes it a text area with rows lines. A number field can set min, max and step, and stepper adds minus and plus buttons. The name field is the field name in Latin letters.',
     schema: InputSchema,
     defaults: { name: 'field', type: 'text', required: false },
     examples: [{ name: 'email', label: 'Your email', type: 'email', placeholder: 'name@example.com', required: true }],

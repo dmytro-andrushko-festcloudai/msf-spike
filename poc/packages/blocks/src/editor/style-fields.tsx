@@ -56,6 +56,12 @@ export const FIELD_LABELS: Record<string, string> = {
   size: 'Size',
   type: 'Type',
   name: 'Field name',
+  multiline: 'Multi-line',
+  rows: 'Rows',
+  min: 'Smallest',
+  max: 'Largest',
+  step: 'Step',
+  stepper: 'Number buttons',
   placeholder: 'Placeholder',
   required: 'Required',
   src: 'Image',
@@ -112,9 +118,11 @@ const LOOK_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps), '
 // Set by the media picker, never typed.
 const INTERNAL_KEYS: ReadonlySet<string> = new Set(['mediaId']);
 const EXTRA_KEYS = ['customCss', 'displayName'];
+// A field name is plumbing for the form, so it sits under Advanced with the other settings most people never touch.
+const PLUMBING_KEYS = ['name'];
 // The On click choice writes these; the panel never shows them as fields of their own.
 const CLICK_FIELDS: ReadonlySet<string> = new Set(CLICK_KEYS);
-const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, ...INTERNAL_KEYS, 'adaptive', 'children']);
+const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, ...PLUMBING_KEYS, ...INTERNAL_KEYS, 'adaptive', 'children']);
 
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
 
@@ -128,7 +136,7 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
     ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
     ['look', LOOK_KEYS.filter((k) => k in shape)],
-    ['extra', EXTRA_KEYS],
+    ['extra', [...EXTRA_KEYS, ...PLUMBING_KEYS.filter((k) => k in shape)]],
   ];
   return groups
     .filter(([, keys]) => keys.length > 0)
@@ -137,6 +145,18 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
 
 /** The sections of the panel, each under the tab it belongs to. */
 export const sectionsOf = (type: BlockType): { tab: Tab; id: GroupId; title: string; keys: string[] }[] => styleGroupsOf(type);
+
+// Settings that only make sense for one kind of field are not offered for the others, instead of being offered and refused.
+const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepper']);
+
+export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
+  if (type !== 'Input') return true;
+  const kind = values.type ?? 'text';
+  if (NUMBER_FIELDS.has(key)) return kind === 'number';
+  if (key === 'multiline') return kind === 'text';
+  if (key === 'rows') return values.multiline === true;
+  return true;
+}
 
 export type EditResult = { props: Props; error?: string };
 
@@ -207,6 +227,8 @@ export interface StyleGroupViewProps {
   overridden: readonly string[];
   // The Puck control of one field; injected so the view needs no editor to render.
   Control: ComponentType<ControlProps>;
+  // Which fields of the section apply to the block as it is now; all when left out.
+  visible?(key: string): boolean;
   // A field that is more than a value, such as On click; given the key, returns its own control.
   special?(key: string): ReactNode;
   onChange(key: string, raw: unknown): void;
@@ -215,7 +237,7 @@ export interface StyleGroupViewProps {
   onEnter?(key: string): void;
 }
 
-export function StyleGroupView({ group, device, values, errors, overridden, Control, special, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
+export function StyleGroupView({ group, device, values, errors, overridden, Control, visible, special, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
   const issues = group.keys.includes('customCss') ? cssIssues(String(values.customCss ?? '')) : [];
 
   return (
@@ -223,7 +245,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
       <summary className={styles.title}>{group.title}</summary>
       <div className={styles.rows}>
         {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
-        {group.keys.map((key) => {
+        {group.keys.filter((key) => visible?.(key) ?? true).map((key) => {
           const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
           const error = errors[key];
           return (
