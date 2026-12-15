@@ -153,7 +153,7 @@ describe('publishing settings', () => {
   it('settings: false keeps the live settings while pages go live, absent publishes the draft settings', async () => {
     const { d, s, v1 } = await setup();
     await d.stores.updateSettings(T, s.id, seo(NEW), 'user-a');
-    await d.pages.saveDraft(T, s.id, 'home', 'uk', { content: [{ type: 'RichText', props: { id: 'x', body: 'z' } }], root: { props: { title: 'z' } } }, 'editor', 'user-a');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', { content: [{ type: 'Text', props: { id: 'x', text: 'z' } }], root: { props: { title: 'z' } } }, 'editor', 'user-a');
     const kept = await d.publish.create(T, s.id, 'user-a', { pages: [HOME], settings: false });
     expect(kept.settings).toEqual(v1.settings);
     expect(kept.pages.find((p) => p.slug === 'home')?.data.root.props.title).toBe('z');

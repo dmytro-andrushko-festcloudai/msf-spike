@@ -5,7 +5,7 @@ const T = 'tenant-a';
 
 const tree = (deepText: string, order: 'a' | 'b' = 'a') => ({
   content: [
-    { type: 'RichText', props: { id: 'flat', body: 'Flat' } },
+    { type: 'Text', props: { id: 'flat', text: 'Flat' } },
     {
       type: 'Stack',
       props: {

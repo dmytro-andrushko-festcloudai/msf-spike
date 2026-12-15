@@ -82,7 +82,7 @@ const goodPlan = () => ({
   subdomain: 'grain',
   serveType: 'static',
   colors: { primary: '#6f4e37' },
-  pages: [{ slug: 'home', title: 'Home', brief: 'Banner' }],
+  pages: [{ slug: 'home', title: 'Home', brief: 'A hero' }],
 });
 
 describe('validateSitePlan', () => {
@@ -184,7 +184,7 @@ describe('English agent output', () => {
   it('reports a draft that fails validation in English', async () => {
     const data = getData();
     const original = data.pages.getDraft.bind(data.pages);
-    const bad = { content: [{ type: 'Banner', props: { id: 'b', title: 'x', ctaLabel: 'Go', ctaHref: 'javascript:alert(1)' } }], root: { props: {} } };
+    const bad = { content: [{ type: 'Button', props: { id: 'b', label: 'Go', href: 'javascript:alert(1)' } }], root: { props: {} } };
     const spy = vi.spyOn(data.pages, 'getDraft').mockImplementation(async (...args) => {
       const d = await original(...args);
       return args[2] === 'faq' && d.source === 'agent_generated' ? { ...d, data: bad as never } : d;
@@ -605,7 +605,7 @@ describe('plan, confirmation and clarification', () => {
   it('a draft that fails the final check is restored, the step and page fail, the run stays done', async () => {
     const data = getData();
     const original = data.pages.getDraft.bind(data.pages);
-    const bad = { content: [{ type: 'Banner', props: { id: 'b', title: 'x', ctaLabel: 'Go', ctaHref: 'javascript:alert(1)' } }], root: { props: {} } };
+    const bad = { content: [{ type: 'Button', props: { id: 'b', label: 'Go', href: 'javascript:alert(1)' } }], root: { props: {} } };
     // saveDraft validates, so a draft that fails the final check can only be simulated on read-back.
     const spy = vi.spyOn(data.pages, 'getDraft').mockImplementation(async (...args) => {
       const d = await original(...args);
@@ -890,7 +890,7 @@ describe('colours and SEO in the plan', () => {
   });
 });
 
-const planFromCli = { name: 'Grain', subdomain: 'grain-cli', serveType: 'static', pages: [{ slug: 'home', title: 'Home', brief: 'Banner' }, { slug: 'contacts', title: 'Contacts', brief: 'contacts' }] };
+const planFromCli = { name: 'Grain', subdomain: 'grain-cli', serveType: 'static', pages: [{ slug: 'home', title: 'Home', brief: 'A hero' }, { slug: 'contacts', title: 'Contacts', brief: 'contacts' }] };
 const pageFromCli = { content: [{ type: 'Header', props: { id: 'h1', logoText: 'Grain', links: [] } }], root: { props: { title: 'Home' } } };
 
 describe('with the Claude Code CLI (stub)', () => {

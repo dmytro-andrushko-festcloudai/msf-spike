@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { formatIssues } from './format-issues';
 
 const content = [
-  { type: 'Banner', props: { id: 'b' } },
+  { type: 'Divider', props: { id: 'b' } },
   { type: 'Stack', props: { id: 's', children: [{ type: 'Text', props: { id: 't1' } }, { type: 'Text', props: { id: 't2' } }, { type: 'Stack', props: { id: 'in', children: [{ type: 'Button', props: { id: 'x' } }] } }] } },
 ];
 const issue = (path: string, message = 'Bad') => ({ path, message });
 
 describe('formatIssues', () => {
   it('names a flat block by its type and 1-based position', () => {
-    expect(formatIssues([issue('content.0.props.ctaHref')], { content })).toBe('Block 1 (Banner): Bad');
+    expect(formatIssues([issue('content.0.props.ctaHref')], { content })).toBe('Block 1 (Divider): Bad');
   });
 
   it('follows the nested path through children', () => {
@@ -34,7 +34,7 @@ describe('formatIssues', () => {
 
   it('shows the first issue and counts the rest', () => {
     const many = [issue('content.0.props.a', 'First'), issue('content.1.props.b'), issue('content.1.props.c')];
-    expect(formatIssues(many, { content })).toBe('Block 1 (Banner): First and 2 more');
+    expect(formatIssues(many, { content })).toBe('Block 1 (Divider): First and 2 more');
   });
 
   it('returns an empty string without issues', () => {

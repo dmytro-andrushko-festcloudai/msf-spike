@@ -2,14 +2,11 @@ import type { ComponentType } from 'react';
 import type { FlatBlockType, PrimitiveType } from '@msf/block-schema';
 import { Header } from './header/header';
 import { Footer } from './footer/footer';
-import { Banner } from './banner/banner';
-import { RichText } from './rich-text/rich-text';
 import { Accordion } from './layout/accordion';
 import { Carousel } from './layout/carousel';
 import { List } from './layout/list';
 import { ProductList } from './product-list/product-list';
 import { Modal } from './layout/modal';
-import { ContactForm } from './contact-form/contact-form';
 import { Cart } from './cart/cart-block';
 import { ProductMeta } from './product/elements';
 import { ProductGallery } from './product/gallery';
@@ -32,9 +29,6 @@ import { Image } from './primitives/image';
 export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Header,
   Footer,
-  Banner,
-  RichText,
-  ContactForm,
   ProductGallery,
   ProductMeta,
 };

@@ -103,10 +103,10 @@ describe('optionsFor', () => {
     expect(ids(optionsFor(page(), 'cta', false))).not.toContain('toggleWishlist');
   });
 
-  it('offers to send the form only to a button inside a form', () => {
-    const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
-    expect(ids(optionsFor(withForm, 'send', false))).toContain('submit');
-    expect(ids(optionsFor(withForm, 'cta', false))).not.toContain('submit');
+  it('does not offer to send a form: there is no Form block to send', () => {
+    const inBox = page(node('Stack', { id: 'f' }, [node('Button', { id: 'send', label: 'Send' })]));
+    expect(ids(optionsFor(inBox, 'send', false))).not.toContain('submit');
+    expect(ids(optionsFor(inBox, 'cta', false))).not.toContain('submit');
   });
 
   it('switches off the choices that need a named block, and says what to do', () => {
@@ -140,8 +140,8 @@ describe('optionsFor', () => {
   });
 
   it('never uses a technical word in a label or a hint', () => {
-    const withForm = page(node('Stack', { id: 'f', as: 'form' }, [node('Button', { id: 'send', label: 'Send' })]));
-    for (const options of [optionsFor(withForm, 'send', true), optionsFor([node('Button', { id: 'b', label: 'x' })], 'b', true)]) {
+    const inBox = page(node('Stack', { id: 'f' }, [node('Button', { id: 'send', label: 'Send' })]));
+    for (const options of [optionsFor(inBox, 'send', true), optionsFor([node('Button', { id: 'b', label: 'x' })], 'b', true)]) {
       for (const o of options) expect(`${o.label} ${o.hint ?? ''}`, o.id).not.toMatch(FORBIDDEN);
     }
   });

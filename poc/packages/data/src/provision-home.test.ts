@@ -22,18 +22,18 @@ describe.each([
     expect(job.status).toBe('done');
 
     const reread = statePath ? createMockData({ statePath }) : data;
-    expect(contentTypes(await reread.pages.getPublished(job.storeId!, '', 'uk'))).toEqual(['Header', 'Banner', 'ProductList', 'Footer']);
+    expect(contentTypes(await reread.pages.getPublished(job.storeId!, '', 'uk'))).toEqual(['Header', 'HeroSection', 'ProductList', 'Footer']);
     const pages = await reread.pages.list('tenant-a', job.storeId!);
     expect(pages.find((p) => p.slug === 'home')).toBeDefined();
   });
 
-  it('keeps being the home after the banner is edited and published again', async () => {
+  it('keeps being the home after the hero is edited and published again', async () => {
     const statePath = statePathOf();
     const data = createMockData({ statePath });
     const jobs = createJobs(data, { statePath });
     const job = await jobs.start('tenant-a', { name: 'tier-shop', subdomain: 'tier-shop', templateId: 'tpl-fashion', createdBy: 'user-a' } as never);
     const draft = await data.pages.getDraft('tenant-a', job.storeId!, 'home', 'uk');
-    const content = draft.data.content.map((c) => (c.type === 'Banner' ? { ...c, props: { ...c.props, title: 'Second version' } } : c));
+    const content = draft.data.content.map((c) => (c.type === 'HeroSection' ? { ...c, props: { ...c.props, children: [{ type: 'Text', props: { id: 'second', text: 'Second version' } }] } } : c));
     await data.pages.saveDraft('tenant-a', job.storeId!, 'home', 'uk', { ...draft.data, content } as never, 'editor', 'user-a');
     await data.publish.create('tenant-a', job.storeId!, 'user-a');
     const shown = await (statePath ? createMockData({ statePath }) : data).pages.getPublished(job.storeId!, '', 'uk');

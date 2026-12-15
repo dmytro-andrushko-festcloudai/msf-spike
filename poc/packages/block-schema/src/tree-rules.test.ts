@@ -17,7 +17,7 @@ describe('a correct tree', () => {
     const tree = [
       stack('hero', {}, [text('t'), button('b', { href: '#footer' })]),
       stack('popup', { hidden: true }, [button('close', { action: 'invoke', target: 'popup', method: 'hide' })]),
-      stack('footer', { as: 'form' }, [input('i'), button('send', { action: 'submit' })]),
+      stack('footer', {}, [input('i'), button('send', { href: '/thanks' })]),
     ];
     expect(issues(tree)).toEqual([]);
   });
@@ -95,7 +95,7 @@ describe('which block may do what', () => {
   });
 
   it('lets only a button submit', () => {
-    const tree = [stack('f', { as: 'form' }, [image('i', { action: 'submit' })])];
+    const tree = [stack('f', {}, [image('i', { action: 'submit' })])];
     expect(issues(tree)).toEqual([
       { path: 'content.0.props.children.0.props.action', message: 'Only a button can submit a form' },
     ]);
@@ -145,20 +145,14 @@ describe('a clickable container', () => {
 });
 
 describe('submit', () => {
-  it('belongs inside a form, at any depth', () => {
-    expect(issues([stack('f', { as: 'form' }, [stack('m', {}, [button('b', { action: 'submit' })])])])).toEqual([]);
-  });
-
-  it('is refused outside a form', () => {
-    expect(issues([stack('s', {}, [button('b', { action: 'submit' })])])).toEqual([
-      { path: 'content.0.props.children.0.props.action', message: 'A submit button must be inside a form' },
-    ]);
-  });
-
-  it('is refused in a form that was closed before it', () => {
-    expect(issues([stack('f', { as: 'form' }, [input('i')]), button('b', { action: 'submit' })])).toEqual([
-      { path: 'content.1.props.action', message: 'A submit button must be inside a form' },
-    ]);
+  it('is refused wherever it stands until the Form block exists: no container stands in for a form', () => {
+    for (const tree of [
+      [stack('s', {}, [button('b', { action: 'submit' })])],
+      [stack('s', {}, [input('i')]), button('b', { action: 'submit' })],
+      [button('b', { action: 'submit' })],
+    ]) {
+      expect(issues(tree).map((i) => i.message)).toEqual(['A submit button must be inside a form']);
+    }
   });
 });
 
@@ -225,11 +219,6 @@ describe('Grid in the tree', () => {
     expect(validatePage(page([grid('g', cells)])).ok).toBe(false);
   });
 
-  it('a button in a Grid inside a form still submits', () => {
-    const tree = [stack('f', { as: 'form' }, [grid('g', [input('i'), button('send', { action: 'submit' })])])];
-    expect(validatePage(page(tree)).ok).toBe(true);
-  });
-
   it('a button in a Grid inside a clickable container is still refused', () => {
     const tree = [stack('c', { href: '/x' }, [grid('g', [button('b', { href: '/y' })])])];
     expect(validatePage(page(tree)).ok).toBe(false);
@@ -252,7 +241,7 @@ describe('Link and Icon in the tree', () => {
     }
   });
   it('a link or an icon cannot submit a form', () => {
-    const tree = [stack('f', { as: 'form' }, [link('l', { action: 'submit' })])];
+    const tree = [stack('f', {}, [link('l', { action: 'submit' })])];
     expect(issues(tree).map((i) => i.message)).toContain('Only a button can submit a form');
   });
   it('a clickable icon needs a label for screen readers, a plain one does not', () => {

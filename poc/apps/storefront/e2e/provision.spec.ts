@@ -16,6 +16,14 @@ async function api(request: APIRequestContext, tenantId: string, method: 'get' |
 const hostGet = (request: APIRequestContext, sub: string) =>
   request.get(`${ORIGIN}/`, { headers: { host: `${sub}.localhost:3100` }, maxRedirects: 0 });
 
+
+const withHeroTitle = <T extends { type: string; props: Record<string, unknown> }>(content: T[], title: string): T[] =>
+  content.map((c) =>
+    c.type === 'HeroSection'
+      ? { ...c, props: { ...c.props, children: (c.props.children as { props: Record<string, unknown> }[]).map((child, i) => (i === 0 ? { ...child, props: { ...child.props, text: title } } : child)) } }
+      : c,
+  );
+
 const input = (subdomain: string) => ({ name: subdomain, subdomain, templateId: 'tpl-fashion' });
 
 test('provisioning "new-shop" makes new-shop.localhost serve the template\'s home without a rebuild', async ({ request }) => {
@@ -86,8 +94,8 @@ test('a dedicated store migrates back to shared, and a rollback is the live run 
     const draft = (await api(request, 'tenant-a', 'get', `/api/stores/${storeId}/pages/home`)).body as {
       data: { content: { type: string; props: Record<string, unknown> }[]; root: unknown };
     };
-    expect(draft.data.content.some((c) => c.type === 'Banner')).toBe(true);
-    const content = draft.data.content.map((c) => (c.type === 'Banner' ? { ...c, props: { ...c.props, title } } : c));
+    expect(draft.data.content.some((c) => c.type === 'HeroSection')).toBe(true);
+    const content = withHeroTitle(draft.data.content, title);
     const saved = await api(request, 'tenant-a', 'put', `/api/stores/${storeId}/pages/home`, {
       data: { content, root: draft.data.root },
       source: 'editor',

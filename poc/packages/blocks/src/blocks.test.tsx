@@ -27,19 +27,6 @@ describe('blocks', () => {
     expect(() => render(type, props)).not.toThrow();
   });
 
-  it('Banner renders title and CTA as an anchor with the href', () => {
-    const html = render('Banner', { title: 'Hello', ctaLabel: 'Catalog', ctaHref: '/catalog' });
-    expect(html).toContain('Hello');
-    expect(html).toMatch(/<a [^>]*href="\/catalog"[^>]*>Catalog<\/a>/);
-  });
-
-  it('RichText splits body on blank lines into <p> elements and escapes "<script>"', () => {
-    const html = render('RichText', { body: 'First\n\nSecond <script>alert(1)</script>' });
-    expect(html.match(/<p[ >]/g)).toHaveLength(2);
-    expect(html).not.toContain('<script>');
-    expect(html).toContain('&lt;script&gt;');
-  });
-
   it('names the data a block can show in words, never by the stored key', () => {
     const options = (type: 'Text' | 'Image') => (buildPuckConfig().components[type]!.fields as Record<string, { options: { label: string; value: string }[] }>).source!.options;
     const labels = Object.fromEntries(options('Text').map((o) => [o.value, o.label]));
@@ -69,8 +56,7 @@ describe('Link safety', () => {
     const evil = 'javascript:alert(1)';
     const html =
       render('Header', { logoText: '<script>x</script>', links: [{ label: '<b>l</b>', href: evil }] }) +
-      render('Footer', { copyright: '<script>', links: [{ label: 'f', href: '//evil.com' }] }) +
-      render('Banner', { title: 't', ctaLabel: 'c', ctaHref: evil, imageUrl: evil });
+      render('Footer', { copyright: '<script>', links: [{ label: 'f', href: '//evil.com' }] });
     expect(html).not.toContain('javascript:');
     expect(html).not.toContain('//evil.com');
     expect(html).not.toContain('<script>');
@@ -514,7 +500,7 @@ describe('buildPuckConfig categories', () => {
   it('hides the site layout and the blocks that sections replace', () => {
     const c = cats(true);
     expect(c.system).toMatchObject({ visible: false, components: ['Cart'] });
-    expect(c.hidden).toMatchObject({ visible: false, components: ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'] });
+    expect(c.hidden).toMatchObject({ visible: false, components: ['Header', 'Footer'] });
   });
 
   it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {

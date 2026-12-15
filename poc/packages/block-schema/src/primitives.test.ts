@@ -129,7 +129,11 @@ describe('Stack', () => {
   it('applies defaults', () => {
     expect(parse('Stack', { children: [] }).data).toMatchObject({ as: 'div', direction: 'column' });
   });
-  it.each(['div', 'section', 'header', 'footer', 'nav', 'form'])('accepts as=%s', (as) => {
+  it('refuses as=form: a form is its own block', () => {
+    expect(valid('Stack', { ...MIN.Stack, as: 'form' })).toBe(false);
+  });
+
+  it.each(['div', 'section', 'header', 'footer', 'nav'])('accepts as=%s', (as) => {
     expect(valid('Stack', { ...MIN.Stack, as })).toBe(true);
   });
   it('rejects other tags and directions', () => {

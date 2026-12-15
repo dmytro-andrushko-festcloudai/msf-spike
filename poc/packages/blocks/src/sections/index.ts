@@ -1,7 +1,6 @@
 import { SECTION_TYPES, type PageNode, type SectionType } from '@msf/block-schema';
 import { ctaSection } from './cta-section';
 import { featuresSection } from './features-section';
-import { formSection } from './form-section';
 import { heroSection } from './hero-section';
 import { regenerateIds } from './regenerate-ids';
 import { splitSection } from './split-section';
@@ -16,7 +15,6 @@ const BUILDERS: Record<SectionType, () => PageNode> = {
   SplitSection: splitSection,
   CtaSection: ctaSection,
   TextSection: textSection,
-  FormSection: formSection,
 };
 
 /** A fresh copy of the section's default tree; every call issues new ids. */

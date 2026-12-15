@@ -147,9 +147,8 @@ describe('a clickable Stack', () => {
     expect(html(<Stack id="s" action="invoke" target="popup" method="show" />)).toMatch(/^<button [^>]*data-msf-target="popup"/);
   });
 
-  it('keeps its tag when it is not clickable, and when it is a form', () => {
+  it('keeps its tag when it is not clickable', () => {
     expect(html(<Stack id="s" as="section" />)).toMatch(/^<section/);
-    expect(html(<Stack id="s" as="form" href="/x" />)).toMatch(/^<form/);
   });
 
   it('puts its id and click attributes on the root that Puck builds from the "as" prop', () => {

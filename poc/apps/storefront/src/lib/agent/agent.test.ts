@@ -65,7 +65,7 @@ describe('runAgent', () => {
   });
 
   it('rejects an oversized page and an empty page', async () => {
-    const big = { content: [{ type: 'RichText', props: { id: 'r', body: 'a'.repeat(MAX_PAGE_BYTES) } }], root: { props: {} } };
+    const big = { content: [{ type: 'Text', props: { id: 'r', text: 'a'.repeat(MAX_PAGE_BYTES) } }], root: { props: {} } };
     expect((await runAgent(seq(big), 'x')).ok).toBe(false);
     expect((await runAgent(seq({ content: [], root: { props: {} } }), 'x')).ok).toBe(false);
   });
@@ -96,9 +96,9 @@ describe('runAgent', () => {
   });
 
   it('returns validated data, not the raw output', async () => {
-    const raw = { content: [{ type: 'Banner', props: { id: 'b', title: 'T', subtitle: '' } }], root: { props: {} } };
+    const raw = { content: [{ type: 'Button', props: { id: 'b', label: 'T', href: '' } }], root: { props: {} } };
     const r = await runAgent(seq(raw), 'x');
-    expect(r.ok && 'subtitle' in (r.data.content[0]!.props)).toBe(false);
+    expect(r.ok && 'href' in (r.data.content[0]!.props)).toBe(false);
   });
 });
 

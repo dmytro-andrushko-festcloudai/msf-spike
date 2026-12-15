@@ -21,10 +21,11 @@ async function previewUrl(request: APIRequestContext, storeId = 'store-a', slug 
 
 const main = (html: string) => /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1];
 
-async function bannerTitle(storeId: string, tenantId: string): Promise<string> {
+async function heroTitle(storeId: string, tenantId: string): Promise<string> {
   const data = createMockData({ statePath: process.env.DATA_STATE_PATH });
   const draft = await data.pages.getDraft(tenantId, storeId, 'home', 'uk');
-  return String(draft.data.content.find((c) => c.type === 'Banner')!.props.title);
+  const hero = draft.data.content.find((c) => c.type === 'HeroSection')!;
+  return String((hero.props.children as { props: { text: string } }[])[0]!.props.text);
 }
 
 test('/_preview without pt returns 403', async ({ request }) => {
@@ -37,7 +38,7 @@ test('/_preview with a token of another store returns 403 and none of its conten
   const url = await previewUrl(request, 'store-a', 'home');
   const res = await request.get(`${STOREFRONT}${url.replace('/_preview/store-a/', '/_preview/store-b1/')}`);
   expect(res.status()).toBe(403);
-  expect(await res.text()).not.toContain(await bannerTitle('store-b1', 'tenant-b'));
+  expect(await res.text()).not.toContain(await heroTitle('store-b1', 'tenant-b'));
 });
 
 test('/_preview with an expired token returns 403', async ({ request }) => {
@@ -48,7 +49,7 @@ test('/_preview with an expired token returns 403', async ({ request }) => {
 test('/_preview renders the draft, not the published page', async ({ request }) => {
   const res = await request.get(`${STOREFRONT}${await previewUrl(request)}`);
   expect(res.status()).toBe(200);
-  expect(await res.text()).toContain(await bannerTitle('store-a', 'tenant-a'));
+  expect(await res.text()).toContain(await heroTitle('store-a', 'tenant-a'));
 });
 
 test('after publish, preview HTML of the page equals the public page HTML', async ({ request }) => {
@@ -59,7 +60,7 @@ test('after publish, preview HTML of the page equals the public page HTML', asyn
 
   const preview = await (await request.get(`${STOREFRONT}${await previewUrl(request)}`)).text();
   const pub = await (await request.get(`${STOREFRONT}/`, { headers: { host: 'store-a.localhost:3100' } })).text();
-  expect(main(preview)).toContain(await bannerTitle('store-a', 'tenant-a'));
+  expect(main(preview)).toContain(await heroTitle('store-a', 'tenant-a'));
   // A preview has no product pages or cart, so its grid shows no links or buy buttons; everything else is the same.
   const withoutLinks = (html: string) => (main(html) ?? '').replace(/<a\b[^>]*>|<\/a>|<button\b[^>]*>.*?<\/button>/g, '');
   expect(withoutLinks(preview)).toBe(withoutLinks(pub));
@@ -92,6 +93,6 @@ test("response of /_preview has frame-ancestors with the Meta4 origin, response 
 test('Meta4 can embed the preview in an iframe', async ({ page, request }) => {
   await page.goto(`${HARNESS}/?src=${encodeURIComponent(STOREFRONT + (await previewUrl(request)))}`);
   await expect(page.frameLocator('#frame').locator('main h1').first()).toHaveText(
-    await bannerTitle('store-a', 'tenant-a'),
+    await heroTitle('store-a', 'tenant-a'),
   );
 });

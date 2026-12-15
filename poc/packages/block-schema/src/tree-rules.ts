@@ -126,9 +126,8 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     }
     if (action === 'submit') {
       if (node.type !== 'Button') report('action', 'Only a button can submit a form');
-      else if (!ancestors.some((a) => a.node.type === 'Stack' && a.node.props.as === 'form')) {
-        report('action', 'A submit button must be inside a form');
-      }
+      // The Form block comes in phase 8; until then nothing can hold a submit button.
+      else report('action', 'A submit button must be inside a form');
     }
     if (href?.startsWith('#') && !typeOfId.has(href.slice(1))) {
       report('href', 'The block to scroll to is not on this page');

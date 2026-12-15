@@ -161,7 +161,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
         // A new product starts the gallery and the quantity afresh.
         if (isProductType(type)) return <Component key={product?.id} {...own} product={product} locale={locale} editor={editor} />;
-        return <Component {...own} {...(type === 'ContactForm' ? { locale } : {})} />;
+        return <Component {...own} />;
       },
     };
   }
@@ -209,8 +209,8 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   }
 
   // Every component must be listed: Puck puts the rest into an "other" category.
-  // Header and Footer belong to the site layout, and Banner, RichText and ContactForm are covered by sections: they stay hidden so pages that already use them still render.
-  const hiddenTypes: string[] = ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'];
+  // Header and Footer belong to the site layout: they stay hidden so the site's own copies still render.
+  const hiddenTypes: string[] = ['Header', 'Footer'];
   const productTypes: string[] = [...PRODUCT_ELEMENT_TYPES];
   // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
   // The product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.

@@ -20,7 +20,7 @@ const revCount = (p: string, storeId: string) =>
     .reduce((n, r) => n + r.length, 0);
 
 const valid = (title: string) => ({
-  content: [{ type: 'RichText', props: { id: 'x', body: title } }],
+  content: [{ type: 'Text', props: { id: 'x', text: title } }],
   root: { props: { title } },
 });
 
@@ -87,7 +87,7 @@ describe('mock data', () => {
     const before = await d.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
     const count = revCount(statePath, 'store-a');
     const huge = {
-      content: [{ type: 'RichText', props: { id: 'big', body: 'x'.repeat(MAX_PAGE_BYTES) } }],
+      content: [{ type: 'Text', props: { id: 'big', text: 'x'.repeat(MAX_PAGE_BYTES) } }],
       root: { props: {} },
     };
     await expect(d.pages.saveDraft('tenant-a', 'store-a', 'home', 'uk', huge, 'editor')).rejects.toBeInstanceOf(

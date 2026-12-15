@@ -178,7 +178,7 @@ const ID = (id: string) => `.b-${id}`;
 const mark = (props: Record<string, unknown>) => ({ ...props, customCss: 'opacity: 1' });
 
 const MEASURED: TreeNode[] = [
-  node('Banner', { id: 'banner', title: 'Heading', ctaLabel: 'Catalog', ctaHref: '/catalog' }),
+  node('Header', { id: 'banner', logoText: 'Heading', links: [{ label: 'Catalog', href: '/catalog' }] }),
   node('Stack', mark({ id: 'topAuto', margin: '0 auto', padding: '10px', children: [node('Button', mark({ id: 'topBtn', label: 'Button', href: '/x' }))] })),
   node('Stack', mark({ id: 'topMax', maxWidth: '400px', margin: '0 auto', children: [node('Text', mark({ id: 'topMaxText', text: 'Narrow' }))] })),
   node('Stack', mark({ id: 'topA', margin: '20px 0', children: [node('Text', mark({ id: 'topAText', text: 'First' }))] })),

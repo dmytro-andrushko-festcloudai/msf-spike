@@ -17,7 +17,7 @@ export const AspectRatio = z
   .regex(/^[1-9]\d{0,2}\/[1-9]\d{0,2}$/, { message: 'Aspect ratio: "16/9"' });
 
 export const StackSchema = blockSchema({
-  as: z.enum(['div', 'section', 'header', 'footer', 'nav', 'form']).default('div'),
+  as: z.enum(['div', 'section', 'header', 'footer', 'nav']).default('div'),
   direction: adaptive(z.enum(['row', 'column']).default('column')),
   gap: adaptive(SizeValue.optional()),
   wrap: adaptive(z.boolean().optional()),
@@ -101,7 +101,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     label: 'Container',
     category: 'layout',
     description:
-      'Flex container for other blocks: direction (row or column), gap, wrap, spacing, sizes and alignment. Tag: div, section, header, footer, nav or form.',
+      'Flex container for other blocks: direction (row or column), gap, wrap, spacing, sizes and alignment. Tag: div, section, header, footer or nav.',
     schema: StackSchema,
     defaults: { as: 'div', direction: 'column', children: [] },
     examples: [{ as: 'section', direction: 'row', gap: '16px', padding: '24px', adaptive: { mobile: { direction: 'column' } }, children: [] }],

@@ -15,12 +15,19 @@ const stable = (html: string) =>
 const home = async (request: APIRequestContext, s: Site) =>
   stable(await (await request.get(`${STOREFRONT}/`, { headers: { host: s.host } })).text());
 
+const withHeroTitle = <T extends { type: string; props: Record<string, unknown> }>(content: T[], title: string): T[] =>
+  content.map((c) =>
+    c.type === 'HeroSection'
+      ? { ...c, props: { ...c.props, children: (c.props.children as { props: Record<string, unknown> }[]).map((child, i) => (i === 0 ? { ...child, props: { ...child.props, text: title } } : child)) } }
+      : c,
+  );
+
 async function setBanner(request: APIRequestContext, s: Site, title: string) {
   const url = `${STOREFRONT}/api/stores/${s.id}/pages/home`;
   const draft = (await (await request.get(url, { headers: await auth(s) })).json()) as {
     data: { content: { type: string; props: Record<string, unknown> }[]; root: unknown };
   };
-  const content = draft.data.content.map((c) => (c.type === 'Banner' ? { ...c, props: { ...c.props, title } } : c));
+  const content = withHeroTitle(draft.data.content, title);
   const saved = await request.put(url, { headers: await auth(s), data: { data: { content, root: draft.data.root }, source: 'editor' } });
   expect(saved.status()).toBe(200);
 }

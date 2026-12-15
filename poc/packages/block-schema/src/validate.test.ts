@@ -21,7 +21,7 @@ describe('validatePage', () => {
 
   it('rejects extra props on a block (strict)', () => {
     const result = validatePage({
-      content: [{ type: 'ContactForm', props: { id: 'a', title: 't', submitLabel: 's', extra: 1 } }],
+      content: [{ type: 'Text', props: { id: 'a', text: 't', extra: 1 } }],
       root,
     });
     expect(result.ok).toBe(false);
@@ -40,14 +40,14 @@ describe('validatePage', () => {
 
   it('rejects serialized input over MAX_PAGE_BYTES', () => {
     const result = validatePage({
-      content: [{ type: 'RichText', props: { id: 'a', body: 'x'.repeat(MAX_PAGE_BYTES) } }],
+      content: Array.from({ length: Math.ceil(MAX_PAGE_BYTES / 4000) + 1 }, (_, i) => ({ type: 'Text', props: { id: `t${i}`, text: 'x'.repeat(4000) } })),
       root,
     });
     expect(result.ok).toBe(false);
   });
 
   it('rejects duplicate block ids', () => {
-    const block = { type: 'ContactForm', props: { id: 'a', title: 't', submitLabel: 's' } };
+    const block = { type: 'Text', props: { id: 'a', text: 't' } };
     const result = validatePage({ content: [block, block], root });
     expect(result.ok).toBe(false);
   });
@@ -63,14 +63,14 @@ describe('validatePage', () => {
   });
 
   describe('cleared optional text fields', () => {
-    const banner = { title: 'T', imageUrl: '', ctaHref: '', subtitle: '', ctaLabel: '' };
+    const button = { label: 'T', href: '', ariaLabel: '' };
 
     it('drops "" for optional props so the returned data omits the keys', () => {
-      const result = validatePage({ content: [{ type: 'Banner', props: { id: 'a', ...banner } }], root });
+      const result = validatePage({ content: [{ type: 'Button', props: { id: 'a', ...button } }], root });
       expect(result.ok).toBe(true);
       if (result.ok) {
         const props = result.data.content[0]!.props;
-        for (const k of ['imageUrl', 'ctaHref', 'subtitle', 'ctaLabel']) expect(k in props).toBe(false);
+        for (const k of ['href', 'ariaLabel']) expect(k in props).toBe(false);
       }
     });
 
@@ -85,14 +85,14 @@ describe('validatePage', () => {
 
     it('still rejects a javascript: optional href', () => {
       const result = validatePage({
-        content: [{ type: 'Banner', props: { id: 'a', title: 'T', ctaHref: 'javascript:alert(1)' } }],
+        content: [{ type: 'Button', props: { id: 'a', label: 'T', href: 'javascript:alert(1)' } }],
         root,
       });
       expect(result.ok).toBe(false);
     });
 
     it('does not mutate the input', () => {
-      const input = { content: [{ type: 'Banner', props: { id: 'a', ...banner } }], root };
+      const input = { content: [{ type: 'Button', props: { id: 'a', ...button } }], root };
       const copy = structuredClone(input);
       validatePage(input);
       expect(input).toEqual(copy);
@@ -100,16 +100,16 @@ describe('validatePage', () => {
   });
 
   describe('prototype-named keys', () => {
-    const page = (propsJson: string, type = 'Banner') =>
+    const page = (propsJson: string, type = 'Text') =>
       JSON.parse(`{"content":[{"type":"${type}","props":${propsJson}}],"root":{"props":{}}}`);
 
     it('rejects an own "__proto__" key in block props', () => {
-      const result = validatePage(page('{"id":"a","title":"T","__proto__":{"subtitle":"sneaky"}}'));
+      const result = validatePage(page('{"id":"a","text":"T","__proto__":{"variant":"h1"}}'));
       expect(result.ok).toBe(false);
     });
 
     it.each(['constructor', 'toString', 'hasOwnProperty'])('rejects unknown key %s without crashing', (key) => {
-      const result = validatePage(page(`{"id":"a","title":"T","${key}":""}`));
+      const result = validatePage(page(`{"id":"a","text":"T","${key}":""}`));
       expect(result.ok).toBe(false);
     });
 

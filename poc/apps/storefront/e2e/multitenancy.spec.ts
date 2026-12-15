@@ -53,13 +53,13 @@ test('store-a sitemap lists only store-a pages', async ({ request }) => {
   expect(robots).toContain('Sitemap: http://store-a.localhost:3100/sitemap.xml');
 });
 
-test('HTML of home contains the banner title without running JS', async ({ request }) => {
+test('HTML of home contains the hero title without running JS', async ({ request }) => {
   const html = await (await get(request, 'store-a.localhost:3100')).text();
   const data = createMockData({ statePath: process.env.DATA_STATE_PATH });
   const site = (await data.domains.resolve('store-a.localhost'))!;
   const home = (await data.pages.getPublished(site.storeId, 'home', 'uk'))!;
-  const banner = home.data.content.find((c) => c.type === 'Banner')!;
-  expect(html).toContain(String(banner.props.title));
+  const hero = home.data.content.find((c) => c.type === 'HeroSection')!;
+  expect(html).toContain(String((hero.props.children as { props: { text: string } }[])[0]!.props.text));
 });
 
 test('/sites/ with a trailing slash is not served either', async ({ request }) => {

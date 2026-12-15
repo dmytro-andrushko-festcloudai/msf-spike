@@ -5,7 +5,7 @@ import { clickPropsOf, clickRoot } from './click';
 import { refOf, type PrimitiveProps } from './shared';
 import styles from './stack.module.css';
 
-const TAGS = ['div', 'section', 'header', 'footer', 'nav', 'form'] as const;
+const TAGS = ['div', 'section', 'header', 'footer', 'nav'] as const;
 
 export interface StackProps extends PrimitiveProps {
   mediaBase?: string;
@@ -17,7 +17,7 @@ export interface StackProps extends PrimitiveProps {
 
 export function Stack({ id, as, ariaLabel, children, editor, dragRef, mediaBase, ...props }: StackProps) {
   const own = TAGS.find((t) => t === as) ?? 'div';
-  const click = editor || own === 'form' ? undefined : (clickRoot(clickPropsOf(props), undefined) ?? undefined);
+  const click = editor ? undefined : (clickRoot(clickPropsOf(props), undefined) ?? undefined);
   const clickable = click?.tag === 'a' || click?.tag === 'button';
   const tag = clickable ? click.tag! : own;
   const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor, mediaBase });

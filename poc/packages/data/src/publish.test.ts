@@ -7,7 +7,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError, createMo
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-publish-')), 'state.json');
 
 const valid = (title: string) => ({
-  content: [{ type: 'RichText', props: { id: 'x', body: title } }],
+  content: [{ type: 'Text', props: { id: 'x', text: title } }],
   root: { props: { title } },
 });
 

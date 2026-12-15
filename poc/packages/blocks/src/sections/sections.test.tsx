@@ -63,15 +63,6 @@ describe.each(SECTION_TYPES)('%s', (type) => {
 });
 
 describe('section contents', () => {
-  it('FormSection has a form Stack and three inputs with distinct names', () => {
-    const nodes = all(sectionTree('FormSection')).map((n) => n.node);
-    expect(nodes.some((n) => n.type === 'Stack' && n.props.as === 'form')).toBe(true);
-    const names = nodes.filter((n) => n.type === 'Input').map((n) => n.props.name);
-    expect(names).toHaveLength(3);
-    expect(new Set(names).size).toBe(3);
-    expect(nodes.some((n) => n.type === 'Button' && n.props.action === 'submit')).toBe(true);
-  });
-
   it('HeroSection is a coloured section with light text and a Button with a safe href', () => {
     const nodes = all(sectionTree('HeroSection')).map((n) => n.node);
     expect(nodes[0]!.props.bgColor).toBe('var(--color-primary-default)');

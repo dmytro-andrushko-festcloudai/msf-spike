@@ -81,15 +81,8 @@ export function quantityChoices(page: PageNode[]): BlockChoice[] {
 /** Only the choices that make sense for this block on this page; the ones that need a named block wait until there is one. */
 export function optionsFor(page: PageNode[], selfId: string, hasProduct: boolean): OnClickOption[] {
   let selfType: string | undefined;
-  let inForm = false;
-  const ancestors: PageNode[] = [];
-  walkNodes(page, (node, info) => {
-    ancestors.length = info.depth - 1;
-    if (node.props.id === selfId) {
-      selfType = node.type;
-      inForm = ancestors.some((a) => a.type === 'Stack' && a.props.as === 'form');
-    }
-    ancestors.push(node);
+  walkNodes(page, (node) => {
+    if (node.props.id === selfId) selfType = node.type;
   });
 
   const needsBlock = blockChoices(page, selfId).length === 0;
@@ -115,7 +108,6 @@ export function optionsFor(page: PageNode[], selfId: string, hasProduct: boolean
     carouselOption('previous'),
   ];
   if (hasProduct && (selfType === 'Button' || selfType === 'Image')) options.push(pick('addToCart'), pick('toggleWishlist'));
-  if (selfType === 'Button' && inForm) options.push(pick('submit'));
   return options;
 }
 

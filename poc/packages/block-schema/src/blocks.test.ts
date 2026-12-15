@@ -19,10 +19,10 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the seven flat blocks, the twenty-one primitives and the six sections', () => {
-  expect(BLOCK_TYPES).toHaveLength(7);
+it('ALL_BLOCK_TYPES is the four flat blocks, the twenty-one primitives and the five sections', () => {
+  expect(BLOCK_TYPES).toHaveLength(4);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(34);
+  expect(Object.keys(blockDefinitions)).toHaveLength(30);
 });
 
 it('has no old product blocks: the product page is made of text, a number field and a button', () => {
@@ -31,6 +31,14 @@ it('has no old product blocks: the product page is made of text, a number field 
     const result = validatePage({ root: { props: {} }, content: [{ type, props: { id: 'x' } }] });
     expect(result.ok, type).toBe(false);
   }
+});
+
+it('has no Banner, RichText, ContactForm or form section: sections and Text replace them', () => {
+  for (const type of ['Banner', 'RichText', 'ContactForm', 'FormSection']) {
+    expect([...ALL_BLOCK_TYPES], type).not.toContain(type);
+    expect(validatePage({ root: { props: {} }, content: [{ type, props: { id: 'x' } }] }).ok, type).toBe(false);
+  }
+  expect([...SECTION_TYPES]).toEqual(['HeroSection', 'FeaturesSection', 'SplitSection', 'CtaSection', 'TextSection']);
 });
 
 it('listBlockMeta includes the primitives with English descriptions', () => {

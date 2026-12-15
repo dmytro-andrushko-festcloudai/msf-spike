@@ -1,5 +1,6 @@
 import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schema';
 import type { PageFrame } from './seed';
+import { made, textSection } from './content-blocks';
 import { contactData, deliveryData, productList } from './seed';
 
 /** The pages the storefront itself renders for a shop, with the address each one answers on. */
@@ -60,11 +61,6 @@ export function cleanShopTitle(slug: string, title: string | undefined): string 
 
 const PRODUCT_QUANTITY_ID = 'product-quantity';
 
-const made = (type: PageNode['type'], { id, ...own }: Record<string, unknown>): PageNode => ({
-  type,
-  props: { id, ...(blockDefinitions[type].schema.parse(own) as object) } as PageNode['props'],
-});
-
 /** The product page: the gallery beside the name, price, availability, description, a quantity field and the Add to cart button. */
 export function productPage(): PageNode[] {
   const text = (id: string, source: string, variant: string): PageNode => made('Text', { id, text: 'Product', source, variant });
@@ -121,7 +117,7 @@ const textPage =
   (slug: 'terms' | 'privacy' | 'returns', body: string): PageBuild =>
   (_name, frame) => ({
     root: { props: { title: SHOP_PAGE_TITLES[slug] } },
-    content: [...frame.header, { type: 'RichText', props: { id: `${slug}-text`, heading: SHOP_PAGE_TITLES[slug], body } }, ...frame.footer],
+    content: [...frame.header, textSection(`${slug}-text`, SHOP_PAGE_TITLES[slug], body), ...frame.footer],
   });
 
 const titled =

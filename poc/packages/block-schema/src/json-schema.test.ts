@@ -6,7 +6,7 @@ it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   for (const type of ALL_BLOCK_TYPES) {
     expect(schemas[type]).toMatchObject({ type: 'object' });
   }
-  expect(Object.keys(schemas)).toHaveLength(34);
+  expect(Object.keys(schemas)).toHaveLength(30);
 });
 
 it('exports the primitives with the media pattern on src and the Href pattern on href', () => {
@@ -16,13 +16,13 @@ it('exports the primitives with the media pattern on src and the Href pattern on
   const hrefPatterns = (schemas.Button.properties.href.anyOf as { pattern?: string }[]).map((s) => s.pattern);
   expect(hrefPatterns).toHaveLength(2);
   for (const pattern of hrefPatterns) expect(typeof pattern).toBe('string');
-  expect(schemas.Stack.properties.as.enum).toEqual(['div', 'section', 'header', 'footer', 'nav', 'form']);
+  expect(schemas.Stack.properties.as.enum).toEqual(['div', 'section', 'header', 'footer', 'nav']);
 });
 
 it('exports the Href rule as a pattern on link fields', () => {
   const schemas = blocksJsonSchema() as Record<string, any>;
   const patterns = [
-    schemas.Banner.properties.ctaHref.pattern,
+    schemas.Button.properties.href.anyOf[0].pattern,
     schemas.Header.properties.links.items.properties.href.pattern,
   ];
   for (const pattern of patterns) {

@@ -3,7 +3,7 @@ import { Href } from './href';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
-export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ContactForm' | ProductBlockType;
+export type FlatBlockType = 'Header' | 'Footer' | ProductBlockType;
 /** The blocks of a product page that no base block replaces: they take the product from the page. */
 export const PRODUCT_ELEMENT_TYPES = ['ProductGallery', 'ProductMeta'] as const;
 export type ProductBlockType = (typeof PRODUCT_ELEMENT_TYPES)[number];
@@ -14,9 +14,6 @@ export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Header',
   'Footer',
-  'Banner',
-  'RichText',
-  'ContactForm',
   ...PRODUCT_ELEMENT_TYPES,
 ];
 
@@ -46,29 +43,11 @@ const FooterSchema = z.strictObject({
   links: z.array(Link).max(12),
 });
 
-const BannerSchema = z.strictObject({
-  title: z.string().min(1).max(120),
-  subtitle: z.string().optional(),
-  imageUrl: Href.optional(),
-  ctaLabel: z.string().optional(),
-  ctaHref: Href.optional(),
-});
-
-const RichTextSchema = z.strictObject({
-  heading: z.string().optional(),
-  body: z.string().min(1).max(5000),
-});
-
 const ProductGallerySchema = z.strictObject({
   thumbnails: z.enum(['bottom', 'left']),
   aspectRatio: z.enum(['1/1', '4/3', '3/4', '16/9']),
 });
 const ProductMetaSchema = z.strictObject({ label: z.string().min(1).max(40) });
-
-const ContactFormSchema = z.strictObject({
-  title: z.string(),
-  submitLabel: z.string(),
-});
 
 function def<P>(d: BlockDefinition<P>): BlockDefinition {
   return d as BlockDefinition;
@@ -107,47 +86,6 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
         links: [{ label: 'Delivery and payment', href: '/delivery' }],
       },
     ],
-  }),
-  Banner: def({
-    type: 'Banner',
-    label: 'Banner',
-    category: 'content',
-    description: 'Large banner with a title, subtitle, image and call-to-action button.',
-    schema: BannerSchema,
-    defaults: { title: 'Welcome' },
-    examples: [
-      {
-        title: 'Spring sale',
-        subtitle: 'Up to 30% off the whole collection',
-        imageUrl: 'https://example.com/banner.jpg',
-        ctaLabel: 'To the catalog',
-        ctaHref: '/catalog',
-      },
-    ],
-  }),
-  RichText: def({
-    type: 'RichText',
-    label: 'Text',
-    category: 'content',
-    description:
-      'Text block with an optional heading. The body is plain text without HTML; paragraphs are separated by a blank line.',
-    schema: RichTextSchema,
-    defaults: { body: 'Add your text.' },
-    examples: [
-      {
-        heading: 'About us',
-        body: 'We sell quality goods.\n\nWe deliver across the country.',
-      },
-    ],
-  }),
-  ContactForm: def({
-    type: 'ContactForm',
-    label: 'Contact form',
-    category: 'forms',
-    description: 'Form for customer enquiries with a title and a button label.',
-    schema: ContactFormSchema,
-    defaults: { title: 'Contact us', submitLabel: 'Send' },
-    examples: [{ title: 'Write to us', submitLabel: 'Send' }],
   }),
   ProductGallery: def({
     type: 'ProductGallery',

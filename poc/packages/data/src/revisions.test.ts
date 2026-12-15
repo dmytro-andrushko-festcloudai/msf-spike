@@ -8,7 +8,7 @@ const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-revisions-')), 'stat
 const readState = (p: string) => JSON.parse(readFileSync(p, 'utf8'));
 
 const valid = (title: string) => ({
-  content: [{ type: 'RichText', props: { id: 'x', body: title } }],
+  content: [{ type: 'Text', props: { id: 'x', text: title } }],
   root: { props: { title } },
 });
 

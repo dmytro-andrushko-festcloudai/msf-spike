@@ -1,4 +1,5 @@
 import type { PageNode } from '@msf/block-schema';
+import { hero, textSection } from './content-blocks';
 
 export const PAGE_TEMPLATE_CATEGORIES = [
   'About',
@@ -34,10 +35,9 @@ const block = (type: PageNode['type'], props: Props): PageNode => ({ type, props
 const PHOTOS = ['/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg'];
 
 const banner = (title: string, subtitle: string, ctaLabel?: string, ctaHref = '/contact') =>
-  block('Banner', { title, subtitle, ...(ctaLabel ? { ctaLabel, ctaHref } : {}) });
-const richText = (heading: string, body: string) => block('RichText', { heading, body });
+  hero(undefined, title, subtitle, ctaLabel ? { label: ctaLabel, href: ctaHref } : undefined);
+const richText = (heading: string, body: string) => textSection(undefined, heading, body);
 const faq = (...items: [string, string][]) => block('Accordion', { allowMultiple: false, items: items.map(([question, answer]) => ({ question, answer })) });
-const contactForm = (title: string, submitLabel: string) => block('ContactForm', { title, submitLabel });
 const text = (value: string, variant: 'h2' | 'h3' | 'body') => block('Text', { text: value, variant, align: 'center' });
 
 const section = (type: PageNode['type'], children: PageNode[]) =>
@@ -123,18 +123,16 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
     gallery('Projects'),
     cta('Have a project in mind?', 'Get in touch'),
   ]),
-  template('contact-form', 'Contact', 'Contact us', 'Contact details and a form.', [
+  template('contact-details', 'Contact', 'Contact us', 'Phone and email.', [
     richText('Contact us', 'Phone: +380 00 000 00 00\n\nEmail: hello@example.com'),
-    contactForm('Write to us', 'Send'),
   ]),
-  template('contact-visit', 'Contact', 'Visit us', 'Address, opening hours and a form.', [
+  template('contact-visit', 'Contact', 'Visit us', 'Address, opening hours and phone.', [
     banner('Visit us', 'Come and see the products in person'),
     cards('Find us', [
       ['Address', 'Street, building, city'],
       ['Opening hours', 'Mon-Fri 10:00-19:00'],
       ['Phone', '+380 00 000 00 00'],
     ]),
-    contactForm('Ask before you come', 'Send'),
   ]),
   template('legal-privacy', 'Legal', 'Privacy policy', 'Headings and text for a privacy policy.', [
     richText('Privacy policy', 'Say which data you collect and why.'),
@@ -144,9 +142,8 @@ export const PAGE_TEMPLATES: readonly PageTemplate[] = [
     richText('Terms of service', 'Describe the rules of using the site and buying from it.'),
     richText('Payment and returns', 'Describe how payment and returns work.'),
   ]),
-  template('promo-launch', 'Landing / Promo', 'Coming soon', 'A banner and a form to collect contacts.', [
-    banner('Launching soon', 'Leave your contacts and we will tell you first', 'Leave a request', '/'),
-    contactForm('Leave a request', 'Send'),
+  template('promo-launch', 'Landing / Promo', 'Coming soon', 'A banner announcing the launch.', [
+    banner('Launching soon', 'Follow the news: we will announce the date here'),
   ]),
   template('promo-sale', 'Landing / Promo', 'Sale', 'A hero, three reasons to buy and a call to action.', [
     section('HeroSection', [text('Seasonal sale', 'h2'), text('Up to 30% off for a limited time', 'body')]),

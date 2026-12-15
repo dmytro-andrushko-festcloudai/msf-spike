@@ -31,11 +31,11 @@ describe('block previews and icons', () => {
 
   it('knows which blocks have a preview and which an icon', () => {
     expect(hasPreview('HeroSection')).toBe(true);
-    expect(hasPreview('Banner')).toBe(false);
-    expect(hasIcon('Banner')).toBe(true);
+    expect(hasPreview('Header')).toBe(false);
+    expect(hasIcon('Header')).toBe(true);
     expect(hasIcon('HeroSection')).toBe(false);
     expect(hasPreview('NoSuchBlock') || hasIcon('NoSuchBlock')).toBe(false);
     expect(previewUrl('HeroSection')).toBe('/block-previews/HeroSection.png');
-    expect(iconUrl('Banner')).toBe('/block-icons/Banner.svg');
+    expect(iconUrl('Header')).toBe('/block-icons/Header.svg');
   });
 });

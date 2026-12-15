@@ -39,15 +39,15 @@ function cannedPage(prompt: string) {
     );
   };
   if (p.includes('landing')) {
-    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'Banner', 'RichText', 'ProductList', 'Accordion', 'ContactForm', 'Footer']);
+    return make('Landing', 'Main offer, products and answers to common questions', ['Header', 'HeroSection', 'TextSection', 'ProductList', 'Accordion', 'Footer']);
   }
   if (p.includes('faq')) return make('FAQ', 'Answers to common questions', ['Header', 'Accordion', 'Footer']);
-  if (p.includes('contacts')) return make('Contacts', 'Contact form and details', ['Header', 'ContactForm', 'Footer']);
-  return make('New page', 'Page description', ['Header', 'Banner', 'Footer']);
+  if (p.includes('contacts')) return make('Contacts', 'Contact details', ['Header', 'TextSection', 'Footer']);
+  return make('New page', 'Page description', ['Header', 'HeroSection', 'Footer']);
 }
 
 const invalidPage = {
-  content: [{ type: 'Banner', props: { id: 'bad-1', title: 'x', ctaLabel: 'Go', ctaHref: 'javascript:alert(1)' } }],
+  content: [{ type: 'Button', props: { id: 'bad-1', label: 'Go', href: 'javascript:alert(1)' } }],
   root: { props: {} },
 };
 
@@ -94,10 +94,10 @@ function cannedPlan(prompt: string, templates: { id: string; serveType: string }
   const preferred = shop ? 'tpl-fashion' : landing ? 'tpl-landing' : 'tpl-business';
   const templateId = templates.find((t) => t.id === preferred && t.serveType === serveType)?.id;
   const pages = [
-    { slug: 'home', title: 'Home', brief: 'A banner with the name and a call to action' },
+    { slug: 'home', title: 'Home', brief: 'A hero with the name and a call to action' },
     ...(shop ? [{ slug: 'catalog', title: 'Catalog', brief: 'A product grid' }] : []),
     { slug: 'faq', title: 'FAQ', brief: 'faq: answers to common questions' },
-    { slug: 'contacts', title: 'Contacts', brief: 'contacts: a contact form' },
+    { slug: 'contacts', title: 'Contacts', brief: 'contacts: phone and email' },
   ];
   if (has(p, 'too many')) {
     for (let i = 0; i < 9; i++) pages.push({ slug: `extra-${i}`, title: `Extra ${i}`, brief: 'Text' });

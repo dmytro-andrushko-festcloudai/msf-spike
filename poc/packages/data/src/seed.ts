@@ -3,7 +3,8 @@ import type { Job, JobInput, StepName } from './jobs';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
-import { themeFromPrimary } from '@msf/block-schema';
+import { themeFromPrimary, walkNodes } from '@msf/block-schema';
+import { hero, textSection } from './content-blocks';
 import type {
   Catalog,
   MigrateStepName,
@@ -156,8 +157,8 @@ const HISTORY: Record<string, History> = {
     draftChangedAgo: 5 * MIN,
     migration: { ago: 2.5 * DAY, to: 'dedicated' },
     edits: [
-      { slug: 'catalog', ago: 2.5 * DAY, block: 'text', props: { body: 'Сезонні овочі та фрукти: нові надходження щотижня.' } },
-      { slug: 'home', ago: 5 * MIN, block: 'banner', props: { subtitle: 'Знижка 10% на перше замовлення' } },
+      { slug: 'catalog', ago: 2.5 * DAY, block: 'text-text-1', props: { text: 'Сезонні овочі та фрукти: нові надходження щотижня.' } },
+      { slug: 'home', ago: 5 * MIN, block: 'banner-subtitle', props: { text: 'Знижка 10% на перше замовлення' } },
     ],
   },
   'store-b2': {
@@ -167,7 +168,7 @@ const HISTORY: Record<string, History> = {
     publishesAgo: [2 * DAY],
     liveNumber: 1,
     changedAgo: 1 * DAY,
-    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'banner', props: { subtitle: 'Подарунки до свят зі знижкою' } }],
+    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'banner-subtitle', props: { text: 'Подарунки до свят зі знижкою' } }],
   },
   'store-b3': {
     owner: 'user-b',
@@ -181,7 +182,7 @@ const HISTORY: Record<string, History> = {
     templateId: 'tpl-business',
     provisionedAgo: 2 * DAY,
     publishesAgo: [1 * DAY],
-    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'text', props: { body: 'Ведемо облік для 40 компаній Києва з 2015 року.' } }],
+    edits: [{ slug: 'home', ago: 1.5 * DAY, block: 'text-text-1', props: { text: 'Ведемо облік для 40 компаній Києва з 2015 року.' } }],
   },
 };
 
@@ -284,8 +285,13 @@ function pageAt(f: Flavor, h: History | undefined, slug: Slug, now: number, at: 
   const data = pageFor(f, slug);
   for (const e of h?.edits ?? []) {
     if (e.slug !== slug || iso(now, e.ago) > at) continue;
-    const block = data.content.find((c) => c.props.id === `${slug}-${e.block}`)!;
-    Object.assign(block.props, e.props);
+    let found = false;
+    walkNodes(data.content, (node) => {
+      if (node.props.id !== `${slug}-${e.block}`) return;
+      Object.assign(node.props, e.props);
+      found = true;
+    });
+    if (!found) throw new Error(`The seed edit of ${slug} names no block ${e.block}`);
   }
   return data;
 }
@@ -314,16 +320,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — головна` } },
         content: [
           header(f, k),
-          {
-            type: 'Banner',
-            props: {
-              id: `${k}-banner`,
-              title: f.tagline,
-              subtitle: `Ласкаво просимо до магазину «${f.name}»`,
-              ctaLabel: f.isTemplate ? 'Доставка та оплата' : 'До каталогу',
-              ctaHref: f.isTemplate ? '/delivery' : '/catalog',
-            },
-          },
+          hero(`${k}-banner`, f.tagline, `Ласкаво просимо до магазину «${f.name}»`, { label: f.isTemplate ? 'Доставка та оплата' : 'До каталогу', href: f.isTemplate ? '/delivery' : '/catalog' }),
           productList(`${k}-grid`, { loadMore: true, pageSize: 4 }),
           footer(f, k),
         ],
@@ -333,7 +330,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — каталог` } },
         content: [
           header(f, k),
-          { type: 'RichText', props: { id: `${k}-text`, heading: 'Каталог', body: `Увесь асортимент «${f.name}».` } },
+          textSection(`${k}-text`, 'Каталог', `Увесь асортимент «${f.name}».`),
           productList(`${k}-grid`, { search: true, sort: true, pagination: true, columns: 3 }),
           footer(f, k),
         ],
@@ -343,7 +340,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — про нас` } },
         content: [
           header(f, k),
-          { type: 'RichText', props: { id: `${k}-text`, heading: 'Про нас', body: `${f.tagline}.\n\nМи працюємо для вас щодня.` } },
+          textSection(`${k}-text`, 'Про нас', `${f.tagline}.\n\nМи працюємо для вас щодня.`),
           {
             type: 'Accordion',
             props: { id: `${k}-faq`, allowMultiple: false, items: [{ question: 'Як замовити?', answer: 'Додайте товар у кошик.' }] },
@@ -368,17 +365,8 @@ function businessPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — головна` } },
         content: [
           header(f, k),
-          {
-            type: 'Banner',
-            props: {
-              id: `${k}-banner`,
-              title: f.tagline,
-              subtitle: `Ласкаво просимо на сайт «${f.name}»`,
-              ctaLabel: f.isTemplate ? 'Про нас' : 'Наші послуги',
-              ctaHref: f.isTemplate ? '/about' : '/services',
-            },
-          },
-          { type: 'RichText', props: { id: `${k}-text`, heading: 'Чому ми', body: 'Досвідчена команда, прозорі ціни та відповідь у день звернення.' } },
+          hero(`${k}-banner`, f.tagline, `Ласкаво просимо на сайт «${f.name}»`, { label: f.isTemplate ? 'Про нас' : 'Наші послуги', href: f.isTemplate ? '/about' : '/services' }),
+          textSection(`${k}-text`, 'Чому ми', 'Досвідчена команда, прозорі ціни та відповідь у день звернення.'),
           footer(f, k),
         ],
       };
@@ -387,7 +375,7 @@ function businessPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — послуги` } },
         content: [
           header(f, k),
-          { type: 'RichText', props: { id: `${k}-text`, heading: 'Послуги', body: 'Консультації, супровід і звітність під ключ.' } },
+          textSection(`${k}-text`, 'Послуги', 'Консультації, супровід і звітність під ключ.'),
           {
             type: 'Accordion',
             props: { id: `${k}-faq`, allowMultiple: false, items: [{ question: 'Скільки коштує?', answer: 'Ціну називаємо після короткої розмови.' }] },
@@ -400,7 +388,7 @@ function businessPage(f: Flavor, slug: Slug): PageData {
         root: { props: { title: `${f.name} — про нас` } },
         content: [
           header(f, k),
-          { type: 'RichText', props: { id: `${k}-text`, heading: 'Про нас', body: `${f.tagline}.\n\nРозкажіть про свою команду та досвід.` } },
+          textSection(`${k}-text`, 'Про нас', `${f.tagline}.\n\nРозкажіть про свою команду та досвід.`),
           footer(f, k),
         ],
       };
@@ -417,10 +405,9 @@ function landingPage(f: Flavor): PageData {
     root: { props: { title: f.name } },
     content: [
       header(f, k),
-      { type: 'Banner', props: { id: `${k}-banner`, title: f.tagline, subtitle: 'Залиште контакти — повідомимо першими', ctaLabel: 'Залишити заявку', ctaHref: '/#form' } },
-      { type: 'RichText', props: { id: `${k}-text`, heading: 'Що на вас чекає', body: 'Коротко про продукт, його переваги та дату запуску.' } },
+      hero(`${k}-banner`, f.tagline, 'Скоро запуск — слідкуйте за новинами'),
+      textSection(`${k}-text`, 'Що на вас чекає', 'Коротко про продукт, його переваги та дату запуску.'),
       { type: 'Accordion', props: { id: `${k}-faq`, allowMultiple: false, items: [{ question: 'Коли запуск?', answer: 'Дату оголосимо в розсилці.' }] } },
-      { type: 'ContactForm', props: { id: `${k}-form`, title: 'Залишити заявку', submitLabel: 'Надіслати' } },
       footer(f, k),
     ],
   };
@@ -433,8 +420,8 @@ function contentPage(f: Flavor, slug: Slug): PageData {
     root: { props: { title: f.name } },
     content: [
       header(f, k),
-      { type: 'Banner', props: { id: `${k}-banner`, title: f.tagline, subtitle: f.name, ctaLabel: 'Контакти', ctaHref: '/contact' } },
-      { type: 'RichText', props: { id: `${k}-text`, heading: f.name, body: f.layout === 'blog' ? 'Тут з’являтимуться нові статті.' : 'Дата, місце та програма заходу.' } },
+      hero(`${k}-banner`, f.tagline, f.name, { label: 'Контакти', href: '/contact' }),
+      textSection(`${k}-text`, f.name, f.layout === 'blog' ? 'Тут з’являтимуться нові статті.' : 'Дата, місце та програма заходу.'),
       footer(f, k),
     ],
   };
@@ -451,7 +438,7 @@ export function contactData(name: string, frame: PageFrame): PageData {
     root: { props: { title: `${name} — контакти` } },
     content: [
       ...frame.header,
-      { type: 'ContactForm', props: { id: 'contact-form', title: `Напишіть до «${name}»`, submitLabel: 'Надіслати' } },
+      textSection('contact-text', `Напишіть до «${name}»`, 'Телефон: +380 00 000 00 00\n\nEmail: hello@example.com'),
       ...frame.footer,
     ],
   };
@@ -462,14 +449,11 @@ export function deliveryData(name: string, frame: PageFrame): PageData {
     root: { props: { title: `${name} — доставка та оплата` } },
     content: [
       ...frame.header,
-      {
-        type: 'RichText',
-        props: {
-          id: 'delivery-text',
-          heading: 'Доставка та оплата',
-          body: 'Доставляємо по всій Україні за 1–3 дні. Оплата карткою або під час отримання.\n\nПовернення протягом 14 днів.',
-        },
-      },
+      textSection(
+        'delivery-text',
+        'Доставка та оплата',
+        'Доставляємо по всій Україні за 1–3 дні. Оплата карткою або під час отримання.\n\nПовернення протягом 14 днів.',
+      ),
       ...frame.footer,
     ],
   };

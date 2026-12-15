@@ -6,7 +6,7 @@ import { DEFAULT_THEME, createJobs, createMockData, formatVersion, seedJobs, toH
 
 const tmpState = () => join(mkdtempSync(join(tmpdir(), 'poc-history-')), 'state.json');
 const page = (title: string) => ({
-  content: [{ type: 'RichText', props: { id: 'x', body: title } }],
+  content: [{ type: 'Text', props: { id: 'x', text: title } }],
   root: { props: { title } },
 });
 const tick = () => new Promise((r) => setTimeout(r, 5));
