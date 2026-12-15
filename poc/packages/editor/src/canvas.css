@@ -63,3 +63,8 @@
   transform: none !important;
   top: -44px !important;
 }
+
+/* Puck tints the hovered and selected block, which hides the block's own colours (white text on a colour band becomes unreadable). The outline stays. */
+[data-puck-preview] [class*='DraggableComponent-overlay_'] {
+  background: transparent !important;
+}
