@@ -206,6 +206,15 @@ describe('English labels', () => {
     }
   });
 
+  it('uses no technical words in the labels of the form fields', () => {
+    const technical = /\b(type|min|max|value|regex|json|href|id|css variable|default)\b/i;
+    for (const type of ['Input', 'Select', 'Checkbox', 'Switcher'] as const) {
+      for (const key of styleGroupsOf(type).filter((g) => g.id === 'properties').flatMap((g) => g.keys)) {
+        expect(FIELD_LABELS[key], `${type}.${key}`).not.toMatch(technical);
+      }
+    }
+  });
+
   it('uses the agreed names for the common keys', () => {
     expect(FIELD_LABELS).toMatchObject({
       widthMode: 'Width (mode)',

@@ -64,6 +64,14 @@ describe('pageJsonSchema', () => {
     for (const ref of all) expect(resolve(ref)).toBeDefined();
   });
 
+  it('gives the agent the limits of the form fields', () => {
+    const defs = schema.$defs as Record<string, any>;
+    const variant = (type: string) => JSON.stringify(Object.values(defs).flatMap((d: any) => d.oneOf ?? []).find((v: any) => v.properties?.type?.const === type));
+    expect(variant('Switcher')).toContain('"maxItems":8');
+    expect(variant('Select')).toContain('"maxItems":100');
+    expect(variant('Checkbox')).toContain('linkLabel');
+  });
+
   it('keeps the root contract', () => {
     expect(schema.type).toBe('object');
     expect(schema.required).toEqual(['content', 'root']);

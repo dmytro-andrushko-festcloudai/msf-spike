@@ -54,7 +54,7 @@ export const FIELD_LABELS: Record<string, string> = {
   label: 'Label',
   href: 'Link',
   size: 'Size',
-  type: 'Type',
+  type: 'Kind of field',
   name: 'Field name',
   options: 'Options',
   multiline: 'Multi-line',
