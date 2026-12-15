@@ -333,6 +333,18 @@ describe('POST /api/agent/sites', () => {
     expect(final.steps.every((s: { status: string }) => s.status === 'done')).toBe(true);
   });
 
+  it.each(['en', 'xx', '__proto__', 'x'.repeat(5000)])('ignores a language in the request (%#): the new site keeps its own default language only', async (locale) => {
+    const r = await call(start, 'tenant-a', { body: { prompt: CAFE, locale } });
+    expect(r.status).toBe(200);
+    expect((await begin('tenant-a', r.body.runId)).status).toBe(202);
+    const final = await finished('tenant-a', r.body.runId);
+    expect(final.status).toBe('done');
+    const pages = await getData().pages.list('tenant-a', final.storeId);
+    expect(pages.length).toBeGreaterThan(0);
+    expect(new Set(pages.map((p) => p.locale))).toEqual(new Set(['uk']));
+    expect((await getData().stores.get('tenant-a', final.storeId)).locales).toEqual(['uk']);
+  });
+
   it('stops after the current page when cancelled and leaves what exists', async () => {
     let calls = 0;
     let reached!: () => void;
