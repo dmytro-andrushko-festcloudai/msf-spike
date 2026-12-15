@@ -49,3 +49,5 @@ export { BlockIconItem } from './editor/block-icon-item';
 export type { CartView as ShopView } from './cart/cart-block';
 export { DEMO_PRODUCT, toProductContext, type ProductContext, type ProductSource } from './product/context';
 export { bindProduct } from './product/bind-product';
+export { ConsentGate } from './consent/consent-gate';
+export { consentOf, consentCookie, CONSENT_COOKIE, CONSENT_MAX_AGE, type Consent } from './consent/consent';

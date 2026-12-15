@@ -47,6 +47,11 @@ const EN = {
   orderFailed: 'The order was not placed.',
   orderFailedConnection: 'The order was not placed. Check the connection and try again.',
   orderNumber: 'Order #{number}',
+  consentTitle: 'Cookies',
+  consentText: 'We use analytics and advertising tools to see how the site is used. They start only if you accept. If you decline, nothing is loaded.',
+  accept: 'Accept',
+  decline: 'Decline',
+  cookieSettings: 'Cookie settings',
 } as const;
 
 export type MessageKey = keyof typeof EN;

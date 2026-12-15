@@ -1,0 +1,64 @@
+.banner {
+  position: fixed;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  left: var(--space-3);
+  z-index: 1000;
+  box-sizing: border-box;
+  max-width: 32rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-surface);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.2);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+.text {
+  margin: 0 0 var(--space-3);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button {
+  flex: 1 1 8rem;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-primary-default);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-default);
+  color: var(--color-bg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.settings:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 2px;
+}
+
+.settings {
+  position: fixed;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 1000;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  cursor: pointer;
+}

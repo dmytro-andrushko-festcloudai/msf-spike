@@ -25,4 +25,12 @@ describe('the dictionaries', () => {
     expect(t('addToCart', 'uk')).not.toBe(t('addToCart', 'en'));
     expect(t('addToCart', 'pl')).not.toBe(t('addToCart', 'en'));
   });
+
+  it('translate the consent banner', () => {
+    for (const key of ['consentTitle', 'consentText', 'accept', 'decline', 'cookieSettings'] as const) {
+      expect(DICTIONARY.en[key], key).toBeTruthy();
+      expect(t(key, 'uk'), key).not.toBe(t(key, 'en'));
+      expect(t(key, 'pl'), key).not.toBe(t(key, 'en'));
+    }
+  });
 });

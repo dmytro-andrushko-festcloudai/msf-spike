@@ -46,4 +46,9 @@ export const PL: Messages = {
   orderFailed: 'Nie udało się złożyć zamówienia.',
   orderFailedConnection: 'Nie udało się złożyć zamówienia. Sprawdź połączenie i spróbuj ponownie.',
   orderNumber: 'Zamówienie nr {number}',
+  consentTitle: 'Pliki cookie',
+  consentText: 'Używamy narzędzi analitycznych i reklamowych, aby sprawdzać, jak korzystasz ze strony. Uruchamiają się tylko za Twoją zgodą. Jeśli odmówisz, nic się nie ładuje.',
+  accept: 'Akceptuję',
+  decline: 'Odrzucam',
+  cookieSettings: 'Ustawienia cookie',
 };

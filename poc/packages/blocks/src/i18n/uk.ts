@@ -46,4 +46,9 @@ export const UK: Messages = {
   orderFailed: 'Замовлення не оформлено.',  // uk-input
   orderFailedConnection: 'Замовлення не оформлено. Перевірте з\'єднання й спробуйте ще раз.',  // uk-input
   orderNumber: 'Замовлення №{number}',  // uk-input
+  consentTitle: 'Файли cookie',  // uk-input
+  consentText: 'Ми використовуємо засоби аналітики й реклами, щоб бачити, як використовують сайт. Вони вмикаються, лише якщо ви погодитесь. Якщо відмовитесь, нічого не завантажується.',  // uk-input
+  accept: 'Прийняти',  // uk-input
+  decline: 'Відхилити',  // uk-input
+  cookieSettings: 'Налаштування cookie',  // uk-input
 };
