@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localePath, parseLocalePath, prefixHref, prefixLinks } from './locale-path';
+import { localePath, parseLocalePath, prefixHref, prefixLinks, sitemapLocaleOf } from './locale-path';
 
 const site = { locales: ['uk', 'en', 'pl'] };
 
@@ -179,4 +179,18 @@ describe('prefixLinks', () => {
     const odd = { content: [{ props: { href: 5 } }, { props: { href: null } }, { props: { href: ['/a'] } }] };
     expect(prefixLinks(odd, 'en', site)).toEqual(odd);
   });
+});
+
+describe('sitemapLocaleOf', () => {
+  const site = { locales: ['uk', 'en'] };
+
+  it('names the language of a language sitemap address, the default one included', () => {
+    expect(sitemapLocaleOf('/en/sitemap.xml', site)).toBe('en');
+    expect(sitemapLocaleOf('/uk/sitemap.xml', site)).toBe('uk');
+  });
+
+  it.each(['/sitemap.xml', '/pl/sitemap.xml', '/EN/sitemap.xml', '/en/sitemap.xml/', '/en/x/sitemap.xml', '/de/sitemap.xml', '/__proto__/sitemap.xml'])(
+    'is nothing for %s',
+    (path) => expect(sitemapLocaleOf(path, site)).toBeNull(),
+  );
 });

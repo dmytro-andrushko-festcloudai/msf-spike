@@ -455,6 +455,28 @@ describe('language prefixes', () => {
     expect(requestLocale(noEnglish)).toBe('uk');
   });
 
+  it('serves the sitemap of each language of the site, the default one without a redirect', async () => {
+    await withEnglish();
+    for (const locale of ['uk', 'en']) {
+      const res = await run(`/${locale}/sitemap.xml`, HOST);
+      expect(res.status, locale).toBe(200);
+      expect(res.headers.get('x-middleware-rewrite'), locale).toBe('http://localhost:3100/sites/store-a.localhost/sitemap.xml');
+      expect(res.headers.get('x-middleware-request-x-site-sitemap'), locale).toBe(locale);
+      expect(requestLocale(res), locale).toBe(locale);
+      expect(res.headers.get('cache-tag'), locale).toBe('store:store-a');
+    }
+    const index = await run('/sitemap.xml', HOST);
+    expect(index.headers.get('x-middleware-request-x-site-sitemap')).toBeNull();
+  });
+
+  it('reads a sitemap of a language the site does not have as a page address, and never takes the header from the browser', async () => {
+    await withEnglish();
+    const pl = await run('/pl/sitemap.xml', HOST);
+    expect(pl.headers.get('x-middleware-request-x-site-sitemap')).toBeNull();
+    const forged = await proxy(new NextRequest('http://store-a.localhost:3100/sitemap.xml', { headers: { host: HOST, 'x-site-sitemap': 'en' } }));
+    expect(forged.headers.get('x-middleware-request-x-site-sitemap')).toBeNull();
+  });
+
   it('never lets the browser choose the language through the header', async () => {
     await withEnglish();
     const res = await proxy(new NextRequest('http://store-a.localhost:3100/about', { headers: { host: HOST, 'x-site-locale': 'pl' } }));

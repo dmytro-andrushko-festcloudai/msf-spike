@@ -3,7 +3,7 @@ import { loadShop, renderSystemPage, systemMetadata } from '../../../../lib/syst
 type Params = Promise<{ host: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
-  return systemMetadata((await params).host, 'products');
+  return systemMetadata((await params).host, 'products', '/products');
 }
 
 export default async function ProductsPage({ params }: { params: Params }) {

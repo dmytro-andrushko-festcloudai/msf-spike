@@ -6,7 +6,8 @@ import { loadShop, renderSystemPage, systemMetadata } from '../../../../../lib/s
 type Params = Promise<{ host: string; productId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }) {
-  return systemMetadata((await params).host, 'product');
+  const { host, productId } = await params;
+  return systemMetadata(host, 'product', `/products/${encodeURIComponent(productId)}`);
 }
 
 export default async function ProductPage({ params }: { params: Params }) {

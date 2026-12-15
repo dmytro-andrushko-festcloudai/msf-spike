@@ -6,7 +6,7 @@ import { DEFAULT_THEME, SHOP_PAGE_TITLES, defaultLocaleOf, SHOP_VIEWS, layoutOf,
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
-import { publishedMetadata } from './published-page';
+import { alternatesOf, publishedMetadata } from './published-page';
 import { buildMetadata } from './seo';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
@@ -57,13 +57,17 @@ export async function renderSystemPage(
   );
 }
 
-export async function systemMetadata(host: string, slug: SystemPageSlug): Promise<Metadata> {
+/** `path` is given for the pages search engines may index, which then name their address and their other languages. */
+export async function systemMetadata(host: string, slug: SystemPageSlug, path?: string): Promise<Metadata> {
   const site = await resolveSite(host);
   if (!site) return {};
   const store = await getData().stores.get(site.tenantId, site.storeId);
   if (!store.shopEnabled) return {};
   const locale = await requestLocale(store);
   const published = await cachedPublished(store.id, slug, locale);
-  if (published) return publishedMetadata({ store, published, locale });
-  return buildMetadata({ pageTitle: SHOP_PAGE_TITLES[slug], siteName: store.name, seo: settingsOrDefault(undefined).seo });
+  const base = published
+    ? publishedMetadata({ store, published, locale })
+    : buildMetadata({ pageTitle: SHOP_PAGE_TITLES[slug], siteName: store.name, seo: settingsOrDefault(undefined).seo });
+  if (!path) return base;
+  return { ...base, alternates: await alternatesOf(store, locale, { slug, path, host: decodeURIComponent(host) }, cachedPublished) };
 }

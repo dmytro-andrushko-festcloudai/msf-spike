@@ -1,5 +1,6 @@
 import { getData } from './data';
 import { normalizeHost } from './host';
+import { siteOrigin } from './seo';
 
 export async function resolveSite(rawHost: string) {
   const host = normalizeHost(decodeURIComponent(rawHost));
@@ -8,6 +9,5 @@ export async function resolveSite(rawHost: string) {
 }
 
 export function originOf(req: Request, fallbackHost: string) {
-  const raw = req.headers.get('host')?.toLowerCase().replace(/\.(?=:|$)/, '');
-  return `${req.headers.get('x-forwarded-proto') ?? 'http'}://${raw ?? fallbackHost}`;
+  return siteOrigin(req.headers.get('host'), req.headers.get('x-forwarded-proto'), fallbackHost);
 }

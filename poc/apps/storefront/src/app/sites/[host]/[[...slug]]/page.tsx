@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { isSystemSlug, NOT_FOUND_SLUG } from '@msf/data';
 import { notFound } from 'next/navigation';
 import { cachedPublished } from '../../../../lib/cache';
-import { loadPublishedPage, publishedMetadata, renderPublished } from '../../../../lib/published-page';
+import { alternatesOf, loadPublishedPage, publishedMetadata, renderPublished } from '../../../../lib/published-page';
 import { resolveSite } from '../../../../lib/site';
 
 type Params = Promise<{ host: string; slug?: string[] }>;
@@ -17,7 +17,11 @@ async function load({ host, slug }: Awaited<Params>) {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const loaded = await load(await params);
-  return loaded ? publishedMetadata(loaded) : {};
+  if (!loaded) return {};
+  const { host, slug } = await params;
+  const name = slug?.[0] ?? '';
+  const alternates = await alternatesOf(loaded.store, loaded.locale, { slug: name, path: name ? `/${name}` : '/', host: decodeURIComponent(host) }, cachedPublished);
+  return { ...publishedMetadata(loaded), alternates };
 }
 
 export default async function Page({ params }: { params: Params }) {

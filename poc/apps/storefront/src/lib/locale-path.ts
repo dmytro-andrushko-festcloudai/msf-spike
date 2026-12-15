@@ -3,6 +3,9 @@ import { isSafeHrefValue, isSiteLocale } from '@msf/block-schema';
 /** Set by the proxy for every site request, replacing whatever the browser sent. */
 export const SITE_LOCALE_HEADER = 'x-site-locale';
 
+/** Set by the proxy on the address of one language's sitemap, naming that language. */
+export const SITEMAP_LOCALE_HEADER = 'x-site-sitemap';
+
 export type LocaleRoute = { kind: 'serve'; locale: string; path: string } | { kind: 'redirect'; location: string };
 
 type SiteLocales = { locales: readonly string[] };
@@ -66,4 +69,13 @@ export function prefixLinks<T>(page: T, locale: string, site: SiteLocales): T {
     );
   };
   return walk(page) as T;
+}
+
+/**
+ * The language of `/<language>/sitemap.xml`, for any language of the site. The default one is included, though its
+ * prefix otherwise redirects: `/sitemap.xml` is the index, so its list needs an address of its own.
+ */
+export function sitemapLocaleOf(pathname: string, site: SiteLocales): string | null {
+  const code = /^\/([a-z]{2})\/sitemap\.xml$/.exec(pathname)?.[1];
+  return code && isSiteLocale(code) && site.locales.includes(code) ? code : null;
 }

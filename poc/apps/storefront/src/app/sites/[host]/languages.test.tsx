@@ -127,7 +127,7 @@ describe('a site whose default language is not Ukrainian', () => {
     await englishSite();
     expect(await html(Page({ params: params() }))).toEqual(expect.any(String));
     expect(await html(CartPage({ params: params() }))).toContain('Your cart is empty');
-    const res = await sitemap(new Request(`http://${host}/sitemap.xml`), { params: Promise.resolve({ host }) });
+    const res = await sitemap(new Request(`http://${host}/en/sitemap.xml`, { headers: { 'x-site-sitemap': 'en' } }), { params: Promise.resolve({ host }) });
     const urls = [...(await res.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(String(m[1])).pathname);
     expect(urls).toContain('/');
     expect(urls).toContain('/about');

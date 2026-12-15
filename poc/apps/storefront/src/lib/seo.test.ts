@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMetadata } from './seo';
+import { buildMetadata, pageAlternates, siteOrigin, sitemapIndexXml, sitemapUrlsetXml, xmlEscape } from './seo';
 
 const none = { titleTemplate: '', description: '' };
 
@@ -36,5 +36,88 @@ describe('buildMetadata values', () => {
     const m = buildMetadata({ pageTitle: long, pageDescription: '<b>&"</b>', siteName: 's', seo: none });
     expect(m.title).toBe(`${long} | s`);
     expect(m.description).toBe('<b>&"</b>');
+  });
+});
+
+describe('xmlEscape', () => {
+  it('escapes the five characters XML reads as markup', () => {
+    expect(xmlEscape(`<a href="x">&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&apos;&lt;/a&gt;');
+  });
+});
+
+describe('siteOrigin', () => {
+  it('keeps a valid host with its port and a known protocol', () => {
+    expect(siteOrigin('Store-A.localhost:3100', 'https', 'x.test')).toBe('https://store-a.localhost:3100');
+    expect(siteOrigin('shop.example.', null, 'x.test')).toBe('http://shop.example');
+  });
+
+  it.each([
+    ['evil.test/x', 'http'],
+    ['a b.test', 'http'],
+    ['<script>.test', 'http'],
+    ['shop.test:99999999', 'http'],
+    ['', 'http'],
+    [null, 'http'],
+  ])('falls back to the site host for %j', (host, proto) => {
+    expect(siteOrigin(host, proto, 'fallback.test')).toBe('http://fallback.test');
+  });
+
+  it('never takes a protocol outside http and https', () => {
+    expect(siteOrigin('a.test', 'javascript', 'x.test')).toBe('http://a.test');
+    expect(siteOrigin('a.test', 'https://evil.test/', 'x.test')).toBe('http://a.test');
+  });
+});
+
+describe('pageAlternates', () => {
+  const site = { locales: ['uk', 'en', 'pl'] };
+  const origin = 'https://shop.test';
+
+  it('points the canonical at the page itself, with its language prefix', () => {
+    expect(pageAlternates({ origin, site, locale: 'en', path: '/about', published: ['en'] }).canonical).toBe('https://shop.test/en/about');
+    expect(pageAlternates({ origin, site, locale: 'uk', path: '/about', published: ['uk'] }).canonical).toBe('https://shop.test/about');
+    expect(pageAlternates({ origin, site, locale: 'en', path: '/', published: ['en'] }).canonical).toBe('https://shop.test/en');
+  });
+
+  it('lists only the published languages and sends x-default to the default one', () => {
+    const { languages } = pageAlternates({ origin, site, locale: 'en', path: '/about', published: ['uk', 'en'] });
+    expect(languages).toEqual({
+      uk: 'https://shop.test/about',
+      en: 'https://shop.test/en/about',
+      'x-default': 'https://shop.test/about',
+    });
+  });
+
+  it('has no x-default when the default language has not published the page', () => {
+    const { languages } = pageAlternates({ origin, site, locale: 'en', path: '/about', published: ['en', 'pl'] });
+    expect(languages).toEqual({ en: 'https://shop.test/en/about', pl: 'https://shop.test/pl/about' });
+  });
+
+  it('leaves the language list out for a page published in one language', () => {
+    expect(pageAlternates({ origin, site, locale: 'uk', path: '/about', published: ['uk'] }).languages).toBeUndefined();
+  });
+
+  it('works for a site whose default language is English', () => {
+    const { languages, canonical } = pageAlternates({ origin, site: { locales: ['en', 'pl'] }, locale: 'pl', path: '/', published: ['en', 'pl'] });
+    expect(canonical).toBe('https://shop.test/pl');
+    expect(languages).toEqual({ en: 'https://shop.test/', pl: 'https://shop.test/pl', 'x-default': 'https://shop.test/' });
+  });
+
+  it('ignores a language outside the site and outside the closed list', () => {
+    const { languages } = pageAlternates({ origin, site: { locales: ['uk', 'en'] }, locale: 'uk', path: '/a', published: ['uk', 'pl', 'xx', '__proto__', 'en'] });
+    expect(Object.keys(languages ?? {}).sort()).toEqual(['en', 'uk', 'x-default']);
+  });
+});
+
+describe('sitemap documents', () => {
+  it('escapes every location', () => {
+    const xml = sitemapUrlsetXml(['https://a.test/x?a=1&b=<2>']);
+    expect(xml).toContain('<loc>https://a.test/x?a=1&amp;b=&lt;2&gt;</loc>');
+    expect(xml).not.toContain('<2>');
+  });
+
+  it('an index names the sitemap of each language under its own prefix, the default one too', () => {
+    const xml = sitemapIndexXml('https://a.test', ['uk', 'en']);
+    expect(xml).toContain('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])).toEqual(['https://a.test/uk/sitemap.xml', 'https://a.test/en/sitemap.xml']);
   });
 });

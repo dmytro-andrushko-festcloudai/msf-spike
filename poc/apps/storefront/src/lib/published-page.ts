@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
 import { requestLocale } from './request-locale';
-import { buildMetadata } from './seo';
+import { buildMetadata, pageAlternates, publishedLocalesOf, siteOrigin } from './seo';
 
 type Data = ReturnType<typeof getData>;
 type Store = Awaited<ReturnType<Data['stores']['get']>>;
@@ -57,4 +58,20 @@ export async function renderPublished({ store, published, locale }: PublishedPag
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
   });
+}
+
+/**
+ * The canonical address of a page, and its address in the other languages it is published in. The origin comes from
+ * the request's host only when that is a well formed host; otherwise it is the host the site was resolved by.
+ */
+export async function alternatesOf(
+  store: Store,
+  locale: string,
+  { slug, path, host }: { slug: string; path: string; host: string },
+  fetchPublished: PublishedFetcher,
+): Promise<NonNullable<Metadata['alternates']>> {
+  const incoming = await headers();
+  const origin = siteOrigin(incoming.get('host'), incoming.get('x-forwarded-proto'), host);
+  const published = await publishedLocalesOf(store, slug, fetchPublished);
+  return pageAlternates({ origin, site: store, locale, path, published });
 }
