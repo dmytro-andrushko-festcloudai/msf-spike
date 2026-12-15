@@ -16,6 +16,7 @@ export function POST(req: Request): Promise<Response> {
 
     const data = getData();
     // Ownership and page existence are checked before any model call is paid for.
+    await data.stores.get(claims.tenantId, storeId);
     const locale = body.locale === undefined ? await siteDefaultLocale(claims.tenantId, storeId) : str(body.locale, 'locale', 10);
     if (!LOCALE_RE.test(locale)) throw new BadRequest('Invalid locale');
     const current = await data.pages.getDraft(claims.tenantId, storeId, slug, locale);

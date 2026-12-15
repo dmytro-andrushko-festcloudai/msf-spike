@@ -69,6 +69,26 @@ describe('the language of a page on the site', () => {
     expect((await generateMetadata({ params: params(['about']) })).title).toContain('About us in Ukrainian');
   });
 
+  it('keeps the languages apart through a new publish and its rollback', async () => {
+    await withEnglish();
+    await retitle('uk', 'about', 'About us in Ukrainian');
+    await retitle('en', 'about', 'About us');
+    const first = await publish();
+    await retitle('en', 'about', 'About us, changed');
+    await publish();
+    const title = async (locale: string) => {
+      memo.clear();
+      incoming = { 'x-site-locale': locale };
+      return (await generateMetadata({ params: params(['about']) })).title;
+    };
+    expect(await title('en')).toContain('About us, changed');
+    expect(await title('uk')).toContain('About us in Ukrainian');
+    await getData().publish.rollback(T, S, first.id, 'user-a');
+    expect(await title('en')).not.toContain('changed');
+    expect(await title('en')).toContain('About us');
+    expect(await title('uk')).toContain('About us in Ukrainian');
+  });
+
   it('is not replaced by another one: a page the language lacks answers 404', async () => {
     await withEnglish(false);
     await publish();

@@ -151,6 +151,18 @@ describe('POST /api/agent/generate', () => {
     expect(await getData().publish.list('tenant-a', 'store-a')).toEqual(before);
   });
 
+  it('refuses a store of another tenant before any model call, with or without a language', async () => {
+    let calls = 0;
+    setAgentModelForTests({ generate: async () => (calls++, validPage()) });
+    const before = await snapshot();
+    for (const extra of [{}, { locale: 'uk' }, { locale: 'en' }]) {
+      const r = await post('tenant-b', { storeId: 'store-a', slug: 'home', prompt: 'x', ...extra });
+      expect([403, 404]).toContain(r.status);
+    }
+    expect(calls).toBe(0);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('keeps the existing root title and description unless the request changes them', async () => {
     const data = getData();
     const page = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');

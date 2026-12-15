@@ -438,9 +438,9 @@ describe('language prefixes', () => {
     await withEnglish();
     const res = await run('/uk/about?x=1&y=a%20b', HOST);
     expect(res.status).toBe(308);
-    expect(res.headers.get('location')).toBe('http://localhost:3100/about?x=1&y=a%20b');
-    expect((await run('/uk', HOST)).headers.get('location')).toBe('http://localhost:3100/');
-    expect((await run('/EN/about', HOST)).headers.get('location')).toBe('http://localhost:3100/en/about');
+    expect(res.headers.get('location')).toBe('http://store-a.localhost:3100/about?x=1&y=a%20b');
+    expect((await run('/uk', HOST)).headers.get('location')).toBe('http://store-a.localhost:3100/');
+    expect((await run('/EN/about', HOST)).headers.get('location')).toBe('http://store-a.localhost:3100/en/about');
   });
 
   it('reads a code the site does not have as a page address', async () => {
@@ -457,7 +457,7 @@ describe('language prefixes', () => {
 
   it('never lets the browser choose the language through the header', async () => {
     await withEnglish();
-    const res = await proxy(new NextRequest('http://localhost:3100/about', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
+    const res = await proxy(new NextRequest('http://store-a.localhost:3100/about', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
     expect(requestLocale(res)).toBe('uk');
   });
 
@@ -467,7 +467,7 @@ describe('language prefixes', () => {
       const res = await run(path, HOST);
       expect(res.status, path).toBe(308);
       const location = new URL(res.headers.get('location')!);
-      expect(location.host, path).toBe('localhost:3100');
+      expect(location.host, path).toBe('store-a.localhost:3100');
       expect(location.pathname.startsWith('//'), path).toBe(false);
       expect(location.pathname.includes('\\'), path).toBe(false);
     }
@@ -475,8 +475,8 @@ describe('language prefixes', () => {
 
   it('keeps https when the request came in over it behind a proxy', async () => {
     await withEnglish();
-    const res = await proxy(new NextRequest('http://localhost:3100/uk/about', { headers: { host: HOST, 'x-forwarded-proto': 'https' } }));
-    expect(res.headers.get('location')).toBe('https://localhost:3100/about');
+    const res = await proxy(new NextRequest('http://store-a.localhost:3100/uk/about', { headers: { host: HOST, 'x-forwarded-proto': 'https' } }));
+    expect(res.headers.get('location')).toBe('https://store-a.localhost:3100/about');
   });
 
   it('does not let a shared cache keep a redirect, since the default language can change', async () => {
@@ -504,5 +504,23 @@ describe('language prefixes', () => {
     const res = await run('/uk/about', 'nobody.localhost:3100');
     expect(res.status).toBe(200);
     expect(res.headers.get('x-middleware-rewrite')).toBe('http://localhost:3100/sites/nobody.localhost/uk/about');
+  });
+
+  it('redirects to the host of the request, not to the internal origin of the URL', async () => {
+    await withEnglish();
+    const res = await proxy(new NextRequest('http://internal.cluster:8080/uk/about?x=1', { headers: { host: 'store-a.localhost:3100' } }));
+    expect(res.headers.get('location')).toBe('http://store-a.localhost:3100/about?x=1');
+    const plain = await proxy(new NextRequest('http://internal.cluster:8080/uk', { headers: { host: 'store-a.localhost' } }));
+    expect(plain.headers.get('location')).toBe('http://store-a.localhost/');
+  });
+
+  it('drops a language header the browser sent on API, media and preview paths too', async () => {
+    const api = await proxy(new NextRequest('http://localhost:3100/api/stores', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
+    expect(api.headers.get('x-middleware-request-x-site-locale')).toBeNull();
+    expect(api.headers.get('x-middleware-override-headers')).toContain('host');
+    expect(api.headers.get('x-middleware-override-headers')).not.toContain('x-site-locale');
+    expect(api.headers.get('x-middleware-next')).toBe('1');
+    const media = await proxy(new NextRequest('http://localhost:3100/media/a/b.png', { headers: { host: HOST, 'x-site-locale': 'pl' } }));
+    expect(media.headers.get('x-middleware-override-headers')).not.toContain('x-site-locale');
   });
 });

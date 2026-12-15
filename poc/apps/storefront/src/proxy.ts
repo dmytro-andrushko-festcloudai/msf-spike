@@ -37,26 +37,36 @@ async function pageAllowed(
   return matches(storeId, slug, req.nextUrl.searchParams.get('pt'));
 }
 
+// A header only the proxy may set must not reach a route as the browser sent it.
+function pass(req: NextRequest): NextResponse {
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete(SITE_LOCALE_HEADER);
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
 async function route(req: NextRequest): Promise<NextResponse> {
   const path = req.nextUrl.pathname;
   if (PREVIEW.test(path)) {
     return (await pageAllowed(req, PREVIEW_PAGE, previewTokenMatches))
-      ? NextResponse.next()
+      ? pass(req)
       : new NextResponse('Forbidden', { status: 403 });
   }
   if (BLOCKS.test(path)) {
     return (await blocksTokenValid(req.nextUrl.searchParams.get('pt')))
-      ? NextResponse.next()
+      ? pass(req)
       : new NextResponse('Forbidden', { status: 403 });
   }
-  if (PASS_THROUGH.test(path)) return NextResponse.next();
+  if (PASS_THROUGH.test(path)) return pass(req);
   const host = normalizeHost(req.headers.get('host'));
   if (!host) return new NextResponse('Not found', { status: 404 });
   const store = await storeOfHost(host);
   const parsed = store ? parseLocalePath(path, store) : null;
   if (parsed?.kind === 'redirect') {
     // The location is a path of this host: parseLocalePath leaves no leading `//` or `\`, and the query stays as sent.
+    // The host is the one the site was found by, not the origin Next derived from the URL, which may be an internal one.
     const target = req.nextUrl.clone();
+    target.hostname = host;
+    target.port = /:(\d+)$/.exec(req.headers.get('host') ?? '')?.[1] ?? '';
     target.pathname = parsed.location;
     const proto = req.headers.get('x-forwarded-proto');
     if (proto === 'https' || proto === 'http') target.protocol = proto;

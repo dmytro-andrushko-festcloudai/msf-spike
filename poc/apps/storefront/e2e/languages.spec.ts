@@ -8,7 +8,9 @@ const get = (request: import('@playwright/test').APIRequestContext, path: string
 test('the prefix of the default language is redirected to the address without it, keeping the query', async ({ request }) => {
   const res = await get(request, '/uk/about?x=1');
   expect(res.status()).toBe(308);
-  expect(new URL(res.headers().location!).pathname + new URL(res.headers().location!).search).toBe('/about?x=1');
+  const location = new URL(res.headers().location!);
+  expect(location.host).toBe(host);
+  expect(location.pathname + location.search).toBe('/about?x=1');
   expect(new URL((await get(request, '/uk')).headers().location!).pathname).toBe('/');
 });
 
@@ -18,7 +20,7 @@ test('an address cannot send the visitor to another host', async ({ request }) =
     const location = res.headers().location ?? '';
     expect(location.startsWith('//'), path).toBe(false);
     expect(location, path).not.toContain('evil.test/evil');
-    expect(new URL(location, STOREFRONT).host, path).toBe('localhost:3100');
+    expect(new URL(location, STOREFRONT).host, path).toBe(host);
   }
 });
 

@@ -17,7 +17,7 @@ export default async function NotFound() {
   if (loaded) return renderPublished(loaded);
   const locale = store ? await requestLocale(store) : 'en';
   return (
-    <main>
+    <main lang={locale}>
       <h1>404</h1>
       <p>{t('pageNotFound', locale)}</p>
     </main>
