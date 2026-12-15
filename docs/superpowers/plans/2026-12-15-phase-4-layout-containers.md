@@ -1,0 +1,131 @@
+# Фаза 4: контейнери розкладки. План виконання
+
+> **Для виконавця:** використовуй superpowers:executing-plans (одна сесія) або superpowers:subagent-driven-development. Кроки з чекбоксами `- [ ]`. Тести пишемо до коду й дивимося, як вони падають.
+
+**Мета:** довести категорію Layout до складу плану палітри: Accordion (замість Faq), Modal, Carousel і List, плюс один механізм прив'язки `item.*` для елемента списку.
+
+**Архітектура:** схеми блоків у `block-schema` (новий файл `layout-blocks.ts` за зразком `form-blocks.ts`), рендер у `blocks/src/layout/`. Усе, що можна, нативне й без JS: Accordion це `<details>`, Modal це `<dialog>`, Carousel це `scroll-snap`. Малий клієнтський код лише там, де без нього не обійтись: відкриття Modal (`showModal`), стрілки й крапки Carousel, перемикач сторінок List. Дії над блоками йдуть через наявний `ActionDispatcher` і `methodRegistry` (`open`, `close`, `next`, `previous`, `setPage`), нового каналу немає.
+
+**Стек:** TypeScript, zod 4.6, Next.js 16, Puck 0.23, vitest, Playwright.
+
+**Специфікація:** [палітра блоків v2, фаза 4](2026-12-14-blocks-palette-v2.md); попередня фаза: [фаза 3](2026-12-15-phase-3-form-inputs.md).
+
+## Глобальні обмеження
+
+- Робочий каталог `poc/`, гілка `feat/fsf-poc-v2`. UI, код, коментарі й коміти англійською; коміти без префіксів типу й без рядків атрибуції; коментар лише там, де причина неочевидна.
+- Зворотної сумісності немає: `Faq` зникає зі схеми, конфігу й seed, сторінки переписуються на `Accordion`.
+- Перевірка кожної стадії з `poc/`: `npx vitest run <каталог>`, у кінці стадії `npx vitest run`, `npm run typecheck`, `npm run check:english`. Перед закриттям фази `npm run build --workspace @msf/storefront`, `PORT=3114 npm run e2e` у `packages/editor` і e2e вітрини.
+- Лише закриті списки: жодного HTML, виразів чи CSS від тенанта; вміст Accordion і List це текст, а не розмітка.
+- Нові блоки з'являються в категорії Layout; підписи панелі англійські, без слів `id`, `method`, `target`, `slot`.
+
+## Рішення, прийняті в плані (прошу підтвердити або змінити)
+
+1. **Спершу стиснути JSON Schema (стадія 4.0).** Фаза 3 підняла бюджет з 60 до 66 КБ, а фаза 4 додає чотири блоки: кожен тягне повний спільний набір стилів. Виносимо спільні пропси стилів у `$defs` і посилаємося `$ref`, бюджет 66 КБ лишається межею, а не піднімається знову.
+2. **Accordion: відповідь це текст, а не слот.** Пункт це `{ question, answer }`, як у Faq (рядки до 200 і 2000 символів, 1–30 пунктів). Слот у кожному пункті масиву Puck 0.23 не підтримує надійно; блоки всередині відповіді не потрібні для FAQ. Параметри: `allowMultiple` (типово ні: усі `<details>` мають спільний `name`, тож відкритий лише один, без JS) і `openItem` (номер пункту, відкритого на старті, чи нічого).
+3. **Modal: «×» вбудовано й не вимикається.** Користувач завжди може закрити вікно (кнопка «Close», Esc, за бажанням клік по фону `closeOnBackdrop`, типово так). `openAtStart` (типово ні) відкриває вікно при завантаженні сторінки. Ім'я для скрінрідера це поле `label` («Name for screen readers»). Modal не вкладається в Modal і не кладеться в клікабельний контейнер.
+4. **Carousel: кількість слайдів на екрані адаптивна** (`slidesPerView` 1–6 для desktop, tablet, phone, як `columns` у Grid), `gap`, `arrows` і `dots` (типово обидва так). Без JS це горизонтальна прокрутка зі `scroll-snap`; стрілки й крапки з'являються після завантаження (як кнопки числового поля). Методи `next` і `previous` для `invoke`.
+5. **List: елемент це `{ title, text, image, href }`** (текст до 120 і 500, `image` лише `MediaUrl`, `href` через `Href`), 1–100 елементів. `pageSize` 1–50 (типово 6), `pagination` (типово ні), `emptyText`. Усі елементи вже в HTML; перемикач сторінок це клієнтський стан (URL не змінюється), без JS видно всі елементи. Метод `setPage` реєструється, а пункту в «On click» для нього поки немає. Дублі `id` у копіях шаблону **лишаємо**: правило дерева забороняє націлюватися на блоки всередині List (`repeating`), а стилі беруться з класів, не з `id`; тест це підтверджує.
+6. **`item.*` замість другого механізму.** Text отримує `source` `item.title` і `item.text`, Image отримує `source: item.image`; `bindProduct` узагальнюється в `bindSource` з одним контекстом `{ product } | { item }`. `item.*` дозволено лише всередині List, `product.*` лише там, де є товар (правило дерева з повідомленням біля блока).
+
+## Review Focus
+
+1. Accordion з 0, 31 пунктом, з `openItem` поза діапазоном, з `<script>` у питанні: межі схеми, текст екранується (4.1).
+2. Modal без жодного способу закрити, у клікабельному контейнері, у Modal, з `invoke open` на блок, що не Modal: схема чи правило дерева відхиляє з поясненням (4.2).
+3. Modal з `openAtStart` на сторінці без JS: вміст лишається доступним (не `display: none` назавжди), сторінка не ламається (4.2).
+4. Carousel з одним слайдом і з нулем слайдів, `slidesPerView` 0 чи 7, `next` на блок, що не Carousel (4.3).
+5. List з 0 елементів (порожній стан), `pageSize` більший за кількість елементів, `item.*` поза List, `invoke` на блок усередині шаблону (4.4, 4.5).
+
+## Безпека (хто атакує, що зупиняє, який тест)
+
+| Хто | Атака | Що зупиняє | Тест |
+|---|---|---|---|
+| Тенант, агент | HTML чи скрипт у питанні, відповіді, елементі, підписі | усе виводиться як текст Reactʼом; ліміти довжини; жодного `dangerouslySetInnerHTML` | 4.1–4.4: рендер `<script>` дає текст |
+| Тенант, агент | `javascript:` чи `data:` в `href` елемента List | `Href`, рендер ще раз перевіряє `isSafeHref` | 4.4 |
+| Тенант, агент | зображення не з бібліотеки в елементі List | `image` лише `MediaUrl` | 4.4 |
+| Тенант, агент | вікно, яке не закрити, чи яке відкривається при кожному вході й тримає відвідувача | «×» і Esc вбудовані й не вимикаються; `openAtStart` лише одне вікно; вміст не ховається назавжди | 4.2 |
+| Тенант, агент | `invoke` з `open`, `next`, `setPage` на блок не того типу | `methodRegistry` за типом цілі; інші цілі дають «This block cannot do that» | 4.2–4.4 |
+| Тенант, агент | перевантаження сторінки: 10 000 елементів, пунктів, слайдів | ліміти: List до 100, Accordion до 30, `pageSize` до 50, `slidesPerView` до 6 | 4.1, 4.3, 4.4 |
+| Тенант, агент | вкладений Modal, List у List, Carousel у Carousel (заплутує контекст і фокус) | правила `validateTree` | 4.2–4.4 |
+| Відвідувач | клавіатура й скрінрідер: фокус у вікні, поза ним, на прихованих слайдах | нативний `<dialog>` тримає фокус; слайди поза екраном без `tabindex` пасток; `aria-label` | 4.2, 4.3 |
+
+## Зручність (хто користувач, як знаходить, що бачить при помилці)
+
+Користувач: менеджер магазину без технічної підготовки, який збирає сторінку.
+- Усі чотири блоки в категорії **Layout** поруч зі Stack і Grid; кожен виглядає пристойно відразу після перетягування (Accordion із трьома питаннями, Modal з підписом і кнопкою «Close», Carousel із трьома слайдами, List із трьома елементами).
+- Вікно відкривається так, як менеджер вже вміє: у будь-якої кнопки, посилання, картинки чи контейнера в «On click» зʼявляються пункти **Open popup** і **Close popup** зі списком вікон цієї сторінки, а в Carousel **Next slide** і **Previous slide**. Слів `invoke`, `target`, `method`, `id` немає.
+- Підписи панелі: Accordion «Items» (список із «Add question»), «Several open at once», «Open at the start»; Modal «Name for screen readers», «Size», «Close when clicking outside», «Open when the page loads»; Carousel «Slides on screen», «Arrows», «Dots», «Space between»; List «Items» (список із «Add item»), «Items per page», «Page buttons», «Text when empty».
+- У редакторі Modal видно як звичайний блок із підписом «Popup» (його можна згорнути), щоб наповнювати вміст на полотні; на вітрині це справжнє вікно. Кнопка вмикання «Preview popup» не потрібна: перегляд сторінки відкриває його по кліку.
+- Помилки біля поля простою мовою: «Add at least one question», «Choose a popup that exists on this page», «Items can only be shown inside a List», «A popup cannot be placed inside another popup».
+- Дошка «Editor: Layout containers» належить окремому кроку документації (відкрито, як для медіа й форм).
+
+## Файли
+
+| Файл | Дія | Для чого |
+|---|---|---|
+| `block-schema/src/json-schema.ts` (і тести) | змінити | 4.0: спільні пропси стилів через `$defs` |
+| `block-schema/src/layout-blocks.ts` | створити | схеми й визначення Accordion, Modal, Carousel, List |
+| `block-schema/src/blocks.ts`, `primitives.ts`, `index.ts` | змінити | прибрати Faq, зареєструвати нові типи |
+| `block-schema/src/actions.ts`, `tree-rules.ts` | змінити | методи `open`, `close`, `next`, `previous`, `setPage`; правила вкладення, `item.*` |
+| `blocks/src/layout/*` | створити | компоненти й CSS чотирьох блоків, острівці Modal, Carousel, List |
+| `blocks/src/actions/dispatch.ts`, `dispatcher.tsx` | змінити | виконання нових методів |
+| `blocks/src/editor/on-click.ts` | змінити | пункти Open popup, Close popup, Next slide, Previous slide |
+| `blocks/src/product/bind-product.ts` | змінити | `bindSource` з контекстами `product` і `item` |
+| `data/src/seed.ts`, `page-templates.ts`, `agent/mock-model.ts` | змінити | Faq → Accordion |
+| `blocks/src/faq/*` | видалити | замінено на Accordion |
+| `apps/storefront/public/block-previews/*.png`, `block-previews.ts` | додати | превʼю чотирьох блоків |
+
+## Стадія 4.0. JSON Schema: спільні стилі в `$defs`
+
+- [ ] Тест: розмір `pageJsonSchema` і схеми секцій менший за нинішній (виміряти перед змінами й записати в тест як межу з запасом), усі типи блоків лишаються по одному разу, варіант кожного блока посилається на спільні `$defs` стилів; наявні тести `json-schema.test`, `sections.test`, `agent.test` зелені.
+- [ ] Реалізація: у виводі JSON Schema один раз описати поля спільних наборів (`sizeProps`, `spacingProps`, `lookProps`, `advancedProps`, `identityProps`) і підставити `$ref`; бюджет у трьох тестах повернути до 60 000.
+
+## Стадія 4.1. Accordion (заміна Faq)
+
+- [ ] Тести схеми: `items` 1–30 пунктів, питання 1–200, відповідь 1–2000, `allowMultiple`, `openItem` у межах кількості пунктів (правило дерева, повідомлення «Choose one of the questions»); `<script>` приймається як текст.
+- [ ] Тести рендера: `<details name>` із `<summary>` на пункт, спільний `name` без `allowMultiple` і без `name` з ним, `open` на `openItem`, відповідь як текст, без клієнтського коду; клікабельний контейнер не може його містити.
+- [ ] Реалізація, панель «Items» (список із «Add question», як `OptionListField`, але пари), seed, `page-templates.ts`, `mock-model.ts`, прибрати `faq/`.
+
+## Стадія 4.2. Modal
+
+- [ ] Тести схеми: `label` до 120, `size` `sm`, `md`, `lg`, `closeOnBackdrop`, `openAtStart`, слот `content`; Modal у Modal відхилено.
+- [ ] Тести реєстру й правил: `invoke` з `open` і `close` проходить лише для Modal; ціль має існувати на сторінці; Modal не лежить у клікабельному контейнері.
+- [ ] Тести рендера: `<dialog aria-label>` зі слотом, вбудованою кнопкою «Close» (`<form method="dialog">`, працює без JS); клік по фону закриває лише за `closeOnBackdrop`; `openAtStart` відкриває при монтуванні; у редакторі це видимий контейнер.
+- [ ] Реалізація, виконання `open`/`close` у диспетчері (`showModal`, `close`), пункти «Open popup» і «Close popup» в «On click» зі списком вікон цієї сторінки.
+
+## Стадія 4.3. Carousel
+
+- [ ] Тести схеми: `slidesPerView` 1–6 з адаптивністю, `gap`, `arrows`, `dots`; слот `children`; Carousel у Carousel відхилено.
+- [ ] Тести рендера: без JS усі слайди в одній прокручуваній доріжці зі `scroll-snap`; ширина слайда від `slidesPerView`; стрілки й крапки лише після монтування й лише коли слайдів більше, ніж видно; крапка активного слайда; одна й нуль слайдів не ламають.
+- [ ] Тести методів: `next` і `previous` лише для Carousel; на краю не крутять по колу.
+- [ ] Реалізація, стилі в редакторі (слайди видно як блоки, прокрутки немає), пункти «Next slide» і «Previous slide».
+
+## Стадія 4.4. List
+
+- [ ] Тести схеми: `items` 1–100 з `title`, `text`, `image` (`MediaUrl`), `href` (`Href`); `pageSize` 1–50; `pagination`; `emptyText`; слот шаблону; List у List відхилено.
+- [ ] Тести рендера: шаблон повторюється для кожного елемента з контекстом `item` (за зразком `repeat.test.tsx`); порожній список показує `emptyText`; з `pagination` без JS видно всі елементи, з JS одну сторінку й перемикач «Previous», «Next», «Page 1 of N»; небезпечний `href` не стає посиланням; дублі `id` у копіях не ламають стилі.
+- [ ] Тести правил: `invoke` на блок усередині шаблону відхилено (`REPEATING_TYPES` отримує List); метод `setPage` лише для List.
+- [ ] Реалізація, панель «Items» (список з «Add item»: чотири поля на елемент), острівець перемикача.
+
+## Стадія 4.5. `item.*` у Text і Image
+
+- [ ] Тести схеми й правил: Text `source` приймає `item.title` і `item.text`, Image `source` приймає `item.image` (разом із `product.image`); `item.*` поза List відхилено, `product.*` поза сторінкою товару лишається як було.
+- [ ] Тести прив'язки: `bindSource` підставляє елемент у вузли шаблону, `bindProduct` лишається обгорткою без зміни поведінки; ключ елемента не потрапляє в збережену сторінку.
+- [ ] Реалізація, панель (вибір джерела словами: «Item title», «Item text», «Item picture»).
+
+## Стадія 4.6. Палітра, JSON Schema, документація
+
+- [ ] Категорія Layout: Stack, Grid, Carousel, List, Modal, Accordion (`blocks.test.tsx`: рівно одна категорія для кожного, порядок); `json-schema.test` покриває нові схеми й межі (`maxItems`).
+- [ ] Перевірка слів у панелі: у підписах немає `id`, `method`, `target`, `slot`, `source` (як у `style-fields.test`).
+- [ ] Каталог блоків `/_blocks` і PNG-превʼю: `ONLY=Accordion,Modal,Carousel,List npm run capture-previews`; `BLOCK_PREVIEWS` без `Faq` і збігається з текою.
+- [ ] Документи: розділ «Що є зараз» палітри, `architecture.md`, результати перевірок цього плану.
+- [ ] Повний прогін: vitest, typecheck, `check:english`, збірка вітрини, e2e редактора (новий `layout-containers.spec.ts`: додати Accordion і змінити пункти, додати Modal, відкрити його кнопкою в перегляді, додати слайди в Carousel, створити List і побачити помилку для `item.*` поза ним) і e2e вітрини.
+
+## Результати перевірок
+
+(заповнюється після виконання)
+
+## Відкриті питання
+
+- Стилі й вибір елементів усередині слотів Puck: у редакторі слот огортає дітей у службові блоки, тож стилі Carousel (`> *`) і List треба перевірити на полотні, а не лише на сервері (4.3, 4.4).
+- Колекційне джерело List (товари, категорії) чекає даних (питання 1 палітри); у фазі 4 елементи вводяться вручну.
+- Пункт «On click» для `setPage` і `scroll` до сторінки List: не в цій фазі.
