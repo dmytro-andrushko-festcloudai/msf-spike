@@ -21,7 +21,7 @@
 - Збірка й перевірка сторінок Meta4 (з кореня Meta4): `node $T build $L/src/store.ts $L/pages/store.json && node $T validate $L/pages/store.json`, де `T=.claude/skills/lowcode-page-json/scripts/tool.mjs`, `L=apps/storefront-cms/lowcode`; плюс `node $L/scripts/check-english.mjs`.
 - Перевірка PoC після кожної задачі, що його змінює: `vitest` усього `poc`, `npm run typecheck`, `npm run check:english`, `next build` вітрини.
 - Ключі Hasura ніде не зберігаються.
-- Підписи вкладок точно: `Basic information`, `Pages`, `Design`, `History`, `Products`, `Submissions`, `Settings` (у такому порядку), значення `?tab=`: `info`, `pages`, `design`, `history`, `products`, `submissions`, `settings`.
+- Підписи вкладок точно: `Basic information`, `Pages`, `Languages`, `Design`, `History`, `Products`, `Submissions`, `Settings` (у такому порядку), значення `?tab=`: `info`, `pages`, `languages`, `design`, `history`, `products`, `submissions`, `settings`. Вкладку `Languages` збудувала фаза 9 (між `Pages` і `History`); розділ Settings `Localization` її не дублює (див. задачу 4).
 - Розділи Settings точно: `General`, `SEO and social`, `Domains`, `Analytics`, `Localization`, `Maintenance and 404`, `Danger zone`; значення `?section=`: `general`, `seo`, `domains`, `analytics`, `locale`, `technical`, `danger`.
 
 ## На що дивитися при рев'ю
@@ -30,7 +30,7 @@
 1. Невідомі чи застарілі `?tab=` і `?section=` (старі посилання на `tab=settings` з якорем теми чи магазину) відкривають вкладку за замовчуванням, а не порожній екран.
 2. Незбережені зміни в картці й перехід на іншу вкладку чи розділ: зміни не губляться мовчки (картка показує «Unsaved changes», перехід питає підтвердження або зберігає стан, як нині в Settings).
 3. Вимкнення магазину, коли в покупців уже є кошики: попередження в підтвердженні збігається з дизайном товарів (`/products`, `/cart`, `/checkout`, `/order/…` дають 404, товари, сторінки й історія замовлень лишаються).
-4. Невідомі ключі в `PATCH { settings }` відхиляються з повідомленням біля поля, а не зберігаються (тест `settings.test.ts` уже так робить для `analytics`; після задачі 5 відхиляються лише справді невідомі).
+4. Невідомі ключі в `PATCH { settings }` відхиляються з повідомленням біля поля, а не зберігаються (тест `settings.test.ts` відхиляє справді невідомі ключі на кожному рівні; фаза 10 уже зробила `analytics` відомим).
 5. Режим обслуговування не впливає на превʼю чернетки й на `/_preview`, лише на опубліковану вітрину.
 
 ---
@@ -108,6 +108,8 @@
 
 ### Задача 4. Розділи вкладки Settings
 
+**Позначка фази 10 (2026-12-15):** у Meta4 (`storefront-cms`, зміни ще не закомічені) фаза 10 додала розділи General (назва й мова лише для читання з посиланнями, Contact e-mail, Phone, Time zone), Domains (лише для читання, «Coming later»), Analytics, Localization (Currency, перелік мов лише для читання, «Manage languages» веде у вкладку «Languages»), Maintenance and 404, Danger zone поряд із `branding`, `seo`, `shop`; типовий розділ став `general`. **Лишається цій задачі:** перенесення теми й магазину в інші вкладки, `?section=` в URL, кнопка «Insert page title», картка Social card, перенаправлення, роль власника для Danger zone (у PoC ролі немає, тест 403 для не-власника не можливий).
+
 Дошки: «Settings: General», «Settings: SEO and redirects», «Settings: domains», «Settings: analytics», «Settings: localization, 404, technical», «Settings: danger zone and deletion».
 
 **Файли:** Meta4 `src/settings.ts` (ліве меню розділів і тіла розділів), `src/scripts/settings.txt` (`section`, `setSection`).
@@ -127,6 +129,8 @@
 **Зручність:** кожен розділ на одному місці; недоступне показане disabled з «Coming later», а не сховане; Delete site пояснює, що зникне.
 
 ### Задача 5. Дані налаштувань сайту
+
+**Позначка фази 10 (2026-12-15):** закрита фазою [10](2026-12-15-phase-10-site-settings.md) з відхиленнями: `timeZone` і `currency` вибираються зі закритих списків коду (`TIME_ZONES`, `CURRENCIES`), а не з `Intl.supportedValuesOf`; режим обслуговування працює в `proxy.ts` (503, `Retry-After`, `no-store`) і для форм та замовлень; скрипти аналітики вантажаться лише після згоди (банер і `msf_consent` у 10.4, шаблони в 10.5), тож пункт «лише збереження й валідація» застарів; тест `settings.test.ts` тепер перевіряє невідомий ключ `tracking`. Контакти показує `Text` із джерелом `site.email`/`site.phone`. Лишається: `mailto:`/`tel:`, роль власника.
 
 Залежить від: нічого; екрани задачі 4 вмикаються по мірі готовності.
 

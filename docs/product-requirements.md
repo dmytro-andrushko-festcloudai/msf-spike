@@ -107,3 +107,26 @@ A site can be offered in more than one language. The owner adds a language, tran
 - **How they find it:** the «Languages» tab on the site page; languages are shown by their own names, never by codes.
 - **What they see on an error:** plain sentences next to the action («This language is not on your site», «This address is reserved for a language», «Publish the home page in this language first»); changing the default language and deleting a language explain the consequences before they are confirmed.
 - **Safe to try:** a new language is invisible until published; copying pages is an option that is on by default.
+
+## 8. Site settings
+
+The owner keeps the facts about the site in one place, the Settings tab: contact e-mail and phone, the time zone used in exported files, the currency, the ids of Google Analytics, Tag Manager, Meta Pixel and Search Console, and a switch that closes the site for visitors. Everything goes into the draft and reaches the live site only after publishing.
+
+**What the owner can do.** Set or clear each value; show the contacts in the footer or any page with a text block whose source is the site e-mail or phone; turn tracking on by an id (the platform adds the code itself); see a cookie banner appear on the site as soon as an id is set; close the site with a message and open it again; delete the site after typing its name. The site name and the languages are changed where they already are, and Settings links to them.
+
+**What the visitor sees.** A closed site answers every address, sitemap, form and order with a «We'll be back soon» page in the site's default language (status 503, so search engines try later); the draft preview keeps working for the owner. A site with tracking ids asks for cookie consent in the language of the page, with «Accept» and «Decline» of equal weight; nothing from a third party loads before «Accept», and the choice can be changed with «Cookie settings».
+
+### 8.1. Security
+
+- **Who can attack:** a tenant or the agent (a script or markup pushed in through a setting, a swapped site or tenant, a currency change that rewrites order history), a visitor or bot (collecting contacts, reading a draft, seeing a closed site through a cache), a regulator (tracking without consent).
+- **What stops them:** settings have no field for code; every level is checked against a list of allowed keys, ids against exact patterns (checked again when the page is built), time zone and currency against closed lists, and the maintenance text is escaped on a page with no script and a strict policy; all routes take the tenant from the token and refuse another one; contacts, tracking ids and the maintenance switch come from the published version only; the closed page is `no-store` without a cache tag, and publishing resets the site's cache tag; third-party scripts come from fixed hosts only after a stored `granted`; the currency cannot change once orders exist; the agent changes `seo` only; deleting a site needs its name typed and belongs to the site's tenant.
+- **Gaps:** there is no separate owner role (any member of the tenant can change settings and delete the site); no `script-src` policy yet; consent is not recorded on the server.
+- **Tests:** see the review of phase 10 in the [plan](superpowers/plans/2026-12-15-phase-10-site-settings.md), with the table of each defence and its test.
+
+### 8.2. Usability
+
+- **Who the user is:** a business owner who does not know what a tracking id or a time zone database is.
+- **How they find it:** the «Settings» tab of the site, sections «General», «SEO», «Analytics», «Localization», «Maintenance and 404», «Danger zone»; each field has an example and says where to find the value.
+- **What they see on an error:** one plain sentence next to the field that says how to fix it («Tag Manager ID looks like GTM-ABC1234: it starts with GTM- and has 6 to 8 capital letters or digits», «This site already has orders, so its currency cannot be changed»); nothing is refused silently.
+- **Works by default:** a site with no settings behaves as before; the closed page has a ready text; no tracking and no banner until an id is set.
+- **Safe to try:** the page says that changes appear after publishing and that the draft preview works while the site is closed; a currency change and the deletion of a site explain the consequences first.

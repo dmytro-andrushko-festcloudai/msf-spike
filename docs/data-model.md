@@ -425,7 +425,7 @@ erDiagram
 | `Product` (`products`, `collectionId`) | OMS `oms_product_v1_products` через `product_collection_items` і `nomenclatures`; ціна з `oms_price_v0_prices` |
 | `StoreProduct` (`storeProducts`), `retiredProducts` | у схемі ще немає місця ([§10](#10-відкриті-питання)) |
 | `ProductPrice` (`productPrices`: `storeId`, `productId`, `type` `SALE`/`COMPARE_AT`, `money` `{amount, currency}`) | Assumption, verify against QA: a row of `oms_price_v0_prices` (`price_value_decimal`, `currency`, `price_type`, `effective_date`) for the nomenclature. The platform price is copied into the site's records once, when the product is imported (or copied from another site); afterwards the site owns it and the platform's changes do not reach it. A product always has a `SALE` record; `COMPARE_AT` is optional and counts only when above the price. Whether `COMPARE_AT` is a `price_type` and what `sales_channel_catalogs.price_list_fcp_id` points at are still open ([catalog.md](catalog.md), gaps 4 and 7) |
-| `Store.settings.currency` | Not in the schema; the PoC defaults to `UAH`, and platform prices are read in the site's currency |
+| `Store.settings.currency`, `timeZone`, `contact`, `analytics`, `maintenance` | Inside `Website.settings` (jsonb); the PoC defaults the currency to `UAH`, and platform prices are read in the site's currency |
 | `Order` (`orders`) | OMS `oms_order_v1_orders`; замовлення переходять в окремий застосунок |
 | `deletedPages` | `Page.deleted` |
 | `Store.serveType` `'dynamic'/'static'` | `Website.serve_type` DYNAMIC/STATIC |
@@ -544,6 +544,21 @@ A site's languages live in `Store.locales` (the first is the default one). Four 
 - `locales.remove(tenantId, storeId, locale, confirm)`: `confirm` must be exactly `true`; the default language cannot be removed. It erases the language's drafts, revisions, pages and header and footer, also from earlier published versions; form submissions stay until their retention ends.
 
 Every other method that takes a `locale` (`pages.create`, drafts, revisions, rename, duplicate, publish) refuses a language the site does not have («This language is not on your site»); `normalize()` turns a state with the old single `layout` into `layouts` of the default language. In Hasura the writes are the `Website.locales` and `default_locale` columns plus the `Page` rows of the language; `remove` needs its own permission and a confirmation, as for other destructive actions.
+
+### Site settings: `SiteSettings` and `getLiveSettings`
+
+`Store.settings` (`Website.settings`, jsonb) has these parts, all optional except `seo`; a state without them reads as before:
+
+| Part | Values | Notes |
+| --- | --- | --- |
+| `seo` | `titleTemplate`, `description` | empty means the built-in text |
+| `currency` | one of `UAH`, `EUR`, `USD`, `PLN`, `GBP` (`CURRENCIES`) | `UAH` when unset; refused once the site has an order (`Order` has no currency); prices with their own currency are not converted |
+| `timeZone` | one of `TIME_ZONES` (`UTC` and IANA zones, 53) | `UTC` when unset; used by the CSV export of submissions |
+| `contact` | `email`, `phone` | shown only through `Text` sources `site.email`, `site.phone` |
+| `analytics` | `ga4Id` (`G-…`), `gtmId` (`GTM-…`), `metaPixelId` (15 or 16 digits), `searchConsole` (the verification code) | ids only, matched against exact patterns; there is no field for code; a pasted Search Console meta tag is reduced to its code |
+| `maintenance` | `enabled`, `text` (up to 300 characters) | acts from the published version only |
+
+`parseSettingsPatch` takes a patch by part, checks every level against a list of allowed keys (also rejecting `__proto__`, `constructor`, `prototype`), and `null` or an empty string clears a field; `settingsOrDefault` keeps the new parts. The settings travel with the publish version (`settings: false` keeps the live ones) and a rollback restores them. `pages.getLiveSettings(storeId)` returns the settings of the live version, or `null` while nothing is published; like `getPublished` it takes no tenant, because the public site and the proxy find the site by host.
 
 ## 9. Обмеження поза мета-тегами
 
