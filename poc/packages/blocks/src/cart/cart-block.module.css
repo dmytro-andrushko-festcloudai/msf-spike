@@ -1,0 +1,14 @@
+.cart {
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.placeholder {
+  margin: 0;
+  padding: 48px 24px;
+  text-align: center;
+  opacity: 0.6;
+}

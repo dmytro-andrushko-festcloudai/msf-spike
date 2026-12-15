@@ -69,6 +69,7 @@ export const FIELD_LABELS: Record<string, string> = {
   appearance: 'Look',
   slidesPerView: 'Slides on screen',
   pageSize: 'Items per page',
+  view: 'What it shows',
   search: 'Search box',
   sort: 'Sort menu',
   loadMore: 'Show more button',

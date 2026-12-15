@@ -4,7 +4,7 @@ import { ColorValue } from './layout';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
-export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ContactForm' | 'ShopContent' | ProductBlockType;
+export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ContactForm' | ProductBlockType;
 /** The parts of the product page that sit inside a ProductSection. */
 export const PRODUCT_ELEMENT_TYPES = [
   'ProductTitle',
@@ -29,7 +29,6 @@ export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Banner',
   'RichText',
   'ContactForm',
-  'ShopContent',
   'ProductSection',
   ...PRODUCT_ELEMENT_TYPES,
 ];
@@ -71,10 +70,6 @@ const BannerSchema = z.strictObject({
 const RichTextSchema = z.strictObject({
   heading: z.string().optional(),
   body: z.string().min(1).max(5000),
-});
-
-const ShopContentSchema = z.strictObject({
-  view: z.enum(['catalog', 'cart', 'checkout', 'order']),
 });
 
 const Align = z.enum(['left', 'center']);
@@ -183,15 +178,6 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
     schema: ContactFormSchema,
     defaults: { title: 'Contact us', submitLabel: 'Send' },
     examples: [{ title: 'Write to us', submitLabel: 'Send' }],
-  }),
-  ShopContent: def({
-    type: 'ShopContent',
-    label: 'Shop content',
-    category: 'commerce',
-    description: 'The working part of a system shop page. It belongs to that page only; do not add it elsewhere.',
-    schema: ShopContentSchema,
-    defaults: { view: 'catalog' },
-    examples: [{ view: 'cart' }],
   }),
   ProductSection: def({
     type: 'ProductSection',

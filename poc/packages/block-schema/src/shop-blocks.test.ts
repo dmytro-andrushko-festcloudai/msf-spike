@@ -11,9 +11,10 @@ const list = (props: Record<string, unknown> = {}): PageNode => ({ type: 'Produc
 
 describe('SHOP_TYPES', () => {
   it('lists the blocks that show the shop, each registered in the commerce category', () => {
-    expect(SHOP_TYPES).toEqual(['ProductList']);
+    expect(SHOP_TYPES).toEqual(['ProductList', 'Cart']);
     for (const type of SHOP_TYPES) expect(blockDefinitions[type].category, type).toBe('commerce');
     expect(blockDefinitions).not.toHaveProperty('ProductGrid');
+    expect(blockDefinitions).not.toHaveProperty('ShopContent');
   });
 });
 
@@ -64,5 +65,27 @@ describe('ProductList', () => {
     expect(valid(def.defaults)).toBe(true);
     for (const example of def.examples) expect(valid(example)).toBe(true);
     expect(validatePage({ root: { props: {} }, content: [list(def.defaults as Record<string, unknown>)] }).ok).toBe(true);
+  });
+});
+
+describe('Cart', () => {
+  const cart = shopDefinitions.Cart.schema;
+
+  it('shows the cart, the checkout or the order confirmation, and nothing else', () => {
+    for (const view of ['cart', 'checkout', 'order']) expect(cart.safeParse({ view }).success, view).toBe(true);
+    for (const view of ['catalog', 'product', '', 1]) expect(cart.safeParse({ view }).success, String(view)).toBe(false);
+    expect(cart.safeParse({}).success).toBe(false);
+    expect(cart.safeParse({ view: 'cart', extra: 1 }).success).toBe(false);
+  });
+
+  it('has valid defaults and examples', () => {
+    expect(cart.safeParse(shopDefinitions.Cart.defaults).success).toBe(true);
+    for (const example of shopDefinitions.Cart.examples) expect(cart.safeParse(example).success).toBe(true);
+  });
+
+  it('is not put inside a clickable container', () => {
+    const node = { type: 'Cart', props: { id: 'c', view: 'cart' } } as PageNode;
+    const stack = { type: 'Stack', props: { id: 's', href: '/x', children: [node] } } as PageNode;
+    expect(issues([stack]).length).toBeGreaterThan(0);
   });
 });

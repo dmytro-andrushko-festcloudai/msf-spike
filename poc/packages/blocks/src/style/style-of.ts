@@ -95,6 +95,7 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   Carousel: [],
   List: [],
   ProductList: [],
+  Cart: [],
   Iframe: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
@@ -130,6 +131,7 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   Carousel: 'block',
   List: 'block',
   ProductList: 'block',
+  Cart: 'block',
   Iframe: 'block',
 };
 

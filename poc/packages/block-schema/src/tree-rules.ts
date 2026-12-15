@@ -160,7 +160,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

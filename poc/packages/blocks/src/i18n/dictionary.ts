@@ -27,6 +27,9 @@ const EN = {
   previousPage: 'Previous page',
   nextPage: 'Next page',
   pageOf: 'Page {page} of {pages}',
+  cartPlaceholder: 'The cart is shown here.',
+  checkoutPlaceholder: 'The checkout form is shown here.',
+  orderPlaceholder: 'The order is shown here.',
   formThanks: 'Thank you! We will get in touch.',
 } as const;
 

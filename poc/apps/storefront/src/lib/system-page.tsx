@@ -30,14 +30,14 @@ async function unpublished(store: Store, slug: SystemPageSlug) {
   };
 }
 
-/** `content` fills the page's `ShopContent`; `product` is what the blocks of the product page show. */
+/** `content` fills the page's `Cart`; `product` is what the blocks of the product page show. */
 export async function renderSystemPage(
   store: Store,
   slug: SystemPageSlug,
   { content, product }: { content?: ReactNode; product?: BlockContext['product'] } = {},
 ) {
   const { data, theme } = (await cachedPublished(store.id, slug, DEFAULT_LOCALE)) ?? (await unpublished(store, slug));
-  const view = slug === 'product' ? undefined : SHOP_VIEWS[slug];
+  const view = slug === 'product' || slug === 'products' ? undefined : SHOP_VIEWS[slug];
   return renderPage(data, theme, await siteShopOf(store), {
     locale: defaultLocaleOf(store),
     product,

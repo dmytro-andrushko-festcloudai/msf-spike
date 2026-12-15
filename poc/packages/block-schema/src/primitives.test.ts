@@ -29,10 +29,11 @@ const MIN = {
   Carousel: { children: [] },
   List: { children: [] },
   ProductList: {},
+  Cart: { view: 'cart' },
 } as const;
 
-it('PRIMITIVE_TYPES lists the twenty blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList']);
+it('PRIMITIVE_TYPES lists the twenty-one blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -104,6 +105,7 @@ describe('adaptive keys', () => {
     Modal: layout,
     List: layout,
     ProductList: [...layout, 'columns', 'gap'],
+    Cart: layout,
     Carousel: [...layout, 'slidesPerView', 'gap'],
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {

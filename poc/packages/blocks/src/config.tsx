@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, REQUIRED_PRODUCT_BLOCKS, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, REQUIRED_PRODUCT_BLOCKS, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
 import type { MediaFacts } from './primitives/image';
 import type { MediaApi } from './editor/media-picker';
-import type { ShopView } from './shop-content/shop-content';
+import type { CartView } from './cart/cart-block';
 import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
@@ -22,7 +22,7 @@ export interface BlockContext {
   /** A site with a catalog: product cards link to their page and can be added to the cart. */
   shop?: boolean;
   /** The working part of a system shop page; only the public site has one to give. */
-  shopContent?: (view: ShopView) => ReactNode;
+  shopContent?: (view: CartView) => ReactNode;
   /** The product the page is about. The editor shows a demo one without it. */
   product?: ProductContext;
   /** The editor's way to the site's image library; without it the panel says the library is not available. */
@@ -123,7 +123,7 @@ function fieldsOfBlock(type: BlockType): Fields {
   const json = z.toJSONSchema(blockDefinitions[type].schema) as JsonSchemaNode;
   const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
   // Each system page keeps the view it was made with.
-  if (type === 'ShopContent') delete fields.view;
+  if (type === CART_BLOCK) delete fields.view;
   if (type === 'ProductSection') {
     fields.media = { type: 'slot', allow: SLOT_ALLOW.media };
     fields.children = { type: 'slot', allow: SLOT_ALLOW.info };
@@ -163,7 +163,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       label: def.label,
       fields,
       defaultProps: def.defaults,
-      ...(type === 'ShopContent' || (REQUIRED_PRODUCT_BLOCKS as readonly string[]).includes(type)
+      ...((REQUIRED_PRODUCT_BLOCKS as readonly string[]).includes(type)
         ? { permissions: { delete: false, duplicate: false, insert: false } }
         : {}),
       // The site's header and footer: a page hides them instead of removing them
@@ -171,10 +171,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
-        if (type === 'ShopContent') {
-          const view = props.view as ShopView;
-          Object.assign(own, { view, products: products(''), shop, content: shopContent?.(view), locale });
-        }
         if (type === 'ProductSection') return <Component {...own} editor={editor} />;
         // A new product starts the gallery and the quantity afresh.
         if (isProductType(type)) return <Component key={product?.id} {...own} product={product} locale={locale} editor={editor} />;
@@ -186,7 +182,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   for (const type of PRIMITIVE_TYPES) {
     const def = blockDefinitions[type];
     const plain = fieldsOfBlock(type);
-    const keys = [...Object.keys(plain), 'adaptive'];
+    const keys = [...Object.keys(plain), 'adaptive', ...(type === CART_BLOCK ? ['view'] : [])];
     const Component = primitiveComponents[type];
 
     components[type] = {
@@ -194,11 +190,12 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi, theme) : plain,
       defaultProps: def.defaults,
       inline: true,
+      ...(type === CART_BLOCK ? { permissions: { delete: false, duplicate: false, insert: false } } : {}),
       // `puck` and its functions never reach the component, except dragRef in the editor; RSC renders without it.
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale } : type === 'Text' || type === 'Button' || type === 'Badge' || type === 'Breadcrumbs' ? { product: props.product ?? product, locale } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -237,7 +234,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
-    system: { title: 'System', components: ['ShopContent'], visible: false },
+    system: { title: 'System', components: [CART_BLOCK], visible: false },
     hidden: { title: 'Hidden', components: hiddenTypes, visible: false },
   };
 

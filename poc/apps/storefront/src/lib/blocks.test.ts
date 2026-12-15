@@ -57,6 +57,6 @@ describe('previewTree', () => {
 describe('needsProduct', () => {
   it('is true for the blocks of a product page and for nothing else', () => {
     for (const type of [...PRODUCT_ELEMENT_TYPES, 'ProductSection'] as const) expect(needsProduct(type), type).toBe(true);
-    for (const type of ['Banner', 'Stack', 'Image', 'ShopContent'] as const) expect(needsProduct(type), type).toBe(false);
+    for (const type of ['Banner', 'Stack', 'Image', 'Cart'] as const) expect(needsProduct(type), type).toBe(false);
   });
 });

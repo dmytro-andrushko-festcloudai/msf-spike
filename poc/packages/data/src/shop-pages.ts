@@ -1,6 +1,6 @@
 import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schema';
 import type { PageFrame } from './seed';
-import { contactData, deliveryData } from './seed';
+import { contactData, deliveryData, productList } from './seed';
 
 /** The pages the storefront itself renders for a shop, with the address each one answers on. */
 export const SYSTEM_PAGE_PATHS = {
@@ -15,9 +15,8 @@ export type SystemPageSlug = keyof typeof SYSTEM_PAGE_PATHS;
 
 export const isSystemSlug = (slug: string): slug is SystemPageSlug => Object.hasOwn(SYSTEM_PAGE_PATHS, slug);
 
-/** The view of the `ShopContent` block each system page works through; the product page is built of its own blocks. */
-export const SHOP_VIEWS: Record<Exclude<SystemPageSlug, 'product'>, 'catalog' | 'cart' | 'checkout' | 'order'> = {
-  products: 'catalog',
+/** The view of the `Cart` block each of these system pages works through; the catalog and the product page are built of their own blocks. */
+export const SHOP_VIEWS: Record<Exclude<SystemPageSlug, 'product' | 'products'>, 'cart' | 'checkout' | 'order'> = {
   cart: 'cart',
   checkout: 'checkout',
   order: 'order',
@@ -86,7 +85,11 @@ export function systemPageData(slug: SystemPageSlug, frame: PageFrame): PageData
     root: { props: { title: SHOP_PAGE_TITLES[slug] } },
     content: [
       ...frame.header,
-      slug === 'product' ? productSection() : { type: 'ShopContent', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } },
+      slug === 'product'
+        ? productSection()
+        : slug === 'products'
+          ? productList('products-content', { search: true, sort: true, pagination: true })
+          : { type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } },
       ...frame.footer,
     ],
   };

@@ -43,6 +43,6 @@ export { humanMessage } from './editor/messages';
 export { TABS, sectionsOf, GROUP_TITLES, StyleGroupView, applyEdit, cssIssues, displayValue, styleGroupsOf, type StyleGroupDef, type GroupId } from './editor/style-fields';
 export { AdaptiveGroup, useDevice } from './editor/adaptive-field';
 export * from './block-previews';
-export type { ShopView } from './shop-content/shop-content';
+export type { CartView as ShopView } from './cart/cart-block';
 export { DEMO_PRODUCT, toProductContext, type ProductContext, type ProductSource } from './product/context';
 export { bindProduct } from './product/bind-product';

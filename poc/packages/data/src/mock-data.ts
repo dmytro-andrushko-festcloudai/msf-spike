@@ -219,22 +219,10 @@ function refreshSeedTemplates(state: State): void {
 function missingBlocks(slug: SystemPageSlug, data: PageData): string[] {
   const found = new Set<string>();
   walkNodes(data.content, (node) => {
-    found.add(node.type === 'ShopContent' ? `ShopContent:${String(node.props.view)}` : node.type);
+    found.add(node.type === 'Cart' ? `Cart:${String(node.props.view)}` : node.type);
   });
-  const needed = slug === 'product' ? [...REQUIRED_PRODUCT_BLOCKS] : [`ShopContent:${SHOP_VIEWS[slug]}`];
+  const needed = slug === 'product' ? [...REQUIRED_PRODUCT_BLOCKS] : slug === 'products' ? ['ProductList'] : [`Cart:${SHOP_VIEWS[slug]}`];
   return needed.filter((type) => !found.has(type)).map((type) => blockDefinitions[type.split(':')[0] as BlockType].label);
-}
-
-// The product page was one fixed block before it got blocks of its own.
-function splitProductPages(state: State) {
-  const split = (slug: string, data: PageData) => {
-    if (slug !== 'product') return;
-    data.content = data.content.map((node) =>
-      node.type === 'ShopContent' && (node.props.view as string) === 'product' ? productSection() : node,
-    );
-  };
-  for (const revisions of Object.values(state.pages)) for (const r of revisions) split(r.slug, r.data);
-  for (const v of Object.values(state.versions)) for (const version of v.list) for (const p of version.pages) split(p.slug, p.data);
 }
 
 // Drafts and published snapshots alike, so renaming does not turn a published page into a changed one.
@@ -422,7 +410,6 @@ function normalize(state: State): State {
     }
   }
   cleanShopTitles(state);
-  splitProductPages(state);
   shareLayouts(state);
   for (const store of Object.values(state.stores)) settleHome(state, store);
   if (!state.runs) {

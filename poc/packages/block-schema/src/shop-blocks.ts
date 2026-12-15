@@ -5,7 +5,7 @@ import { SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
 /** The blocks that show the products of the site. They take the catalog from the host, never from the page. */
-export const SHOP_TYPES = ['ProductList'] as const;
+export const SHOP_TYPES = ['ProductList', 'Cart'] as const;
 export type ShopType = (typeof SHOP_TYPES)[number];
 
 export const PRODUCT_LIST_MAX_PAGE_SIZE = 48;
@@ -30,6 +30,13 @@ const ProductListSchema = blockSchema(
   },
   BASE,
 );
+
+/** The type name, for code that also holds a visitor-facing word spelled the same. */
+export const CART_BLOCK = 'Cart' as const;
+
+export const CART_VIEWS = ['cart', 'checkout', 'order'] as const;
+
+const CartSchema = blockSchema({ view: z.enum(CART_VIEWS) }, BASE);
 
 type Def = Omit<BlockDefinition, 'type'> & { type: ShopType };
 const def = (d: Def) => d as unknown as BlockDefinition;
@@ -57,5 +64,14 @@ export const shopDefinitions: Record<ShopType, BlockDefinition> = {
         emptyText: 'No products yet',
       },
     ],
+  }),
+  Cart: def({
+    type: 'Cart',
+    label: 'Cart',
+    category: 'commerce',
+    description: 'The working part of a system shop page: the cart, the checkout form or the order confirmation (view). It belongs to that page only; do not add it elsewhere.',
+    schema: CartSchema,
+    defaults: { view: 'cart' },
+    examples: [{ view: 'cart' }],
   }),
 };

@@ -36,7 +36,7 @@ export const BLOCK_PREVIEWS: readonly string[] = [
   'ProductSection',
   'ProductTitle',
   'RichText',
-  'ShopContent',
+  'Cart',
   'SplitSection',
   'Stack',
   'StockStatus',

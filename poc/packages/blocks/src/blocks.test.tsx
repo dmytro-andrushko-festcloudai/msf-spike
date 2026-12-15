@@ -84,7 +84,7 @@ describe('buildPuckConfig', () => {
     for (const type of BLOCK_TYPES) {
       const c = config.components[type];
       expect(c, type).toBeDefined();
-      if (type !== 'ShopContent') expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
+      expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
       expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
     }
   });
@@ -512,12 +512,13 @@ describe('buildPuckConfig categories', () => {
 
   it('hides the site layout and the blocks that sections replace', () => {
     const c = cats(true);
-    expect(c.system).toMatchObject({ visible: false, components: ['ShopContent'] });
+    expect(c.system).toMatchObject({ visible: false, components: ['Cart'] });
     expect(c.hidden).toMatchObject({ visible: false, components: ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'] });
   });
 
   it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {
     const shown = Object.values(cats(true)).filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
-    for (const type of [...PRIMITIVE_TYPES, ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
+    // Cart lives in the hidden System category: it belongs to the system pages.
+    for (const type of [...PRIMITIVE_TYPES.filter((t) => t !== 'Cart'), ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
   });
 });

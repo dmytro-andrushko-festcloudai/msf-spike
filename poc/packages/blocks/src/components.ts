@@ -10,7 +10,7 @@ import { List } from './layout/list';
 import { ProductList } from './product-list/product-list';
 import { Modal } from './layout/modal';
 import { ContactForm } from './contact-form/contact-form';
-import { ShopContent } from './shop-content/shop-content';
+import { Cart } from './cart/cart-block';
 import { BuyButton } from './product/buy-button';
 import { ProductDescription, ProductMeta, ProductPrice, ProductSection, ProductTitle, StockStatus } from './product/elements';
 import { ProductGallery } from './product/gallery';
@@ -36,7 +36,6 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Banner,
   RichText,
   ContactForm,
-  ShopContent,
   ProductSection,
   ProductTitle,
   ProductPrice,
@@ -68,4 +67,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Carousel,
   List,
   ProductList,
+  Cart,
 };
