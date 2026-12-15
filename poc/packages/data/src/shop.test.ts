@@ -202,14 +202,11 @@ describe('shop pages', () => {
     delete (old.stores['store-a'] as { shopEnabled?: boolean }).shopEnabled;
     Object.assign(old.stores['store-a']!, { collectionId: 'col-demo' });
     delete old.storeProducts['store-a'];
-    const grid = old.pages['store-a\u0000home\u0000uk']![0]!.data.content.find((c) => c.type === 'ProductList')!;
     writeFileSync(statePath, JSON.stringify(old));
     const data = createMockData({ statePath });
     expect((await data.catalog.list()).map((c) => c.id)).toEqual(['col-drinks', 'col-souvenirs', 'col-bakery', 'col-merch', 'col-grocery']);
     expect(await data.catalog.products('col-demo')).toEqual([]);
     expect((await data.shop.products('tenant-a', 'store-a')).map((p) => p.id)).toEqual(['mr-1', 'mr-2', 'mr-3', 'mr-4', 'mr-5']);
-    const home = await data.pages.getDraft('tenant-a', 'store-a', 'home', 'uk');
-    expect(JSON.stringify(home.data)).not.toContain('col-demo');
   });
 
   it('remembers a shop that was turned off until it is turned on again', async () => {

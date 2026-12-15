@@ -66,7 +66,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 
 ## Стан і seed
 
-- `npm run dev:reset` (в `apps/storefront`) видаляє `poc/.data/state.json` і файл задач (тека `poc/.data` git-ignored).
+- `npm run dev:reset` (в `apps/storefront`) видаляє `poc/.data/state.json` і файл задач (тека `poc/.data` git-ignored). Запускайте його після змін типів блоків: у старому файлі стану лишаються видалені блоки, і редактор показує «No configuration for …», а вітрина порожню сторінку.
 - Seed: `store-a` (tenant-a, 3 версії); у tenant-b `store-b1` (переведений на `dedicated`, чернетка змінена після публікації), `store-b2` (відкочений на версію 1), `store-b3` (створення впало на `assign_subdomain`, без піддомену й версій), `site-b4` (статичний сайт, без магазину); шаблони `tpl-fashion`, `tpl-grocery` (динамічні), `tpl-business`, `tpl-landing`, `tpl-empty` (статичні); mock-каталоги `col-drinks`, `col-souvenirs`, `col-bakery`, `col-merch`, `col-grocery` по 5 товарів (у `store-a` імпортовано `col-merch`, у магазинів tenant-b `col-grocery`).
 - Запущений `next dev` тримає шар даних у памʼяті процесу: після змін у `packages/data` його треба перезапустити.
 - Production-режим: `npm run build`, потім `DATA_STATE_PATH=… POC_JWT_SECRET=… npm start`; `/api/dev-token` і `?user=` там вимкнені.

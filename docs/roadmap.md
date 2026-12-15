@@ -29,7 +29,7 @@
   - for the CDN, work out the page's tags in `proxy.ts` or store them at publish (the products a page's grid blocks show): a page cannot set `Cache-Tag` while it renders;
   - add `product:<id>` only with a product page or card block, because grids would put many tags into one length-limited header;
   - keep prices rendered on the server (as the PoC does now) and drop them from the cache by `product:<id>` or `collection:<id>`; only stock and the add-to-cart button become a client island;
-  - settle static sites separately: with `s-maxage` of a year and no CDN purge, a `ProductGrid` there keeps old data until the CDN is purged, so use a shorter TTL or a purge on the event.
+  - settle static sites separately: with `s-maxage` of a year and no CDN purge, a `ProductList` there keeps old data until the CDN is purged, so use a shorter TTL or a purge on the event.
 - **Статичний експорт** для `static-edge` у бакет за CDN ([ADR 0005](decisions/0005-serve-type-and-profiles.md)).
 - **Асинхронні задачі** зі станом у базі; **справжня модель агента** на тих самих тестах (`agent.test.ts`), вхід із Figma чи зображення, `./AgentPanel` Meta4.
 - **Реєстр звʼязків** тенант → магазини → `mplId` в OMS → колекція → домени (Q9); зворотний шлях: тенант пішов, домен звільнений, дані вивантажені.
@@ -92,8 +92,8 @@
 | --- | --- | --- |
 | Історія версій з миттєвим відкатом | Публікація робить незмінний знімок усіх сторінок і теми магазину з номером `0.0.N`, автором і часом; відкат переставляє вказівник поточної версії й інвалідує кеш магазину; вкладка «Історія» показує журнал ([architecture §2–3](architecture.md#2-модель-даних)) | Збудовано в даних і API: публікація вибраних сторінок і/або теми, порівняння версій (`…/publish/:versionId/diff`), список ревізій сторінки з відновленням і `versions`, відмова відкату на живу версію ([ADR 0007](decisions/0007-selective-publish-and-rollback.md)). В адмінці (low-code) є діалог «Що опублікувати?», версії з «Відкотити до цієї версії», історія ревізій з «Опублікувати цю сторінку» і «Відновити сторінку». Бракує: перевірка посилань між сторінками (за рішенням її немає, евристичне сканування можна додати пізніше); збірка папки на версію й перемикання маршрутизації при статичному експорті |
 | Shareable preview links на чернетку | `POST /api/preview-links` дає `/_preview/:storeId/:slug?pt=` з токеном на 5 хв лише на цей магазин і сторінку; кнопка «Переглянути чернетку» в адмінці | Довгоживучі посилання для людей поза тенантом і їх відкликання; превʼю й публічна сторінка беруть різну тему ([§3](#3-відомі-дефекти-poc)) |
-| Theme / Brand Kit | Тема магазину це CSS-змінні `--color-<ключ>` через санітайзер (`theme.ts` у `@msf/block-schema`), входить у знімок публікації; у seed лише `primary`. Шрифт, скруглення й відступи це спільні для всіх магазинів токени `packages/blocks/src/tokens.css` | Шрифти, скруглення й логотип на магазин (Header має лише текст `logoText`); агент тему не читає й не пише (ціль в [ADR 0003](decisions/0003-agent-page-generation.md)) |
-| Медіатека з WebP/AVIF, ресайзами й CDN | Немає: картинка це URL у пропсах блоку (`Banner.imageUrl`) | Таблиця `media` і завантаження в GCS ([ADR 0002](decisions/0002-content-store.md)), конвертація у WebP/AVIF, ресайзи, CDN |
+| Theme / Brand Kit | Тема магазину це CSS-змінні `--color-<ключ>` через санітайзер (`theme.ts` у `@msf/block-schema`), входить у знімок публікації; у seed лише `primary`. Шрифт, скруглення й відступи це спільні для всіх магазинів токени `packages/blocks/src/tokens.css` | Шрифти, скруглення й логотип на магазин (шапка має лише текстову назву); агент тему не читає й не пише (ціль в [ADR 0003](decisions/0003-agent-page-generation.md)) |
+| Медіатека з WebP/AVIF, ресайзами й CDN | Немає: картинка це URL у пропсах блоку (`Image.src`) | Таблиця `media` і завантаження в GCS ([ADR 0002](decisions/0002-content-store.md)), конвертація у WebP/AVIF, ресайзи, CDN |
 
 ### Інфраструктура
 

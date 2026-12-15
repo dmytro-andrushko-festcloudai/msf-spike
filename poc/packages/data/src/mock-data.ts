@@ -143,16 +143,6 @@ function dropDemoCatalogs(state: State): void {
   for (const store of Object.values(state.stores) as LegacyStore[]) {
     const next = DEMO_CATALOGS[store.collectionId ?? ''];
     if (next) store.collectionId = seedCatalogOf(store.id) ?? next;
-    const move = (data: PageData): PageData =>
-      JSON.parse(
-        JSON.stringify(data).replace(/"collectionId":"(col-demo|col-coffee)"/g, (_, id: string) =>
-          `"collectionId":"${store.collectionId || DEMO_CATALOGS[id]}"`,
-        ),
-      );
-    for (const [key, revisions] of Object.entries(state.pages)) {
-      if (key.startsWith(`${store.id}\u0000`)) for (const r of revisions) r.data = move(r.data);
-    }
-    for (const version of own(state.versions, store.id)?.list ?? []) for (const page of version.pages) page.data = move(page.data);
   }
   state.catalogs = state.catalogs.filter((c) => !demo(c.id));
   state.products = state.products.filter((p) => !demo(p.collectionId));

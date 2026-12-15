@@ -469,7 +469,7 @@ erDiagram
 | `NO_ROLLBACK`, `retry` → `ConflictError ... was rolled back` | повтор заборонено, коли `state = DEPROVISION` |
 | `domains.resolve(host)` | `Domain` за `hostname` → `website_fcp_id`, `tenant_id` |
 | `POST /api/preview-links` (токен 5 хв) | без запису; довгоживучі в `PreviewLink` |
-| `Banner.imageUrl` | `MediaAsset` (`fcp_id` + URL варіанта у пропсах) |
+| `Image.src` у `HeroSection` та інших блоках | `MediaAsset` (`fcp_id` + URL варіанта у пропсах) |
 | `Image.src` + `Image.mediaId`, `backgroundImage` | `MediaAsset`: `src` це `/media/<storageKey>`, `mediaId` це `id`; розміри й `alt` рендер бере із запису |
 | `createUpload` → `PUT` → `complete` (`MediaStorage`) | підписане посилання GCS, перевірка вмісту, `status = READY` |
 
