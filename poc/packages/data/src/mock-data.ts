@@ -225,7 +225,7 @@ function missingBlocks(slug: SystemPageSlug, data: PageData): string[] {
     else if ((node.type === 'Button' || node.type === 'Image') && node.props.action === 'addToCart') found.add(ADD_TO_CART);
     found.add(node.type);
   });
-  if (slug === 'product') return found.has(ADD_TO_CART) || found.has('BuyButton') ? [] : ['Add to cart button'];
+  if (slug === 'product') return found.has(ADD_TO_CART) ? [] : ['Add to cart button'];
   const needed = slug === 'products' ? 'ProductList' : `Cart:${SHOP_VIEWS[slug]}`;
   return found.has(needed) ? [] : [blockDefinitions[needed.split(':')[0] as BlockType].label];
 }

@@ -67,8 +67,14 @@
 
 ## Стадія 6.1. Товарні блоки
 
-- [ ] Тести: `ProductSection`, `ProductTitle`, `ProductPrice`, `BuyButton`, `ProductDescription`, `StockStatus` відхиляються схемою; JSON Schema їх не містить; `missingBlocks` більше не приймає `BuyButton`; палітра в категорії ShopBlocks має лише `ProductList`, `ProductGallery`, `ProductMeta`; лічильники блоків у `blocks.test.ts`, `json-schema.test.ts`.
-- [ ] Реалізація: видалити типи, схеми, компоненти (`buy-button.tsx`, частину `elements.tsx`, `ProductSection`), `needsProduct` і `previewTree`; іконки й знімок; оновити `shop-pages.ts` і сторінки, що згадують ці типи.
+- [x] Тести: шість типів відхиляються схемою (`blocks.test.ts`); JSON Schema без них (34 схеми); `missingBlocks` приймає лише кнопку чи картинку з дією `addToCart`; у ShopBlocks на сторінці товару лише `ProductGallery` і `ProductMeta`; лічильники 7 пласких блоків і 34 типи.
+- [x] Реалізація: видалено типи, схеми, `ProductSection`, `ProductTitle`, `ProductPrice`, `BuyButton`, `ProductDescription`, `StockStatus`, їхні компоненти (`buy-button.tsx`, більшість `elements.tsx`), стилі `product.module.css`, слот `media` у `validate.ts` (`slotsOf` замінено на `SLOTS`), іконки й вшиті дані іконок, `previewTree` для `ProductSection`.
+
+**Результат 6.1 (2026-12-15):**
+- `PRODUCT_ELEMENT_TYPES` це тепер `ProductGallery` і `ProductMeta`; `needsProduct` дає `true` лише для них. На сторінці товару вони потрапляють у ShopBlocks, на інших сторінках лежать у прихованій категорії.
+- `BuyButton` більше не рахується за кнопку покупки: сторінка товару не зберігається без кнопки чи картинки з дією «Add to cart» («This page cannot be saved without: Add to cart button»).
+- Замок «не видаляти, не дублювати» для обовʼязкових товарних блоків уже зняла стадія 5.4; слотів `media` і `children` у `ProductSection` більше немає, у контейнерах лишився лише `children`.
+- Перевірено: vitest 3193 тести; typecheck і `check:english` чисті; збірка вітрини успішна; e2e редактора 60 з 60, вітрини 50 з 50.
 
 ## Стадія 6.2. Banner, RichText, ContactForm, FormSection
 

@@ -9,10 +9,10 @@ import { validateTree } from './tree-rules';
 export const MAX_PAGE_BYTES = 200_000;
 
 const isContainer = (type: unknown) =>
-  type === 'Stack' || type === 'Grid' || type === 'Modal' || type === 'Carousel' || type === 'List' || type === 'ProductSection' || (SECTION_TYPES as readonly unknown[]).includes(type);
+  type === 'Stack' || type === 'Grid' || type === 'Modal' || type === 'Carousel' || type === 'List' || (SECTION_TYPES as readonly unknown[]).includes(type);
 
 /** The props of a container that hold other blocks. */
-export const slotsOf = (type: unknown): readonly string[] => (type === 'ProductSection' ? ['media', 'children'] : ['children']);
+const SLOTS = ['children'] as const;
 
 export interface PageNode {
   type: BlockType;
@@ -68,7 +68,7 @@ function childrenOf(node: unknown): Child[] {
   if (typeof node !== 'object' || node === null) return [];
   const { type, props } = node as { type?: unknown; props?: unknown };
   if (typeof props !== 'object' || props === null) return [];
-  return slotsOf(type).flatMap((slot) => {
+  return SLOTS.flatMap((slot) => {
     const list = (props as Record<string, unknown>)[slot];
     return Array.isArray(list) ? list.map((child: unknown, index) => ({ node: child, slot, index })) : [];
   });
@@ -127,7 +127,7 @@ const idOf = (type: BlockType) => ((BLOCK_TYPES as readonly string[]).includes(t
 
 function nodeVariant(type: BlockType, child: z.ZodType) {
   const props = blockDefinitions[type].schema as unknown as z.ZodObject;
-  const slots = isContainer(type) ? Object.fromEntries(slotsOf(type).map((slot) => [slot, z.array(child)])) : {};
+  const slots = isContainer(type) ? Object.fromEntries(SLOTS.map((slot) => [slot, z.array(child)])) : {};
   const extra = { id: idOf(type), ...slots };
   return z.strictObject({ type: z.literal(type), props: props.extend(extra) });
 }
@@ -195,7 +195,7 @@ function normalizeNode(node: unknown): unknown {
   const props = dropEmptyOptional(b.props, def.schema);
   if (isContainer(b.type) && typeof props === 'object' && props !== null) {
     const next = { ...(props as Record<string, unknown>) };
-    for (const slot of slotsOf(b.type)) if (Array.isArray(next[slot])) next[slot] = (next[slot] as unknown[]).map(normalizeNode);
+    for (const slot of SLOTS) if (Array.isArray(next[slot])) next[slot] = (next[slot] as unknown[]).map(normalizeNode);
     return { ...b, props: next };
   }
   return { ...b, props };

@@ -1,32 +1,22 @@
 import { z } from 'zod';
 import { Href } from './href';
-import { ColorValue } from './layout';
 import { PRIMITIVE_TYPES, primitiveDefinitions, type PrimitiveType } from './primitives';
 import { SECTION_TYPES, sectionDefinitions, type SectionType } from './sections';
 
 export type FlatBlockType = 'Header' | 'Footer' | 'Banner' | 'RichText' | 'ContactForm' | ProductBlockType;
-/** The parts of the product page that sit inside a ProductSection. */
-export const PRODUCT_ELEMENT_TYPES = [
-  'ProductTitle',
-  'ProductPrice',
-  'BuyButton',
-  'ProductGallery',
-  'ProductDescription',
-  'StockStatus',
-  'ProductMeta',
-] as const;
-export type ProductBlockType = 'ProductSection' | (typeof PRODUCT_ELEMENT_TYPES)[number];
+/** The blocks of a product page that no base block replaces: they take the product from the page. */
+export const PRODUCT_ELEMENT_TYPES = ['ProductGallery', 'ProductMeta'] as const;
+export type ProductBlockType = (typeof PRODUCT_ELEMENT_TYPES)[number];
 
 export type BlockType = FlatBlockType | PrimitiveType | SectionType;
 
-// The seven flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.
+// The flat blocks that have React components and Puck fields; the primitives and sections are added in ALL_BLOCK_TYPES.
 export const BLOCK_TYPES: readonly FlatBlockType[] = [
   'Header',
   'Footer',
   'Banner',
   'RichText',
   'ContactForm',
-  'ProductSection',
   ...PRODUCT_ELEMENT_TYPES,
 ];
 
@@ -69,27 +59,10 @@ const RichTextSchema = z.strictObject({
   body: z.string().min(1).max(5000),
 });
 
-const Align = z.enum(['left', 'center']);
-
-const ProductSectionSchema = z.strictObject({
-  layout: z.enum(['2-columns', '1-column']),
-  media: z.array(z.unknown()),
-  children: z.array(z.unknown()),
-});
-
-const ProductTitleSchema = z.strictObject({ tag: z.enum(['h1', 'h2']), align: Align, color: ColorValue.optional() });
-const ProductPriceSchema = z.strictObject({ showCompareAt: z.boolean(), color: ColorValue.optional() });
-const BuyButtonSchema = z.strictObject({
-  label: z.string().min(1).max(50),
-  variant: z.enum(['primary', 'secondary', 'outline']),
-  showQuantity: z.boolean(),
-});
 const ProductGallerySchema = z.strictObject({
   thumbnails: z.enum(['bottom', 'left']),
   aspectRatio: z.enum(['1/1', '4/3', '3/4', '16/9']),
 });
-const ProductDescriptionSchema = z.strictObject({ align: Align });
-const StockStatusSchema = z.strictObject({ inStockText: z.string().min(1).max(50), outOfStockText: z.string().min(1).max(50) });
 const ProductMetaSchema = z.strictObject({ label: z.string().min(1).max(40) });
 
 const ContactFormSchema = z.strictObject({
@@ -176,43 +149,6 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
     defaults: { title: 'Contact us', submitLabel: 'Send' },
     examples: [{ title: 'Write to us', submitLabel: 'Send' }],
   }),
-  ProductSection: def({
-    type: 'ProductSection',
-    label: 'Product Section',
-    category: 'commerce',
-    description: 'The working part of the product page: a media column and an information column.',
-    system: true,
-    schema: ProductSectionSchema,
-    defaults: { layout: '2-columns', media: [], children: [] },
-    examples: [{ layout: '2-columns', media: [], children: [] }],
-  }),
-  ProductTitle: def({
-    type: 'ProductTitle',
-    label: 'Product Title',
-    category: 'commerce',
-    description: 'Name of the product on its page.',
-    schema: ProductTitleSchema,
-    defaults: { tag: 'h1', align: 'left' },
-    examples: [{ tag: 'h1', align: 'left' }],
-  }),
-  ProductPrice: def({
-    type: 'ProductPrice',
-    label: 'Product Price',
-    category: 'commerce',
-    description: 'Price of the product, with the old price when it is on sale.',
-    schema: ProductPriceSchema,
-    defaults: { showCompareAt: true },
-    examples: [{ showCompareAt: true }],
-  }),
-  BuyButton: def({
-    type: 'BuyButton',
-    label: 'Buy Button',
-    category: 'commerce',
-    description: 'Adds the product of the page to the cart.',
-    schema: BuyButtonSchema,
-    defaults: { label: 'Add to cart', variant: 'primary', showQuantity: true },
-    examples: [{ label: 'Add to cart', variant: 'primary', showQuantity: true }],
-  }),
   ProductGallery: def({
     type: 'ProductGallery',
     label: 'Product Gallery',
@@ -221,24 +157,6 @@ export const blockDefinitions: { [K in BlockType]: BlockDefinition } = {
     schema: ProductGallerySchema,
     defaults: { thumbnails: 'bottom', aspectRatio: '1/1' },
     examples: [{ thumbnails: 'bottom', aspectRatio: '1/1' }],
-  }),
-  ProductDescription: def({
-    type: 'ProductDescription',
-    label: 'Product Description',
-    category: 'commerce',
-    description: 'Description of the product.',
-    schema: ProductDescriptionSchema,
-    defaults: { align: 'left' },
-    examples: [{ align: 'left' }],
-  }),
-  StockStatus: def({
-    type: 'StockStatus',
-    label: 'Stock Status',
-    category: 'commerce',
-    description: 'Whether the product is in stock.',
-    schema: StockStatusSchema,
-    defaults: { inStockText: 'In stock', outOfStockText: 'Out of stock' },
-    examples: [{ inStockText: 'In stock', outOfStockText: 'Out of stock' }],
   }),
   ProductMeta: def({
     type: 'ProductMeta',

@@ -11,8 +11,7 @@ import { ProductList } from './product-list/product-list';
 import { Modal } from './layout/modal';
 import { ContactForm } from './contact-form/contact-form';
 import { Cart } from './cart/cart-block';
-import { BuyButton } from './product/buy-button';
-import { ProductDescription, ProductMeta, ProductPrice, ProductSection, ProductTitle, StockStatus } from './product/elements';
+import { ProductMeta } from './product/elements';
 import { ProductGallery } from './product/gallery';
 import { Badge } from './primitives/badge';
 import { Breadcrumbs } from './primitives/breadcrumbs';
@@ -36,13 +35,7 @@ export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
   Banner,
   RichText,
   ContactForm,
-  ProductSection,
-  ProductTitle,
-  ProductPrice,
-  BuyButton,
   ProductGallery,
-  ProductDescription,
-  StockStatus,
   ProductMeta,
 };
 

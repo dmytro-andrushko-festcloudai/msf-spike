@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, listBlockMeta } from './index';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, listBlockMeta, validatePage } from './index';
 
 it("every definition's defaults and examples satisfy its own schema", () => {
   for (const type of ALL_BLOCK_TYPES) {
@@ -19,10 +19,18 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the thirteen flat blocks, the twenty-one primitives and the six sections', () => {
-  expect(BLOCK_TYPES).toHaveLength(13);
+it('ALL_BLOCK_TYPES is the seven flat blocks, the twenty-one primitives and the six sections', () => {
+  expect(BLOCK_TYPES).toHaveLength(7);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(40);
+  expect(Object.keys(blockDefinitions)).toHaveLength(34);
+});
+
+it('has no old product blocks: the product page is made of text, a number field and a button', () => {
+  for (const type of ['ProductSection', 'ProductTitle', 'ProductPrice', 'BuyButton', 'ProductDescription', 'StockStatus']) {
+    expect(Object.keys(blockDefinitions), type).not.toContain(type);
+    const result = validatePage({ root: { props: {} }, content: [{ type, props: { id: 'x' } }] });
+    expect(result.ok, type).toBe(false);
+  }
 });
 
 it('listBlockMeta includes the primitives with English descriptions', () => {

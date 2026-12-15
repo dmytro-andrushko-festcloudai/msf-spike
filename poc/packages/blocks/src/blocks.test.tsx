@@ -501,13 +501,14 @@ describe('buildPuckConfig categories', () => {
   });
 
   it('keeps the product elements out of sight except on the product page, where they join ShopBlocks', () => {
-    const elements = ['ProductSection', ...PRODUCT_ELEMENT_TYPES];
+    const elements = [...PRODUCT_ELEMENT_TYPES];
+    expect(elements).toEqual(['ProductGallery', 'ProductMeta']);
     expect(cats(true).shopElements).toMatchObject({ visible: false, components: elements });
     const onProductPage = cats(true);
     const withProduct = (buildPuckConfig({ editor: true, productPage: true }).categories ?? {}) as Cats;
     expect(withProduct.shopBlocks!.components).toEqual(['ProductList', ...elements]);
     expect(withProduct.shopElements?.components ?? []).toEqual([]);
-    expect(onProductPage.shopBlocks!.components).not.toContain('ProductTitle');
+    expect(onProductPage.shopBlocks!.components).not.toContain('ProductGallery');
   });
 
   it('hides the site layout and the blocks that sections replace', () => {

@@ -102,11 +102,6 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
   return { type: LONG_TEXT_KEYS.has(key) ? 'textarea' : 'text', label: key };
 }
 
-const SLOT_ALLOW: Record<string, string[]> = {
-  media: ['ProductGallery', 'Image'],
-  info: [...PRODUCT_ELEMENT_TYPES.filter((t) => t !== 'ProductGallery'), 'ProductGallery', 'Text', 'Image', 'Button', 'Stack'],
-};
-
 const isProductType = (type: string) => (PRODUCT_ELEMENT_TYPES as readonly string[]).includes(type);
 
 function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false): Fields {
@@ -124,10 +119,6 @@ function fieldsOfBlock(type: BlockType): Fields {
   const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
   // Each system page keeps the view it was made with.
   if (type === CART_BLOCK) delete fields.view;
-  if (type === 'ProductSection') {
-    fields.media = { type: 'slot', allow: SLOT_ALLOW.media };
-    fields.children = { type: 'slot', allow: SLOT_ALLOW.info };
-  }
   return fields as Fields;
 }
 
@@ -168,7 +159,6 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
-        if (type === 'ProductSection') return <Component {...own} editor={editor} />;
         // A new product starts the gallery and the quantity afresh.
         if (isProductType(type)) return <Component key={product?.id} {...own} product={product} locale={locale} editor={editor} />;
         return <Component {...own} {...(type === 'ContactForm' ? { locale } : {})} />;
@@ -221,7 +211,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // Every component must be listed: Puck puts the rest into an "other" category.
   // Header and Footer belong to the site layout, and Banner, RichText and ContactForm are covered by sections: they stay hidden so pages that already use them still render.
   const hiddenTypes: string[] = ['Header', 'Footer', 'Banner', 'RichText', 'ContactForm'];
-  const productTypes: string[] = ['ProductSection', ...PRODUCT_ELEMENT_TYPES];
+  const productTypes: string[] = [...PRODUCT_ELEMENT_TYPES];
   // The palette of the plan: a block appears in the category of its kind, and only blocks that exist are listed.
   // The product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {

@@ -38,10 +38,6 @@ describe('previewTree', () => {
     expect(idsOf(grid).length).toBeGreaterThanOrEqual(5);
   });
 
-  it('shows the product section with the blocks of a product page inside it', () => {
-    expect(idsOf(previewTree('ProductSection', {}, 'ProductSection-0')).length).toBeGreaterThan(3);
-  });
-
   it('keeps the children a container example already has', () => {
     const child = { type: 'Text', props: { id: 'mine', text: 'Mine' } };
     expect(idsOf(previewTree('Stack', { children: [child] }, 'Stack-0'))).toEqual(['Stack-0', 'mine']);
@@ -56,7 +52,7 @@ describe('previewTree', () => {
 
 describe('needsProduct', () => {
   it('is true for the blocks of a product page and for nothing else', () => {
-    for (const type of [...PRODUCT_ELEMENT_TYPES, 'ProductSection'] as const) expect(needsProduct(type), type).toBe(true);
+    for (const type of PRODUCT_ELEMENT_TYPES) expect(needsProduct(type), type).toBe(true);
     for (const type of ['Banner', 'Stack', 'Image', 'Cart'] as const) expect(needsProduct(type), type).toBe(false);
   });
 });
