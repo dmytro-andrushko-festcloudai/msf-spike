@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { blockDefinitions, foreignMediaIssues, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData } from '@msf/block-schema';
+import { blockDefinitions, foreignMediaIssues, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type ValidationIssue } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
+import { checkValues, cleanMetadata, formSpecsOf, retentionCutoff } from './forms';
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
@@ -33,14 +34,18 @@ import {
   splitPricePatch,
   takenSkus,
 } from './shop';
+import { defaultLocaleOf } from './locale';
 import { setPrices, siteCurrency, startingPrices } from './prices';
 import { cleanShopTitle, isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
+  SUBMISSION_STATUSES,
   TIERS,
   type DataStore,
+  type FormSpec,
+  type FormSubmission,
   type Money,
   type Order,
   type Product,
@@ -370,6 +375,7 @@ function normalize(state: State): State {
   state.productPrices ??= [];
   state.retiredProducts ??= {};
   state.orders ??= [];
+  state.formSubmissions ??= [];
   dropDemoCatalogs(state);
   refreshSeedTemplates(state);
   for (const p of state.products) {
@@ -552,6 +558,51 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   };
   const composed = (rev: Revision): Revision => ({ ...rev, data: composePage(siteLayout(rev.storeId), rev.data) });
   const shownIn = (version: PublishVersion, data: PageData) => composePage(version.layout ?? { header: [], footer: [] }, data);
+
+  // A form may send the visitor on to a page of the site; the page must be there, or the visitor would land on a 404.
+  const missingFormTargets = (data: PageData, storeId: string, slug: string, locale: string): ValidationIssue[] => {
+    const have = new Set(
+      Object.keys(state.pages)
+        .filter((key) => key.startsWith(`${storeId}\u0000`) && !Object.hasOwn(state.deletedPages, key) && key.endsWith(`\u0000${locale}`))
+        .map((key) => key.split('\u0000')[1]!),
+    );
+    have.add(slug);
+    const issues: ValidationIssue[] = [];
+    walkNodes(data.content, (node, info) => {
+      const to = node.type === 'Form' ? node.props.redirectTo : undefined;
+      if (typeof to === 'string' && to !== '' && to !== '/' && !have.has(to.slice(1))) {
+        issues.push({ path: `${info.path}.props.redirectTo`, message: 'This page does not exist on your site' });
+      }
+    });
+    return issues;
+  };
+
+  const purgeSubmissions = () => {
+    const cutoff = retentionCutoff(Date.now());
+    state.formSubmissions = state.formSubmissions.filter((s) => s.createdAt >= cutoff);
+  };
+
+  const findForm = (storeId: string, formKey: string, localeHint?: unknown): FormSpec | null => {
+    const store = own(state.stores, storeId);
+    const live = store && liveVersion(storeId);
+    if (!store || !live) return null;
+    const found = live.pages.flatMap((page) => formSpecsOf(page.data.content, page.slug, page.locale)).filter((spec) => spec.formKey === formKey);
+    const spec = found.find((f) => f.locale === localeHint) ?? found.find((f) => f.locale === defaultLocaleOf(store)) ?? found[0];
+    if (!spec) return null;
+    const to = spec.redirectTo;
+    const there = to === '/' || (to !== undefined && live.pages.some((p) => p.slug === to.slice(1) && p.locale === spec.locale));
+    const { redirectTo: _gone, ...rest } = spec;
+    return there ? spec : rest;
+  };
+
+  const submissionOf = (storeId: string, id: string): FormSubmission => {
+    const found = state.formSubmissions.find((s) => s.id === id && s.storeId === storeId);
+    if (!found) throw new NotFoundError('Message not found');
+    return found;
+  };
+  const confirmed = (confirm: unknown) => {
+    if (confirm !== true) throw new ValidationError('Confirm that you want to delete this');
+  };
 
   const liveData = (storeId: string, slug: string, locale: string) => {
     const live = liveVersion(storeId);
@@ -994,6 +1045,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           delete state.storeProducts[storeId];
           state.productPrices = state.productPrices.filter((p) => p.storeId !== storeId);
           delete state.retiredProducts[storeId];
+          state.formSubmissions = state.formSubmissions.filter((s) => s.storeId !== storeId);
           for (const run of runsOf(state, storeId)) delete state.runs[run.id];
           for (const key of Object.keys(state.pages)) {
             if (state.pages[key]?.[0]?.storeId === storeId) {
@@ -1185,6 +1237,8 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (foreign.length) throw new ValidationError('Invalid page data', foreign);
           const missing = isSystemSlug(slug) ? missingBlocks(slug, result.data) : [];
           if (missing.length) throw new ValidationError(`This page cannot be saved without: ${missing.join(', ')}`);
+          const goneTo = missingFormTargets(result.data, storeId, slug, locale);
+          if (goneTo.length) throw new ValidationError('This page does not exist on your site', goneTo);
           // A save replaces the shared header and footer with the page's own, never removes them. A generated page does so
           // only when asked: otherwise one generation would restyle the whole site.
           const leads = source !== 'agent_generated' || opts.setsLayout === true;
@@ -1506,6 +1560,80 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         read(() => {
           assertOwner(tenantId, storeId);
           return state.orders.filter((o) => o.storeId === storeId).reverse();
+        }),
+    },
+
+    forms: {
+      spec: (storeId, formKey, locale) => read(() => findForm(storeId, formKey, locale)),
+
+      submit: (storeId, formKey, input) =>
+        write(() => {
+          const raw = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>;
+          const spec = findForm(storeId, formKey, raw.locale);
+          if (!spec) throw new NotFoundError('Form not found');
+          const store = getStore(storeId);
+          const spam = raw.spam === true;
+          const content = spam ? {} : checkValues(spec, raw.values);
+          purgeSubmissions();
+          state.formSubmissions.push({
+            id: crypto.randomUUID(),
+            tenantId: store.tenantId,
+            storeId,
+            createdAt: new Date().toISOString(),
+            formKey: spec.formKey,
+            formName: spec.formName,
+            pageSlug: spec.pageSlug,
+            locale: spec.locale,
+            status: spam ? 'SPAM' : 'NEW',
+            content,
+            metadata: cleanMetadata(raw.metadata),
+          });
+          return { spec };
+        }),
+
+      list: (tenantId, storeId, query = {}) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          purgeSubmissions();
+          const mine = state.formSubmissions.filter((s) => s.storeId === storeId).reverse();
+          const shown = mine.filter((s) => (query.formKey === undefined || s.formKey === query.formKey) && (query.status === undefined || s.status === query.status));
+          const offset = Math.max(0, Math.trunc(query.offset ?? 0));
+          const limit = Math.min(200, Math.max(1, Math.trunc(query.limit ?? 50)));
+          const forms = new Map<string, { formKey: string; formName: string; count: number }>();
+          for (const s of mine) forms.set(s.formKey, { formKey: s.formKey, formName: forms.get(s.formKey)?.formName ?? s.formName, count: (forms.get(s.formKey)?.count ?? 0) + 1 });
+          return { items: shown.slice(offset, offset + limit), total: shown.length, forms: [...forms.values()] };
+        }),
+
+      open: (tenantId, storeId, id) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          const found = submissionOf(storeId, id);
+          if (found.status === 'NEW') found.status = 'READ';
+          return found;
+        }),
+
+      setStatus: (tenantId, storeId, id, status) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          if (!(SUBMISSION_STATUSES as readonly string[]).includes(status)) throw new ValidationError('Choose New, Read, Archived or Spam');
+          const found = submissionOf(storeId, id);
+          found.status = status;
+          return found;
+        }),
+
+      remove: (tenantId, storeId, id, confirm) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          confirmed(confirm);
+          const found = submissionOf(storeId, id);
+          state.formSubmissions = state.formSubmissions.filter((s) => s !== found);
+        }),
+
+      removeForm: (tenantId, storeId, formKey, confirm) =>
+        write(() => {
+          assertOwner(tenantId, storeId);
+          confirmed(confirm);
+          state.formSubmissions = state.formSubmissions.filter((s) => !(s.storeId === storeId && s.formKey === formKey));
         }),
     },
   };

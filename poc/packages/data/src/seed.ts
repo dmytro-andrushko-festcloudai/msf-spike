@@ -12,6 +12,7 @@ import type {
   Product,
   ProductPrice,
   StoreProduct,
+  FormSubmission,
   Order,
   PublishVersion,
   Revision,
@@ -43,6 +44,7 @@ export interface State {
   /** Prices that sites set; a product without one shows the platform's. */
   productPrices: ProductPrice[];
   orders: Order[];
+  formSubmissions: FormSubmission[];
   runs: Record<string, RunRecord>;
 }
 
@@ -470,6 +472,7 @@ export function seedState(now = Date.now()): State {
     retiredProducts: {},
     productPrices: [],
     orders: [],
+    formSubmissions: [],
     runs: {},
   };
   for (const f of FLAVORS) {

@@ -262,6 +262,61 @@ export interface Order {
   total: number;
 }
 
+export const SUBMISSION_STATUSES = ['NEW', 'READ', 'ARCHIVED', 'SPAM'] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+/** What a form of the published site accepts, read from its page. */
+export interface FormField {
+  name: string;
+  label: string;
+  kind: 'text' | 'email' | 'tel' | 'number' | 'multiline' | 'select' | 'switcher' | 'checkbox';
+  required: boolean;
+  options?: string[];
+  min?: number;
+  max?: number;
+}
+
+export interface FormSpec {
+  formKey: string;
+  formName: string;
+  pageSlug: string;
+  locale: string;
+  successMessage: string;
+  errorMessage: string;
+  /** A page of the site to go to after sending; left out when the published site no longer has it. */
+  redirectTo?: string;
+  fields: FormField[];
+}
+
+export type FormValues = Record<string, string | boolean>;
+
+/** Personal data too: kept short, with the visitor's address left out. */
+export interface FormSubmissionMetadata {
+  referrer?: string;
+  userAgent?: string;
+}
+
+export interface FormSubmission {
+  id: string;
+  tenantId: string;
+  storeId: string;
+  createdAt: string;
+  formKey: string;
+  formName: string;
+  pageSlug: string;
+  locale: string;
+  status: SubmissionStatus;
+  content: FormValues;
+  metadata: FormSubmissionMetadata;
+}
+
+export interface SubmissionQuery {
+  formKey?: string;
+  status?: SubmissionStatus;
+  limit?: number;
+  offset?: number;
+}
+
 export type Tier = 'shared' | 'dedicated';
 export const TIERS: readonly Tier[] = ['shared', 'dedicated'];
 export type ServeType = 'dynamic' | 'static';
@@ -516,5 +571,22 @@ export interface DataStore {
     order(tenantId: string, storeId: string, token: string): Promise<Order | null>;
     /** Newest first. */
     orders(tenantId: string, storeId: string): Promise<Order[]>;
+  };
+  forms: {
+    /** The form of the published site with this key, or none: the key alone never reaches a draft or another site. */
+    spec(storeId: string, formKey: string, locale?: string): Promise<FormSpec | null>;
+    /**
+     * `input` is `{ values, spam?, locale?, metadata? }`. The values are checked against the published form and only its
+     * own fields are kept; a spam catch is kept as spam with no values. Throws a message per field, never the values.
+     */
+    submit(storeId: string, formKey: string, input: unknown): Promise<{ spec: FormSpec }>;
+    /** Newest first; a message older than twelve months is erased first. */
+    list(tenantId: string, storeId: string, query?: SubmissionQuery): Promise<{ items: FormSubmission[]; total: number; forms: { formKey: string; formName: string; count: number }[] }>;
+    /** Opening a new message marks it read. */
+    open(tenantId: string, storeId: string, id: string): Promise<FormSubmission>;
+    setStatus(tenantId: string, storeId: string, id: string, status: SubmissionStatus): Promise<FormSubmission>;
+    /** Both deletions need `confirm` to be exactly `true`. */
+    remove(tenantId: string, storeId: string, id: string, confirm: true): Promise<void>;
+    removeForm(tenantId: string, storeId: string, formKey: string, confirm: true): Promise<void>;
   };
 }
