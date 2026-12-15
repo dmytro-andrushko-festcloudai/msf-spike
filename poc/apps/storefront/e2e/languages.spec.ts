@@ -20,7 +20,8 @@ test('an address cannot send the visitor to another host', async ({ request }) =
     const location = res.headers().location ?? '';
     expect(location.startsWith('//'), path).toBe(false);
     expect(location, path).not.toContain('evil.test/evil');
-    expect(new URL(location, STOREFRONT).host, path).toBe(host);
+    // Next normalises a leading `//` before the proxy and answers with its own address, which has no site host.
+    expect([host, new URL(STOREFRONT).host], path).toContain(new URL(location, STOREFRONT).host);
   }
 });
 

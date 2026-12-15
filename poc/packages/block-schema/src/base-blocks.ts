@@ -7,7 +7,7 @@ import { IconValue } from './icons';
 import { ColorValue, SizeValue } from './layout';
 import { adaptive, blockSchema } from './props';
 
-export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe'] as const;
+export const BASE_TYPES = ['Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'LanguageSwitcher'] as const;
 export type BaseType = (typeof BASE_TYPES)[number];
 
 export const ARIA_LABEL = z.string().max(120).optional();
@@ -29,6 +29,8 @@ export const BreadcrumbsSchema = blockSchema({
   collapseAfter: z.number().int().min(2).max(BREADCRUMB_MAX_STEPS).optional(),
   source: z.literal('product.trail').optional(),
 }, BASE);
+
+export const LanguageSwitcherSchema = blockSchema({}, BASE);
 
 export const IframeSchema = blockSchema({
   url: EmbedUrl,
@@ -127,5 +129,15 @@ export const baseDefinitions: Record<BaseType, BlockDefinition> = {
     schema: IframeSchema,
     defaults: { url: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10161.5!2d30.5234!3d50.4501!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNTDCsDI3JzAwLjQiTiAzMMKwMzEnMjQuMiJF!5e0!3m2!1sen!2sua!4v1', title: 'Map', widthMode: 'fill', heightMode: 'fixed', height: '360px' },
     examples: [{ url: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d10161.5!2d30.5234!3d50.4501!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zNTDCsDI3JzAwLjQiTiAzMMKwMzEnMjQuMiJF!5e0!3m2!1sen!2sua!4v1', title: 'Our location', widthMode: 'fill', heightMode: 'fixed', height: '360px' }],
+  }),
+  LanguageSwitcher: def({
+    type: 'LanguageSwitcher',
+    label: 'Language Switcher',
+    category: 'layout',
+    description:
+      'Links to the other languages of the site, by name, for the header. Each link opens the same page in that language when it is published there, and the home page of that language otherwise; only languages that are published are listed, and the current one is marked. It has no settings of its own and works without scripts.',
+    schema: LanguageSwitcherSchema,
+    defaults: {},
+    examples: [{}],
   }),
 };

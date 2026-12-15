@@ -1,0 +1,29 @@
+.nav {
+  box-sizing: border-box;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list a {
+  color: var(--color-primary-default);
+  text-decoration: none;
+}
+
+.list a:hover {
+  text-decoration: underline;
+}
+
+.list a[aria-current] {
+  color: var(--color-text);
+  font-weight: 600;
+}

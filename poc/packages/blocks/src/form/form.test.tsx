@@ -31,6 +31,14 @@ describe('the Form on the site', () => {
     expect(out).toContain('aria-hidden="true"');
   });
 
+  it('says the language of its page, so a post without a script is answered in that language', () => {
+    const field = /<input [^>]*name="_locale"[^>]*>/.exec(html({ locale: 'en' }))![0];
+    expect(field).toContain('type="hidden"');
+    expect(field).toContain('value="en"');
+    expect(html()).not.toContain('_locale');
+    expect(html({ locale: 'en' }, true)).not.toContain('_locale');
+  });
+
   it('escapes the messages', () => {
     expect(html({ successMessage: '<script>x</script>' })).not.toContain('<script>x');
   });

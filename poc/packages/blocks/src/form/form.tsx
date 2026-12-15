@@ -5,7 +5,7 @@ import { refOf, type PrimitiveProps } from '../primitives/shared';
 import styles from '../primitives/stack.module.css';
 import messageStyles from './form.module.css';
 import { FormEnhancer } from './form-enhancer';
-import { TRAP_FIELD } from './send';
+import { LOCALE_FIELD, TRAP_FIELD } from './send';
 
 export interface FormProps extends PrimitiveProps {
   mediaBase?: string;
@@ -13,6 +13,8 @@ export interface FormProps extends PrimitiveProps {
   successMessage?: string;
   errorMessage?: string;
   redirectTo?: string;
+  /** The language of the page; the server answers the visitor in it. */
+  locale?: string;
   // In Puck this is the slot component; outside it (tests, plain React) ordinary nodes.
   children?: ReactNode | ComponentType<Record<string, unknown>>;
 }
@@ -20,7 +22,7 @@ export interface FormProps extends PrimitiveProps {
 // The address is fixed: a page cannot point its form anywhere but the site's own route.
 export const formAction = (id: string) => `/api/forms/${encodeURIComponent(id)}`;
 
-export function Form({ id, displayName, successMessage, errorMessage, redirectTo: _r, children, editor, dragRef, mediaBase, ...props }: FormProps) {
+export function Form({ id, displayName, successMessage, errorMessage, redirectTo: _r, locale, children, editor, dragRef, mediaBase, ...props }: FormProps) {
   const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor, mediaBase });
   const classes = `${styles.stack} ${className}`;
   const ref = refOf(editor, dragRef);
@@ -33,6 +35,7 @@ export function Form({ id, displayName, successMessage, errorMessage, redirectTo
     <>
       <p id={`${id}-sent`} data-site-only="" role="status" className={`${messageStyles.message} ${messageStyles.sent}`}>{successMessage}</p>
       <p id={`${id}-error`} data-site-only="" role="alert" className={`${messageStyles.message} ${messageStyles.error}`}>{errorMessage}</p>
+      {locale && <input type="hidden" name={LOCALE_FIELD} value={locale} data-site-only="" />}
       <FormEnhancer formId={id} errorMessage={errorMessage ?? ''} />
       <input type="text" data-site-only="" name={TRAP_FIELD} tabIndex={-1} autoComplete="off" aria-hidden="true" className={messageStyles.trap} defaultValue="" />
     </>

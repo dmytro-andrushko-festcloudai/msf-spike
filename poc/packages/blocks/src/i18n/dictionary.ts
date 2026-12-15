@@ -8,6 +8,7 @@ const EN = {
   cart: 'Cart',
   home: 'Home',
   breadcrumbs: 'Breadcrumb trail',
+  language: 'Language',
   noPhoto: 'No photo',
   photo: 'Photo',
   quantity: 'Quantity',

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
+import { hasLanguageSwitcher, languageLinksOf } from './language-links';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
 import { requestLocale } from './request-locale';
@@ -17,6 +18,8 @@ export interface PublishedPage {
   published: Published;
   /** The language the page was read in, which is the one it is shown in. */
   locale: string;
+  /** The address asked for; absent for the 404 page, which has no address of its own in other languages. */
+  slug?: string;
 }
 
 export async function loadPublishedPage(
@@ -28,7 +31,7 @@ export async function loadPublishedPage(
   const store = await getData().stores.get(tenantId, storeId);
   const locale = await requestLocale(store);
   const published = await fetchPublished(storeId, slug, locale);
-  return published ? { store, published, locale } : null;
+  return published ? { store, published, locale, slug } : null;
 }
 
 /** The 404 page of the language of the address, else the one of the default language; never another language's. */
@@ -52,9 +55,16 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
   });
 }
 
-export async function renderPublished({ store, published, locale }: PublishedPage) {
+export async function renderPublished({ store, published, locale, slug }: PublishedPage) {
+  let languages;
+  if (hasLanguageSwitcher(published.data.content)) {
+    // The home page has one address, `/`, whichever way it was reached.
+    const name = slug === (await getData().pages.publishedHome(store.id)) ? '' : slug;
+    languages = await languageLinksOf(store, locale, name === undefined ? null : { slug: name, path: name ? `/${name}` : '/' });
+  }
   return renderPage(published.data, published.theme, await siteShopOf(store), {
     locale,
+    languages,
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
   });

@@ -1,6 +1,7 @@
 export { blockComponents, primitiveComponents } from './components';
 export { Badge } from './primitives/badge';
 export { Breadcrumbs } from './primitives/breadcrumbs';
+export { LanguageSwitcher, type LanguageLink } from './layout/language-switcher';
 export { Divider } from './primitives/divider';
 export { Grid } from './primitives/grid';
 export { Icon } from './primitives/icon';

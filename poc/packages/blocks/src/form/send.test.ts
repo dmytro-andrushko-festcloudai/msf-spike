@@ -17,6 +17,15 @@ describe('sendForm', () => {
     expect(seen!.init.method).toBe('POST');
   });
 
+  it('sends the language of the page apart from the values', async () => {
+    let body: unknown;
+    await sendForm('contact', data({ name: 'Ann', _locale: 'en', _gotcha: '' }), async (_url, init) => {
+      body = JSON.parse(String(init!.body));
+      return new Response(JSON.stringify({ ok: true, message: 'x' }), { status: 200 });
+    });
+    expect(body).toEqual({ values: { name: 'Ann' }, _gotcha: '', locale: 'en' });
+  });
+
   it('passes on the page to go to', async () => {
     expect(await sendForm('c', data({}), reply(200, { ok: true, message: 'x', redirectTo: '/thanks' }))).toEqual({ kind: 'sent', message: 'x', redirectTo: '/thanks' });
   });

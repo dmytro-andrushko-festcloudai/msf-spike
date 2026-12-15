@@ -7,6 +7,7 @@ export const UK: Messages = {
   cart: 'Кошик',  // uk-input
   home: 'Головна',  // uk-input
   breadcrumbs: 'Навігаційний ланцюжок',  // uk-input
+  language: 'Мова',  // uk-input
   noPhoto: 'Немає фото',  // uk-input
   photo: 'Фото',  // uk-input
   quantity: 'Кількість',  // uk-input

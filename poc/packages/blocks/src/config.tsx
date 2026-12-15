@@ -5,6 +5,7 @@ import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
+import type { LanguageLink } from './layout/language-switcher';
 import type { MediaFacts } from './primitives/image';
 import type { MediaApi } from './editor/media-picker';
 import type { CartView } from './cart/cart-block';
@@ -38,6 +39,8 @@ export interface BlockContext {
   locale: string;
   /** Goes before the address of a page of the site in this language (`/en`); empty in the default language. */
   pathPrefix?: string;
+  /** The published languages with this page's address in each, for the Language Switcher; the editor has none and shows an example. */
+  languages?: LanguageLink[];
   /** Offers the Shop Elements in the editor's Blocks tab. */
   productPage?: boolean;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
@@ -144,7 +147,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, media, mediaApi, mediaBase, theme, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, media, mediaApi, mediaBase, theme, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -196,7 +199,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Stack' || type === 'Grid' || type === 'Form' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' || type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' || type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };
@@ -229,7 +232,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
     basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] },
     forms: { title: 'Form Inputs', components: ['Form', 'Input', 'Select', 'Checkbox', 'Switcher'] },
-    layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion'] },
+    layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion', 'LanguageSwitcher'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },

@@ -7,6 +7,7 @@ export const PL: Messages = {
   cart: 'Koszyk',
   home: 'Strona główna',
   breadcrumbs: 'Ścieżka nawigacji',
+  language: 'Język',
   noPhoto: 'Brak zdjęcia',
   photo: 'Zdjęcie',
   quantity: 'Ilość',

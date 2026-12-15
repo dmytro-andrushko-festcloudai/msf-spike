@@ -21,6 +21,7 @@ const MIN = {
   Icon: { icon: 'cart' },
   Breadcrumbs: { items: [{ label: 'Home' }] },
   Iframe: { url: 'https://player.vimeo.com/video/1', title: 'Video' },
+  LanguageSwitcher: {},
   Form: { displayName: 'Contact', children: [] },
   Select: { name: 'size', options: ['Small', 'Large'] },
   Checkbox: { name: 'agree', label: 'I agree' },
@@ -33,8 +34,8 @@ const MIN = {
   Cart: { view: 'cart' },
 } as const;
 
-it('PRIMITIVE_TYPES lists the twenty-two blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'Form', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
+it('PRIMITIVE_TYPES lists the twenty-three blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'LanguageSwitcher', 'Form', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -99,6 +100,7 @@ describe('adaptive keys', () => {
     Icon: [...layout, 'iconSize'],
     Breadcrumbs: layout,
     Iframe: layout,
+    LanguageSwitcher: layout,
     Form: [...layout, ...align, 'direction', 'gap'],
     Select: layout,
     Checkbox: layout,
