@@ -196,7 +196,10 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
       pageSize: 6,
       pagination: false,
       emptyText: 'Nothing here yet',
-      children: [{ type: 'Text', props: { text: 'Item', variant: 'body' } }],
+      children: [
+        { type: 'Text', props: { text: 'Item title', variant: 'h3', source: 'item.title' } },
+        { type: 'Text', props: { text: 'Item text', variant: 'body', source: 'item.text' } },
+      ],
     },
     examples: [
       {
@@ -208,7 +211,10 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
         pageSize: 2,
         pagination: true,
         emptyText: 'Nothing here yet',
-        children: [{ type: 'Text', props: { id: 'list-text', text: 'Item', variant: 'body' } }],
+        children: [
+          { type: 'Text', props: { id: 'list-title', text: 'Item title', variant: 'h3', source: 'item.title' } },
+          { type: 'Text', props: { id: 'list-text', text: 'Item text', variant: 'body', source: 'item.text' } },
+        ],
       },
     ],
   }),

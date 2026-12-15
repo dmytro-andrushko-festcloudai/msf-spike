@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions } from './primitives';
+import { ITEM_TEXT_SOURCES, PRIMITIVE_TYPES, PRODUCT_TEXT_SOURCES, primitiveDefinitions } from './primitives';
 import { adaptiveKeysOf } from './props';
 import type { z } from 'zod';
 import { BLOCK_TYPES, blockDefinitions } from './blocks';
@@ -316,6 +316,14 @@ describe('product binding', () => {
     expect(valid('Text', { ...MIN.Text, source: 'product.image' })).toBe(false);
     expect(valid('Image', { src: PH, alt: '', source: 'product.image' })).toBe(true);
     expect(valid('Image', { src: PH, alt: '', source: 'product.name' })).toBe(false);
+  });
+
+  it('accepts the data of a list item on Text and Image, and nothing else of the other kind', () => {
+    expect(ITEM_TEXT_SOURCES).toEqual(['item.title', 'item.text']);
+    for (const source of ITEM_TEXT_SOURCES) expect(valid('Text', { ...MIN.Text, source }), source).toBe(true);
+    expect(valid('Text', { ...MIN.Text, source: 'item.image' })).toBe(false);
+    expect(valid('Image', { src: PH, alt: '', source: 'item.image' })).toBe(true);
+    expect(valid('Image', { src: PH, alt: '', source: 'item.title' })).toBe(false);
   });
 
   it('accepts the addToCart action without href', () => {

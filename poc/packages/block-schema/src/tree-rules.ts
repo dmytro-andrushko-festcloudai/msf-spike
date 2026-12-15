@@ -54,6 +54,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if (node.type === 'Switcher' && text(props.defaultValue) && !(Array.isArray(props.options) && props.options.includes(props.defaultValue))) {
       report('defaultValue', 'Choose one of the options');
     }
+    if ((node.type === 'Text' || node.type === 'Image') && typeof props.source === 'string' && props.source.startsWith('item.') && !ancestors.some((a) => a.node.type === 'List')) {
+      report('source', 'Item data can only be used inside a list');
+    }
     if (node.type === 'List' && ancestors.some((a) => a.node.type === 'List')) {
       report('pageSize', 'A list cannot be placed inside another list');
     }

@@ -59,6 +59,21 @@ const YES_NO = [
   { label: 'No', value: false },
 ];
 
+const SOURCE_LABELS: Record<string, string> = {
+  'product.name': 'Product name',
+  'product.price': 'Price',
+  'product.compareAtPrice': 'Old price',
+  'product.description': 'Product description',
+  'product.sku': 'Product code',
+  'product.stockStatus': 'Availability',
+  'product.image': 'Product photo',
+  'product.discount': 'Discount',
+  'product.trail': 'Path to the product',
+  'item.title': 'Item title',
+  'item.text': 'Item text',
+  'item.image': 'Item picture',
+};
+
 function optionsOf(node: JsonSchemaNode) {
   if (node.const !== undefined) return [{ label: String(node.const), value: node.const }];
   const values = node.enum ?? node.anyOf?.map((n) => n.const);
@@ -73,7 +88,7 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
 
 function fieldFor(key: string, node: JsonSchemaNode): Field {
   const options = optionsOf(node);
-  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options };
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {

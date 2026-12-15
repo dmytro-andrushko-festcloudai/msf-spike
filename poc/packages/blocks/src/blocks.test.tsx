@@ -41,6 +41,16 @@ describe('blocks', () => {
     expect(html).toContain('&lt;script&gt;');
   });
 
+  it('names the data a block can show in words, never by the stored key', () => {
+    const options = (type: 'Text' | 'Image') => (buildPuckConfig().components[type]!.fields as Record<string, { options: { label: string; value: string }[] }>).source!.options;
+    const labels = Object.fromEntries(options('Text').map((o) => [o.value, o.label]));
+    expect(labels['item.title']).toBe('Item title');
+    expect(labels['item.text']).toBe('Item text');
+    expect(labels['product.name']).toBe('Product name');
+    expect(Object.fromEntries(options('Image').map((o) => [o.value, o.label]))['item.image']).toBe('Item picture');
+    for (const o of [...options('Text'), ...options('Image')]) expect(o.label, o.value).not.toMatch(/\./);
+  });
+
   it('ProductGrid renders at most props.limit products with names', () => {
     const html = render('ProductGrid', { collectionId: 'featured', limit: 2, columns: 3, products: products(5) });
     expect(html).toContain('Product 0');

@@ -270,3 +270,25 @@ describe('List', () => {
     }
   });
 });
+
+describe('data of a list item', () => {
+  const text = (source: string): PageNode => ({ type: 'Text', props: { id: 'tx', text: 'x', source } }) as PageNode;
+  const image = (source: string): PageNode => ({ type: 'Image', props: { id: 'im', alt: '', source } }) as PageNode;
+  const inList = (child: PageNode): PageNode[] => [{ type: 'List', props: { id: 'l', children: [{ type: 'Stack', props: { id: 's', children: [child] } }] } } as PageNode];
+  const messagesOf = (nodes: PageNode[]) => validateTree(nodes).map((i) => i.message);
+
+  it('can be shown by Text and Image inside a list, at any depth of its template', () => {
+    expect(messagesOf(inList(text('item.title')))).toEqual([]);
+    expect(messagesOf(inList(text('item.text')))).toEqual([]);
+    expect(messagesOf(inList(image('item.image')))).toEqual([]);
+  });
+
+  it('is refused outside a list, with the way out', () => {
+    for (const node of [text('item.title'), image('item.image')]) expect(messagesOf([node])).toEqual(['Item data can only be used inside a list']);
+    expect(messagesOf([{ type: 'Stack', props: { id: 's', children: [text('item.text')] } } as PageNode])).toEqual(['Item data can only be used inside a list']);
+  });
+
+  it('leaves the product data as it was', () => {
+    expect(messagesOf([text('product.name')])).toEqual([]);
+  });
+});

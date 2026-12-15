@@ -1,4 +1,5 @@
 import { isMediaUrl, withMediaBase } from '@msf/block-schema';
+import { ItemImage } from '../layout/item-context';
 import type { ProductContext } from '../product/context';
 import { isSafeHref } from '../link';
 import { NodeStyles } from '../style/node-styles';
@@ -20,11 +21,20 @@ export interface ImageProps extends PrimitiveProps {
   media?: MediaFacts;
   mediaBase?: string;
   ariaLabel?: string;
-  source?: 'product.image';
+  source?: 'product.image' | 'item.image';
   product?: ProductContext;
 }
 
 export function Image({ id, src: ownSrc, alt: ownAlt, ariaLabel, source, product, media, mediaBase, mediaId: _mediaId, editor, dragRef, ...props }: ImageProps) {
+  if (source === 'item.image') {
+    const { className, atoms, custom } = styleOf('Image', { id, ...props }, { editor, mediaBase });
+    return (
+      <>
+        <NodeStyles atoms={atoms} custom={custom} editor={editor} />
+        <ItemImage id={id} className={`${styles.image} ${className}`} mediaBase={mediaBase} elRef={refOf(editor, dragRef) as never} />
+      </>
+    );
+  }
   if (source && !product) return null;
   const src = source ? product?.images[0] : ownSrc;
   const alt = source ? product?.name : ownAlt || media?.alt;

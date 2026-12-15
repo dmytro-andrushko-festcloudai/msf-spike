@@ -45,10 +45,12 @@ export const PRODUCT_TEXT_SOURCES = [
   'product.stockStatus',
 ] as const;
 
+export const ITEM_TEXT_SOURCES = ['item.title', 'item.text'] as const;
+
 const TextSchema = blockSchema({
   text: z.string().min(1).max(5000),
   variant: adaptive(z.enum(['h1', 'h2', 'h3', 'body', 'small']).default('body')),
-  source: z.enum(PRODUCT_TEXT_SOURCES).optional(),
+  source: z.enum([...PRODUCT_TEXT_SOURCES, ...ITEM_TEXT_SOURCES]).optional(),
 }, { ...BASE, textStyle: true });
 
 const ButtonSchema = blockSchema({
@@ -82,7 +84,7 @@ const ImageSchema = blockSchema({
   alt: z.string().max(200),
   fit: z.enum(['cover', 'contain']).default('cover'),
   aspectRatio: AspectRatio.optional(),
-  source: z.literal('product.image').optional(),
+  source: z.enum(['product.image', 'item.image']).optional(),
   ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,
@@ -118,7 +120,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     label: 'Text',
     category: 'content',
     description:
-      'Heading (h1–h3), paragraph or small text. Plain text without HTML; optional colour and alignment. With a source (product.name, product.price...) the text comes from the product and the text field is ignored.',
+      'Heading (h1–h3), paragraph or small text. Plain text without HTML; optional colour and alignment. With a source (product.name, product.price...) the text comes from the product and the text field is ignored; inside a List the sources item.title and item.text show the item being drawn.',
     schema: TextSchema,
     defaults: { text: 'Add your text.', variant: 'body' },
     examples: [{ text: 'Welcome', variant: 'h2', align: 'center', color: 'var(--color-text)' }],
@@ -146,7 +148,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     label: 'Image',
     category: 'content',
     description:
-      'Image from the media library with required alternative text; cover or contain fit and aspect ratio. Pick the file in the library: only library images are accepted. With source "product.image" it shows the product photo.',
+      'Image from the media library with required alternative text; cover or contain fit and aspect ratio. Pick the file in the library: only library images are accepted. With source "product.image" it shows the product photo; inside a List the source "item.image" shows the picture of the item.',
     schema: ImageSchema,
     defaults: { src: '/block-assets/placeholder-16x9.svg', alt: 'Image', fit: 'cover' },
     examples: [{ src: '/block-assets/placeholder-16x9.svg', alt: 'Product photo', fit: 'cover', aspectRatio: '16/9' }],
