@@ -233,6 +233,8 @@ describe('parseSettingsPatch: new sections', () => {
     ['an e-mail', section('contact', { email: ' info@example.com ' }), section('contact', { email: 'info@example.com' })],
     ['an e-mail of 254 characters', section('contact', { email: `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(57)}.com` }), undefined],
     ['a phone number', section('contact', { phone: '+380 (44) 123-45-67' }), section('contact', { phone: '+380 (44) 123-45-67' })],
+    ['null clears a contact field', section('contact', { email: null, phone: null }), section('contact', { email: null, phone: null })],
+    ['null clears an ID', section('analytics', { ga4Id: null, searchConsole: null }), section('analytics', { ga4Id: null, searchConsole: null })],
     ['an empty contact field clears it', section('contact', { email: '', phone: '' }), section('contact', { email: null, phone: null })],
     ['a time zone', { timeZone: 'Europe/Kyiv' }, { timeZone: 'Europe/Kyiv' }],
     ['an empty time zone clears it', { timeZone: '' }, { timeZone: null }],
@@ -254,21 +256,36 @@ describe('parseSettingsPatch: new sections', () => {
   });
 
   const bad: [string, unknown, string][] = [
-    ['an e-mail without @', section('contact', { email: 'info.example.com' }), 'e-mail like name@example.com'],
-    ['an e-mail with two @', section('contact', { email: 'a@b@example.com' }), 'e-mail'],
-    ['an e-mail without a dot in the domain', section('contact', { email: 'a@localhost' }), 'e-mail'],
-    ['an e-mail with a space', section('contact', { email: 'a b@example.com' }), 'e-mail'],
-    ['an e-mail with a line break', section('contact', { email: 'a@example.com\nb@example.com' }), 'e-mail'],
-    ['an e-mail with a control character', section('contact', { email: 'a@exam\u0007ple.com' }), 'e-mail'],
-    ['an e-mail with markup', section('contact', { email: '<a@example.com>' }), 'e-mail'],
-    ['an e-mail of 255 characters', section('contact', { email: `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(58)}.com` }), 'e-mail'],
-    ['an e-mail that is not a string', section('contact', { email: 5 }), 'e-mail'],
-    ['a phone of words', section('contact', { phone: 'call me' }), 'phone'],
-    ['a phone with four digits', section('contact', { phone: '12-34' }), 'phone'],
-    ['a phone with five punctuation marks only', section('contact', { phone: '+(-) -' }), 'phone'],
-    ['a phone of 25 characters', section('contact', { phone: '1'.repeat(25) }), 'phone'],
-    ['a phone with markup', section('contact', { phone: '12345<b>' }), 'phone'],
-    ['a phone that is a number', section('contact', { phone: 380441234567 }), 'phone'],
+    ['an e-mail without @', section('contact', { email: 'info.example.com' }), 'address like name@example.com'],
+    ['an e-mail with two @', section('contact', { email: 'a@b@example.com' }), 'Contact e-mail'],
+    ['an e-mail without a dot in the domain', section('contact', { email: 'a@localhost' }), 'Contact e-mail'],
+    ['an e-mail with a space', section('contact', { email: 'a b@example.com' }), 'Contact e-mail'],
+    ['an e-mail with a line break', section('contact', { email: 'a@example.com\nb@example.com' }), 'Contact e-mail'],
+    ['an e-mail with a control character', section('contact', { email: 'a@exam\u0007ple.com' }), 'Contact e-mail'],
+    ['an e-mail with markup', section('contact', { email: '<a@example.com>' }), 'Contact e-mail'],
+    ['an e-mail of 255 characters', section('contact', { email: `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(58)}.com` }), 'Contact e-mail'],
+    ['an e-mail that is not a string', section('contact', { email: 5 }), 'Contact e-mail'],
+    ['a phone of words', section('contact', { phone: 'call me' }), 'Contact phone'],
+    ['a phone with four digits', section('contact', { phone: '12-34' }), 'Contact phone'],
+    ['a phone with five punctuation marks only', section('contact', { phone: '+(-) -' }), 'Contact phone'],
+    ['a phone of 25 characters', section('contact', { phone: '1'.repeat(25) }), 'Contact phone'],
+    ['a phone with markup', section('contact', { phone: '12345<b>' }), 'Contact phone'],
+    ['a phone that is a number', section('contact', { phone: 380441234567 }), 'Contact phone'],
+    ['a phone with a line break inside', section('contact', { phone: '12345\n67890' }), 'Contact phone'],
+    ['a phone with a tab', section('contact', { phone: '12345\t67890' }), 'Contact phone'],
+    ['a phone with a no-break space', section('contact', { phone: '12345\u00a067890' }), 'Contact phone'],
+    ['a phone with a line separator', section('contact', { phone: '12345\u202867890' }), 'Contact phone'],
+    ['a message with a right-to-left override', section('maintenance', { text: 'abc\u202edef' }), 'maintenance'],
+    ['a message with a zero-width space', section('maintenance', { text: 'abc\u200bdef' }), 'maintenance'],
+    ['a message with a byte order mark', section('maintenance', { text: 'abc\ufeffdef' }), 'maintenance'],
+    ['a message with an isolate', section('maintenance', { text: 'abc\u2066def' }), 'maintenance'],
+    ['an e-mail starting with a dot', section('contact', { email: '.a@example.com' }), 'Contact e-mail'],
+    ['an e-mail ending the name with a dot', section('contact', { email: 'a.@example.com' }), 'Contact e-mail'],
+    ['an e-mail with two dots in a row', section('contact', { email: 'a..b@example.com' }), 'Contact e-mail'],
+    ['an e-mail with an apostrophe', section('contact', { email: "o'a@example.com" }), 'Contact e-mail'],
+    ['an e-mail with a backtick', section('contact', { email: 'a`b@example.com' }), 'Contact e-mail'],
+    ['an e-mail with a percent sign', section('contact', { email: 'a%b@example.com' }), 'Contact e-mail'],
+    ['an e-mail with a zero-width space', section('contact', { email: 'a\u200b@example.com' }), 'Contact e-mail'],
     ['a time zone outside the list', { timeZone: 'Mars/Base' }, 'time zone'],
     ['a time zone with a space', { timeZone: 'Europe/Kyiv ' }, 'time zone'],
     ['a time zone in lower case', { timeZone: 'europe/kyiv' }, 'time zone'],
@@ -438,7 +455,7 @@ describe('the currency of a site', () => {
     const before = await d.stores.get(B, S);
     const attempt = d.stores.updateSettings(B, S, { currency: 'EUR' });
     await expect(attempt).rejects.toThrow(ConflictError);
-    await expect(attempt).rejects.toThrow('This site already has orders, so its currency cannot be changed');
+    await expect(attempt).rejects.toThrow('Create a new site if you need another currency');
     await expect(d.stores.updateSettings(B, S, { currency: 'EUR', contact: { email: 'a@b.co' } })).rejects.toThrow(ConflictError);
     expect(await d.stores.get(B, S)).toEqual(before);
   });
@@ -527,5 +544,45 @@ describe('settings state', () => {
     await d.stores.updateSettings(T, s.id, { analytics: { ga4Id: GA4 } }, 'user-a');
     const v = await d.publish.create(T, s.id, 'user-a', { pages: [], theme: false, settings: true });
     expect(v.settings.analytics).toEqual({ ga4Id: GA4 });
+  });
+});
+
+describe('maintenance text and the other fixes of the review', () => {
+  const B = 'tenant-b';
+  const S = 'store-b1';
+
+  it('keeps a message prepared while the mode is off, and shows it back', async () => {
+    const d = createMockData();
+    const saved = await d.stores.updateSettings(B, S, { maintenance: { text: 'Back on Monday' } });
+    expect(saved.settings.maintenance).toEqual({ enabled: false, text: 'Back on Monday' });
+    expect((await d.stores.get(B, S)).settings.maintenance).toEqual({ enabled: false, text: 'Back on Monday' });
+    const on = await d.stores.updateSettings(B, S, { maintenance: { enabled: true } });
+    expect(on.settings.maintenance).toEqual({ enabled: true, text: 'Back on Monday' });
+  });
+
+  it('keeps the switch alone without a message, so the default message applies', async () => {
+    const d = createMockData();
+    const on = await d.stores.updateSettings(B, S, { maintenance: { enabled: true } });
+    expect(on.settings.maintenance).toEqual({ enabled: true });
+    const cleared = await d.stores.updateSettings(B, S, { maintenance: { enabled: false } });
+    expect('maintenance' in cleared.settings).toBe(false);
+  });
+
+  it('clears contact and analytics fields with null as with an empty string', async () => {
+    const d = createMockData();
+    await d.stores.updateSettings(B, S, { contact: { email: 'a@b.co' }, analytics: { ga4Id: GA4 } });
+    const r = await d.stores.updateSettings(B, S, { contact: { email: null }, analytics: { ga4Id: null } } as never);
+    expect(r.settings).toEqual(DEFAULT);
+  });
+
+  it('keeps only the known seo fields of a stored state', () => {
+    const s = settingsOrDefault({ seo: { titleTemplate: 'T', description: 'D', evil: 'x' } } as never);
+    expect(s.seo).toEqual({ titleTemplate: 'T', description: 'D' });
+  });
+
+  it('names the wrong field of contact and analytics in plain words', () => {
+    expect(errorOf(section('contact', { email: 'x' }))).toBe('Contact e-mail: enter an address like name@example.com');
+    expect(errorOf(section('contact', { phone: 'x' }))).toMatch(/^Contact phone: /);
+    expect(errorOf(section('analytics', { searchConsole: 'x' }))).toContain('exactly as Google shows it');
   });
 });

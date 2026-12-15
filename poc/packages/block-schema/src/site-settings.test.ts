@@ -27,10 +27,11 @@ describe('time zones', () => {
     }
   });
 
-  it('are labelled by the city', () => {
-    expect(timeZoneLabel('Europe/Kyiv')).toBe('Kyiv');
-    expect(timeZoneLabel('America/Argentina/Buenos_Aires')).toBe('Buenos Aires');
+  it('are labelled by the city and the region, and each label is unique', () => {
+    expect(timeZoneLabel('Europe/Kyiv')).toBe('Kyiv (Europe)');
+    expect(timeZoneLabel('America/Argentina/Buenos_Aires')).toBe('Buenos Aires (America)');
     expect(timeZoneLabel('UTC')).toBe('UTC');
+    expect(new Set(TIME_ZONES.map(timeZoneLabel)).size).toBe(TIME_ZONES.length);
   });
 });
 

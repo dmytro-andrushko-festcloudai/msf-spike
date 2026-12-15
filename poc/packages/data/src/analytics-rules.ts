@@ -6,7 +6,7 @@ export type IdResult = { ok: true; value: string | null } | { ok: false; error: 
 const GA4_ERROR = 'Google Analytics ID looks like G-ABC123XYZ0: it starts with G- and has 6 to 12 capital letters or digits';
 const GTM_ERROR = 'Tag Manager ID looks like GTM-ABC1234: it starts with GTM- and has 6 to 8 capital letters or digits';
 const PIXEL_ERROR = 'Meta Pixel ID is a number of 15 or 16 digits, like 123456789012345';
-const SEARCH_CONSOLE_ERROR = 'Search Console verification is the code Google gives you, like abcDEF123_-xyz789, or the whole meta tag that contains it';
+const SEARCH_CONSOLE_ERROR = 'Search Console verification: paste the code, like abcDEF123_-xyz789, or the whole meta tag exactly as Google shows it';
 
 function parseId(input: unknown, pattern: RegExp, error: string): IdResult {
   if (typeof input !== 'string') return { ok: false, error };

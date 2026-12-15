@@ -39,8 +39,7 @@ function sectionOf<K extends string>(keys: readonly K[], current: unknown, patch
 
 function maintenanceOf(current: unknown, patch: SettingsPatch['maintenance']): SiteSettings['maintenance'] {
   const from = isObject(current) ? current : {};
-  const enabled = patch?.enabled ?? (typeof from.enabled === 'boolean' ? from.enabled : undefined);
-  if (enabled === undefined) return undefined;
+  const enabled = patch?.enabled ?? (typeof from.enabled === 'boolean' ? from.enabled : false);
   const text = patch !== undefined && Object.hasOwn(patch, 'text') ? patch.text : from.text;
   const kept = isText(text) && text !== '' ? text : undefined;
   return enabled || kept !== undefined ? { enabled, ...(kept === undefined ? {} : { text: kept }) } : undefined;
@@ -53,7 +52,10 @@ function build(base: Partial<SiteSettings> | undefined, patch: SettingsPatch): S
   const analytics = sectionOf(ANALYTICS_KEYS, base?.analytics, patch.analytics);
   const maintenance = maintenanceOf(base?.maintenance, patch.maintenance);
   return {
-    seo: { ...defaultSettings().seo, ...base?.seo, ...patch.seo },
+    seo: {
+      titleTemplate: patch.seo?.titleTemplate ?? (isText(base?.seo?.titleTemplate) ? base.seo.titleTemplate : ''),
+      description: patch.seo?.description ?? (isText(base?.seo?.description) ? base.seo.description : ''),
+    },
     ...(isText(currency) ? { currency } : {}),
     ...(isText(timeZone) ? { timeZone } : {}),
     ...(contact ? { contact } : {}),
@@ -70,11 +72,11 @@ export const applySettingsPatch = (settings: SiteSettings, patch: SettingsPatch)
 
 export const isEmptyPatch = (patch: SettingsPatch): boolean => Object.values(patch).every((v) => isObject(v) && Object.keys(v).length === 0);
 
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
 const PLACEHOLDER = /%[A-Za-z0-9_]+%/g;
-const EMAIL_ERROR = 'Enter an e-mail like name@example.com';
-const PHONE_ERROR = 'Enter a phone number of 5 to 24 characters with at least 5 digits: digits, spaces, +, -, ( and ) only';
-const LOCAL_PART = /^[\p{L}\p{N}.!#$%&'*+/=?^_`{|}~-]{1,64}$/u;
+const EMAIL_ERROR = 'Contact e-mail: enter an address like name@example.com';
+const PHONE_ERROR = 'Contact phone: enter 5 to 24 characters with at least 5 digits; only digits, spaces, +, - and brackets are allowed';
+const LOCAL_PART = /^[\p{L}\p{N}!#$&*+/=?^_{|}~-]+(?:\.[\p{L}\p{N}!#$&*+/=?^_{|}~-]+)*$/u;
 const LABEL = '[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]{0,61}[\\p{L}\\p{N}])?';
 const DOMAIN = new RegExp(`^${LABEL}(?:\\.${LABEL})+$`, 'u');
 
@@ -99,20 +101,22 @@ const good = <T>(value: T): Parsed<T> => ({ ok: true, value });
 const bad = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 function parseEmail(value: unknown): Parsed<string | null> {
+  if (value === null) return good(null);
   if (!isText(value)) return bad(EMAIL_ERROR);
   const v = value.trim();
   if (v === '') return good(null);
   const at = v.indexOf('@');
   if (v.length > MAX_EMAIL || at < 1 || at !== v.lastIndexOf('@')) return bad(EMAIL_ERROR);
-  return LOCAL_PART.test(v.slice(0, at)) && DOMAIN.test(v.slice(at + 1)) ? good(v) : bad(EMAIL_ERROR);
+  return at <= 64 && LOCAL_PART.test(v.slice(0, at)) && DOMAIN.test(v.slice(at + 1)) ? good(v) : bad(EMAIL_ERROR);
 }
 
 function parsePhone(value: unknown): Parsed<string | null> {
+  if (value === null) return good(null);
   if (!isText(value)) return bad(PHONE_ERROR);
   const v = value.trim();
   if (v === '') return good(null);
   const digits = v.replace(/\D/g, '').length;
-  return /^[0-9+()\s-]{5,24}$/.test(v) && digits >= 5 ? good(v) : bad(PHONE_ERROR);
+  return /^[0-9+() -]{5,24}$/.test(v) && digits >= 5 ? good(v) : bad(PHONE_ERROR);
 }
 
 function parseListed(value: unknown, listed: (v: unknown) => boolean, error: string): Parsed<string | null> {
@@ -121,9 +125,13 @@ function parseListed(value: unknown, listed: (v: unknown) => boolean, error: str
   return listed(value) ? good(value) : bad(error);
 }
 
-const fromId = (r: IdResult): Parsed<string | null> => (r.ok ? good(r.value) : bad(r.error));
+const fromId = (parse: (input: unknown) => IdResult) => (x: unknown): Parsed<string | null> => {
+  const r = x === null ? { ok: true as const, value: null } : parse(x);
+  return r.ok ? good(r.value) : bad(r.error);
+};
 
 function parseMessage(value: unknown): Parsed<string | null> {
+  if (value === null) return good(null);
   if (!isText(value)) return bad('The maintenance message must be text');
   const v = value.trim();
   if (v.length > MAINTENANCE_TEXT_MAX) return bad(`The message can be up to ${MAINTENANCE_TEXT_MAX} characters`);
@@ -164,10 +172,10 @@ const FIELD_RULES: Rules = {
   contact: (v) => parseSection('contact', v, { email: parseEmail, phone: parsePhone }),
   analytics: (v) =>
     parseSection('analytics', v, {
-      ga4Id: (x) => fromId(parseGa4(x)),
-      gtmId: (x) => fromId(parseGtm(x)),
-      metaPixelId: (x) => fromId(parseMetaPixel(x)),
-      searchConsole: (x) => fromId(parseSearchConsole(x)),
+      ga4Id: fromId(parseGa4),
+      gtmId: fromId(parseGtm),
+      metaPixelId: fromId(parseMetaPixel),
+      searchConsole: fromId(parseSearchConsole),
     }),
   maintenance: (v) =>
     parseSection('maintenance', v, {

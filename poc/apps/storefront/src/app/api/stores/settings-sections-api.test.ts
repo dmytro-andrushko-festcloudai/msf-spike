@@ -115,7 +115,7 @@ describe('PATCH /api/stores/:id with settings', () => {
 
   it('says in plain words what is wrong with an ID, a phone or a message', async () => {
     expect((await save('a', { analytics: { gtmId: 'GTM-5k' } })).body.error).toMatch(/^Tag Manager ID looks like GTM-ABC1234/);
-    expect((await save('a', { contact: { email: 'nope' } })).body.error).toBe('Enter an e-mail like name@example.com');
+    expect((await save('a', { contact: { email: 'nope' } })).body.error).toBe('Contact e-mail: enter an address like name@example.com');
     expect((await save('a', { maintenance: { text: 'a'.repeat(301) } })).body.error).toBe('The message can be up to 300 characters');
   });
 
@@ -123,7 +123,7 @@ describe('PATCH /api/stores/:id with settings', () => {
     await getData().shop.placeOrder('tenant-b', 'store-b1', { name: 'Ann', phone: '+380501234567', lines: [{ productId: 'gr-1', quantity: 1 }] });
     const res = await save('b', { currency: 'EUR' }, 'store-b1');
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('This site already has orders, so its currency cannot be changed');
+    expect(res.body.error).toBe('This site already has orders, so its currency cannot be changed. Create a new site if you need another currency');
     expect(await draft('tenant-b', 'store-b1')).toEqual(DEFAULT);
   });
 
@@ -139,7 +139,7 @@ describe('GET /api/stores/:id/settings-options', () => {
     expect(res.status).toBe(200);
     expect(res.cache).toBe('no-store');
     expect(res.body.timeZones).toHaveLength(TIME_ZONES.length);
-    expect(res.body.timeZones).toContainEqual({ value: 'Europe/Kyiv', label: 'Kyiv' });
+    expect(res.body.timeZones).toContainEqual({ value: 'Europe/Kyiv', label: 'Kyiv (Europe)' });
     expect(res.body.timeZones).toContainEqual({ value: 'UTC', label: 'UTC' });
     expect(res.body.currencies.map((c: { value: string }) => c.value)).toEqual([...CURRENCIES]);
     expect(res.body.currencies).toContainEqual({ value: 'EUR', label: 'Euro (EUR)' });

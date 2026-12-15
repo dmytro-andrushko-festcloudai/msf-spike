@@ -58,7 +58,12 @@ export type TimeZone = (typeof TIME_ZONES)[number];
 
 export const isTimeZone = (value: unknown): value is TimeZone => typeof value === 'string' && (TIME_ZONES as readonly string[]).includes(value);
 
-export const timeZoneLabel = (zone: TimeZone): string => (zone.split('/').pop() ?? zone).replaceAll('_', ' ');
+/** The city and its region, like `Kyiv (Europe)`; offsets are left out because they change with daylight saving time. */
+export const timeZoneLabel = (zone: TimeZone): string => {
+  const [region = zone] = zone.split('/');
+  const city = (zone.split('/').pop() ?? zone).replaceAll('_', ' ');
+  return zone.includes('/') ? `${city} (${region})` : city;
+};
 
 /** The currencies a site can sell in; the first is the default. */
 export const CURRENCIES = ['UAH', 'EUR', 'USD', 'PLN', 'GBP'] as const;

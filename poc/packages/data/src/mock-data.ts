@@ -1062,7 +1062,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (isEmptyPatch(parsed.value)) throw new ValidationError('Nothing to change');
           const { currency } = parsed.value;
           if (currency !== undefined && (currency ?? DEFAULT_CURRENCY) !== siteCurrency(store.settings) && state.orders.some((o) => o.storeId === storeId)) {
-            throw new ConflictError('This site already has orders, so its currency cannot be changed');
+            throw new ConflictError('This site already has orders, so its currency cannot be changed. Create a new site if you need another currency');
           }
           const at = new Date().toISOString();
           store.settings = applySettingsPatch(store.settings, parsed.value);
