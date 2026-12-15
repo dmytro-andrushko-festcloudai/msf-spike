@@ -16,6 +16,8 @@ Each item has a status: **Requirements to write** (agreed as a block, the requir
 | Block | Candidate ability |
 | --- | --- |
 | `ProductList` | Wishlist heart on a card; free-text card labels ("Hit", "New", not only "Sale"); crossed-out old price and a "from" price prefix; size and volume chips; sources `related`, `recommended` and `wishlist` |
+| `Switcher` | Product variants (volume 0.5 / 0.7 / 1.0 l, sizes XS to XL) on the product page: the existing button-style Switcher with a product source for its options (`source: product.variants`, like the `product.*` sources of `Text`). The palette planned options from a source in phase 3 and the phase dropped it. The selected variant must also drive the price, old price, SKU, stock and gallery of the page and go into add-to-cart (product plus variant). Candidate, requirements to write. |
+| `ProductList` card | The same variant chips on a card (the palette gap table names this `ProductVariants`) |
 | `List` | A link on each item (the category strip with round icons) |
 | `SiteHeader` | Active menu item; a `split` layout (logo in the middle, menu on both sides); an account icon |
 | `SiteFooter` | A bottom row of legal links next to the copyright |
@@ -26,7 +28,7 @@ Each item has a status: **Requirements to write** (agreed as a block, the requir
 
 ## Needs data first
 
-Product variants (volume, size), product attributes (the characteristics table), rating and reviews, promo codes.
+Product variants (volume, size; the platform catalog has a `product-variant` with its own SKU, price, old price and stock, see `catalog.md`, but the PoC `Product` has none and cart lines carry only a product id), product attributes (the characteristics table), rating and reviews, promo codes.
 
 ## Out of block scope
 
