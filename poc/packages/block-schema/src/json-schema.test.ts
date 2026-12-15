@@ -86,9 +86,16 @@ describe('pageJsonSchema', () => {
     }
   });
 
-  it('describes children as a recursive reference and stays under 66 KB', () => {
-    expect(json.length).toBeLessThan(66_000);
+  it('describes children as a recursive reference and stays under 60 KB', () => {
+    expect(json.length).toBeLessThan(60_000);
     expect(JSON.stringify(schema.properties.content)).toContain('$ref');
+  });
+
+  it('describes a style prop shared by many blocks once and points the other blocks at it', () => {
+    const widthModes = json.split('"widthMode":').length - 1;
+    const refs = json.split('"widthMode":{"$ref"').length - 1;
+    expect(widthModes).toBeGreaterThan(10);
+    expect(refs).toBe(widthModes);
   });
 
   it('points Stack children back at the node definition', () => {

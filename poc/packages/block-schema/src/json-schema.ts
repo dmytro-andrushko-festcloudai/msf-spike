@@ -10,8 +10,8 @@ export function blocksJsonSchema(): Record<BlockType, object> {
   return out;
 }
 
-/** One `z.toJSONSchema` call over the whole page, so `$ref`s are relative to the document root (spike ruling D). */
+/** One `z.toJSONSchema` call over the whole page, so `$ref`s are relative to the document root (spike ruling D); a prop shared by many blocks is described once. */
 export function pageJsonSchema(limits: RootLimits = {}): Record<string, unknown> {
-  const { $schema: _omit, ...schema } = z.toJSONSchema(createPageSchema(limits)) as Record<string, unknown>;
+  const { $schema: _omit, ...schema } = z.toJSONSchema(createPageSchema(limits), { reused: 'ref' }) as Record<string, unknown>;
   return schema;
 }

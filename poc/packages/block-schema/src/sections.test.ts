@@ -46,8 +46,8 @@ describe('page JSON Schema with sections', () => {
   const schema = pageJsonSchema({ title: 60, description: 160 });
   const json = JSON.stringify(schema);
 
-  it('stays under 66 000 bytes: the section types reference one shared props schema', () => {
-    expect(json.length).toBeLessThan(66_000);
+  it('stays under 60 000 bytes: the section types reference one shared props schema', () => {
+    expect(json.length).toBeLessThan(60_000);
     expect(json.split('"SectionProps"').length - 1).toBeLessThanOrEqual(1);
   });
 
