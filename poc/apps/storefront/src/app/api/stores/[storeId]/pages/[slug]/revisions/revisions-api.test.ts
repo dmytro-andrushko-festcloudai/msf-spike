@@ -60,6 +60,7 @@ describe('page revisions over the API', () => {
   });
 
   it('reads another locale with ?locale=', async () => {
+    await getData().locales.add('tenant-a', 'store-a', { locale: 'en' });
     await getData().pages.create('tenant-a', 'store-a', { slug: 'home', locale: 'en', title: 'Home' });
     const r = await call(listRevisions, 'a', home, { query: '?locale=en' });
     expect(r.body).toMatchObject([{ number: 1, isDraft: true, isLive: false }]);

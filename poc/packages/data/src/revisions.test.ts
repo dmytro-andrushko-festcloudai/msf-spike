@@ -30,6 +30,7 @@ describe('page revisions', () => {
     const r3 = await d.pages.saveDraft('tenant-a', s.id, 'home', 'uk', valid('b'), 'agent_generated', 'user-b');
     expect([r2.number, r3.number]).toEqual([2, 3]);
     expect((await d.pages.saveDraft('tenant-a', s.id, 'delivery', 'uk', valid('c'), 'editor')).number).toBe(2);
+    await d.locales.add('tenant-a', s.id, { locale: 'en' });
     expect((await d.pages.create('tenant-a', s.id, { slug: 'home', locale: 'en', title: 'Home' })).number).toBe(1);
   });
 

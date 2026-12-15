@@ -14,8 +14,8 @@ export interface SiteSettings {
 }
 
 export interface Store {
-  /** Missing only in state from before the shared layout, which `normalize` fills. */
-  layout?: SiteLayout;
+  /** The header and footer of each language of the site; missing only in state from before them, which `normalize` fills. */
+  layouts?: Record<string, SiteLayout>;
   id: string;
   tenantId: string;
   name: string;
@@ -106,12 +106,23 @@ export interface PublishVersion {
   pages: { slug: string; locale: string; data: PageData; revisionId?: string }[];
   theme: SiteTheme;
   settings: SiteSettings;
-  /** The header and footer every page of this version wears. */
-  layout?: SiteLayout;
+  /** The header and footer every page of this version wears, by language. */
+  layouts?: Record<string, SiteLayout>;
   /** Slug of the page served at `/`; absent in versions published before it could be chosen. */
   homeSlug?: string;
   /** The version that was live when this one was published; absent for the first and for older state files. */
   basedOnId?: string;
+}
+
+export interface LocaleSummary {
+  locale: string;
+  /** The language by its own name. */
+  name: string;
+  isDefault: boolean;
+  /** Draft pages in this language. */
+  pages: number;
+  /** Pages of this language in the live version. */
+  published: number;
 }
 
 export interface PublishOptions {
@@ -572,6 +583,16 @@ export interface DataStore {
     /** Newest first. */
     orders(tenantId: string, storeId: string): Promise<Order[]>;
   };
+  locales: {
+    list(tenantId: string, storeId: string): Promise<LocaleSummary[]>;
+    /** `input` is `{ locale, copyFrom? }`: a language from the supported list, with a copy of the default language's pages and header and footer when `copyFrom` is true. Nothing goes live until it is published. */
+    add(tenantId: string, storeId: string, input: unknown): Promise<LocaleSummary[]>;
+    /** The language needs a home page, published when the site is live; the addresses without a prefix then show it. */
+    setDefault(tenantId: string, storeId: string, locale: unknown): Promise<LocaleSummary[]>;
+    /** Erases the language's drafts and what was published in it; `confirm` must be exactly `true`, and the default language stays. */
+    remove(tenantId: string, storeId: string, locale: unknown, confirm: unknown): Promise<LocaleSummary[]>;
+  };
+
   forms: {
     /** The form of the published site with this key, or none: the key alone never reaches a draft or another site. */
     spec(storeId: string, formKey: string, locale?: string): Promise<FormSpec | null>;

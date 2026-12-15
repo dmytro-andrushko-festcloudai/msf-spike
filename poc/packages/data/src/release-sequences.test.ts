@@ -107,6 +107,7 @@ describe('revisions carried over several versions', () => {
 describe('two locales of one page', () => {
   it('publishes home/uk and carries home/en over', async () => {
     const { d, s } = await setup();
+    await d.locales.add(T, s.id, { locale: 'en' });
     await d.pages.create(T, s.id, { slug: 'home', locale: 'en', title: 'Home' });
     await save(d, s.id, 'home', 'en v1', 'en');
     const v2 = await d.publish.create(T, s.id, 'user-a', { pages: [{ slug: 'home', locale: 'en' }] });

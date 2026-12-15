@@ -18,6 +18,7 @@ export * from './actions';
 export * from './tree-rules';
 export * from './layout-parts';
 export * from './sections';
+export * from './locales';
 export * from './custom-css';
 export * from './color';
 export * from './shades';

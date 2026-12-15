@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { blockDefinitions, foreignMediaIssues, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type ValidationIssue } from '@msf/block-schema';
+import { LOCALE_NAMES, MAX_SITE_LOCALES, blockDefinitions, foreignMediaIssues, isLocaleLikeSlug, isSiteLocale, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type ValidationIssue } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { checkValues, cleanMetadata, formSpecsOf, retentionCutoff } from './forms';
 import { formatVersion, summarizeStore } from './history';
@@ -45,6 +45,7 @@ import {
   TIERS,
   type DataStore,
   type FormSpec,
+  type LocaleSummary,
   type FormSubmission,
   type Money,
   type Order,
@@ -85,6 +86,7 @@ const clone = <T>(v: T): T => structuredClone(v);
 
 const assertSlug = (slug: string) => {
   if (!SLUG_RE.test(slug) || slug.length > MAX_SLUG || RESERVED_SLUGS.has(slug)) throw new ValidationError(`Invalid slug "${slug}"`);
+  if (isLocaleLikeSlug(slug)) throw new ValidationError('This address is reserved for a language');
 };
 
 /**
@@ -202,7 +204,7 @@ function refreshSeedTemplates(state: State): void {
   const seed = seedState();
   for (const id of stale) {
     for (const key of Object.keys(state.pages)) if (key.startsWith(`${id}\u0000`)) delete state.pages[key];
-    delete state.stores[id]!.layout;
+    delete state.stores[id]!.layouts;
     for (const [key, revisions] of Object.entries(seed.pages)) {
       // Reads reload without saving, so these ids must come out the same on every load.
       if (key.startsWith(`${id}\u0000`)) state.pages[key] = revisions.map((r) => ({ ...r, id: `seed-${id}-${r.slug}-${r.number}` }));
@@ -302,10 +304,11 @@ function layoutFrom(pages: { slug: string; data: PageData }[]): SiteLayout {
   return clone({ header: first('header'), footer: first('footer') });
 }
 
-const draftHeads = (state: State, storeId: string): Revision[] =>
+const draftHeads = (state: State, storeId: string, locale?: string): Revision[] =>
   Object.entries(state.pages)
     .filter(([key]) => key.startsWith(`${storeId}\u0000`) && !Object.hasOwn(state.deletedPages, key))
-    .map(([, revisions]) => revisions.at(-1)!);
+    .map(([, revisions]) => revisions.at(-1)!)
+    .filter((r) => locale === undefined || r.locale === locale);
 
 const siteDefaults = (store: Store) => defaultLayout(store.name, new Date(store.updatedAt).getFullYear());
 
@@ -322,9 +325,17 @@ function shareLayouts(state: State) {
     data.content = bodyOf(data).content;
   };
   for (const [id, store] of Object.entries(state.stores)) {
-    store.layout ??= fillLayout(store, layoutFrom(draftHeads(state, id)));
+    const main = store.locales[0] ?? DEFAULT_LOCALE;
+    // A site from before the languages had one header and footer, which is its default language's.
+    const legacy = store as { layout?: SiteLayout };
+    store.layouts ??= legacy.layout ? { [main]: legacy.layout } : {};
+    delete legacy.layout;
+    for (const locale of store.locales) store.layouts[locale] ??= fillLayout(store, layoutFrom(draftHeads(state, id, locale)));
     for (const version of own(state.versions, id)?.list ?? []) {
-      version.layout ??= fillLayout(store, layoutFrom(version.pages));
+      const old = version as { layout?: SiteLayout };
+      version.layouts ??= old.layout ? { [main]: old.layout } : {};
+      delete old.layout;
+      for (const locale of store.locales) version.layouts[locale] ??= fillLayout(store, layoutFrom(version.pages.filter((p) => p.locale === locale)));
       for (const page of version.pages) strip(page.data);
     }
   }
@@ -496,6 +507,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const inRun = opts.inRun === undefined ? undefined : getRun(tenantId, opts.inRun);
     const live = liveVersion(storeId);
     const heads = storePages(storeId);
+    for (const p of opts.pages ?? []) assertLocale(store, p.locale);
     const chosen = opts.pages && new Set(opts.pages.map((p) => pageKey(storeId, p.slug, p.locale)));
     if (chosen) {
       if (chosen.size === 0 && opts.theme === false && opts.settings === false && !opts.home) throw new ValidationError('Nothing to publish');
@@ -536,7 +548,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       homeSlug: homeSlugFor(store, pages, opts.home === false ? undefined : draftHome(state, store)?.slug, live),
       theme: clone(opts.theme === false && live ? live.theme : store.theme),
       settings: clone(opts.settings === false && live ? live.settings : store.settings),
-      layout: clone(opts.layout === false && live?.layout ? live.layout : siteLayout(storeId)),
+      layouts: clone(opts.layout === false && live?.layouts ? live.layouts : Object.fromEntries(store.locales.map((locale) => [locale, siteLayout(storeId, locale)]))),
       ...(v.currentId === null ? {} : { basedOnId: v.currentId }),
     };
     v.list.push(version);
@@ -552,12 +564,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const homeSlugFor = (store: Store, pages: PublishVersion['pages'], wanted: string | undefined, live?: PublishVersion) =>
     homeIn(store, pages, wanted, live && liveHomeSlug(store, live));
 
-  const siteLayout = (storeId: string): SiteLayout => {
+  const siteLayout = (storeId: string, locale: string): SiteLayout => {
     const store = getStore(storeId);
-    return (store.layout ??= fillLayout(store, layoutFrom(draftHeads(state, storeId))));
+    const layouts = (store.layouts ??= {});
+    return (layouts[locale] ??= fillLayout(store, layoutFrom(draftHeads(state, storeId, locale))));
   };
-  const composed = (rev: Revision): Revision => ({ ...rev, data: composePage(siteLayout(rev.storeId), rev.data) });
-  const shownIn = (version: PublishVersion, data: PageData) => composePage(version.layout ?? { header: [], footer: [] }, data);
+  const composed = (rev: Revision): Revision => ({ ...rev, data: composePage(siteLayout(rev.storeId, rev.locale), rev.data) });
+  const shownIn = (version: PublishVersion, data: PageData, locale: string) => composePage(version.layouts?.[locale] ?? { header: [], footer: [] }, data);
 
   // A form may send the visitor on to a page of the site; the page must be there, or the visitor would land on a 404.
   const missingFormTargets = (data: PageData, storeId: string, slug: string, locale: string): ValidationIssue[] => {
@@ -580,6 +593,18 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const purgeSubmissions = () => {
     const cutoff = retentionCutoff(Date.now());
     state.formSubmissions = state.formSubmissions.filter((s) => s.createdAt >= cutoff);
+  };
+
+  const localeSummaries = (storeId: string): LocaleSummary[] => {
+    const store = getStore(storeId);
+    const live = liveVersion(storeId);
+    return store.locales.map((locale) => ({
+      locale,
+      name: isSiteLocale(locale) ? LOCALE_NAMES[locale] : locale,
+      isDefault: locale === defaultLocaleOf(store),
+      pages: storePages(storeId).filter((r) => r.locale === locale).length,
+      published: live ? live.pages.filter((p) => p.locale === locale).length : 0,
+    }));
   };
 
   const findForm = (storeId: string, formKey: string, localeHint?: unknown): FormSpec | null => {
@@ -762,7 +787,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const draftRevisions = (key: string): Revision[] | undefined =>
     Object.hasOwn(state.deletedPages, key) ? undefined : own(state.pages, key);
 
+  const assertLocale = (store: Store, locale: unknown) => {
+    if (typeof locale !== 'string' || !store.locales.includes(locale)) throw new ValidationError('This language is not on your site');
+  };
+
   const latest = (storeId: string, slug: string, locale: string): Revision => {
+    assertLocale(getStore(storeId), locale);
     const revs = draftRevisions(pageKey(storeId, slug, locale));
     const rev = revs?.[revs.length - 1];
     if (!rev) throw new NotFoundError(`Page ${slug}/${locale} not found`);
@@ -844,7 +874,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       updatedBy: actor,
       draftChangedAt: now,
     };
-    store.layout = fillLayout(store, from ? clone(siteLayout(from.id)) : { header: [], footer: [] });
+    store.layouts = Object.fromEntries(store.locales.map((locale) => [locale, fillLayout(store, from ? clone(siteLayout(from.id, locale)) : { header: [], footer: [] })]));
     state.stores[store.id] = store;
     state.versions[store.id] = { list: [], currentId: null };
     return store;
@@ -888,15 +918,15 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       let number = live!.number;
       for (const x of chain) {
         const page = pageIn(x, slug, locale);
-        if (!page || !isDeepStrictEqual(shownIn(x, page.data), data)) break;
+        if (!page || !isDeepStrictEqual(shownIn(x, page.data, locale), data)) break;
         number = x.number;
       }
       return number;
     };
     const liveHome = live && liveHomeSlug(store, live);
-    const marks = (slug: string) => ({
-      ...(slug === home ? { home: true as const } : {}),
-      ...(slug === liveHome ? { liveHome: true as const } : {}),
+    const marks = (slug: string, locale: string) => ({
+      ...(slug === home && locale === defaultLocaleOf(store) ? { home: true as const } : {}),
+      ...(slug === liveHome && locale === defaultLocaleOf(store) ? { liveHome: true as const } : {}),
     });
     const drafts = storePages(storeId).map((r): PageSummary => {
       const published = live && pageIn(live, r.slug, r.locale);
@@ -905,13 +935,13 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         locale: r.locale,
         title: r.data.root.props.title ?? r.slug,
         ...(isSystemSlug(r.slug) ? { system: true as const } : {}),
-        ...marks(r.slug),
+        ...marks(r.slug, r.locale),
         status: !published
           ? 'new'
-          : isDeepStrictEqual(shownIn(live!, published.data), composePage(siteLayout(storeId), r.data))
+          : isDeepStrictEqual(shownIn(live!, published.data, r.locale), composePage(siteLayout(storeId, r.locale), r.data))
             ? 'published'
             : 'changed',
-        version: published ? since(r.slug, r.locale, shownIn(live!, published.data)) : null,
+        version: published ? since(r.slug, r.locale, shownIn(live!, published.data, r.locale)) : null,
         updatedAt: r.createdAt,
         ...(r.createdBy ? { updatedBy: r.createdBy } : {}),
       };
@@ -924,9 +954,9 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           locale: p.locale,
           title: p.data.root.props.title ?? p.slug,
           ...(isSystemSlug(p.slug) ? { system: true as const } : {}),
-          ...(p.slug === liveHome ? { liveHome: true as const } : {}),
+          ...(p.slug === liveHome && p.locale === defaultLocaleOf(store) ? { liveHome: true as const } : {}),
           status: 'removed',
-          version: since(p.slug, p.locale, shownIn(live!, p.data)),
+          version: since(p.slug, p.locale, shownIn(live!, p.data, p.locale)),
           updatedAt: live!.createdAt,
           updatedBy: live!.createdBy,
         }),
@@ -1100,6 +1130,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       create: (tenantId, storeId, i, actor = SYSTEM_ACTOR) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
+          assertLocale(store, i.locale);
           const template = i.templateId === undefined ? undefined : PAGE_TEMPLATES.find((t) => t.id === i.templateId);
           if (i.templateId !== undefined && !template) throw new ValidationError('Unknown page template');
           const title = i.title?.trim() || template?.title;
@@ -1107,7 +1138,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const slug =
             i.slug ??
             template?.slug ??
-            freeSlug(slugify(title), (s) => RESERVED_SLUGS.has(s) || state.pages[pageKey(storeId, s, i.locale)] !== undefined);
+            freeSlug(slugify(title), (s) => RESERVED_SLUGS.has(s) || isLocaleLikeSlug(s) || state.pages[pageKey(storeId, s, i.locale)] !== undefined);
           assertSlug(slug);
           const key = pageKey(storeId, slug, i.locale);
           if (draftRevisions(key)) {
@@ -1242,7 +1273,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           // A save replaces the shared header and footer with the page's own, never removes them. A generated page does so
           // only when asked: otherwise one generation would restyle the whole site.
           const leads = source !== 'agent_generated' || opts.setsLayout === true;
-          const layout = siteLayout(storeId);
+          const layout = siteLayout(storeId, locale);
           const frame = layoutOf(result.data.content);
           for (const part of ['header', 'footer'] as const) {
             if (frame[part].length && (leads || !layout[part].length)) layout[part] = clone(frame[part]);
@@ -1309,7 +1340,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const version = v?.list.find((x) => x.id === v.currentId);
           const wanted = version && !slug ? liveHomeSlug(getStore(storeId), version) : slug;
           const page = version?.pages.find((p) => p.slug === wanted && p.locale === locale);
-          return version && page ? { data: shownIn(version, page.data), theme: version.theme, settings: version.settings, versionId: version.id } : null;
+          return version && page ? { data: shownIn(version, page.data, locale), theme: version.theme, settings: version.settings, versionId: version.id } : null;
         }),
     },
 
@@ -1342,7 +1373,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           for (const p of to.pages) {
             const was = from && pageIn(from, p.slug, p.locale);
             if (!was) pages.push({ slug: p.slug, locale: p.locale, change: 'added' });
-            else if (!isDeepStrictEqual(shownIn(from!, was.data), shownIn(to, p.data))) pages.push({ slug: p.slug, locale: p.locale, change: 'changed' });
+            else if (!isDeepStrictEqual(shownIn(from!, was.data, p.locale), shownIn(to, p.data, p.locale))) pages.push({ slug: p.slug, locale: p.locale, change: 'changed' });
           }
           for (const p of before) {
             if (!pageIn(to, p.slug, p.locale)) pages.push({ slug: p.slug, locale: p.locale, change: 'removed' });
@@ -1560,6 +1591,76 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         read(() => {
           assertOwner(tenantId, storeId);
           return state.orders.filter((o) => o.storeId === storeId).reverse();
+        }),
+    },
+
+    locales: {
+      list: (tenantId, storeId) =>
+        read(() => {
+          assertOwner(tenantId, storeId);
+          return localeSummaries(storeId);
+        }),
+
+      add: (tenantId, storeId, input) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          const { locale, copyFrom } = (typeof input === 'object' && input !== null ? input : {}) as { locale?: unknown; copyFrom?: unknown };
+          if (!isSiteLocale(locale)) throw new ValidationError('This language is not supported');
+          if (store.locales.includes(locale)) throw new ValidationError('This language is already on your site');
+          if (store.locales.length >= MAX_SITE_LOCALES) throw new ValidationError(`A site can have at most ${MAX_SITE_LOCALES} languages`);
+          const from = defaultLocaleOf(store);
+          const layouts = (store.layouts ??= {});
+          layouts[locale] = clone(siteLayout(storeId, from));
+          if (copyFrom === true) {
+            for (const rev of storePages(storeId).filter((r) => r.locale === from)) {
+              newRevision(storeId, rev.slug, locale, clone(rev.data), 'template', SYSTEM_ACTOR);
+            }
+          }
+          store.locales.push(locale);
+          touch(store, SYSTEM_ACTOR, true);
+          return localeSummaries(storeId);
+        }),
+
+      setDefault: (tenantId, storeId, locale) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (!isSiteLocale(locale)) throw new ValidationError('This language is not supported');
+          assertLocale(store, locale);
+          const wanted = store.locales.indexOf(locale);
+          if (wanted === 0) return localeSummaries(storeId);
+          const home = homeCandidates(state, { ...store, locales: [locale] });
+          const slug = draftHome(state, store)?.slug;
+          const there = home.find((p) => p.slug === slug) ?? home.find((p) => p.slug === 'home') ?? home[0];
+          if (!there) throw new ValidationError('Create the home page in this language first');
+          const live = liveVersion(storeId);
+          if (live && !pageIn(live, there.slug, locale)) throw new ValidationError('Publish the home page in this language first');
+          store.locales = [locale, ...store.locales.filter((l) => l !== locale)];
+          store.homePageId = there.id;
+          settleHome(state, store);
+          touch(store, SYSTEM_ACTOR, true);
+          return localeSummaries(storeId);
+        }),
+
+      remove: (tenantId, storeId, locale, confirm) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          assertLocale(store, locale);
+          if (confirm !== true) throw new ValidationError('Confirm that you want to delete this');
+          if (locale === defaultLocaleOf(store)) throw new ValidationError('Make another language the default before removing this one');
+          for (const key of Object.keys(state.pages)) {
+            if (key.startsWith(`${storeId}\u0000`) && key.endsWith(`\u0000${locale as string}`)) {
+              delete state.pages[key];
+              delete state.deletedPages[key];
+            }
+          }
+          for (const version of own(state.versions, storeId)?.list ?? []) {
+            version.pages = version.pages.filter((p) => p.locale !== locale);
+            if (version.layouts) delete version.layouts[locale as string];
+          }
+          delete store.layouts?.[locale as string];
+          store.locales = store.locales.filter((l) => l !== locale);
+          touch(store, SYSTEM_ACTOR, true);
+          return localeSummaries(storeId);
         }),
     },
 
