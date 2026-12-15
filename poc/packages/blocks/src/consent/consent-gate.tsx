@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/t';
+import { AnalyticsLoader, CONSENT_CHANGED_EVENT } from './analytics-loader';
 import { consentCookie, consentOf, type Consent } from './consent';
 import styles from './consent-gate.module.css';
 
@@ -35,39 +36,46 @@ export function ConsentGate({ locale }: { locale: string }) {
   const choose = (value: Consent) => {
     document.cookie = consentCookie(value, window.location.protocol === 'https:');
     moveFocus.current = true;
+    window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
     setChoice(value);
     setAsking(false);
   };
 
   if (asking) {
     return (
-      <div ref={dialog} role="dialog" aria-label={t('consentTitle', locale)} className={styles.banner}>
-        <p className={styles.title}>{t('consentTitle', locale)}</p>
-        <p className={styles.text}>{t('consentText', locale)}</p>
-        <div className={styles.buttons}>
-          <button type="button" className={styles.button} onClick={() => choose('granted')}>
-            {t('accept', locale)}
-          </button>
-          <button type="button" className={styles.button} onClick={() => choose('denied')}>
-            {t('decline', locale)}
-          </button>
+      <>
+        <AnalyticsLoader />
+        <div ref={dialog} role="dialog" aria-label={t('consentTitle', locale)} className={styles.banner}>
+          <p className={styles.title}>{t('consentTitle', locale)}</p>
+          <p className={styles.text}>{t('consentText', locale)}</p>
+          <div className={styles.buttons}>
+            <button type="button" className={styles.button} onClick={() => choose('granted')}>
+              {t('accept', locale)}
+            </button>
+            <button type="button" className={styles.button} onClick={() => choose('denied')}>
+              {t('decline', locale)}
+            </button>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
-    <button
-      ref={settings}
-      type="button"
-      className={styles.settings}
-      data-consent={choice}
-      onClick={() => {
-        moveFocus.current = true;
-        setAsking(true);
-      }}
-    >
-      {t('cookieSettings', locale)}
-    </button>
+    <>
+      <AnalyticsLoader />
+      <button
+        ref={settings}
+        type="button"
+        className={styles.settings}
+        data-consent={choice}
+        onClick={() => {
+          moveFocus.current = true;
+          setAsking(true);
+        }}
+      >
+        {t('cookieSettings', locale)}
+      </button>
+    </>
   );
 }

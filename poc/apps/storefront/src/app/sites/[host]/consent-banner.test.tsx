@@ -62,7 +62,34 @@ describe('the consent banner in the site layout', () => {
   it('keeps the page in place around the banner', async () => {
     await settings({ analytics: { ga4Id: 'G-ABC123XYZ' } });
     await publish();
-    expect(renderToStaticMarkup((await layout()) as never)).toBe('<main>page</main>');
+    const html = renderToStaticMarkup((await layout()) as never);
+    expect(html.startsWith('<main>page</main>')).toBe(true);
+  });
+
+  it('hands the ids to the browser as attributes of a hidden element, never inside a script', async () => {
+    await settings({ analytics: { ga4Id: 'G-ABC123XYZ', gtmId: 'GTM-ABC1234', metaPixelId: '123456789012345' } });
+    await publish();
+    const html = renderToStaticMarkup((await layout()) as never);
+    expect(html).toContain('data-msf-analytics');
+    expect(html).toContain('data-msf-ga4="G-ABC123XYZ"');
+    expect(html).toContain('data-msf-gtm="GTM-ABC1234"');
+    expect(html).toContain('data-msf-pixel="123456789012345"');
+    expect(html).not.toContain('<script');
+  });
+
+  it('has no marker for a site without tracking ids', async () => {
+    await publish();
+    expect(renderToStaticMarkup((await layout()) as never)).not.toContain('data-msf-analytics');
+  });
+
+  it('leaves out an id the unpublished draft holds', async () => {
+    await settings({ analytics: { ga4Id: 'G-ABC123XYZ' } });
+    await publish();
+    await settings({ analytics: { gtmId: 'GTM-ABC1234' } });
+    memo.clear();
+    const html = renderToStaticMarkup((await layout()) as never);
+    expect(html).toContain('data-msf-ga4');
+    expect(html).not.toContain('GTM-ABC1234');
   });
 
   it('does not follow the draft: an id that is not published shows no banner', async () => {

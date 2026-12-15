@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { ConsentGate } from '@msf/blocks';
+import { ConsentGate, analyticsMarker } from '@msf/blocks';
 import { SEARCH_CONSOLE_CODE_RE } from '@msf/block-schema';
 import { settingsOrDefault } from '@msf/data';
 import { analyticsPlan } from '../../../lib/analytics';
@@ -25,16 +25,19 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 /**
  * Asks about tracking only when the published settings have a tracking id. What the visitor chose is read in the
- * browser, so this page is the same for everyone. The site's not-found page is inside this layout too.
+ * browser, so this page is the same for everyone. The site's not-found page is inside this layout too. The ids go in a
+ * hidden element, not in props of the client component, which would put them in the page's inline scripts.
  */
 export default async function SiteLayout({ children, params }: { children: ReactNode; params: Params }) {
   const site = await resolveSite((await params).host);
   const live = site ? await cachedLiveSettings(site.storeId) : null;
-  if (!site || Object.keys(analyticsPlan(live)).length === 0) return children;
+  const plan = analyticsPlan(live);
+  if (!site || Object.keys(plan).length === 0) return children;
   const store = await getData().stores.get(site.tenantId, site.storeId);
   return (
     <>
       {children}
+      <div hidden {...analyticsMarker(plan)} />
       <ConsentGate locale={await requestLocale(store)} />
     </>
   );
