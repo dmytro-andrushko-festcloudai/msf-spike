@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { MEDIA_MESSAGES, UploadGoneError, type MediaStorage } from './media';
-import { bytes, jpeg, png } from './media-fixtures';
+import { bytes, indexOfText, jpeg, jpegWithMetadata, png } from './media-fixtures';
 import { createLocalMedia } from './media-local';
 
 const SECRET = 'contract-test-secret-sixteen+';
@@ -94,6 +95,30 @@ describe.each(DRIVERS)('MediaStorage (%s)', (_, make) => {
       const d = make();
       const { ticket, asset } = await upload(d, png(5, 5));
       expect(await d.media.complete(ticket.assetId, T)).toEqual(asset);
+    });
+  });
+
+  describe('metadata in the file', () => {
+    it('is not stored: the served file, its size and its checksum come from the cleaned bytes', async () => {
+      const d = make();
+      const file = jpegWithMetadata(40, 30, 6);
+      const { asset } = await upload(d, file, { mimeType: 'image/jpeg', filename: 'photo.jpg' });
+      const stored = await d.media.readByKey(asset.storageKey);
+      expect(stored).not.toBeNull();
+      expect(indexOfText(stored!.bytes, 'GPS')).toBe(-1);
+      expect(indexOfText(stored!.bytes, 'xap')).toBe(-1);
+      expect(asset).toMatchObject({ status: 'READY', width: 40, height: 30, sizeBytes: stored!.bytes.length });
+      expect(stored!.bytes.length).toBeLessThan(file.length);
+      expect(asset.checksum).toBe(createHash('sha256').update(stored!.bytes).digest('hex'));
+      expect(d.files().map((f) => readFileSync(f)).every((b) => b.indexOf('GPS') === -1)).toBe(true);
+    });
+
+    it('fails the file, and keeps no copy, when it cannot be read safely', async () => {
+      const d = make();
+      const file = jpegWithMetadata(40, 30);
+      const { asset } = await upload(d, file.slice(0, 70), { mimeType: 'image/jpeg', filename: 'cut.jpg' });
+      expect(asset).toMatchObject({ status: 'FAILED', reason: MEDIA_MESSAGES.type });
+      expect(d.files()).toEqual([]);
     });
   });
 

@@ -15,6 +15,7 @@ import {
   type UploadRequest,
   type UploadTicket,
 } from './media';
+import { InvalidImageError, stripImageMetadata } from './media-strip';
 
 const TICKET_TTL_MS = 15 * 60 * 1000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -136,12 +137,22 @@ export function createLocalMedia({ root, secret, now = () => Date.now(), website
       const rec = own(tenantId, assetId);
       if (rec.status !== 'PENDING') return publicOf(rec);
       if (!rec.receivedAt) throw new ConflictError('Send the file first');
-      const bytes = new Uint8Array(readFileSync(pathOf(rec.pendingKey)));
-      const found = bytes.length <= MEDIA_LIMITS.maxBytes ? sniffImage(bytes) : undefined;
+      const received = new Uint8Array(readFileSync(pathOf(rec.pendingKey)));
+      const found = received.length <= MEDIA_LIMITS.maxBytes ? sniffImage(received) : undefined;
       if (!found || found.mime !== rec.mimeType) return fail(rec, MEDIA_MESSAGES.type);
+      let bytes: Uint8Array;
+      try {
+        bytes = stripImageMetadata(received, found.mime);
+      } catch (error) {
+        if (error instanceof InvalidImageError) return fail(rec, MEDIA_MESSAGES.type);
+        throw error;
+      }
+      const cleaned = sniffImage(bytes);
+      if (cleaned?.mime !== found.mime || cleaned.width !== found.width || cleaned.height !== found.height) return fail(rec, MEDIA_MESSAGES.type);
       const finalPath = pathOf(rec.storageKey);
       mkdirSync(dirname(finalPath), { recursive: true });
-      renameSync(pathOf(rec.pendingKey), finalPath);
+      writeFileSync(finalPath, bytes);
+      drop(rec.pendingKey);
       Object.assign(rec, {
         status: 'READY',
         width: found.width,
