@@ -101,6 +101,13 @@ describe('maintenanceResponse', () => {
     }
   });
 
+  it('keeps the line breaks of the owner and puts the site name before the heading in the title', async () => {
+    const { html } = await page({ locale: 'pl', siteName: 'Shop' });
+    expect(html).toMatch(/p\{[^}]*white-space:pre-line/);
+    expect(html).toContain(`<title>Shop - ${MAINTENANCE_TEXTS.pl.title}</title>`);
+    expect((await page({ siteName: ' ' })).html).toContain(`<title>${MAINTENANCE_TEXTS.en.title.replace("'", '&#39;')}</title>`);
+  });
+
   it('has no script, no outside file, no link and no image', async () => {
     const { html } = await page({ text: 'Soon' });
     expect(html).not.toMatch(/<script|<link|<img|<iframe|<form|https?:\/\/|@import|url\(/i);

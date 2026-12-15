@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signPreviewToken } from './lib/auth';
 import { getData } from './lib/data';
 import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
+import { POST as postOrder } from './app/api/shop/orders/route';
+import { POST as postFormRoute } from './app/api/forms/[formId]/route';
 import { MAINTENANCE_TEXTS } from './lib/maintenance-texts';
 import { proxy } from './proxy';
 
@@ -629,6 +631,37 @@ describe('maintenance mode', () => {
     expect((await run('/', HOST)).status).toBe(503);
     await data.publish.create('tenant-a', 'store-a', 'user', { settings: true });
     expect((await run('/', HOST)).status).toBe(200);
+  });
+
+  it('closes every method of the host, and a header the browser sent changes nothing', async () => {
+    await close();
+    for (const method of ['HEAD', 'OPTIONS', 'POST', 'PUT', 'DELETE']) {
+      const res = await proxy(new NextRequest('http://localhost:3100/about', { method, headers: { host: HOST } }));
+      expect(res.status, method).toBe(503);
+      expect(res.headers.get('cache-control'), method).toBe('no-store');
+    }
+    const spoofed = await proxy(new NextRequest('http://localhost:3100/about', { headers: { host: HOST, 'x-site-locale': 'pl', 'x-site-sitemap': 'pl' } }));
+    expect(spoofed.status).toBe(503);
+    expect(await spoofed.text()).toContain(MAINTENANCE_TEXTS.uk.title);
+  });
+
+  it('closes the host written with a trailing dot, in capitals or with a port', async () => {
+    await close();
+    for (const host of ['store-a.localhost.', 'STORE-A.LOCALHOST', 'Store-A.localhost:8080', 'store-a.localhost.:3100']) {
+      expect((await run('/about', host)).status, host).toBe(503);
+    }
+  });
+
+  it('reaches the form and order routes through the proxy and they answer 503, creating nothing', async () => {
+    await close();
+    const sent = { host: HOST, origin: `http://${HOST}`, 'content-type': 'application/json' };
+    const order = new NextRequest('http://localhost:3100/api/shop/orders', { method: 'POST', headers: sent, body: '{}' });
+    expect((await proxy(order)).headers.get('x-middleware-next')).toBe('1');
+    expect((await postOrder(order)).status).toBe(503);
+    const form = new NextRequest('http://localhost:3100/api/forms/contact-form', { method: 'POST', headers: sent, body: '{}' });
+    expect((await proxy(form)).headers.get('x-middleware-next')).toBe('1');
+    expect((await postFormRoute(form, { params: Promise.resolve({ formId: 'contact-form' }) })).status).toBe(503);
+    expect(await getData().shop.orders('tenant-a', 'store-a')).toHaveLength(0);
   });
 
   it('closes a site only when the published settings say so, even when the host has other casing', async () => {

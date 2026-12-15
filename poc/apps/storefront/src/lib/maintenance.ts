@@ -27,9 +27,9 @@ export function maintenanceResponse(input: { siteName: string; locale: string; t
   const html =
     `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
     '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    `<title>${escapeHtml(name === '' ? texts.title : name)}</title>` +
+    `<title>${escapeHtml(name === '' ? texts.title : `${name} - ${texts.title}`)}</title>` +
     '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#fafafa;color:#1f2937}' +
-    'main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.75rem;margin:0 0 1rem}p{font-size:1.125rem;line-height:1.6;margin:0}</style>' +
+    'main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.75rem;margin:0 0 1rem}p{font-size:1.125rem;line-height:1.6;margin:0;white-space:pre-line}</style>' +
     `</head><body><main><h1>${escapeHtml(texts.title)}</h1><p>${escapeHtml(text)}</p></main></body></html>`;
   return new Response(html, {
     status: 503,
