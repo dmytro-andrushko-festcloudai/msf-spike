@@ -5,7 +5,7 @@ import { t } from '../i18n/t';
 import { CART_EVENT, readCart } from './cart';
 import styles from './cart-link.module.css';
 
-export function CartLink({ locale }: { locale?: string }) {
+export function CartLink({ locale, pathPrefix = '' }: { locale?: string; pathPrefix?: string }) {
   const [count, setCount] = useState(0);
   useEffect(() => {
     const sync = () => setCount(readCart().reduce((n, l) => n + l.quantity, 0));
@@ -18,7 +18,7 @@ export function CartLink({ locale }: { locale?: string }) {
     };
   }, []);
   return (
-    <a className={styles.link} href="/cart">
+    <a className={styles.link} href={`${pathPrefix}/cart`}>
       {t('cart', locale)} ({count})
     </a>
   );

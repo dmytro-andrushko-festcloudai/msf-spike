@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localePath, parseLocalePath } from './locale-path';
+import { localePath, parseLocalePath, prefixHref, prefixLinks } from './locale-path';
 
 const site = { locales: ['uk', 'en', 'pl'] };
 
@@ -75,5 +75,108 @@ describe('localePath', () => {
     expect(localePath('/', 'en', site)).toBe('/en');
     expect(localePath('/about', 'uk', site)).toBe('/about');
     expect(localePath('/', 'uk', site)).toBe('/');
+  });
+});
+
+describe('prefixHref', () => {
+  const en = (href: string) => prefixHref(href, 'en', site);
+
+  it('puts the prefix on the address of a page of the site', () => {
+    expect(en('/about')).toBe('/en/about');
+    expect(en('/')).toBe('/en');
+    expect(en('/products/p-1')).toBe('/en/products/p-1');
+    expect(en('/cart?x=1#top')).toBe('/en/cart?x=1#top');
+    expect(en('/?x=1')).toBe('/en?x=1');
+    expect(en('/#top')).toBe('/en#top');
+  });
+
+  it('adds nothing in the default language', () => {
+    expect(prefixHref('/about', 'uk', site)).toBe('/about');
+    expect(prefixHref('/', 'uk', site)).toBe('/');
+  });
+
+  it('leaves external addresses and anchors alone', () => {
+    for (const href of ['https://example.com/about', 'https://example.com', '#form', '#top']) expect(en(href)).toBe(href);
+  });
+
+  it('leaves an address that already names a language of the site, whatever its case', () => {
+    for (const href of ['/en/about', '/en', '/pl/about', '/EN/about', '/en?x=1', '/uk/about']) expect(en(href)).toBe(href);
+  });
+
+  it('treats a first segment that is only like a language as a page', () => {
+    expect(en('/english')).toBe('/en/english');
+    expect(en('/de/about')).toBe('/en/de/about');
+    expect(en('/en-US/about')).toBe('/en/en-US/about');
+  });
+
+  it('leaves the paths that are not pages', () => {
+    for (const href of ['/media/a.pdf', '/api/shop/orders', '/block-assets/x.svg', '/_next/x.js']) expect(en(href)).toBe(href);
+  });
+
+  it('never prefixes what is not a safe link, and never makes one from it', () => {
+    for (const href of ['//evil.test', '/\\evil.test', '/\t/evil.test', 'javascript:alert(1)', 'http://example.com', '', ' /about', '/a b', '\\evil.test', 'data:text/html,x']) {
+      expect(en(href), href).toBe(href);
+    }
+  });
+
+  it('never yields a protocol relative or backslash address', () => {
+    for (const href of ['/', '/about', '/?a=1', '/#x', '/%2F%2Fevil.test', '/..//evil.test']) {
+      const out = en(href);
+      expect(out.startsWith('//'), href).toBe(false);
+      expect(out.includes('\\'), href).toBe(false);
+    }
+  });
+
+  it('answers the language of the prefix only when it is a language of the site', () => {
+    expect(prefixHref('/about', 'de', site)).toBe('/about');
+    expect(prefixHref('/about', 'pl', { locales: ['uk', 'en'] })).toBe('/about');
+    expect(prefixHref('/about', '__proto__', site)).toBe('/about');
+  });
+});
+
+describe('prefixLinks', () => {
+  const tree = {
+    content: [
+      { type: 'Link', props: { id: 'a', text: 'About', href: '/about' } },
+      { type: 'Link', props: { id: 'b', text: 'Out', href: 'https://example.com/x' } },
+      { type: 'Link', props: { id: 'c', text: 'Top', href: '#top' } },
+      {
+        type: 'Stack',
+        props: {
+          id: 's',
+          children: [
+            { type: 'Button', props: { id: 'd', label: '/not-a-link', href: '/shop' } },
+            { type: 'Breadcrumbs', props: { id: 'e', items: [{ label: 'Home', href: '/' }, { label: 'Page' }] } },
+          ],
+        },
+      },
+    ],
+    root: { props: { title: '/about', href: undefined } },
+  };
+
+  it('prefixes every link of the page, nested blocks and lists included, and only links', () => {
+    const out = prefixLinks(tree, 'en', site) as typeof tree;
+    expect(out.content[0]!.props).toMatchObject({ href: '/en/about', text: 'About' });
+    expect(out.content[1]!.props.href).toBe('https://example.com/x');
+    expect(out.content[2]!.props.href).toBe('#top');
+    const inner = (out.content[3]!.props as { children: { props: Record<string, unknown> }[] }).children;
+    expect(inner[0]!.props).toMatchObject({ href: '/en/shop', label: '/not-a-link' });
+    expect((inner[1]!.props.items as { href?: string }[])[0]!.href).toBe('/en');
+    expect(out.root.props.title).toBe('/about');
+  });
+
+  it('does not change the page it was given, so the cached copy stays as it is', () => {
+    const before = JSON.stringify(tree);
+    prefixLinks(tree, 'en', site);
+    expect(JSON.stringify(tree)).toBe(before);
+  });
+
+  it('returns the page as it is in the default language', () => {
+    expect(prefixLinks(tree, 'uk', site)).toBe(tree);
+  });
+
+  it('does not break on a link that is not text', () => {
+    const odd = { content: [{ props: { href: 5 } }, { props: { href: null } }, { props: { href: ['/a'] } }] };
+    expect(prefixLinks(odd, 'en', site)).toEqual(odd);
   });
 });

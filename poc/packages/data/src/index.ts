@@ -1,5 +1,6 @@
 export * from './errors';export * from './types';export * from './mock-data';
 export * from './shop-pages';
+export { SHOP_TEXTS, shopTextsOf, type ShopTexts } from './shop-texts';
 export * from './jobs';
 export * from './history';
 export { DEFAULT_THEME, MAX_THEME_GROUPS, parseTheme, themeFromPrimary, themeOrDefault, type SiteTheme } from '@msf/block-schema';

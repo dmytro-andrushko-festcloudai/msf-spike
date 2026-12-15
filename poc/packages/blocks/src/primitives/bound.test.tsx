@@ -32,9 +32,10 @@ describe('bound Text', () => {
     expect(withProduct(<Text id="t" text="x" source="product.price" locale="uk" />)).not.toContain('UAH');
   });
 
-  it('says the stock status in the language of the page, English when it has no texts yet', () => {
+  it('says the stock status in the language of the page, English when it has no texts', () => {
     const sold = { ...product, stock: 0 };
-    expect(withProduct(<Text id="t" text="x" source="product.stockStatus" locale="uk" />, sold)).toContain('Out of stock');
+    expect(withProduct(<Text id="t" text="x" source="product.stockStatus" locale="de" />, sold)).toContain('Out of stock');
+    expect(withProduct(<Text id="t" text="x" source="product.stockStatus" locale="pl" />, sold)).toContain('Brak w magazynie');
   });
 
   it('shows the name, description, sku and stock status', () => {

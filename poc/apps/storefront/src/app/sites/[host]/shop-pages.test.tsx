@@ -32,8 +32,8 @@ describe('product page', () => {
     expect(html).toContain(product.name);
     expect(html).toMatch(new RegExp(`${Math.trunc(product.price.amount)}[.,]00`));
     expect(html).toContain(product.description!.slice(0, 20));
-    expect(html).toMatch(/In stock|Out of stock/);
-    expect(html).toContain('Add to cart');
+    expect(html).toMatch(/В наявності|Немає в наявності/); // uk-input
+    expect(html).toContain('Додати в кошик'); // uk-input
     expect(html).toContain('name="quantity"');
   });
 

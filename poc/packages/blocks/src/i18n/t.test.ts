@@ -14,8 +14,8 @@ describe('t', () => {
     for (const key of Object.keys(DICTIONARY.en) as (keyof typeof DICTIONARY.en)[]) expect(t(key).length, key).toBeGreaterThan(0);
   });
 
-  it('falls back to English for a language that has no dictionary yet', () => {
-    expect(t('addToCart', 'uk')).toBe('Add to cart');
+  it('falls back to English for a language that has no dictionary', () => {
+    expect(t('addToCart', 'de')).toBe('Add to cart');
     expect(t('addToCart', 'xx-YY')).toBe('Add to cart');
   });
 

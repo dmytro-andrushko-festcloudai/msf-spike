@@ -51,7 +51,7 @@ describe('the languages of a site', () => {
     const { d, id } = await setup();
     await d.publish.create(T, id, 'user-a');
     const list = await d.locales.add(T, id, { locale: 'pl' });
-    expect(list[1]).toMatchObject({ locale: 'pl', pages: 0, published: 0 });
+    expect(list[1]).toMatchObject({ locale: 'pl', published: 0 });
     await d.locales.add(T, id, { locale: 'en', copyFrom: true });
     expect(await d.pages.getPublished(id, 'home', 'en')).toBeNull();
     expect((await d.locales.list(T, id)).find((l) => l.locale === 'en')!.published).toBe(0);
@@ -160,7 +160,8 @@ describe('removing a language', () => {
     expect((await d.pages.list(T, id)).some((p) => p.locale === 'en')).toBe(false);
     await rejects(d.pages.getDraft(T, id, 'home', 'en'), ValidationError, 'This language is not on your site');
     await d.locales.add(T, id, { locale: 'en' });
-    expect((await d.locales.list(T, id)).find((l) => l.locale === 'en')!.pages).toBe(0);
+    expect((await d.locales.list(T, id)).find((l) => l.locale === 'en')).toMatchObject({ published: 0 });
+    await rejects(d.pages.getDraft(T, id, 'home', 'en'), NotFoundError);
   });
 });
 
@@ -201,5 +202,57 @@ describe('a state file from before the languages', () => {
     const reread = createMockData({ statePath });
     expect(logoOf((await reread.pages.getDraft(T, s.id, 'home', 'uk')).data as never)).toBe(was);
     expect(logoOf((await reread.pages.getPublished(s.id, 'home', 'uk'))!.data as never)).toBe(was);
+  });
+});
+
+describe('a language added without a copy', () => {
+  const slugsOf = async (d: DataStore, id: string, locale: string) =>
+    (await d.pages.list(T, id)).filter((p) => p.locale === locale).map((p) => p.slug).sort();
+  const textsOf = (data: unknown) => [...JSON.stringify(data).matchAll(/"(?:text|label|title)":"([^"]*)"/g)].map((m) => m[1]);
+
+  it('gets the system pages and the 404 page in its own words, as drafts', async () => {
+    const { d, id } = await setup();
+    await d.locales.add(T, id, { locale: 'pl' });
+    expect(await slugsOf(d, id, 'pl')).toEqual(['404', 'cart', 'checkout', 'order', 'product', 'products']);
+    expect((await d.pages.getDraft(T, id, 'cart', 'pl')).data.root.props.title).toBe('Koszyk');
+    expect((await d.pages.getDraft(T, id, 'products', 'pl')).data.root.props.title).toBe('Produkty');
+    expect(textsOf((await d.pages.getDraft(T, id, 'product', 'pl')).data)).toEqual(expect.arrayContaining(['Dodaj do koszyka', 'Ilość']));
+    expect(textsOf((await d.pages.getDraft(T, id, '404', 'pl')).data)).toContain('Ta strona nie istnieje albo została przeniesiona.');
+    expect(await d.pages.getPublished(id, 'cart', 'pl')).toBeNull();
+  });
+
+  it('gets the texts of each language it is added in, never the default language', async () => {
+    const { d, id } = await setup();
+    await d.locales.add(T, id, { locale: 'en' });
+    expect((await d.pages.getDraft(T, id, 'cart', 'en')).data.root.props.title).toBe('Cart');
+    expect(textsOf((await d.pages.getDraft(T, id, '404', 'en')).data)).toContain('This page does not exist or has moved.');
+  });
+
+  it('does not touch the pages of the default language', async () => {
+    const { d, id } = await setup();
+    const before = await slugsOf(d, id, 'uk');
+    await d.locales.add(T, id, { locale: 'pl' });
+    expect(await slugsOf(d, id, 'uk')).toEqual(before);
+  });
+
+  it('puts the 404 page alone in a site without a shop', async () => {
+    const { d, id } = await setup();
+    await d.stores.update(T, id, { shopEnabled: false });
+    await d.locales.add(T, id, { locale: 'pl' });
+    expect(await slugsOf(d, id, 'pl')).toEqual(['404']);
+  });
+
+  it('wears the header and footer of the site in that language, not a copy of the pages', async () => {
+    const { d, id } = await setup();
+    await d.locales.add(T, id, { locale: 'pl' });
+    const cart = (await d.pages.getDraft(T, id, 'cart', 'pl')).data.content;
+    expect(cart.some((n) => n.props.id === 'site-header')).toBe(true);
+  });
+
+  it('leaves a copied language with the copied pages only', async () => {
+    const { d, id } = await setup();
+    const uk = await slugsOf(d, id, 'uk');
+    await d.locales.add(T, id, { locale: 'pl', copyFrom: true });
+    expect(await slugsOf(d, id, 'pl')).toEqual(uk);
   });
 });

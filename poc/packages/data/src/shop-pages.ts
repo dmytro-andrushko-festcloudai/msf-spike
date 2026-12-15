@@ -2,6 +2,7 @@ import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schem
 import type { PageFrame } from './seed';
 import { made, textSection } from './content-blocks';
 import { contactData, deliveryData, productList } from './seed';
+import { shopTextsOf } from './shop-texts';
 
 /** The pages the storefront itself renders for a shop, with the address each one answers on. */
 export const SYSTEM_PAGE_PATHS = {
@@ -62,8 +63,9 @@ export function cleanShopTitle(slug: string, title: string | undefined): string 
 const PRODUCT_QUANTITY_ID = 'product-quantity';
 
 /** The product page: the gallery beside the name, price, availability, description, a quantity field and the Add to cart button. */
-export function productPage(): PageNode[] {
-  const text = (id: string, source: string, variant: string): PageNode => made('Text', { id, text: 'Product', source, variant });
+export function productPage(locale = 'en'): PageNode[] {
+  const words = shopTextsOf(locale);
+  const text = (id: string, source: string, variant: string): PageNode => made('Text', { id, text: words.titles.product, source, variant });
   return [
     made('Grid', {
       id: 'product-grid',
@@ -82,8 +84,8 @@ export function productPage(): PageNode[] {
             text('product-old-price', 'product.compareAtPrice', 'small'),
             text('product-stock', 'product.stockStatus', 'small'),
             text('product-description', 'product.description', 'body'),
-            made('Input', { id: PRODUCT_QUANTITY_ID, name: 'quantity', label: 'Quantity', type: 'number', min: 1, max: 99, step: 1, stepper: true, placeholder: '1' }),
-            made('Button', { id: 'product-add', label: 'Add to cart', action: 'addToCart', quantityFrom: PRODUCT_QUANTITY_ID, variant: 'primary', size: 'lg' }),
+            made('Input', { id: PRODUCT_QUANTITY_ID, name: 'quantity', label: words.quantity, type: 'number', min: 1, max: 99, step: 1, stepper: true, placeholder: '1' }),
+            made('Button', { id: 'product-add', label: words.addToCart, action: 'addToCart', quantityFrom: PRODUCT_QUANTITY_ID, variant: 'primary', size: 'lg' }),
             { type: 'ProductMeta', props: { id: 'product-meta', ...clone(blockDefinitions.ProductMeta.defaults as object) } },
           ],
         }),
@@ -94,18 +96,44 @@ export function productPage(): PageNode[] {
 
 const clone = <T>(value: T): T => structuredClone(value);
 
-export function systemPageData(slug: SystemPageSlug, frame: PageFrame): PageData {
+/** A system page's tree in a language; English unless the site's language says otherwise. */
+export function systemPageData(slug: SystemPageSlug, frame: PageFrame, locale = 'en'): PageData {
   return {
-    root: { props: { title: SHOP_PAGE_TITLES[slug] } },
+    root: { props: { title: shopTextsOf(locale).titles[slug] } },
     content: [
       ...frame.header,
       ...(slug === 'product'
-        ? productPage()
+        ? productPage(locale)
         : [
             slug === 'products'
               ? productList('products-content', { search: true, sort: true, pagination: true })
               : ({ type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } } as PageNode),
           ]),
+      ...frame.footer,
+    ],
+  };
+}
+
+/** The 404 page a language starts with when it is added without a copy of the pages. */
+export function notFoundPageData(frame: PageFrame, locale: string): PageData {
+  const words = shopTextsOf(locale);
+  const text = (id: string, value: string, variant: string) => made('Text', { id, text: value, variant, align: 'center' });
+  return {
+    root: { props: { title: words.notFoundHeading } },
+    content: [
+      ...frame.header,
+      made('FeaturesSection', {
+        id: 'not-found-section',
+        as: 'section',
+        direction: 'column',
+        gap: '24px',
+        padding: '48px 24px',
+        children: [
+          text('not-found-heading', words.notFoundHeading, 'h2'),
+          text('not-found-text', words.notFoundText, 'body'),
+          made('Button', { id: 'not-found-home', label: words.notFoundButton, href: '/', variant: 'primary', size: 'lg' }),
+        ],
+      }),
       ...frame.footer,
     ],
   };

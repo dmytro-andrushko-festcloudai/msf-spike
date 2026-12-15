@@ -19,13 +19,14 @@ export interface BreadcrumbsProps extends PrimitiveProps {
   source?: 'product.trail';
   product?: ProductContext;
   locale?: string;
+  pathPrefix?: string;
 }
 
 const ELLIPSIS = '…';
 
-function trailOf(product: ProductContext, locale: string): Step[] {
+function trailOf(product: ProductContext, locale: string, pathPrefix: string): Step[] {
   return [
-    { label: t('home', locale), href: '/' },
+    { label: t('home', locale), href: pathPrefix || '/' },
     { label: product.name },
   ];
 }
@@ -36,8 +37,8 @@ function folded(steps: Step[], after: number | undefined): (Step | null)[] {
   return [steps[0]!, null, ...steps.slice(-2)];
 }
 
-export function Breadcrumbs({ id, items = [], separator, collapseAfter, source, product, locale = 'en', editor, dragRef, ...props }: BreadcrumbsProps) {
-  const steps = source && product ? trailOf(product, locale) : items;
+export function Breadcrumbs({ id, items = [], separator, collapseAfter, source, product, locale = 'en', pathPrefix = '', editor, dragRef, ...props }: BreadcrumbsProps) {
+  const steps = source && product ? trailOf(product, locale, pathPrefix) : items;
   const shown = folded(steps, collapseAfter);
   const mark = separator === 'slash' ? '/' : '›';
   const { className, atoms, custom } = styleOf('Breadcrumbs', { id, ...props }, { editor });

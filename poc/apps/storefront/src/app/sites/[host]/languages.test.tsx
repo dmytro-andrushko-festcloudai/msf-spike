@@ -7,6 +7,8 @@ vi.mock('next/navigation', () => ({
     throw new Error('notFound');
   },
 }));
+let cartLines: { productId: string; name: string; price: number; quantity: number }[] = [];
+vi.mock('./cart/use-cart-lines', () => ({ useCartLines: () => cartLines }));
 // Remembers by key, as the real cache does, so a key without the language would mix the languages up.
 const memo = new Map<string, unknown>();
 vi.mock('next/cache', () => {
@@ -25,6 +27,12 @@ import { getData } from '../../../lib/data';
 import Page, { generateMetadata } from './[[...slug]]/page';
 import NotFound from './not-found';
 import CartPage from './cart/page';
+import CheckoutPage from './checkout/page';
+import OrderPage from './order/[token]/page';
+import ProductsPage from './products/page';
+import ProductPage from './products/[productId]/page';
+import { orderUrl } from './checkout/checkout-view';
+import { systemMetadata } from '../../../lib/system-page';
 import { GET as sitemap } from './sitemap.xml/route';
 
 const T = 'tenant-a';
@@ -50,6 +58,7 @@ const publish = () => getData().publish.create(T, S, 'user-a');
 const withEnglish = (copyFrom = true) => getData().locales.add(T, S, { locale: 'en', copyFrom });
 
 beforeEach(() => {
+  cartLines = [];
   delete (globalThis as { __pocData?: unknown }).__pocData;
   incoming = {};
   memo.clear();
@@ -159,8 +168,8 @@ describe('the 404 page', () => {
     expect(await html(NotFound())).toContain('Ukrainian 404');
   });
 
-  it('falls back to the 404 page of the default language', async () => {
-    await withEnglish(false);
+  it('falls back to the 404 page of the default language when the language has none', async () => {
+    await withEnglish();
     await addNotFound('uk', 'Ukrainian 404');
     await publish();
     incoming = { host, 'x-site-locale': 'en' };
@@ -171,6 +180,131 @@ describe('the 404 page', () => {
     asHost();
     const out = await html(NotFound());
     expect(out).toContain('404');
-    expect(out).toContain('This page could not be found.');
+    expect(out).toContain('Цю сторінку не знайдено.'); // uk-input
+  });
+
+  it('falls back to a plain text of the language of the address', async () => {
+    await getData().locales.add(T, S, { locale: 'pl' });
+    incoming = { host, 'x-site-locale': 'pl' };
+    expect(await html(NotFound())).toContain('Nie znaleziono tej strony.');
+  });
+});
+
+const hrefsOf = (markup: string) => [...markup.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
+const pagesOf = (hrefs: string[]) => hrefs.filter((h) => h.startsWith('/') && !/^\/(media|api|block-assets|_next)\b/.test(h));
+
+describe('the system pages in another language', () => {
+  const inLocale = (locale: string) => {
+    memo.clear();
+    incoming = { host, 'x-site-locale': locale };
+  };
+  const title = async (render: () => Promise<{ title?: unknown }>) => String((await render()).title);
+
+  it('read the tree of their own language: the title and the words come from that language', async () => {
+    await getData().locales.add(T, S, { locale: 'pl' });
+    await publish();
+    inLocale('pl');
+    expect(await title(() => systemMetadata(host, 'cart'))).toContain('Koszyk');
+    expect(await title(() => systemMetadata(host, 'products'))).toContain('Produkty');
+    expect(await title(() => systemMetadata(host, 'checkout'))).not.toContain('Checkout');
+    inLocale('uk');
+    expect(await title(() => systemMetadata(host, 'cart'))).not.toContain('Koszyk');
+    const product = await html(ProductPage({ params: Promise.resolve({ host, productId: 'mr-1' }) as never }));
+    expect(product).not.toContain('Dodaj do koszyka');
+    inLocale('pl');
+    const polish = await html(ProductPage({ params: Promise.resolve({ host, productId: 'mr-1' }) as never }));
+    expect(polish).toContain('Dodaj do koszyka');
+    expect(polish).not.toContain('Add to cart');
+  });
+
+  it('serve the products, cart and checkout pages under the prefix of the language', async () => {
+    await withEnglish();
+    await publish();
+    inLocale('en');
+    for (const render of [() => ProductsPage({ params: params() }), () => CartPage({ params: params() }), () => CheckoutPage({ params: params() })]) {
+      expect(await html(render())).toEqual(expect.any(String));
+    }
+  });
+
+  it('answer 404 for a language that has not been published, never with the pages of another language', async () => {
+    await withEnglish(false);
+    inLocale('en');
+    await expect(CartPage({ params: params() })).rejects.toThrow('notFound');
+    await expect(CheckoutPage({ params: params() })).rejects.toThrow('notFound');
+    await expect(ProductsPage({ params: params() })).rejects.toThrow('notFound');
+    await publish();
+    memo.clear();
+    expect(await html(CartPage({ params: params() }))).toEqual(expect.any(String));
+  });
+
+  it('show the order of the language of the address, and the link to the order page keeps the prefix', async () => {
+    await withEnglish();
+    await publish();
+    const order = await getData().shop.placeOrder(T, S, { name: 'Ann', phone: '+380501234567', lines: [{ productId: 'mr-1', quantity: 1 }] });
+    const token = String(order.token);
+    inLocale('en');
+    const out = await html(OrderPage({ params: Promise.resolve({ host, token }) as never }));
+    expect(out).toContain(`Order #${order.number}`);
+    expect(out).not.toContain('Ann');
+    expect(orderUrl('/en', token)).toBe(`/en/order/${token}`);
+    expect(orderUrl('', token)).toBe(`/order/${token}`);
+    expect(orderUrl('/en', 'a/b?c#d')).toBe('/en/order/a%2Fb%3Fc%23d');
+  });
+
+  it('keep the cart and checkout links, and the product links, under the prefix', async () => {
+    await withEnglish();
+    await publish();
+    cartLines = [{ productId: 'mr-1', name: 'Mug', price: 5, quantity: 1 }];
+    inLocale('en');
+    const cart = await html(CartPage({ params: params() }));
+    expect(hrefsOf(cart)).toContain('/en/checkout');
+    expect(hrefsOf(cart)).toContain('/en/cart');
+    const products = hrefsOf(await html(ProductsPage({ params: params() })));
+    expect(products.filter((h) => h.startsWith('/products') || h.startsWith('/en/products')).every((h) => h.startsWith('/en/products/'))).toBe(true);
+    expect(products.some((h) => h.startsWith('/en/products/'))).toBe(true);
+    inLocale('uk');
+    const plain = hrefsOf(await html(CartPage({ params: params() })));
+    expect(plain).toContain('/checkout');
+    expect(plain).toContain('/cart');
+  });
+});
+
+describe('the links of a page in another language', () => {
+  async function pageWithLinks() {
+    await withEnglish();
+    const d = getData();
+    const draft = await d.pages.getDraft(T, S, 'about', 'en');
+    const links = [
+      { type: 'Link', props: { id: 'l-1', text: 'Contact', href: '/contact' } },
+      { type: 'Link', props: { id: 'l-2', text: 'Out', href: 'https://example.com/x' } },
+      { type: 'Link', props: { id: 'l-3', text: 'Up', href: '#l-1' } },
+      { type: 'Button', props: { id: 'l-4', label: 'Go', href: '/' } },
+    ];
+    await d.pages.saveDraft(T, S, 'about', 'en', { ...draft.data, content: [...draft.data.content, ...links] } as never, 'editor', 'user-a');
+    await publish();
+  }
+
+  it('get the prefix on the pages of the site, while external addresses and anchors stay', async () => {
+    await pageWithLinks();
+    incoming = { 'x-site-locale': 'en' };
+    const hrefs = hrefsOf(await html(Page({ params: params(['about']) })));
+    expect(hrefs).toEqual(expect.arrayContaining(['/en/contact', 'https://example.com/x', '#l-1', '/en']));
+    expect(pagesOf(hrefs).filter((h) => !h.startsWith('/en'))).toEqual([]);
+  });
+
+  it('are the owner own words in the default language: no prefix', async () => {
+    await pageWithLinks();
+    incoming = {};
+    const hrefs = hrefsOf(await html(Page({ params: params(['about']) })));
+    expect(pagesOf(hrefs).some((h) => h.startsWith('/en'))).toBe(false);
+  });
+
+  it('put the prefix on the header and footer of the language', async () => {
+    await withEnglish();
+    await publish();
+    incoming = { 'x-site-locale': 'en' };
+    const hrefs = hrefsOf(await html(Page({ params: params() })));
+    expect(pagesOf(hrefs).length).toBeGreaterThan(0);
+    expect(pagesOf(hrefs).filter((h) => !h.startsWith('/en'))).toEqual([]);
   });
 });

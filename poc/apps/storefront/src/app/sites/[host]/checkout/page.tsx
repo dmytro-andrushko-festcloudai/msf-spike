@@ -8,5 +8,5 @@ export async function generateMetadata({ params }: { params: Params }) {
 }
 
 export default async function CheckoutPage({ params }: { params: Params }) {
-  return renderSystemPage(await loadShop((await params).host), 'checkout', { content: <CheckoutView /> });
+  return renderSystemPage(await loadShop((await params).host), 'checkout', { content: (prefix) => <CheckoutView prefix={prefix} /> });
 }

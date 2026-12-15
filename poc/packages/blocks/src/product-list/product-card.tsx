@@ -19,11 +19,13 @@ export interface ProductCardProps {
   /** A site with a catalog links each card to its product page and enables add to cart. */
   shop: boolean;
   locale?: string;
+  /** Goes before the address of the product page, in a language that has a prefix. */
+  pathPrefix?: string;
   /** Drawn out of sight, for the script to show it. */
   hidden?: boolean;
 }
 
-export function ProductCard({ product: p, shop, locale, hidden }: ProductCardProps) {
+export function ProductCard({ product: p, shop, locale, pathPrefix = '', hidden }: ProductCardProps) {
   const sale = p.compareAtPrice !== undefined && p.compareAtPrice > p.price;
   return (
     <article className={styles.card} data-product-card="" data-product-id={p.id} hidden={hidden}>
@@ -38,7 +40,7 @@ export function ProductCard({ product: p, shop, locale, hidden }: ProductCardPro
       </div>
       <h3 className={styles.name}>
         {shop ? (
-          <a className={styles.link} href={`/products/${encodeURIComponent(p.id)}`}>
+          <a className={styles.link} href={`${pathPrefix}/products/${encodeURIComponent(p.id)}`}>
             {p.name}
           </a>
         ) : (

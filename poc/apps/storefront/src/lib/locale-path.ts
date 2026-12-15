@@ -1,4 +1,4 @@
-import { isSiteLocale } from '@msf/block-schema';
+import { isSafeHrefValue, isSiteLocale } from '@msf/block-schema';
 
 /** Set by the proxy for every site request, replacing whatever the browser sent. */
 export const SITE_LOCALE_HEADER = 'x-site-locale';
@@ -32,4 +32,38 @@ export function parseLocalePath(pathname: string, site: SiteLocales): LocaleRout
 export function localePath(path: string, locale: string, site: SiteLocales): string {
   if (locale === defaultOf(site)) return path;
   return path === '/' ? `/${locale}` : `/${locale}${path}`;
+}
+
+/** What goes before a site path in a language: nothing in the default one, and only a language the site has. */
+export function pathPrefix(locale: string, site: SiteLocales): string {
+  return isSiteLocale(locale) && site.locales.includes(locale) && locale !== defaultOf(site) ? `/${locale}` : '';
+}
+
+// Files and the storefront's own endpoints are served the same in every language.
+const NOT_A_PAGE = /^\/(media|api|block-assets|_next|_blocks|_preview)(?=[/?#]|$)/;
+
+/**
+ * An address of a page of the site, written in a language, with that language's prefix. An external address, an
+ * anchor, an unsafe value, a file, and an address that already names a language of the site stay as they are, so
+ * the result is never a protocol relative or backslash address.
+ */
+export function prefixHref(href: string, locale: string, site: SiteLocales): string {
+  const prefix = pathPrefix(locale, site);
+  if (prefix === '' || !isSafeHrefValue(href) || !href.startsWith('/') || NOT_A_PAGE.test(href)) return href;
+  const first = /^\/([^/?#]*)/.exec(href)?.[1]?.toLowerCase() ?? '';
+  if (isSiteLocale(first) && site.locales.includes(first)) return href;
+  return href === '/' ? prefix : `${prefix}${/^\/[?#]/.test(href) ? href.slice(1) : href}`;
+}
+
+/** The page with every `href` it holds, in any block or list, prefixed; the page it was given is not changed. */
+export function prefixLinks<T>(page: T, locale: string, site: SiteLocales): T {
+  if (pathPrefix(locale, site) === '') return page;
+  const walk = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (node === null || typeof node !== 'object') return node;
+    return Object.fromEntries(
+      Object.entries(node).map(([key, value]) => [key, key === 'href' && typeof value === 'string' ? prefixHref(value, locale, site) : walk(value)]),
+    );
+  };
+  return walk(page) as T;
 }

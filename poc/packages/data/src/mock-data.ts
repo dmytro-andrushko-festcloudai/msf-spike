@@ -36,7 +36,7 @@ import {
 } from './shop';
 import { defaultLocaleOf } from './locale';
 import { setPrices, siteCurrency, startingPrices } from './prices';
-import { cleanShopTitle, isSystemSlug, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
+import { cleanShopTitle, isSystemSlug, notFoundPageData, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
 import {
   PLATFORM_TENANT,
@@ -1615,6 +1615,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             for (const rev of storePages(storeId).filter((r) => r.locale === from)) {
               newRevision(storeId, rev.slug, locale, clone(rev.data), 'template', SYSTEM_ACTOR);
             }
+          } else {
+            const frame = { header: [], footer: [] };
+            if (store.shopEnabled) {
+              for (const slug of Object.keys(SYSTEM_PAGE_PATHS) as SystemPageSlug[]) {
+                newRevision(storeId, slug, locale, systemPageData(slug, frame, locale), 'template', SYSTEM_ACTOR);
+              }
+            }
+            newRevision(storeId, NOT_FOUND_SLUG, locale, notFoundPageData(frame, locale), 'template', SYSTEM_ACTOR);
           }
           store.locales.push(locale);
           touch(store, SYSTEM_ACTOR, true);

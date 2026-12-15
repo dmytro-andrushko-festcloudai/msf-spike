@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { RecordView, type BlockContext } from '@msf/blocks';
-import { DEFAULT_THEME, SHOP_PAGE_TITLES, SHOP_VIEWS, layoutOf, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
+import { DEFAULT_THEME, SHOP_PAGE_TITLES, defaultLocaleOf, SHOP_VIEWS, layoutOf, settingsOrDefault, systemPageData, type Store, type SystemPageSlug } from '@msf/data';
 import { cachedPublished } from './cache';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
@@ -10,6 +10,7 @@ import { publishedMetadata } from './published-page';
 import { buildMetadata } from './seo';
 import { renderPage } from './render-page';
 import { siteShopOf } from './shop-products';
+import { pathPrefix } from './locale-path';
 import { requestLocale } from './request-locale';
 import { resolveSite } from './site';
 
@@ -21,30 +22,32 @@ export async function loadShop(host: string): Promise<Store> {
   return store;
 }
 
-// A shop published before it had this page still answers, wearing the header and footer of its home page.
+// A shop published before it had this page still answers, wearing the header and footer of its home page. Another
+// language with no published home has nothing published at all, and answers 404 instead of showing a page.
 async function unpublished(store: Store, slug: SystemPageSlug, locale: string) {
   const home = await cachedPublished(store.id, '', locale);
-  const frame = layoutOf(home?.data.content ?? []);
+  if (!home && locale !== defaultLocaleOf(store)) notFound();
   return {
-    data: systemPageData(slug, frame),
+    data: systemPageData(slug, layoutOf(home?.data.content ?? []), locale),
     theme: home?.theme ?? DEFAULT_THEME,
   };
 }
 
-/** `content` fills the page's `Cart`; `product` is what the blocks of the product page show. */
+/** `content` fills the page's `Cart`, and gets the language prefix of the address; `product` is what the blocks of the product page show. */
 export async function renderSystemPage(
   store: Store,
   slug: SystemPageSlug,
-  { content, product }: { content?: ReactNode; product?: BlockContext['product'] } = {},
+  { content, product }: { content?: (pathPrefix: string) => ReactNode; product?: BlockContext['product'] } = {},
 ) {
   const locale = await requestLocale(store);
   const { data, theme } = (await cachedPublished(store.id, slug, locale)) ?? (await unpublished(store, slug, locale));
   const view = slug === 'product' || slug === 'products' ? undefined : SHOP_VIEWS[slug];
   const page = renderPage(data, theme, await siteShopOf(store), {
     locale,
+    locales: store.locales,
     product,
     media: await mediaMapOf(data, store.tenantId, store.id),
-    shopContent: (v) => (v === view ? content : null),
+    shopContent: (v) => (v === view ? content?.(pathPrefix(locale, store)) : null),
   });
   return (
     <>

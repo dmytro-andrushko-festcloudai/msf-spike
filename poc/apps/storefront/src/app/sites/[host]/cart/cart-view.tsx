@@ -4,7 +4,7 @@ import { cartTotal, readCart, setQuantity, writeCart } from '@msf/blocks';
 import { useCartLines } from './use-cart-lines';
 import styles from './cart.module.css';
 
-export function CartView() {
+export function CartView({ prefix = '' }: { prefix?: string }) {
   const lines = useCartLines();
   const change = (productId: string, quantity: number) => writeCart(setQuantity(readCart(), productId, quantity));
 
@@ -36,7 +36,7 @@ export function CartView() {
         ))}
       </ul>
       <p className={styles.total}>Total {cartTotal(lines).toFixed(2)}</p>
-      <a className={styles.checkout} href="/checkout">
+      <a className={styles.checkout} href={`${prefix}/checkout`}>
         Checkout
       </a>
     </section>

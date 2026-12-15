@@ -5,7 +5,10 @@ import { cartTotal, readCart, writeCart } from '@msf/blocks';
 import { useCartLines } from '../cart/use-cart-lines';
 import styles from '../cart/cart.module.css';
 
-export function CheckoutView() {
+/** The page of an order, in the language of the address; the token is the visitor's own, so it is encoded. */
+export const orderUrl = (prefix: string, token: string) => `${prefix}/order/${encodeURIComponent(token)}`;
+
+export function CheckoutView({ prefix = '' }: { prefix?: string }) {
   const lines = useCartLines();
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -31,7 +34,7 @@ export function CheckoutView() {
         // The emptied cart must not flash its message while the order page loads.
         setPlaced(true);
         writeCart([]);
-        window.location.assign(`/order/${body.token}`);
+        window.location.assign(orderUrl(prefix, String(body.token)));
         return;
       }
       setError(body.error ?? 'The order was not placed.');

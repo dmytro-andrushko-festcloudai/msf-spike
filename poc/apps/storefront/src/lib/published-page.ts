@@ -54,6 +54,7 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
 export async function renderPublished({ store, published, locale }: PublishedPage) {
   return renderPage(published.data, published.theme, await siteShopOf(store), {
     locale,
+    locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
   });
 }
