@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nameForField } from './field-name';
+import type { PageNode } from '@msf/block-schema';
+import { fieldsNear, nameForField } from './field-name';
 
 const sibling = (id: string, name: string) => ({ props: { id, name } });
 
@@ -25,5 +26,21 @@ describe('nameForField', () => {
 
   it('does not count the field itself', () => {
     expect(nameForField({ id: 'a', name: 'field', label: 'Name' }, [sibling('a', 'name')])?.name).toBe('name');
+  });
+});
+
+describe('fieldsNear', () => {
+  const field = (id: string, name: string) => ({ type: 'Input', props: { id, name } }) as unknown as PageNode;
+  const box = (type: string, id: string, children: PageNode[]) => ({ type, props: { id, children } }) as unknown as PageNode;
+
+  it('gives every field of the form, however deep, but not the field itself', () => {
+    const page = [box('Form', 'f', [field('a', 'one'), box('Stack', 's', [field('b', 'two')])]), field('out', 'outside')];
+    expect(fieldsNear(page, 'b').map((f) => f.props.id)).toEqual(['a', 'b']);
+  });
+
+  it('gives the neighbours of a field that is not in a form, and nothing for one at the top of the page', () => {
+    const page = [box('Stack', 's', [field('a', 'one'), field('b', 'two')]), field('top', 'x')];
+    expect(fieldsNear(page, 'a').map((f) => f.props.id)).toEqual(['a', 'b']);
+    expect(fieldsNear(page, 'top')).toEqual([]);
   });
 });

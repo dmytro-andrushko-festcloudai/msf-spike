@@ -84,7 +84,7 @@ describe('posting a form without scripts', () => {
     const s = await setup();
     const res = await postForm(formReq({ name: 'Ann', email: 'ann@example.com' }), 'contact-form', s.deps);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('/contact?form=sent#contact-form');
+    expect(res.headers.get('location')).toBe('/contact#contact-form-sent');
     expect(await stored(s)).toHaveLength(1);
   });
 
@@ -98,7 +98,7 @@ describe('posting a form without scripts', () => {
     const s = await setup();
     const res = await postForm(formReq({ name: '' }), 'contact-form', s.deps);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('/contact?form=error#contact-form');
+    expect(res.headers.get('location')).toBe('/contact#contact-form-error');
     expect(await stored(s)).toHaveLength(0);
   });
 });
@@ -126,6 +126,21 @@ describe('who may post', () => {
     expect(item!.content).toEqual({ name: 'A' });
   });
 
+  it('trusts the browser when it says the post comes from the site itself, even with a null origin', async () => {
+    const s = await setup();
+    const own = await postForm(jsonReq({ values: { name: 'A' } }, { origin: 'null', 'sec-fetch-site': 'same-origin' }), 'contact-form', s.deps);
+    expect(own.status).toBe(200);
+  });
+
+  it('refuses a post the browser says comes from another site, or from another site of the same domain', async () => {
+    const s = await setup();
+    for (const site of ['cross-site', 'same-site']) {
+      const res = await postForm(jsonReq({ values: { name: 'A' } }, { origin: `https://${HOST}`, 'sec-fetch-site': site }), 'contact-form', s.deps);
+      expect(res.status, site).toBe(403);
+    }
+    expect(await stored(s)).toHaveLength(0);
+  });
+
   it('refuses a post that comes from another site', async () => {
     const s = await setup();
     for (const origin of ['https://evil.test', 'null', 'https://forms-site.example.test.evil.test']) {
@@ -143,7 +158,7 @@ describe('spam and floods', () => {
     const s = await setup();
     const res = await postForm(formReq({ _gotcha: 'http://spam.test', name: 'Bot' }), 'contact-form', s.deps);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe('/contact?form=sent#contact-form');
+    expect(res.headers.get('location')).toBe('/contact#contact-form-sent');
     const [item] = await stored(s);
     expect(item).toMatchObject({ status: 'SPAM', content: {} });
     const json = await postForm(jsonReq({ _gotcha: 'x', values: { name: 'Bot' } }), 'contact-form', s.deps);

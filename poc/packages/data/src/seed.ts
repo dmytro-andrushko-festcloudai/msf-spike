@@ -5,7 +5,7 @@ import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
 import { themeFromPrimary, walkNodes } from '@msf/block-schema';
 import { siteFooter, siteHeader } from './layout';
-import { hero, textSection } from './content-blocks';
+import { contactForm, hero, textSection } from './content-blocks';
 import type {
   Catalog,
   MigrateStepName,
@@ -436,6 +436,16 @@ export function contactData(name: string, frame: PageFrame): PageData {
     content: [
       ...frame.header,
       textSection('contact-text', `Напишіть до «${name}»`, 'Телефон: +380 00 000 00 00\n\nEmail: hello@example.com'),
+      contactForm('contact', {
+        heading: 'Залиште повідомлення',
+        intro: 'Ми відповімо протягом дня.',
+        name: 'Ваше імʼя',
+        email: 'Ваш email',
+        message: 'Повідомлення',
+        consent: 'Погоджуюсь, щоб зі мною звʼязалися щодо звернення',
+        send: 'Надіслати',
+        formName: 'Контакти',
+      }),
       ...frame.footer,
     ],
   };

@@ -189,7 +189,7 @@ describe('built from the palette', () => {
     for (const text of texts) expect(html).toContain(text);
   });
 
-  it.each(['FeaturesSection', 'HeroSection', 'CtaSection', 'SplitSection', 'TextSection'] as const)('%s has the same safe shape after a save and a read', (type) => {
+  it.each(['FeaturesSection', 'HeroSection', 'CtaSection', 'SplitSection', 'TextSection', 'ContactSection'] as const)('%s has the same safe shape after a save and a read', (type) => {
     const r = validatePage(page(sectionTree(type)));
     expect(r.ok && r.data.content).toEqual(sectionTree(type).map((n) => expect.objectContaining({ type: n.type })));
   });
@@ -200,7 +200,7 @@ describe('phones and tablets', () => {
   const mobilePad = (n: PageNode) => (n.props.adaptive as { mobile?: { padding?: string } } | undefined)?.mobile?.padding;
   const vertical = (v: string | undefined) => Number.parseFloat((v ?? '0').split(' ')[0]!);
 
-  it.each(['HeroSection', 'CtaSection', 'SplitSection', 'FeaturesSection', 'TextSection'] as const)('%s has less vertical padding on a phone than on a desktop', (type) => {
+  it.each(['HeroSection', 'CtaSection', 'SplitSection', 'FeaturesSection', 'TextSection', 'ContactSection'] as const)('%s has less vertical padding on a phone than on a desktop', (type) => {
     const root = sectionTree(type)[0]!;
     expect(mobilePad(root), type).toBeDefined();
     expect(vertical(mobilePad(root))).toBeLessThan(vertical(pad(root)));

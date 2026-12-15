@@ -42,6 +42,13 @@ describe('styleGroupsOf', () => {
     expect(keys('Button', 'General')).toEqual(['label', 'ariaLabel', 'variant', 'size', 'onClick']);
   });
 
+  it('puts the name of a form with its messages, where it cannot be missed, and not under Advanced', () => {
+    const keys = (title: string) => styleGroupsOf('Form').find((g) => g.title === title)?.keys;
+    expect(keys('General')?.[0]).toBe('displayName');
+    expect(keys('General')).toEqual(expect.arrayContaining(['successMessage', 'errorMessage', 'redirectTo']));
+    expect(keys('Advanced')).toEqual(['customCss']);
+  });
+
   it('puts On click on the blocks that can be clicked, and nowhere else', () => {
     for (const type of TYPES) {
       const has = styleGroupsOf(type).flatMap((g) => g.keys).includes('onClick');

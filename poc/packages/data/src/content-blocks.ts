@@ -55,3 +55,47 @@ export function textSection(id: string | undefined, heading: string, body: strin
     ],
   });
 }
+
+export interface ContactFormTexts {
+  heading: string;
+  intro: string;
+  name: string;
+  email: string;
+  message: string;
+  consent: string;
+  send: string;
+  formName?: string;
+}
+
+/** A heading and a ready contact form: the same blocks as the Contact form section. */
+export function contactForm(id: string | undefined, t: ContactFormTexts): PageNode {
+  const fill = { widthMode: 'fill' };
+  return made('ContactSection', {
+    ...(id === undefined ? {} : { id }),
+    as: 'section',
+    direction: 'column',
+    gap: '16px',
+    padding: '48px 24px',
+    maxWidth: '640px',
+    margin: '0 auto',
+    adaptive: { mobile: { padding: '32px 16px' } },
+    children: [
+      made('Text', { ...idOf(id, 'heading'), text: t.heading, variant: 'h2', ...fill }),
+      made('Text', { ...idOf(id, 'intro'), text: t.intro, variant: 'body', ...fill }),
+      made('Form', {
+        ...idOf(id, 'form'),
+        displayName: t.formName ?? t.heading,
+        direction: 'column',
+        gap: '16px',
+        ...fill,
+        children: [
+          made('Input', { ...idOf(id, 'name'), name: 'name', label: t.name, type: 'text', required: true, ...fill }),
+          made('Input', { ...idOf(id, 'email'), name: 'email', label: t.email, type: 'email', required: true, ...fill }),
+          made('Input', { ...idOf(id, 'message'), name: 'message', label: t.message, type: 'text', multiline: true, rows: 4, ...fill }),
+          made('Checkbox', { ...idOf(id, 'consent'), name: 'consent', label: t.consent, required: true }),
+          made('Button', { ...idOf(id, 'send'), label: t.send, action: 'submit', variant: 'primary', size: 'lg' }),
+        ],
+      }),
+    ],
+  });
+}

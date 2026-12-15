@@ -15,6 +15,7 @@ import { OptionListField } from './option-list-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
+import { FIELD_TYPES, fieldsNear, nameForField } from './field-name';
 import { FIELD_LABELS, StyleGroupView, isFieldShown, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
 
@@ -83,15 +84,20 @@ export function AdaptiveGroup({
       const current = id ? getItemById(id) : undefined;
       const selector = id ? getSelectorForId(id) : undefined;
       if (!current || !selector) return;
+      // The owner never types a field name: it follows the label until it has been made once.
+      const named = (props: Record<string, unknown>) => {
+        const made = id && FIELD_TYPES.has(type) ? nameForField(props as { id: string; name?: unknown; label?: unknown }, fieldsNear(getPuck().appState.data.content as unknown as PageNode[], id)) : undefined;
+        return made ?? props;
+      };
       dispatch({
         type: 'replace',
         destinationIndex: selector.index,
         destinationZone: selector.zone,
         ...(recordHistory ? {} : { recordHistory: false }),
-        data: { ...current, props: update(current.props as Record<string, unknown>) as typeof current.props },
+        data: { ...current, props: named(update(current.props as Record<string, unknown>)) as typeof current.props },
       });
     },
-    [getPuck, id],
+    [getPuck, id, type],
   );
 
   // Typed text previews on the canvas at once but becomes one history entry on blur or Enter, not one per keystroke.

@@ -19,10 +19,10 @@ it('Href rejects protocol-relative and backslash hosts but accepts paths and htt
   expect(header('https://x')).toBe(true);
 });
 
-it('ALL_BLOCK_TYPES is the two flat blocks, the twenty-two primitives and the five sections', () => {
+it('ALL_BLOCK_TYPES is the two flat blocks, the twenty-two primitives and the six sections', () => {
   expect(BLOCK_TYPES).toHaveLength(2);
   expect(ALL_BLOCK_TYPES).toEqual([...BLOCK_TYPES, ...PRIMITIVE_TYPES, ...SECTION_TYPES]);
-  expect(Object.keys(blockDefinitions)).toHaveLength(29);
+  expect(Object.keys(blockDefinitions)).toHaveLength(30);
 });
 
 it('has no old product blocks: the product page is made of text, a number field and a button', () => {
@@ -38,7 +38,7 @@ it('has no Banner, RichText, ContactForm, form section, Header or Footer: sectio
     expect([...ALL_BLOCK_TYPES], type).not.toContain(type);
     expect(validatePage({ root: { props: {} }, content: [{ type, props: { id: 'x' } }] }).ok, type).toBe(false);
   }
-  expect([...SECTION_TYPES]).toEqual(['HeroSection', 'FeaturesSection', 'SplitSection', 'CtaSection', 'TextSection']);
+  expect([...SECTION_TYPES]).toEqual(['HeroSection', 'FeaturesSection', 'SplitSection', 'CtaSection', 'TextSection', 'ContactSection']);
 });
 
 it('listBlockMeta includes the primitives with English descriptions', () => {

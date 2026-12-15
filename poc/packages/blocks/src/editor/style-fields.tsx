@@ -115,7 +115,7 @@ export const FIELD_LABELS: Record<string, string> = {
   onClick: 'On click',
   successMessage: 'Message after sending',
   errorMessage: 'Message if sending fails',
-  redirectTo: 'After sending go to',
+  redirectTo: 'After sending go to (empty shows the message)',
 };
 
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
@@ -155,14 +155,16 @@ const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinition
 export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   const shape = shapeOf(type);
   const clickable = 'action' in shape;
-  const own = Object.keys(shape).filter((k) => !SHARED.has(k) && !(clickable && CLICK_FIELDS.has(k)));
+  // A form is told apart by its name in the list of messages, so the name is asked for first and not hidden under Advanced.
+  const named = type === 'Form';
+  const own = [...(named ? ['displayName'] : []), ...Object.keys(shape).filter((k) => !SHARED.has(k) && !(clickable && CLICK_FIELDS.has(k)))];
   const groups: [GroupId, string[]][] = [
     ['properties', clickable ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],
     ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
     ['look', LOOK_KEYS.filter((k) => k in shape)],
-    ['extra', [...EXTRA_KEYS, ...PLUMBING_KEYS.filter((k) => k in shape)]],
+    ['extra', [...EXTRA_KEYS.filter((k) => !(named && k === 'displayName')), ...PLUMBING_KEYS.filter((k) => k in shape)]],
   ];
   return groups
     .filter(([, keys]) => keys.length > 0)

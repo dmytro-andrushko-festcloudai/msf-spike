@@ -22,11 +22,12 @@ function collect(args: { root: string; props: string[] }): Snapshot[] {
   const root = document.querySelector(args.root)!;
   const out: Snapshot[] = [];
   for (const el of root.querySelectorAll('*')) {
-    if (el.tagName === 'STYLE') continue;
+    // A form's messages and spam trap exist only on the site; the canvas draws the form as a plain box.
+    if (el.tagName === 'STYLE' || el.hasAttribute('data-site-only')) continue;
     const classes = [...el.classList].filter((c) => !/^_[A-Z]/.test(c) && !c.startsWith('b-'));
     if (classes.length === 0 && (el.hasAttribute('data-puck-component') || el.hasAttribute('data-puck-dropzone'))) continue;
     const cs = getComputedStyle(el);
-    out.push({ key: `${el.tagName.toLowerCase()}.${classes.join('.')}`, style: Object.fromEntries(args.props.map((p) => [p, cs.getPropertyValue(p)])) });
+    out.push({ key: `${el.tagName === 'FORM' ? 'div' : el.tagName.toLowerCase()}.${classes.join('.')}`, style: Object.fromEntries(args.props.map((p) => [p, cs.getPropertyValue(p)])) });
   }
   return out;
 }

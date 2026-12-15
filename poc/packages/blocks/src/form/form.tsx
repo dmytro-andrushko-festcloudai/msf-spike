@@ -3,6 +3,9 @@ import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
 import styles from '../primitives/stack.module.css';
+import messageStyles from './form.module.css';
+import { FormEnhancer } from './form-enhancer';
+import { TRAP_FIELD } from './send';
 
 export interface FormProps extends PrimitiveProps {
   mediaBase?: string;
@@ -17,7 +20,7 @@ export interface FormProps extends PrimitiveProps {
 // The address is fixed: a page cannot point its form anywhere but the site's own route.
 export const formAction = (id: string) => `/api/forms/${encodeURIComponent(id)}`;
 
-export function Form({ id, displayName, successMessage: _s, errorMessage: _e, redirectTo: _r, children, editor, dragRef, mediaBase, ...props }: FormProps) {
+export function Form({ id, displayName, successMessage, errorMessage, redirectTo: _r, children, editor, dragRef, mediaBase, ...props }: FormProps) {
   const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor, mediaBase });
   const classes = `${styles.stack} ${className}`;
   const ref = refOf(editor, dragRef);
@@ -25,14 +28,24 @@ export function Form({ id, displayName, successMessage: _s, errorMessage: _e, re
   const tag = editor ? 'div' : 'form';
   const attrs: Record<string, unknown> = { id, ...(editor ? { 'data-form': displayName ?? '' } : { method: 'post', action: formAction(id), 'aria-label': displayName || undefined }) };
 
+  // Without a script the server sends the visitor back to the form's own address with #<id>-sent or #<id>-error.
+  const site = editor ? null : (
+    <>
+      <p id={`${id}-sent`} data-site-only="" role="status" className={`${messageStyles.message} ${messageStyles.sent}`}>{successMessage}</p>
+      <p id={`${id}-error`} data-site-only="" role="alert" className={`${messageStyles.message} ${messageStyles.error}`}>{errorMessage}</p>
+      <FormEnhancer formId={id} errorMessage={errorMessage ?? ''} />
+      <input type="text" data-site-only="" name={TRAP_FIELD} tabIndex={-1} autoComplete="off" aria-hidden="true" className={messageStyles.trap} defaultValue="" />
+    </>
+  );
+
   const root =
     typeof children === 'function'
       ? createElement(children as ComponentType<Record<string, unknown>>, {
-          as: editor ? tag : (slot: Record<string, unknown>) => createElement(tag, { ...attrs, ...slot }),
+          as: ({ children: inside, ...slot }: Record<string, unknown>) => createElement(tag, { ...attrs, ...slot }, site, inside as ReactNode),
           className: classes,
           ...(editor ? { minEmptyHeight: 48, ref } : {}),
         })
-      : createElement(tag, { ...attrs, className: classes, ref }, children as ReactNode);
+      : createElement(tag, { ...attrs, className: classes, ref }, site, children as ReactNode);
 
   return (
     <>

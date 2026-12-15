@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { openEditor, openSite } from './support/fixture';
 
-const SECTIONS = ['Hero section', 'Features section', 'Image and text section', 'Call to action section', 'Text section'];
+const SECTIONS = ['Hero section', 'Features section', 'Image and text section', 'Call to action section', 'Text section', 'Contact form section'];
 
-test('the Add panel offers the five sections', async ({ page }) => {
+test('the Add panel offers the six sections', async ({ page }) => {
   await openEditor(page, []);
   for (const name of SECTIONS) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
 });

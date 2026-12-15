@@ -1,6 +1,6 @@
 import { blockDefinitions, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
-import { hero, textSection } from './content-blocks';
+import { contactForm, hero, textSection } from './content-blocks';
 import { sectionTree } from '../../blocks/src/sections';
 
 const nodes = (content: PageNode[]) => {
@@ -58,5 +58,26 @@ describe('the seed blocks follow the sections the editor offers', () => {
     const seed = textSection('t', 'H', 'B');
     const offered = sectionTree('TextSection')[0]!;
     for (const key of ['maxWidth', 'margin', 'padding', 'gap', 'adaptive'] as const) expect(seed.props[key], key).toEqual(offered.props[key]);
+  });
+});
+
+describe('the contact form of the seed', () => {
+  const texts = { heading: 'Write to us', intro: 'We answer in a day.', name: 'Name', email: 'Email', message: 'Message', consent: 'I agree', send: 'Send' };
+
+  it('has the same blocks, spacing and width as the Contact form section, with ids from its own id', () => {
+    const seed = contactForm('c', texts);
+    const offered = sectionTree('ContactSection')[0]!;
+    expect(seed.type).toBe('ContactSection');
+    expect(nodes([seed]).map((n) => n.type)).toEqual(nodes([offered]).map((n) => n.type));
+    for (const key of ['maxWidth', 'margin', 'padding', 'gap', 'adaptive'] as const) expect(seed.props[key], key).toEqual(offered.props[key]);
+    expect(nodes([seed]).map((n) => n.props.id)).toEqual(['c', 'c-heading', 'c-intro', 'c-form', 'c-name', 'c-email', 'c-message', 'c-consent', 'c-send']);
+  });
+
+  it('is a page the rules accept, with a Send button, and sends to the form named after it', () => {
+    const page = { root: { props: { title: 'T' } }, content: [contactForm('c', texts)] };
+    expect(validatePage(page).ok).toBe(true);
+    const form = nodes(page.content).find((n) => n.type === 'Form')!;
+    expect(form.props.displayName).toBeTruthy();
+    expect(nodes(page.content).find((n) => n.type === 'Button')!.props.action).toBe('submit');
   });
 });

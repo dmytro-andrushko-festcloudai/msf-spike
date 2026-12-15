@@ -45,9 +45,10 @@ describe('finding a form', () => {
   });
 
   it('does not find a form of another site', async () => {
-    const { d } = await setup();
-    expect(await d.forms.spec('store-b1', 'contact-form')).toBeNull();
-    await expect(d.forms.submit('store-b1', 'contact-form', sent({ name: 'A' }))).rejects.toThrow(NotFoundError);
+    const { d, id } = await setup(formNode({ id: 'only-here' }));
+    expect(await d.forms.spec(id, 'only-here')).not.toBeNull();
+    expect(await d.forms.spec('store-b1', 'only-here')).toBeNull();
+    await expect(d.forms.submit('store-b1', 'only-here', sent({ name: 'A' }))).rejects.toThrow(NotFoundError);
   });
 
   it('does not know a form that is not there, or any value in place of an id', async () => {
@@ -300,5 +301,18 @@ describe('what the store keeps to itself', () => {
     await d.forms.submit(id, 'contact-form', sent({ name: 'Ann' }));
     const again = createMockData({ statePath }) as DataStore;
     expect((await again.forms.list(T, s.id)).items[0]!.content).toEqual({ name: 'Ann' });
+  });
+});
+
+describe('the contact page a new site starts with', () => {
+  it('has a form that takes a message as soon as the site is published', async () => {
+    const d = createMockData();
+    const s = await d.stores.create(T, { name: 'Fresh', subdomain: 'fresh-site', templateId: 'tpl-fashion' }, 'user-a');
+    await d.publish.create(T, s.id, 'user-a');
+    const spec = await d.forms.spec(s.id, 'contact-form');
+    expect(spec).toMatchObject({ pageSlug: 'contact' });
+    expect(spec!.fields.map((f) => [f.name, f.required])).toEqual([['name', true], ['email', true], ['message', false], ['consent', true]]);
+    await d.forms.submit(s.id, 'contact-form', sent({ name: 'Ann', email: 'ann@example.com', consent: 'on' }));
+    expect((await d.forms.list(T, s.id)).total).toBe(1);
   });
 });

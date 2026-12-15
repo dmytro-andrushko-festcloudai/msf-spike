@@ -23,7 +23,11 @@ interface Posted {
 
 class TooLarge extends Error {}
 
+// The site sends `Referrer-Policy: no-referrer`, and a browser then sends `Origin: null` even from the site's own form, so the
+// browser's own word (`Sec-Fetch-Site`) comes first. Another site of the same domain is another tenant: `same-site` is refused too.
 function sameOrigin(req: Request): boolean {
+  const fetchSite = req.headers.get('sec-fetch-site');
+  if (fetchSite !== null) return fetchSite === 'same-origin' || fetchSite === 'none';
   const origin = req.headers.get('origin');
   if (origin === null) return true;
   try {
@@ -76,10 +80,11 @@ async function parse(req: Request, text: string): Promise<Posted> {
 
 const pathOf = (slug: string) => `/${slug}`;
 
+// The anchor is the message the form carries for that outcome; the browser shows it with no script.
 function back(path: string, state: 'sent' | 'error', formId: string): Response {
   return new Response(null, {
     status: 303,
-    headers: { Location: `${path}?form=${state}#${encodeURIComponent(formId)}`, 'Cache-Control': 'no-store' },
+    headers: { Location: `${path}#${encodeURIComponent(`${formId}-${state}`)}`, 'Cache-Control': 'no-store' },
   });
 }
 

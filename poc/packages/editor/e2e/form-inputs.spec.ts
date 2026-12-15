@@ -101,3 +101,35 @@ test.describe('Switcher field in the panel', () => {
   });
 });
 
+
+const FORM_TREE: TreeNode[] = [
+  node('Form', {
+    id: 'contact',
+    displayName: 'Contact form',
+    children: [node('Input', { id: 'phone', name: 'field', label: 'Field' }), node('Button', { id: 'send', label: 'Send', action: 'submit' })],
+  }),
+];
+
+test.describe('Form block', () => {
+  test('asks for the form name first and says that nothing is sent from the editor', async ({ page }) => {
+    const open = await openEditor(page, FORM_TREE);
+    await open.canvas.locator('[data-puck-component="contact"]').click();
+    const general = page.locator('[data-style-group="properties"]');
+    await expect(general.locator('[data-field]').first()).toHaveAttribute('data-field', 'displayName');
+    await expect(general.locator('[data-field="successMessage"]')).toBeVisible();
+    const note = await open.canvas.locator('[data-form]').evaluate((el) => getComputedStyle(el, '::after').content);
+    expect(note).toContain('only on the published site');
+    await expect(open.canvas.locator('form')).toHaveCount(0);
+  });
+
+  test('names a field after its label, so nobody types a technical name', async ({ page }) => {
+    const open = await openEditor(page, FORM_TREE);
+    await open.canvas.locator('[data-puck-component="phone"]').click();
+    const label = page.locator('[data-style-group="properties"] [data-field="label"] input');
+    await label.fill('Your phone');
+    await label.blur();
+    await page.getByRole('tab', { name: 'Styles' }).click();
+    await page.locator('summary:visible', { hasText: 'Advanced' }).click();
+    await expect(page.locator('[data-style-group="extra"] [data-field="name"] input')).toHaveValue('your_phone');
+  });
+});

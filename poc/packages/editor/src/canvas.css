@@ -37,8 +37,8 @@
   margin-top: auto;
 }
 
-/* Puck wraps a legacy block (Header, Banner, Faq...) in a div that the site does not have. As a flex column it lays the block out as the page does: a block with auto margins hugs its content instead of filling the wrapper. Primitives are not wrapped: only a Stack is a div, and it carries the dropzone attribute. */
-.msf-canvas div[data-puck-component]:not([data-puck-dropzone]) {
+/* Puck wraps a legacy block (Header, Banner, Faq...) in a div that the site does not have. As a flex column it lays the block out as the page does: a block with auto margins hugs its content instead of filling the wrapper. Primitives are not wrapped: only a Stack is a div, and it carries the dropzone attribute; a Checkbox is a div of its own, which keeps the block layout it has on the site. */
+.msf-canvas div[data-puck-component]:not([data-puck-dropzone]):not([class*='_check_']) {
   display: flex;
   flex-direction: column;
 }
@@ -67,4 +67,22 @@
 /* Puck tints the hovered and selected block, which hides the block's own colours (white text on a colour band becomes unreadable). The outline stays. */
 [data-puck-preview] [class*='DraggableComponent-overlay_'] {
   background: transparent !important;
+}
+
+/* A form sends nothing here; the note says so, in the corner so it does not move the fields. */
+[data-puck-preview] [data-form] {
+  position: relative;
+}
+
+[data-puck-preview] [data-form]::after {
+  content: 'The form sends messages only on the published site';
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 8px;
+  border-radius: 0 0 0 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 11px/1.4 system-ui, sans-serif;
+  pointer-events: none;
 }
