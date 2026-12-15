@@ -2,13 +2,14 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
+import { SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
 import { applyClick } from './on-click';
 import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
 import { OnClickField } from './on-click-field';
+import { DefaultOptionField } from './default-option-field';
 import { OptionListField } from './option-list-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
@@ -192,7 +193,20 @@ export function AdaptiveGroup({
             <OptionListField
               key={id}
               value={Array.isArray(props.options) ? (props.options as string[]) : []}
-              onChange={(next) => commit((current) => ({ ...current, options: next }))}
+              max={type === 'Switcher' ? SWITCHER_MAX_OPTIONS : undefined}
+              onChange={(next) =>
+                commit((current) => ({
+                  ...current,
+                  options: next,
+                  ...(typeof current.defaultValue === 'string' && !next.includes(current.defaultValue) ? { defaultValue: undefined } : {}),
+                }))
+              }
+            />
+          ) : key === 'defaultValue' ? (
+            <DefaultOptionField
+              value={typeof props.defaultValue === 'string' ? props.defaultValue : undefined}
+              options={Array.isArray(props.options) ? (props.options as string[]) : []}
+              onChange={(next) => commit((current) => ({ ...current, defaultValue: next }))}
             />
           ) : presetKindOf(key) && id ? (
             <PresetField

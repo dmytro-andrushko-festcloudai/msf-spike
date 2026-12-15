@@ -63,6 +63,8 @@ export const FIELD_LABELS: Record<string, string> = {
   max: 'Largest',
   step: 'Step',
   stepper: 'Number buttons',
+  defaultValue: 'Picked at the start',
+  appearance: 'Look',
   linkLabel: 'Link text',
   newTab: 'Open in a new tab',
   defaultChecked: 'Ticked at the start',

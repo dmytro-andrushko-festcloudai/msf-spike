@@ -12,6 +12,7 @@ export { Button } from './primitives/button';
 export { Input } from './primitives/input';
 export { Select } from './primitives/select';
 export { Checkbox } from './primitives/checkbox';
+export { Switcher } from './primitives/switcher';
 export { Image, type MediaFacts } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export { MediaPicker, type MediaApi, type MediaItem, type MediaPickerProps } from './editor/media-picker';

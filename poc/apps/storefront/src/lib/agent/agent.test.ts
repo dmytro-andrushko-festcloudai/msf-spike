@@ -303,10 +303,10 @@ describe('page trees in the agent', () => {
     expect(seen[1]).toContain('content.0.props.children.0.props.text');
   });
 
-  it('builds one recursive page schema under 60 KB with the tree sentence in the prompts', async () => {
+  it('builds one recursive page schema under 66 KB with the tree sentence in the prompts', async () => {
     const { pageJsonSchema, PAGE_TREE_INSTRUCTION } = await import('./page-schema');
     const json = JSON.stringify(pageJsonSchema());
-    expect(json.length).toBeLessThan(60_000);
+    expect(json.length).toBeLessThan(66_000);
     expect(json).not.toContain('"$schema"');
     expect(json).toContain('"$ref":"#/$defs/');
     expect(PAGE_TREE_INSTRUCTION).toContain('props.children');

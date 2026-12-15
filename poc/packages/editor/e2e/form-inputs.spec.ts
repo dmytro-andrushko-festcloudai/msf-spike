@@ -71,3 +71,33 @@ test.describe('Checkbox field in the panel', () => {
   });
 });
 
+const SWITCHER_TREE: TreeNode[] = [
+  node('Stack', { id: 'box', children: [node('Switcher', { id: 'sw', name: 'size', label: 'Size', options: ['S', 'M', 'L'] })] }),
+];
+
+test.describe('Switcher field in the panel', () => {
+  test('picks a start option from the options, switches the look and stops at eight options', async ({ page }) => {
+    const open = await openEditor(page, SWITCHER_TREE);
+    await open.canvas.locator('[data-puck-component="sw"]').click();
+    const general = page.locator('[data-style-group="properties"]');
+    await expect(open.canvas.locator('input[type="radio"]')).toHaveCount(3);
+
+    await general.locator('[data-field="defaultValue"] select').selectOption('M');
+    await expect(open.canvas.locator('input[type="radio"]:checked')).toHaveAttribute('value', 'M');
+
+    const list = general.locator('[data-option-list]');
+    await list.getByRole('textbox').nth(1).fill('Medium');
+    await expect(general.locator('[data-field="defaultValue"] select')).toHaveValue('');
+
+    for (let i = 0; i < 5; i++) {
+      await list.getByRole('button', { name: 'Add option' }).click();
+      await list.getByRole('textbox').last().fill(`Extra ${i}`);
+    }
+    await expect(open.canvas.locator('input[type="radio"]')).toHaveCount(8);
+    await expect(list.getByRole('button', { name: 'Add option' })).toHaveCount(0);
+
+    await general.locator('[data-field="appearance"] select').selectOption('radio');
+    await expect(open.canvas.locator('input[type="radio"]').first()).toBeVisible();
+  });
+});
+

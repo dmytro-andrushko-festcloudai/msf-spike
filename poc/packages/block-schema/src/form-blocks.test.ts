@@ -13,7 +13,7 @@ const messages = (type: (typeof FORM_TYPES)[number], props: unknown) => {
 
 describe('FORM_TYPES', () => {
   it('lists the form fields that come after Input, each a registered block of the forms category', () => {
-    expect(FORM_TYPES).toEqual(['Select', 'Checkbox']);
+    expect(FORM_TYPES).toEqual(['Select', 'Checkbox', 'Switcher']);
     for (const type of FORM_TYPES) expect(blockDefinitions[type].category, type).toBe('forms');
     expect(Object.keys(formDefinitions)).toEqual([...FORM_TYPES]);
   });
@@ -121,6 +121,50 @@ describe('Checkbox', () => {
     for (const e of d.examples) {
       expect(d.schema.safeParse(e).success).toBe(true);
       const page = [{ type: 'Checkbox', props: { id: 'c', ...e } }] as PageNode[];
+      expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
+      expect(validateTree(page)).toEqual([]);
+    }
+  });
+});
+
+describe('Switcher', () => {
+  const MIN = { name: 'size', options: ['S', 'M', 'L'] };
+  const issues = (props: Record<string, unknown>) =>
+    validateTree([{ type: 'Switcher', props: { id: 'sw', ...props } } as PageNode]).map((i) => i.message);
+
+  it('defaults to buttons laid out in a row, not required', () => {
+    expect(parse('Switcher', MIN).data).toMatchObject({ ...MIN, appearance: 'buttons', direction: 'row', required: false });
+  });
+
+  it('takes from 2 to 8 different options', () => {
+    expect(valid('Switcher', { ...MIN, options: ['S'] })).toBe(false);
+    expect(valid('Switcher', { ...MIN, options: Array.from({ length: 8 }, (_, i) => `O${i}`) })).toBe(true);
+    expect(valid('Switcher', { ...MIN, options: Array.from({ length: 9 }, (_, i) => `O${i}`) })).toBe(false);
+    expect(messages('Switcher', { ...MIN, options: ['S', 'S'] })).toContain('Each option must be different');
+    expect(valid('Switcher', { ...MIN, options: ['<script>alert(1)</script>', 'b'] })).toBe(true);
+  });
+
+  it('takes only the two appearances and the two directions, also per device', () => {
+    for (const appearance of ['buttons', 'radio']) expect(valid('Switcher', { ...MIN, appearance })).toBe(true);
+    expect(valid('Switcher', { ...MIN, appearance: 'tabs' })).toBe(false);
+    expect(valid('Switcher', { ...MIN, direction: 'column', adaptive: { mobile: { direction: 'column' } } })).toBe(true);
+    expect(valid('Switcher', { ...MIN, direction: 'diagonal' })).toBe(false);
+    expect(valid('Switcher', { ...MIN, name: '1x' })).toBe(false);
+    expect(valid('Switcher', { ...MIN, extra: 1 })).toBe(false);
+  });
+
+  it('wants the option chosen at the start to be one of the options', () => {
+    expect(issues({ ...MIN, defaultValue: 'M' })).toEqual([]);
+    expect(issues({ ...MIN, defaultValue: 'XL' })).toContain('Choose one of the options');
+    expect(issues(MIN)).toEqual([]);
+  });
+
+  it('has valid defaults and examples, and passes page validation', () => {
+    const d = blockDefinitions.Switcher;
+    expect(d.schema.safeParse(d.defaults).success).toBe(true);
+    for (const e of d.examples) {
+      expect(d.schema.safeParse(e).success).toBe(true);
+      const page = [{ type: 'Switcher', props: { id: 'sw', ...e } }] as PageNode[];
       expect(validatePage({ content: page, root: { props: {} } }).ok).toBe(true);
       expect(validateTree(page)).toEqual([]);
     }

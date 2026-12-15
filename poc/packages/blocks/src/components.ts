@@ -24,6 +24,7 @@ import { Button } from './primitives/button';
 import { Input } from './primitives/input';
 import { Checkbox } from './primitives/checkbox';
 import { Select } from './primitives/select';
+import { Switcher } from './primitives/switcher';
 import { Image } from './primitives/image';
 
 export const blockComponents: { [K in FlatBlockType]: ComponentType<any> } = {
@@ -60,4 +61,5 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   Image,
   Select,
   Checkbox,
+  Switcher,
 };

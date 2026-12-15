@@ -223,7 +223,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   // Faq waits in Layout for the Accordion; the product elements join ShopBlocks on the product page until ProductList and the base blocks replace them.
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
     basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] },
-    forms: { title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox'] },
+    forms: { title: 'Form Inputs', components: ['Input', 'Select', 'Checkbox', 'Switcher'] },
     layout: { title: 'Layout', components: ['Stack', 'Grid', 'Faq'] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductGrid', ...(productPage ? productTypes : [])] },

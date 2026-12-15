@@ -23,7 +23,7 @@ export function Checkbox({ id, name, label, linkLabel, href, newTab, required, d
       <NodeStyles atoms={style.atoms} custom={style.custom} editor={editor} />
       <div id={id} className={`${styles.check} ${style.className}`} ref={refOf(editor, dragRef)}>
         <label className={styles.checkLabel}>
-          <input type="checkbox" className={styles.checkbox} name={name} required={required === true} defaultChecked={defaultChecked === true} />
+          <input key={String(defaultChecked === true)} type="checkbox" className={styles.checkbox} name={name} required={required === true} defaultChecked={defaultChecked === true} />
           <span>{label}</span>
         </label>
         {link && (

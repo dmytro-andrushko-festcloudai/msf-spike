@@ -2,10 +2,10 @@ import { z } from 'zod';
 import type { BlockDefinition } from './blocks';
 import { BASE } from './base-blocks';
 import { AnchorHref, Href } from './href';
-import { blockSchema } from './props';
+import { adaptive, blockSchema } from './props';
 
 /** The form fields that come after Input. Input itself is a primitive in `primitives.ts`. */
-export const FORM_TYPES = ['Select', 'Checkbox'] as const;
+export const FORM_TYPES = ['Select', 'Checkbox', 'Switcher'] as const;
 export type FormType = (typeof FORM_TYPES)[number];
 
 export const FieldName = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/, {
@@ -57,6 +57,21 @@ const CheckboxSchema = blockSchema(
   BASE,
 );
 
+export const SWITCHER_MAX_OPTIONS = 8;
+
+const SwitcherSchema = blockSchema(
+  {
+    name: FieldName,
+    label: z.string().max(120).optional(),
+    options: optionList(SWITCHER_MAX_OPTIONS),
+    defaultValue: z.string().max(OPTION_MAX_LENGTH).optional(),
+    appearance: z.enum(['buttons', 'radio']).default('buttons'),
+    direction: adaptive(z.enum(['row', 'column']).default('row')),
+    required: z.boolean().default(false),
+  },
+  BASE,
+);
+
 type Def = Omit<BlockDefinition, 'type'> & { type: FormType };
 const def = (d: Def) => d as unknown as BlockDefinition;
 
@@ -66,7 +81,7 @@ export const formDefinitions: Record<FormType, BlockDefinition> = {
     label: 'Select',
     category: 'forms',
     description:
-      'A drop-down list with a label: the visitor picks one of the options, and the picked text is what the form sends. Add from 2 to 100 different options; placeholder is the hint shown before a choice. The name field is the field name in Latin letters.',
+      'A drop-down list: the visitor picks one of 2 to 100 different options. placeholder is the hint shown before a choice. name is the field name, in Latin letters.',
     schema: SelectSchema,
     defaults: { name: 'choice', label: 'Choose one', options: ['Option 1', 'Option 2', 'Option 3'], required: false },
     examples: [{ name: 'size', label: 'Size', options: ['Small', 'Medium', 'Large'], placeholder: 'Choose a size', required: true }],
@@ -76,9 +91,21 @@ export const formDefinitions: Record<FormType, BlockDefinition> = {
     label: 'Checkbox',
     category: 'forms',
     description:
-      'A tick box with a text, for consent or a yes/no choice. Optionally a link after the text (linkLabel is its text, href its address, newTab opens it in a new tab), for example "Terms and conditions". Set required to make ticking it mandatory. The name field is the field name in Latin letters.',
+      'A tick box with a text, for consent or yes/no. Optional link after the text: linkLabel and href together, newTab opens it in a new tab. name is the field name, in Latin letters.',
     schema: CheckboxSchema,
     defaults: { name: 'agree', label: 'I agree', required: false, defaultChecked: false },
     examples: [{ name: 'terms', label: 'I accept the', linkLabel: 'terms and conditions', href: '/terms', newTab: true, required: true }],
+  }),
+  Switcher: def({
+    type: 'Switcher',
+    label: 'Switcher',
+    category: 'forms',
+    description:
+      'Choices shown all at once, the visitor picks one: as buttons or radio buttons. 2 to 8 different options; defaultValue is one of them. direction is row or column, per device. name is the field name, in Latin letters.',
+    schema: SwitcherSchema,
+    defaults: { name: 'choice', label: 'Choose one', options: ['Option 1', 'Option 2'], appearance: 'buttons', direction: 'row', required: false },
+    examples: [
+      { name: 'size', label: 'Size', options: ['S', 'M', 'L'], defaultValue: 'M', appearance: 'buttons', direction: 'row', adaptive: { mobile: { direction: 'column' } }, required: true },
+    ],
   }),
 };

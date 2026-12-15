@@ -111,6 +111,11 @@ describe('a clickable container', () => {
     }
   });
 
+  it('cannot hold a switcher either', () => {
+    const sw = { type: 'Switcher', props: { id: 'c', name: 'a', options: ['A', 'B'] } } as PageNode;
+    expect(issues([stack('s', { href: '/a' }, [sw])])).toEqual([{ path: 'content.0.props.href', message }]);
+  });
+
   it('cannot hold a select or a checkbox either', () => {
     const select = { type: 'Select', props: { id: 'c', name: 'a', options: ['A', 'B'] } } as PageNode;
     const checkbox = { type: 'Checkbox', props: { id: 'c', name: 'a', label: 'A' } } as PageNode;
