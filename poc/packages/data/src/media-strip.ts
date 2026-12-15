@@ -66,9 +66,49 @@ function tiffOrientation(b: Uint8Array, start: number, end: number): number | un
 const orientationTiff = (value: number) =>
   Uint8Array.from([...asciiBytes('MM'), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0]);
 
+/** Kept bytes as a list of pieces; neighbouring ranges of the input merge so a flood of tiny markers costs one range. */
+class Pieces {
+  private readonly list: Uint8Array[] = [];
+  private from = -1;
+  private to = -1;
+  constructor(private readonly source: Uint8Array) {}
+  range(from: number, to: number) {
+    if (from === this.to) this.to = to;
+    else {
+      this.flush();
+      this.from = from;
+      this.to = to;
+    }
+  }
+  literal(bytes: Uint8Array) {
+    this.flush();
+    this.list.push(bytes);
+  }
+  get count() {
+    this.flush();
+    return this.list.length;
+  }
+  insert(index: number, bytes: Uint8Array) {
+    this.flush();
+    this.list.splice(index, 0, bytes);
+  }
+  done() {
+    this.flush();
+    return concat(this.list);
+  }
+  private flush() {
+    if (this.from >= 0) this.list.push(this.source.subarray(this.from, this.to));
+    this.from = -1;
+    this.to = -1;
+  }
+}
+
+const JFIF_HEADER = 18;
+
 function stripJpeg(b: Uint8Array): Uint8Array {
   if (u8(b, 0) !== 0xff || u8(b, 1) !== 0xd8) return bad();
-  const kept: Uint8Array[] = [b.subarray(0, 2)];
+  const kept = new Pieces(b);
+  kept.literal(b.slice(0, 2));
   let orientation: number | undefined;
   let orientationAt = 1;
   let at = 2;
@@ -80,11 +120,11 @@ function stripJpeg(b: Uint8Array): Uint8Array {
       continue;
     }
     if (marker === 0xd9) {
-      kept.push(b.subarray(at, at + 2));
+      kept.range(at, at + 2);
       break;
     }
     if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      kept.push(b.subarray(at, at + 2));
+      kept.range(at, at + 2);
       at += 2;
       continue;
     }
@@ -95,16 +135,19 @@ function stripJpeg(b: Uint8Array): Uint8Array {
       const body = at + 4;
       const head = text(b, body, Math.min(6, end - body));
       if (marker === 0xe1 && head === 'Exif\0\0' && orientation === undefined) orientation = tiffOrientation(b, body + 6, end);
-      const keep =
-        (marker === 0xe0 && head.startsWith('JFIF\0')) ||
+      if (marker === 0xe0 && head.startsWith('JFIF\0') && length >= JFIF_HEADER - 2) {
+        const header = b.slice(at, at + JFIF_HEADER);
+        header.set([0, JFIF_HEADER - 2, ...header.slice(4, 16), 0, 0], 2);
+        kept.literal(header);
+        if (kept.count === 2) orientationAt = 2;
+      } else if (
         (marker === 0xe2 && text(b, body, Math.min(12, end - body)) === 'ICC_PROFILE\0') ||
-        (marker === 0xee && head.startsWith('Adobe'));
-      if (keep) {
-        kept.push(b.subarray(at, end));
-        if (marker === 0xe0 && kept.length === 2) orientationAt = 2;
+        (marker === 0xee && head.startsWith('Adobe'))
+      ) {
+        kept.range(at, end);
       }
     } else if (marker !== 0xfe) {
-      kept.push(b.subarray(at, end));
+      kept.range(at, end);
     }
     at = end;
     if (marker === 0xda) {
@@ -114,15 +157,15 @@ function stripJpeg(b: Uint8Array): Uint8Array {
         if (b[at] === 0xff && b[at + 1] !== 0x00 && !(b[at + 1]! >= 0xd0 && b[at + 1]! <= 0xd7)) break;
         at++;
       }
-      kept.push(b.subarray(scanStart, at));
+      kept.range(scanStart, at);
     }
   }
   if (orientation !== undefined) {
     const tiff = orientationTiff(orientation);
     const length = 2 + 6 + tiff.length;
-    kept.splice(orientationAt, 0, Uint8Array.from([0xff, 0xe1, length >> 8, length & 255, ...asciiBytes('Exif'), 0, 0, ...tiff]));
+    kept.insert(orientationAt, Uint8Array.from([0xff, 0xe1, length >> 8, length & 255, ...asciiBytes('Exif'), 0, 0, ...tiff]));
   }
-  return concat(kept);
+  return kept.done();
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -135,13 +178,14 @@ const crc32 = (data: Uint8Array) => {
   for (const byte of data) c = CRC_TABLE[(c ^ byte) & 255]! ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 };
-const PNG_DROPPED = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME']);
+const PNG_KEPT = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'sBIT', 'bKGD', 'pHYs', 'acTL', 'fcTL', 'fdAT', 'cICP', 'mDCV', 'cLLI']);
 
 function stripPng(b: Uint8Array): Uint8Array {
   if (b.length < 8 || text(b, 0, 8) !== '\x89PNG\r\n\x1a\n') return bad();
   const kept: Uint8Array[] = [b.subarray(0, 8)];
   let orientation: number | undefined;
   let beforeFirstData = -1;
+  let ended = false;
   let at = 8;
   while (at < b.length) {
     const length = u32be(b, at);
@@ -150,10 +194,14 @@ function stripPng(b: Uint8Array): Uint8Array {
     const end = at + 12 + length;
     if (type === 'eXIf' && orientation === undefined) orientation = tiffOrientation(b, at + 8, at + 8 + length);
     if (type === 'IDAT' && beforeFirstData < 0) beforeFirstData = kept.length;
-    if (!PNG_DROPPED.has(type)) kept.push(b.subarray(at, end));
+    if (PNG_KEPT.has(type)) kept.push(b.subarray(at, end));
     at = end;
-    if (type === 'IEND') break;
+    if (type === 'IEND') {
+      ended = true;
+      break;
+    }
   }
+  if (!ended) return bad();
   if (orientation !== undefined && beforeFirstData >= 0) {
     const body = orientationTiff(orientation);
     const typed = Uint8Array.from([...asciiBytes('eXIf'), ...body]);

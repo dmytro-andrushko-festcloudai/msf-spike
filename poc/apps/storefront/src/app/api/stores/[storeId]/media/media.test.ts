@@ -13,7 +13,7 @@ import { GET as list, POST as create } from './route';
 
 const SECRET = 'route-test-secret-sixteen-chars';
 const png = (w: number, h: number) =>
-  new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, w >> 24, w >> 16, w >> 8, w, h >> 24, h >> 16, h >> 8, h, 8, 2, 0, 0, 0, 0, 0, 0, 0]);
+  new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, w >> 24, w >> 16, w >> 8, w, h >> 24, h >> 16, h >> 8, h, 8, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 73, 69, 78, 68, 0xae, 0x42, 0x60, 0x82]);
 const text = (s: string) => new TextEncoder().encode(s);
 
 const tokens = {

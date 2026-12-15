@@ -3,7 +3,10 @@ const u32be = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 25
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 
 export const png = (w: number, h: number) =>
-  new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...u32be(13), ...ascii('IHDR'), ...u32be(w), ...u32be(h), 8, 2, 0, 0, 0, 0, 0, 0, 0]);
+  new Uint8Array([
+    137, 80, 78, 71, 13, 10, 26, 10, ...u32be(13), ...ascii('IHDR'), ...u32be(w), ...u32be(h), 8, 2, 0, 0, 0, 0, 0, 0, 0,
+    ...u32be(0), ...ascii('IEND'), 0xae, 0x42, 0x60, 0x82,
+  ]);
 
 export const jpeg = (w: number, h: number) =>
   new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, (h >> 8) & 255, h & 255, (w >> 8) & 255, w & 255, 1, 1, 0x11, 0, 0xff, 0xd9]);
@@ -35,7 +38,7 @@ export const bytes = (s: string) => new TextEncoder().encode(s);
 
 const u32le = (n: number) => u32be(n).reverse();
 const u16be = (n: number) => [(n >> 8) & 255, n & 255];
-export const concat = (...parts: ArrayLike<number>[]) => new Uint8Array(parts.flatMap((p) => [...p]));
+export const concat = (...parts: ArrayLike<number>[]) => new Uint8Array(parts.flatMap((p) => Array.from(p)));
 
 /** Where a block of text sits in a file, or -1. */
 export const indexOfText = (haystack: Uint8Array, text: string) => Buffer.from(haystack).indexOf(text);
@@ -150,3 +153,11 @@ export const avifWithMetadata = (w: number, h: number, o: AvifOptions = {}) => {
   const mdat = box('mdat', [...AVIF_PICTURE, ...AVIF_EXIF, ...AVIF_XMP]);
   return new Uint8Array([...ftyp, ...build(mdatStart), ...mdat, ...(o.extraTopLevel ?? [])]);
 };
+
+/** A WebP with the animation flag, an ANIM chunk and one frame. */
+export const webpAnimated = (w: number, h: number) =>
+  riff([
+    ...webpChunk('VP8X', [0x12, 0, 0, 0, ...le24(w - 1), ...le24(h - 1)]),
+    ...webpChunk('ANIM', [0, 0, 0, 0, 0, 0]),
+    ...webpChunk('ANMF', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, ...webpChunk('VP8 ', WEBP_PICTURE)]),
+  ]);

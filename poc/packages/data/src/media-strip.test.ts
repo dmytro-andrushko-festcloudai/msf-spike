@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sniffImage } from './media';
 import {
   AVIF_EXIF,
@@ -15,6 +15,7 @@ import {
   png,
   pngChunk,
   pngWithMetadata,
+  webpAnimated,
   webpExtended,
   webpLossy,
   webpWithMetadata,
@@ -79,6 +80,24 @@ describe('stripImageMetadata', () => {
       const file = jpegWithMetadata(40, 30);
       expect(() => stripImageMetadata(file.slice(0, file.length - 2), 'image/jpeg')).toThrow(InvalidImageError);
     });
+    it('copies the file in a few ranges however many tiny markers it holds', () => {
+      const flood = Array.from({ length: 200_000 }, (_, i) => (i % 2 ? [0xff, 0x01] : [0xff, 0xd0])).flat();
+      const file = concat([0xff, 0xd8], flood, [0xff, 0xc0, 0, 11, 8, 0, 8, 0, 8, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0, 0x12, 0xff, 0xd9]);
+      const views = vi.spyOn(Uint8Array.prototype, 'subarray');
+      const out = stripImageMetadata(file, 'image/jpeg');
+      const calls = views.mock.calls.length;
+      views.mockRestore();
+      expect(calls).toBeLessThan(100);
+      expect(out).toEqual(file);
+    });
+    it('keeps only the 16-byte JFIF header and clears the thumbnail', () => {
+      const jfif = [0xff, 0xe0, 0, 19, ...text('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 2, 1, 9, 9, 9];
+      const file = concat([0xff, 0xd8], jfif, jpeg(5, 6).slice(2));
+      const out = stripImageMetadata(file, 'image/jpeg');
+      expect([...out.slice(2, 20)]).toEqual([0xff, 0xe0, 0, 16, ...text('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+      expect(out[20]).toBe(0xff);
+      expect(sniffImage(out)?.width).toBe(5);
+    });
     it('rejects a segment length below 2', () => {
       expect(() => stripImageMetadata(concat([0xff, 0xd8, 0xff, 0xfe, 0, 1, 0xff, 0xd9]), 'image/jpeg')).toThrow(InvalidImageError);
     });
@@ -115,6 +134,20 @@ describe('stripImageMetadata', () => {
     it('accepts the plain fixture', () => {
       expect(sniffImage(stripImageMetadata(png(3, 4), 'image/png'))).toEqual({ mime: 'image/png', width: 3, height: 4 });
     });
+    it('keeps only known picture chunks: C2PA, unknown and private chunks are gone', () => {
+      const base = pngWithMetadata(20, 10);
+      const iend = base.length - 12;
+      const extras = [...pngChunk('caBX', text('c2pa-secret')), ...pngChunk('prVW', text('preview-secret')), ...pngChunk('abCd', text('private-secret')), ...pngChunk('sPLT', text('splt-secret'))];
+      const out = stripImageMetadata(concat(base.slice(0, iend), extras, base.slice(iend)), 'image/png');
+      expect(leaks(out)).toEqual([]);
+      for (const t of ['caBX', 'prVW', 'abCd', 'sPLT']) expect(indexOfText(out, t)).toBe(-1);
+      expect(sniffImage(out)).toEqual({ mime: 'image/png', width: 20, height: 10 });
+      expect(contains(out, pngChunk('IDAT', text('picture-data')))).toBe(true);
+    });
+    it('rejects a file without IEND', () => {
+      const file = png(3, 4);
+      expect(() => stripImageMetadata(file.slice(0, file.length - 12), 'image/png')).toThrow(InvalidImageError);
+    });
     it('rejects a chunk longer than the file and a cut chunk', () => {
       const file = pngWithMetadata(20, 10);
       expect(() => stripImageMetadata(file.slice(0, file.length - 7), 'image/png')).toThrow(InvalidImageError);
@@ -143,6 +176,10 @@ describe('stripImageMetadata', () => {
     it('accepts the plain fixtures', () => {
       expect(sniffImage(stripImageMetadata(webpLossy(5, 6), 'image/webp'))?.width).toBe(5);
       expect(sniffImage(stripImageMetadata(webpExtended(5, 6), 'image/webp'))?.height).toBe(6);
+    });
+    it('passes an animated file through intact', () => {
+      const file = webpAnimated(8, 9);
+      expect(stripImageMetadata(file, 'image/webp')).toEqual(file);
     });
     it('rejects a chunk past the end and a wrong total size', () => {
       const file = webpWithMetadata(8, 9);
