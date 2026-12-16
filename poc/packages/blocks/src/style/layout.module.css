@@ -77,3 +77,13 @@
 
 /* Outside the layer and doubled so a block module's `border: 0` cannot win. */
 .bordered.bordered { border-style: solid; border-width: 1px }
+
+/* The header zone sticks with CSS alone. No overflow rule may sit on it or on any element above it: a clipping ancestor breaks `sticky`. */
+.headerSticky { position: sticky; top: 0; z-index: 30 }
+
+/* Only the attribute that HeaderScroll sets hides the header, so without script it stays in view. */
+.headerAutoHide[data-header-hidden="true"] { transform: translateY(-100%) }
+
+@media (prefers-reduced-motion: no-preference) {
+  .headerAutoHide { transition: transform .25s ease }
+}

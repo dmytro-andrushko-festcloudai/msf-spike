@@ -16,7 +16,10 @@ import {
   blockDefinitions,
   lookProps,
   sizeProps,
+  isHeaderScroll,
+  LAYOUT_PARTS,
   type CssRule,
+  type HeaderScroll,
   type PrimitiveType,
 } from '@msf/block-schema';
 import { hashOf } from './hash';
@@ -299,6 +302,12 @@ function customOf(props: unknown, editor: boolean): StyleAtom | undefined {
   return { href: `b-${id}-${hashOf([css]).slice(2)}`, css };
 }
 
+/** How the header zone behaves on scroll. Absent or unknown is `static`, so a site that exists does not start to stick; the editor canvas never sticks or hides. */
+export function headerScrollOf(props: unknown, editor = false): HeaderScroll {
+  if (editor || !isObject(props) || props.id !== LAYOUT_PARTS.header.id) return 'static';
+  return isHeaderScroll(props.headerScroll) ? props.headerScroll : 'static';
+}
+
 export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions = {}): StyleResult {
   const editor = opts.editor === true;
   const eff = layers(type, props);
@@ -356,6 +365,12 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
       }
     }
     prev = current;
+  }
+
+  if (type === 'Stack') {
+    const scroll = headerScrollOf(props, editor);
+    if (scroll !== 'static') add('headerSticky');
+    if (scroll === 'autoHide') add('headerAutoHide');
   }
 
   if (eff.desktop.borderColor) add('bordered');

@@ -1,6 +1,7 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import { NodeStyles } from '../style/node-styles';
-import { styleOf } from '../style/style-of';
+import { HeaderScroll } from '../layout/header-scroll';
+import { headerScrollOf, styleOf } from '../style/style-of';
 import { clickPropsOf, clickRoot } from './click';
 import { refOf, type PrimitiveProps } from './shared';
 import styles from './stack.module.css';
@@ -23,8 +24,10 @@ export function Stack({ id, as, ariaLabel, children, editor, dragRef, mediaBase,
   const { className, atoms, custom } = styleOf('Stack', { id, ...props }, { editor, mediaBase });
   const classes = `${styles.stack} ${className}`;
   const ref = refOf(editor, dragRef);
+  const scroll = headerScrollOf({ id, ...props }, editor);
   const attrs: Record<string, unknown> = {
     id,
+    ...(scroll === 'static' ? {} : { 'data-header-scroll': scroll }),
     ...(clickable ? { ...click!.attrs, 'aria-label': ariaLabel || undefined } : {}),
     ...(clickable && click!.tag === 'button' ? { type: click!.type } : {}),
   };
@@ -44,6 +47,7 @@ export function Stack({ id, as, ariaLabel, children, editor, dragRef, mediaBase,
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
       {root}
+      {scroll === 'autoHide' && <HeaderScroll headerId={id} />}
     </>
   );
 }

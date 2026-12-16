@@ -554,9 +554,9 @@ describe('breakpoints', () => {
   const walk = (dir: string, keep: (name: string) => boolean): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name), keep) : keep(e.name) ? [join(dir, e.name)] : []));
 
-  it('leave no @media in the blocks package, module CSS included', () => {
+  it('leave no @media for widths in the blocks package, module CSS included (motion preference is not a width)', () => {
     const files = walk(root, (n) => /\.(css|ts|tsx)$/.test(n) && !n.includes('.test.'));
-    expect(files.filter((f) => /@media\b/.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect(files.filter((f) => /@media\b(?!\s*\(prefers-reduced-motion)/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
   it('query the msf container at the BREAKPOINTS widths in every module CSS file', () => {
