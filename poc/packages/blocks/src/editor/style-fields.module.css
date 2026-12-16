@@ -5,6 +5,7 @@
 }
 
 .scope {
+  font-family: var(--ed-font);
   padding: 0 var(--ed-space-2);
   border-radius: 9999px;
   background: var(--ed-color-primary-soft);
@@ -14,6 +15,7 @@
 }
 
 .reset {
+  font-family: var(--ed-font);
   border: 0;
   background: transparent;
   color: var(--ed-color-primary);
@@ -23,12 +25,14 @@
 }
 
 .error {
+  font-family: var(--ed-font);
   margin: 0;
   color: var(--ed-color-error);
   font-size: var(--ed-size-small);
 }
 
 .issues {
+  font-family: var(--ed-font);
   margin: 0;
   padding-left: 18px;
   color: var(--ed-color-error);
@@ -48,6 +52,7 @@
 }
 
 .hint {
+  font-family: var(--ed-font);
   margin: 0;
   color: var(--ed-color-hint);
   font-size: var(--ed-size-small);

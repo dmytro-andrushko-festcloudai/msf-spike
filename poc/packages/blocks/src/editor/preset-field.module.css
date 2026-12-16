@@ -11,6 +11,8 @@
 }
 
 .step {
+  text-transform: none;
+  letter-spacing: normal;
   min-width: 32px;
   padding: 4px 8px;
   border: 1px solid var(--puck-color-border, #dcdcdc);

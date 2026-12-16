@@ -421,3 +421,10 @@ body.msf-shell--resizing {
 .msf-shell__inspector [class*='PuckFields-field_']:has(> [class*='InputWrapper_']:empty) {
   display: none;
 }
+
+/* Our own sections and tabs carry their padding and dividers; Puck's wrapper around each would double them. */
+.msf-shell__inspector form [class*='PuckFields-field_']:has([data-style-group], [role='tablist']) {
+  margin-top: 0;
+  padding: 0;
+  border-top: 0;
+}

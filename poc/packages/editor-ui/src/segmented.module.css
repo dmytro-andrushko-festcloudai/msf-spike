@@ -15,7 +15,7 @@
   flex: 1;
   min-width: 0;
   min-height: var(--ed-segment-height);
-  padding: var(--ed-space-1) var(--ed-space-2);
+  padding: var(--ed-space-1) var(--ed-space-1);
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -24,7 +24,6 @@
   font-size: var(--ed-size-text);
   line-height: var(--ed-leading-small);
   font-weight: 500;
-  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }

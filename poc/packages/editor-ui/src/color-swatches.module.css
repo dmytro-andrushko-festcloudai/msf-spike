@@ -33,9 +33,11 @@
 }
 
 .custom {
+  display: inline-flex;
+  align-items: center;
   text-transform: none;
   letter-spacing: normal;
-  height: 32px;
+  height: 28px;
   padding: 0 var(--ed-space-3);
   border: 1px solid var(--ed-color-border);
   border-radius: var(--ed-radius);

@@ -15,6 +15,7 @@
 }
 
 .label {
+  margin: 0;
   color: var(--ed-color-label);
   font-size: var(--ed-size-text);
   line-height: var(--ed-leading-text);
