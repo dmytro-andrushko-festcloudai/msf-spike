@@ -2,7 +2,7 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
-import { ModalRuntime } from './modal-runtime';
+import { ModalDialog } from './modal-dialog';
 import styles from './modal.module.css';
 
 const SIZES = ['sm', 'md', 'lg'] as const;
@@ -38,15 +38,9 @@ export function Modal({ id, label, size, closeOnBackdrop, openAtStart, children,
   return (
     <>
       <NodeStyles atoms={style.atoms} custom={style.custom} />
-      <dialog id={id} className={`${styles.dialog} ${styles[sized]}`} aria-label={name} open={openAtStart === true ? true : undefined}>
-        <form method="dialog" className={styles.closeForm}>
-          <button type="submit" aria-label="Close" className={styles.close}>
-            ×
-          </button>
-        </form>
+      <ModalDialog id={id} name={name} size={sized} closeOnBackdrop={closeOnBackdrop !== false} openAtStart={openAtStart === true}>
         {body}
-        <ModalRuntime id={id} closeOnBackdrop={closeOnBackdrop !== false} openAtStart={openAtStart === true} />
-      </dialog>
+      </ModalDialog>
     </>
   );
 }

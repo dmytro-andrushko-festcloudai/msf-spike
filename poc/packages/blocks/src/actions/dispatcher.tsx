@@ -5,6 +5,7 @@ import { addLine, readCart, writeCart } from '../shop/cart';
 import { readWishlist, toggleWishlistId, writeWishlist } from '../shop/wishlist';
 import { stepNumber } from '../primitives/number-step';
 import { moveCarousel } from './carousel-scroll';
+import { closeDialog, openDialog } from './controls';
 import { closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function stepNumberOf(id: string, direction: 1 | -1): void {
@@ -20,10 +21,8 @@ function quantityFieldOf(id: string): string | null {
 }
 
 function changeDialog(id: string, change: 'open' | 'close'): void {
-  const block = document.getElementById(id);
-  if (!(block instanceof HTMLDialogElement)) return;
-  if (change === 'close') block.close();
-  else if (!block.open) block.showModal();
+  if (change === 'close') closeDialog(id);
+  else openDialog(id);
 }
 
 function setListPage(id: string, page: number): void {

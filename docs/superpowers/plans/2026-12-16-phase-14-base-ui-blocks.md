@@ -149,16 +149,16 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.2. Modal на Dialog (зачіпає `invoke`)
 
-- [ ] Тести (червоні), `modal.test.tsx` переписати, `dispatcher.test.tsx` розширити:
+- [x] Тести (червоні), `modal.test.tsx` переписати, `dispatcher.test.tsx` розширити:
   - сервер: блок не малює `<dialog>`; HTML містить лише острів без порталу; у режимі `editor` лишається коробка «Popup: <назва>» без `Dialog`, `PortalHost` не створюється.
   - острів: `invoke open` за id відкриває; роль `dialog`, `aria-modal="true"`, ім'я з `label` (`Popup` без нього); кнопка «Close» (`aria-label="Close"`) закриває; Esc закриває; клік по фону закриває, окрім `closeOnBackdrop === false` (`disablePointerDismissal`); `openAtStart` відкриває після гідратації; `size` `sm`/`md`/`lg` дає клас розміру, інше `md`.
   - `invoke close`, `invoke open` на вже відкритому, на невідомому id, на id поля-числа: нічого не ламається; два `Modal` на сторінці не змішуються.
   - фокус: входить у вікно, повертається на елемент, що викликав `invoke open` (реєстр передає `finalFocus`); при відкритому вікні решта сторінки `inert`.
   - e2e `blocks.spec.ts`/`popups.spec.ts`: те ж у Chromium, `getByRole('dialog')`, довга сторінка (Review Focus 3), Tab/Shift+Tab, axe без порушень.
-- [ ] Реалізація: `layout/modal.tsx` лишається серверним і віддає `ModalDialog` (`id`, `name`, `size`, `closeOnBackdrop`, `openAtStart`, діти) з `Dialog.Root` (керований, `handle`), `Dialog.Portal container={usePortalContainer()}` (рендериться лише коли контейнер є), `Backdrop`, `Popup`, `Title` (видимий лише для зчитувача), `Close`; реєстрація в `controls.ts` у `useEffect`; `dispatcher.tsx`: `changeDialog` викликає `openDialog`/`closeDialog` (форма `DispatchDeps.dialog` не змінюється); `modal.module.css` переведено зі стану `<dialog>`/`::backdrop` на класи Base UI й `data-starting-style`/`data-ending-style`; видалити `modal-runtime.tsx`.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
+- [x] Реалізація: `layout/modal.tsx` лишається серверним і віддає `ModalDialog` (`id`, `name`, `size`, `closeOnBackdrop`, `openAtStart`, діти) з `Dialog.Root` (керований, `handle`), `Dialog.Portal container={usePortalContainer()}` (рендериться лише коли контейнер є), `Backdrop`, `Popup`, `Title` (видимий лише для зчитувача), `Close`; реєстрація в `controls.ts` у `useEffect`; `dispatcher.tsx`: `changeDialog` викликає `openDialog`/`closeDialog` (форма `DispatchDeps.dialog` не змінюється); `modal.module.css` переведено зі стану `<dialog>`/`::backdrop` на класи Base UI й `data-starting-style`/`data-ending-style`; видалити `modal-runtime.tsx`.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
 
-**Результат 14.2:** (заповнити)
+**Результат 14.2:** 2026-12-16. `Modal` став Base UI `Dialog` у `PortalHost` (`layout/modal-dialog.tsx`), `invoke open/close` іде через реєстр `controls.ts`, `modal-runtime.tsx` видалено. Тести: `modal.test.tsx` (16), `dispatcher.test.tsx` (+1), повний vitest 4610 зелених; e2e `blocks`, `popups` (6), `site-header`, `forms`, `consent`, `preview` зелені в копії. Base UI 1.9 не ставить `aria-modal`, тож атрибут додано явно. Фокусна пастка повертає фокус із охоронця на наступному кадрі, тому e2e чекає кадр. +981 B gzip на звичайній сторінці.
 
 ## Стадія 14.3. Accordion
 

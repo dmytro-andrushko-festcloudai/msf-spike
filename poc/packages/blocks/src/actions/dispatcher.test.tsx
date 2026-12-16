@@ -7,6 +7,9 @@ import { Button } from '../primitives/button';
 import { Input } from '../primitives/input';
 import { Stack } from '../primitives/stack';
 import { Text } from '../primitives/text';
+import { Modal } from '../layout/modal';
+import { PortalHost } from '../popup/portal-host';
+import { closeDialog } from './controls';
 import { readCart } from '../shop/cart';
 import { readWishlist } from '../shop/wishlist';
 import { ActionDispatcher } from './dispatcher';
@@ -103,6 +106,36 @@ describe('ActionDispatcher on rendered blocks', () => {
     expect(popup.hidden).toBe(true);
     await act(async () => (host.querySelector('#open') as HTMLElement).click());
     expect(popup.hidden).toBe(false);
+  });
+
+  it('opens and closes a Modal by its id, and gives focus back to the button that opened it', async () => {
+    await mount(
+      <>
+        <PortalHost />
+        <ActionDispatcher />
+        <Button id="open" label="Open" action="invoke" target="popup" method="open" />
+        <Button id="close-it" label="Shut" action="invoke" target="popup" method="close" />
+        <Button id="ghost" label="Ghost" action="invoke" target="nobody" method="open" />
+        <Button id="step" label="Step" action="invoke" target="field" method="open" />
+        <Input id="field" name="q" type="number" />
+        <Modal id="popup" label="Hello">
+          <Text id="t" text="Inside" />
+        </Modal>
+      </>,
+    );
+    const wait = () => act(async () => new Promise((r) => setTimeout(r, 30)));
+    await wait();
+    const opener = host.querySelector('#open') as HTMLButtonElement;
+    opener.focus();
+    await act(async () => opener.click());
+    await act(async () => (host.querySelector('#ghost') as HTMLElement).click());
+    await act(async () => (host.querySelector('#step') as HTMLElement).click());
+    await wait();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    await act(async () => closeDialog('popup'));
+    await wait();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 
   it('works from a clickable container', async () => {

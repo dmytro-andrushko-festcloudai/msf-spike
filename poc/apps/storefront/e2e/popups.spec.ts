@@ -12,7 +12,9 @@ test.beforeAll(async ({ request }) => {
   expect(job.status).toBe('done');
   const url = `${ORIGIN}/api/stores/${job.storeId}/pages/home`;
   const draft = await (await request.get(url, { headers: await auth() })).json();
-  const content = [...draft.data.content, { type: 'Stack', props: { id: 'tall', minHeight: '4000px', children: [] } }];
+  const popup = { type: 'Modal', props: { id: 'spike-popup', label: 'Spike popup', size: 'sm', children: [{ type: 'Text', props: { id: 'spike-popup-text', text: 'Inside the popup' } }] } };
+  const opener = { type: 'Button', props: { id: 'spike-opener', label: 'Open the popup', action: 'invoke', target: 'spike-popup', method: 'open' } };
+  const content = [opener, popup, ...draft.data.content, { type: 'Stack', props: { id: 'tall', minHeight: '4000px', children: [] } }];
   const saved = await request.put(url, { headers: await auth(), data: { data: { content, root: draft.data.root }, source: 'editor' } });
   expect(saved.status(), await saved.text()).toBe(200);
   expect((await request.post(`${ORIGIN}/api/stores/${job.storeId}/publish`, { headers: await auth(), data: {} })).status()).toBe(200);
@@ -76,6 +78,7 @@ test('a fixed layer in the host is centered by the window on a long page', async
 
 test('the empty host does not take clicks from the page, a layer in it does', async ({ page }) => {
   await page.goto(SITE);
+  await expect(page.locator('#msf-portal')).toHaveCount(1);
   const hit = await page.evaluate((css) => {
     const host = document.getElementById('msf-portal')!;
     const layer = document.createElement('div');
@@ -125,4 +128,30 @@ test('without script the page has no host and no dead markup of it', async ({ br
   await plain.goto(SITE);
   await expect(plain.locator('#msf-portal')).toHaveCount(0);
   await context.close();
+});
+
+test('a popup opened far down a long page is centered in the window, traps Tab, and gives focus back', async ({ page }) => {
+  await page.goto(SITE);
+  await expect(page.locator('#msf-portal')).toHaveCount(1);
+  await page.evaluate(() => window.scrollTo(0, 2500));
+  await page.evaluate(() => document.getElementById('spike-opener')!.click());
+  const dialog = page.getByRole('dialog', { name: 'Spike popup' });
+  await expect(dialog).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  // The trap sends focus back from its guard on the next frame, so a key press is followed by a frame.
+  const settle = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    await settle();
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), key).toBe(true);
+  }
+  const outsideInert = await page.evaluate(() => document.querySelector('main.theme-root')!.closest('[inert]') !== null || document.querySelector('main.theme-root')!.getAttribute('aria-hidden') === 'true' || !!document.querySelector('main.theme-root')!.closest('[aria-hidden="true"]'));
+  expect(outsideInert).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
