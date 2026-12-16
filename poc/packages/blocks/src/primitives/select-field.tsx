@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
+import { useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
 import { Select as BaseSelect } from '@base-ui/react/select';
+import { useFormReset } from './use-form-reset';
 import { useLive } from '../popup/use-live';
 import { usePortalContainer } from '../popup/portal-host';
 import type { SelectChoice } from './select-choices';
@@ -49,13 +50,7 @@ export function SelectControl({ choices, className, name, required, placeholder,
     setOwn(seed !== undefined ? seed : native.current ? pickedOf(native.current) : startOf(choices, placeholder));
   }
 
-  useEffect(() => {
-    const form = live && !controlled ? trigger.current?.closest('form') : null;
-    if (!form) return;
-    const reset = () => setOwn(startOf(choices, placeholder));
-    form.addEventListener('reset', reset);
-    return () => form.removeEventListener('reset', reset);
-  }, [live, controlled, choices, placeholder]);
+  useFormReset(trigger, live && !controlled, () => setOwn(startOf(choices, placeholder)));
 
   if (!live) {
     return (

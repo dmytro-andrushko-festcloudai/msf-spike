@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { NumberField } from '@base-ui/react/number-field';
 import { registerNumber } from '../actions/controls';
+import { useFormReset } from './use-form-reset';
 import { useLive } from '../popup/use-live';
 import styles from './input.module.css';
 
@@ -32,6 +33,7 @@ function seedOf(raw: string | undefined): number | null {
 export function NumberFieldControl({ ids, controlClass, fieldId, name, placeholder, required, min, max, step, editor }: NumberFieldControlProps) {
   const live = useLive() && !editor;
   const native = useRef<HTMLInputElement>(null);
+  const group = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState<number | null | undefined>(undefined);
   // The value typed into the native field before the swap is read once, in the render that replaces it.
   if (live && value === undefined) setValue(seedOf(native.current?.value));
@@ -53,6 +55,8 @@ export function NumberFieldControl({ ids, controlClass, fieldId, name, placehold
     const undo = ids.map((id) => registerNumber(id, (direction) => move.current(direction)));
     return () => undo.forEach((u) => u());
   }, [live, key]);
+
+  useFormReset(group, live, () => setValue(null));
 
   if (!live) {
     return (
@@ -80,7 +84,7 @@ export function NumberFieldControl({ ids, controlClass, fieldId, name, placehold
       value={value ?? null}
       onValueChange={(next) => setValue(next)}
     >
-      <NumberField.Group className={styles.stepper}>
+      <NumberField.Group ref={group} className={styles.stepper}>
         <NumberField.Decrement className={styles.stepButton} aria-label="Decrease">
           −
         </NumberField.Decrement>
