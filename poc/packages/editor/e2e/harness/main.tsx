@@ -4,7 +4,7 @@ import { renderToString } from 'react-dom/server';
 import { usePuck, type Data } from '@puckeditor/core';
 import { Render as RscRender } from '@puckeditor/core/rsc';
 import { useMemo, useState } from 'react';
-import { PuckEditorShell } from '@msf/editor';
+import { PuckEditorShell, mediaPanel } from '@msf/editor';
 import { blockDefinitions } from '../../../block-schema/src/index';
 import { SECTION_TYPES, buildPuckConfig, sectionTree } from '../../../blocks/src/index';
 import { DEFAULT_THEME, themedPage, themeFromPrimary } from '@msf/block-schema';
@@ -39,7 +39,7 @@ function ExposeApi() {
   (window as any).__api = usePuck();
   return null;
 }
-const LIBRARY = [
+const LIBRARY: { id: string; url: string; originalFilename: string; alt?: string }[] = [
   { id: 'm1', url: '/block-assets/placeholder-16x9.svg', originalFilename: 'wide.png', alt: 'Wide picture' },
   { id: 'm2', url: '/block-assets/placeholder-square.svg', originalFilename: 'square.png' },
 ];
@@ -47,14 +47,18 @@ const mediaApi = {
   list: async (query?: string) => LIBRARY.filter((m) => !query || m.originalFilename.includes(query)),
   remove: async (id: string, confirmed: boolean) => {
     if (id === 'm1' && !confirmed) return { message: 'This image is used on 1 page. Delete it anyway?', usedIn: [{ title: 'Home', live: true }] };
+    LIBRARY.splice(LIBRARY.findIndex((m) => m.id === id), 1);
     return { removed: true as const };
   },
-  upload: async () => {
-    throw new Error('Uploads are not part of this page');
+  upload: async (file: File) => {
+    const added = { id: `u${LIBRARY.length + 1}`, url: '/block-assets/placeholder-square.svg', originalFilename: file.name };
+    LIBRARY.push(added);
+    return added;
   },
 };
 const overrides = { drawerItem: DrawerCard };
-const panels = [SECTIONS_PANEL];
+const MEDIA_PANEL = mediaPanel(mediaApi);
+const panels = [SECTIONS_PANEL, MEDIA_PANEL];
 
 if (q.get('mode') === 'site') {
   const config = buildPuckConfig({ products: () => [] });

@@ -358,3 +358,11 @@
 .msf-shell__components [class*='_Drawer_']:has([data-msf-section]) {
   grid-template-columns: 1fr;
 }
+
+.msf-shell__media {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+}

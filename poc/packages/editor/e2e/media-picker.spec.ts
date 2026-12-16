@@ -21,13 +21,25 @@ test.describe('choosing an image from the library', () => {
 
     await panel.getByRole('button', { name: 'Change image' }).click();
     const dialog = page.getByRole('dialog', { name: 'Media' });
-    await expect(dialog.locator('img')).toHaveCount(2);
+    const site = dialog.locator('[data-media-section="site"]');
+    await expect(site.locator('img')).toHaveCount(2);
     await dialog.getByLabel('Search by name').fill('wide');
-    await expect(dialog.locator('img')).toHaveCount(1);
+    await expect(site.locator('img')).toHaveCount(1);
     await dialog.locator('[data-media-id="m1"]').click();
 
     await expect(open.canvas.locator('[data-puck-component="pic"] img, img#pic').first()).toHaveAttribute('src', '/block-assets/placeholder-16x9.svg');
     await expect(dialog).toHaveCount(0);
+  });
+
+  test('a shared picture can be chosen and has no delete button', async ({ page }) => {
+    const open = await openEditor(page, TREE);
+    await open.canvas.locator('[data-puck-component="pic"]').click();
+    await page.locator('[data-field="src"]').getByRole('button', { name: 'Change image' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Media' });
+    const shared = dialog.locator('[data-media-section="shared"]');
+    await expect(shared.locator('[aria-label^="Delete"]')).toHaveCount(0);
+    await shared.locator('[data-media-id="stock-landscape-sand"]').click();
+    await expect(open.canvas.locator('[data-puck-component="pic"] img, img#pic').first()).toHaveAttribute('src', '/stock/landscape-sand.svg');
   });
 
   test('a container offers a background image under Look', async ({ page }) => {
