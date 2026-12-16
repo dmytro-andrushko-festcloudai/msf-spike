@@ -38,6 +38,7 @@ import { defaultLocaleOf } from './locale';
 import { DEFAULT_CURRENCY, setPrices, siteCurrency, startingPrices } from './prices';
 import { cleanShopTitle, isSystemSlug, notFoundPageData, SHOP_INFO_PAGES, SHOP_VIEWS, SYSTEM_PAGE_PATHS, systemPageData, type SystemPageSlug } from './shop-pages';
 import { bodyOf, composePage, defaultLayout, layoutOf, type SiteLayout } from './layout';
+import { upgradeTemplateLayout } from './template-layout';
 import {
   PLATFORM_TENANT,
   SYSTEM_ACTOR,
@@ -340,6 +341,10 @@ function shareLayouts(state: State) {
     }
   }
   for (const revisions of Object.values(state.pages)) for (const r of revisions) strip(r.data);
+  for (const store of Object.values(state.stores)) {
+    if (!store.isTemplate) continue;
+    for (const layout of Object.values(store.layouts ?? {})) upgradeTemplateLayout(layout, store.shopEnabled || store.supportsShop);
+  }
 }
 
 // State files written before stores and versions carried authors and numbers, before the run journal, tiers,
