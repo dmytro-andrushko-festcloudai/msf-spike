@@ -146,6 +146,10 @@ export const FIELD_HINTS: Record<string, string> = {
   showLanguageSwitcher: 'Add a second language to show this',
   textColor: 'Light text is for dark pictures',
 };
+/** Hints that belong to one block's field, where the same key means something else on another block. */
+export const BLOCK_FIELD_HINTS: Partial<Record<BlockType, Record<string, string>>> = {
+  SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.' },
+};
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
 export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
@@ -163,6 +167,7 @@ export interface StyleGroupDef {
   title: string;
   keys: string[];
   labels?: Record<string, string>;
+  hints?: Record<string, string>;
 }
 
 const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
@@ -197,7 +202,7 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   ];
   return groups
     .filter(([, keys]) => keys.length > 0)
-    .map(([id, keys]) => ({ id, tab: id === 'properties' ? 'properties' : 'styles', title: GROUP_TITLES[id], keys, ...(BLOCK_FIELD_LABELS[type] ? { labels: BLOCK_FIELD_LABELS[type] } : {}) }));
+    .map(([id, keys]) => ({ id, tab: id === 'properties' ? 'properties' : 'styles', title: GROUP_TITLES[id], keys, ...(BLOCK_FIELD_LABELS[type] ? { labels: BLOCK_FIELD_LABELS[type] } : {}), ...(BLOCK_FIELD_HINTS[type] ? { hints: BLOCK_FIELD_HINTS[type] } : {}) }));
 }
 
 /** The sections of the panel, each under the tab it belongs to. */
@@ -305,6 +310,11 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
       <div className={styles.rows}>
         {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
         {Object.entries(FIELD_HINTS).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true)).map(([key, text]) => (
+          <p key={key} className={styles.hint} data-field-hint={key}>
+            {text}
+          </p>
+        ))}
+        {Object.entries(group.hints ?? {}).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true)).map(([key, text]) => (
           <p key={key} className={styles.hint} data-field-hint={key}>
             {text}
           </p>

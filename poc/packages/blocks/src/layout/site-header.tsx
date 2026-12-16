@@ -46,8 +46,12 @@ const TEXT_COLORS = ['light', 'dark'] as const;
 const heightOf = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(LOGO_HEIGHT.max, Math.max(LOGO_HEIGHT.min, Math.round(value))) : LOGO_HEIGHT.fallback);
 
 // Without script the burger cannot open, so a narrow screen shows the menu itself under the logo.
-// Without script nothing can turn the transparent header solid on scroll, so it keeps its normal look.
-const OVERLAY_NO_SCRIPT_CSS = '[data-site-header][data-overlay][data-overlay]{background:var(--color-bg);color:var(--color-text)}';
+// Without script nothing can turn the transparent header solid on scroll, so it keeps its normal look and goes back into the page flow:
+// the zone takes its height again, and a solid bar does not cover the top of the first section.
+const OVERLAY_NO_SCRIPT_CSS = (() => {
+  const block = '[data-site-header][data-overlay][data-overlay][data-overlay]';
+  return `#site-header:has(> ${block}),[data-puck-component='site-header']:has(> ${block}){height:auto;min-height:0;max-height:none}${block}{position:relative;background:var(--color-bg);color:var(--color-text)}`;
+})();
 
 const NO_SCRIPT_CSS = (() => {
   const root = '[data-site-header][data-site-header]';
@@ -87,7 +91,8 @@ export function SiteHeader({
   const menu = items.length > 0;
   const mode = OVERLAYS.find((o) => o === overlay) ?? 'off';
   // The editor does not know which page it edits, so the canvas shows the home setting as it looks on the home page.
-  const over = mode === 'all' || (mode === 'home' && (home || Boolean(editor)));
+  // Without an id the scroll script cannot find the header to make it solid, so it would stay transparent for good.
+  const over = (Boolean(id) || Boolean(editor)) && (mode === 'all' || (mode === 'home' && (home || Boolean(editor))));
   const ink = TEXT_COLORS.find((c) => c === textColor) ?? 'light';
 
   return (

@@ -433,3 +433,14 @@ describe('the fields of the ready header and footer', () => {
     expect(field('SiteFooter', 'columns').arrayFields!.title!.label).toBe('Title');
   });
 });
+
+describe('the hint of the header over the first section', () => {
+  const view = (type: 'SiteHeader' | 'Stack') => {
+    const group = styleGroupsOf(type).find((g) => g.keys.includes('overlay'))!;
+    return renderToStaticMarkup(<StyleGroupView group={group} device="desktop" values={{}} errors={{}} overridden={[]} Control={() => null} visible={() => true} onChange={() => {}} onReset={() => {}} onBlur={() => {}} onEnter={() => {}} />);
+  };
+  it('tells the owner to add top space, on the header only', () => {
+    expect(view('SiteHeader')).toContain('Add some top space to that section');
+    expect(view('Stack')).not.toContain('top space');
+  });
+});

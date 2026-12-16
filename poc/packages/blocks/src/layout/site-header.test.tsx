@@ -284,7 +284,9 @@ describe('SiteHeader over the first section', () => {
 
   it('keeps the header readable without script, and adds no inline style from the values', () => {
     const html = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" textColor="dark" />);
-    expect(html).toMatch(/<noscript><style>[^<]*\[data-overlay\][^<]*background:var\(--color-bg\)/);
+    const noscript = html.match(/<noscript><style>([^<]*)<\/style>/)![1]!;
+    expect(noscript).toMatch(/\{position:relative;background:var\(--color-bg\);color:var\(--color-text\)\}/);
+    expect(noscript).toMatch(/#site-header:has\(> \[data-site-header\][^{]*\{height:auto;min-height:0;max-height:none\}/);
     const plain = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} />);
     expect(plain).not.toContain('data-overlay');
     expect(noStyle(html)).not.toMatch(/style="[^"]*(position|z-index|top|color)/);
@@ -297,5 +299,11 @@ describe('SiteHeader over the first section', () => {
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
     expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
+  });
+});
+
+describe('SiteHeader without an id', () => {
+  it('is not drawn over the section, since nothing could make it solid on scroll', () => {
+    expect(renderToStaticMarkup(<SiteHeader items={ITEMS} overlay="all" />)).not.toContain('data-overlay');
   });
 });
