@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PageData } from '@msf/block-schema';
 import { DEFAULT_THEME, validatePage } from '@msf/block-schema';
-import { renderPage } from './render-page';
+import { renderPage, usesHomeOverlay } from './render-page';
 
 const site = { products: [{ id: 'p1', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }], shop: false };
 
@@ -55,5 +55,32 @@ describe('renderPage with trees', () => {
   it('puts the style tags before the page content', () => {
     const html = render(mixed);
     expect(html.indexOf('<style')).toBeLessThan(html.indexOf('<main'));
+  });
+});
+
+describe('the site header over the first section', () => {
+  const withHeader = (overlay: string): PageData =>
+    ({
+      content: [
+        { type: 'Stack', props: { id: 'site-header', as: 'header', direction: 'column', children: [{ type: 'SiteHeader', props: { id: 'site-header-block', overlay, items: [{ label: 'Shop', href: '/catalog' }] } }] } },
+        { type: 'Text', props: { id: 't1', text: 'Hello' } },
+      ],
+      root: { props: {} },
+    }) as unknown as PageData;
+  const html = (overlay: string, home?: boolean) => renderToStaticMarkup(createElement('div', null, renderPage(withHeader(overlay), DEFAULT_THEME, site, { home })));
+
+  it('is drawn over the first section on the home page only for "home", and everywhere for "all"', () => {
+    expect(html('home', true)).toContain('data-overlay="light"');
+    expect(html('home', false)).not.toContain('data-overlay');
+    expect(html('home')).not.toContain('data-overlay');
+    expect(html('all', false)).toContain('data-overlay="light"');
+    expect(html('off', true)).not.toContain('data-overlay');
+  });
+
+  it('knows from the tree whether the page has to be told it is the home page', () => {
+    expect(usesHomeOverlay(withHeader('home').content)).toBe(true);
+    expect(usesHomeOverlay(withHeader('all').content)).toBe(false);
+    expect(usesHomeOverlay(withHeader('off').content)).toBe(false);
+    expect(usesHomeOverlay(mixed.content)).toBe(false);
   });
 });

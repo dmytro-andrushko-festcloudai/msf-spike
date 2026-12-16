@@ -4,7 +4,7 @@ import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { listsLanguages, languageLinksOf } from './language-links';
-import { renderPage } from './render-page';
+import { renderPage, usesHomeOverlay } from './render-page';
 import { contactsOf } from './site-contacts';
 import { siteShopOf } from './shop-products';
 import { requestLocale } from './request-locale';
@@ -58,14 +58,17 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
 
 export async function renderPublished({ store, published, locale, slug }: PublishedPage) {
   let languages;
+  const wantsHome = usesHomeOverlay(published.data.content);
+  const liveHome = listsLanguages(published.data.content) || wantsHome ? await getData().pages.publishedHome(store.id) : null;
   if (listsLanguages(published.data.content)) {
     // The home page has one address, `/`, whichever way it was reached.
-    const name = slug === (await getData().pages.publishedHome(store.id)) ? '' : slug;
+    const name = slug === liveHome ? '' : slug;
     languages = await languageLinksOf(store, locale, name === undefined ? null : { slug: name, path: name ? `/${name}` : '/' });
   }
   return renderPage(published.data, published.theme, await siteShopOf(store), {
     locale,
     languages,
+    home: wantsHome && slug === liveHome,
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
     site: contactsOf(published.settings),

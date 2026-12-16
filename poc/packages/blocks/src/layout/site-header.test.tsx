@@ -246,3 +246,56 @@ describe('the list of language links that is not displayed', () => {
     expect(html).not.toMatch(/<nav[^>]* hidden/);
   });
 });
+
+describe('SiteHeader over the first section', () => {
+  const marker = (html: string) => html.match(/data-overlay="([^"]*)"/)?.[1];
+
+  it('is an ordinary header by default, for a missing, off or unknown value', () => {
+    for (const props of [{}, { overlay: 'off' }, { overlay: 'fixed' }, { overlay: 'all; position: fixed' }, { overlay: true }, { overlay: 'home' }]) {
+      const html = render(props);
+      expect(html, JSON.stringify(props)).not.toContain('data-overlay');
+    }
+    expect(render({ overlay: 'home', home: false })).not.toContain('data-overlay');
+  });
+
+  it('lies over the first section on every page with "all", and on the home page only with "home"', () => {
+    expect(marker(render({ overlay: 'all' }))).toBe('light');
+    expect(marker(render({ overlay: 'all', home: false }))).toBe('light');
+    expect(marker(render({ overlay: 'home', home: true }))).toBe('light');
+  });
+
+  it('takes the text colour from the two values only, light when unknown', () => {
+    expect(marker(render({ overlay: 'all', textColor: 'dark' }))).toBe('dark');
+    for (const textColor of ['red', '#000', 'DARK', undefined, 3]) expect(marker(render({ overlay: 'all', textColor })), String(textColor)).toBe('light');
+  });
+
+  it('is drawn transparent from the server, so the home page does not flash in a wrong state', () => {
+    const html = render({ overlay: 'home', home: true });
+    expect(html).not.toContain('data-solid');
+    const other = render({ overlay: 'home', home: false });
+    expect(other).not.toContain('data-overlay');
+  });
+
+  it('shows the effect on the editor canvas, where the page is not known', () => {
+    expect(marker(render({ overlay: 'home', editor: true }))).toBe('light');
+    expect(marker(render({ overlay: 'all', textColor: 'dark', editor: true }))).toBe('dark');
+    expect(render({ overlay: 'off', editor: true })).not.toContain('data-overlay');
+  });
+
+  it('keeps the header readable without script, and adds no inline style from the values', () => {
+    const html = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" textColor="dark" />);
+    expect(html).toMatch(/<noscript><style>[^<]*\[data-overlay\][^<]*background:var\(--color-bg\)/);
+    const plain = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} />);
+    expect(plain).not.toContain('data-overlay');
+    expect(noStyle(html)).not.toMatch(/style="[^"]*(position|z-index|top|color)/);
+  });
+
+  it('keeps the position, the stacking and the colours in the block stylesheet behind the two values', () => {
+    const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.root\[data-overlay\]\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
+    expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
+    expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
+    expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
+  });
+});

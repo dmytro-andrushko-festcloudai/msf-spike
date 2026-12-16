@@ -36,3 +36,27 @@ describe('SiteHeader in the page config', () => {
     expect(renderToStaticMarkup(component.render({ id: 'hd', items: [] }))).toMatch(/hrefLang="uk"/);
   });
 });
+
+describe('SiteHeader over the first section in the page config', () => {
+  const html = (ctx: Record<string, unknown>) => render(ctx, { overlay: 'home' });
+
+  it('lies over the first section on the home page only, as the host says', () => {
+    expect(html({ home: true })).toContain('data-overlay="light"');
+    expect(html({ home: false })).not.toContain('data-overlay');
+    expect(html({})).not.toContain('data-overlay');
+  });
+
+  it('offers the choices in plain words in the editor panel', () => {
+    const config = buildPuckConfig({ editor: false });
+    const fields = (config.components as Record<string, { fields: Record<string, { options?: { label: string; value: string }[] }> }>).SiteHeader!.fields;
+    expect(fields.overlay!.options).toEqual([
+      { label: 'Off', value: 'off' },
+      { label: 'Home page only', value: 'home' },
+      { label: 'All pages', value: 'all' },
+    ]);
+    expect(fields.textColor!.options).toEqual([
+      { label: 'Light', value: 'light' },
+      { label: 'Dark', value: 'dark' },
+    ]);
+  });
+});

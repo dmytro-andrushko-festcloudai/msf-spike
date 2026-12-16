@@ -49,6 +49,7 @@ export const FIELD_LABELS: Record<string, string> = {
   gap: 'Gap',
   wrap: 'Wrap',
   headerScroll: 'When scrolling',
+  textColor: 'Text colour',
   logoSrc: 'Logo',
   logoAlt: 'Logo description',
   logoHeight: 'Logo height',
@@ -132,7 +133,7 @@ export const FIELD_LABELS: Record<string, string> = {
 
 // Fields whose plain name differs from the one other blocks use; the nested fields of a list read the same way.
 export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
-  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button' },
+  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour' },
   SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
 };
 
@@ -143,6 +144,7 @@ export const HEADER_SCROLL_HINT = 'The editor canvas always shows the header in 
 export const FIELD_HINTS: Record<string, string> = {
   showCart: 'Add products to show the cart',
   showLanguageSwitcher: 'Add a second language to show this',
+  textColor: 'Light text is for dark pictures',
 };
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
@@ -206,6 +208,7 @@ const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepp
 
 export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
   if (key === 'headerScroll') return values.id === LAYOUT_PARTS.header.id;
+  if (key === 'textColor') return values.overlay === 'home' || values.overlay === 'all';
   if (type !== 'Input') return true;
   const kind = values.type ?? 'text';
   if (NUMBER_FIELDS.has(key)) return kind === 'number';

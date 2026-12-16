@@ -10,6 +10,15 @@ export interface SiteShop {
   shop: boolean;
 }
 
+/** Whether a site header in the tree is set to lie over the first section on the home page only, so the page needs to know if it is the home page. */
+export function usesHomeOverlay(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(usesHomeOverlay);
+  if (node === null || typeof node !== 'object') return false;
+  const { type, props } = node as { type?: unknown; props?: { overlay?: unknown } };
+  if (type === 'SiteHeader' && props?.overlay === 'home') return true;
+  return Object.values(node).some(usesHomeOverlay);
+}
+
 export const NO_SHOP: SiteShop = { products: [], shop: false };
 
 export function renderPage(
@@ -17,7 +26,7 @@ export function renderPage(
   theme: SiteTheme,
   site: SiteShop = NO_SHOP,
   context: Pick<BlockContext, 'product'> &
-    Partial<Pick<BlockContext, 'shopContent' | 'locale' | 'media' | 'languages' | 'site' | 'siteName'>> & {
+    Partial<Pick<BlockContext, 'shopContent' | 'locale' | 'media' | 'languages' | 'site' | 'siteName' | 'home'>> & {
       /** The languages of the site: with them, the links of the page get the prefix of the language it is shown in. */
       locales?: readonly string[];
     } = {},

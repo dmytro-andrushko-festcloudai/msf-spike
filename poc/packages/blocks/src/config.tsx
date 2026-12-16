@@ -46,6 +46,8 @@ export interface BlockContext {
   locale: string;
   /** Goes before the address of a page of the site in this language (`/en`); empty in the default language. */
   pathPrefix?: string;
+  /** The page shown is the home page of the site, for what the header does only there. */
+  home?: boolean;
   /** The published languages with this page's address in each, for the Language Switcher; the editor has none and shows an example. */
   languages?: LanguageLink[];
   /** The name of the site, for the header's logo link when the logo is not a picture. */
@@ -81,6 +83,9 @@ const HEADER_SCROLL_LABELS: Record<string, string> = {
   autoHide: 'Hides when scrolling down, shows when scrolling up',
 };
 
+const OVERLAY_LABELS: Record<string, string> = { off: 'Off', home: 'Home page only', all: 'All pages' };
+const TEXT_COLOR_LABELS: Record<string, string> = { light: 'Light', dark: 'Dark' };
+
 const SOURCE_LABELS: Record<string, string> = {
   'product.name': 'Product name',
   'product.price': 'Price',
@@ -112,7 +117,7 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
 
 function fieldFor(key: string, node: JsonSchemaNode, labels?: Record<string, string>): Field {
   const options = optionsOf(node);
-  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : options };
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : key === 'overlay' ? options.map((o) => ({ ...o, label: OVERLAY_LABELS[o.label] ?? o.label })) : key === 'textColor' ? options.map((o) => ({ ...o, label: TEXT_COLOR_LABELS[o.label] ?? o.label })) : options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {
@@ -164,7 +169,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, siteName, media, mediaApi, mediaBase, theme, site, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, home, languages, siteName, media, mediaApi, mediaBase, theme, site, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -216,7 +221,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' ? { product: props.product ?? product, locale, site } : type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'SiteHeader' ? { languages, locale, siteName, mediaBase, pathPrefix } : type === 'SiteFooter' ? { languages, locale, siteName, mediaBase, pathPrefix, site } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' ? { product: props.product ?? product, locale, site } : type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'SiteHeader' ? { languages, locale, siteName, mediaBase, pathPrefix, home } : type === 'SiteFooter' ? { languages, locale, siteName, mediaBase, pathPrefix, site } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };

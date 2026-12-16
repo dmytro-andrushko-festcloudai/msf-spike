@@ -333,3 +333,65 @@
     max-width: 60vw;
   }
 }
+
+/*
+ * Over the first section. The header zone keeps no height of its own, so the first section starts at the top of the
+ * page and the header, drawn at the top of the zone, lies on it. The zone is found by its reserved id, or in the
+ * editor by the id Puck gives it. Only the two closed values of the block reach this: no position or stacking comes from the tenant.
+ */
+:global(#site-header):has(> [data-site-header][data-overlay]),
+:global([data-puck-component='site-header']):has(> [data-site-header][data-overlay]) {
+  height: 0;
+  min-height: 0;
+  max-height: 0;
+  padding-block: 0;
+  border-width: 0;
+}
+
+:global(#site-header):not([data-header-scroll]):has(> [data-site-header][data-overlay]),
+:global([data-puck-component='site-header']):not([data-header-scroll]):has(> [data-site-header][data-overlay]) {
+  position: relative;
+}
+
+.root[data-overlay] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  width: auto;
+  background: transparent;
+}
+
+.root[data-overlay='light'] {
+  color: #fff;
+}
+
+.root[data-overlay='dark'] {
+  color: #111;
+}
+
+/* The language menu and the plain language list set their own colour: while the header is transparent they take the header's. */
+.root[data-overlay]:not([data-solid='true']) .barLanguages a,
+.root[data-overlay]:not([data-solid='true']) :global([data-language-trigger]),
+.root[data-overlay]:not([data-solid='true']) :global([data-language-links]) a {
+  color: inherit;
+}
+
+.root[data-overlay][data-solid='true'] {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+:global([data-header-hidden='true']) > .root[data-overlay] {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-overlay] {
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      transform 0.25s ease;
+  }
+}

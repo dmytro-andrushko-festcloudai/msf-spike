@@ -6,6 +6,7 @@ import { ICON_SHAPES } from '../primitives/icons';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
 import { CartCount } from './cart-count';
 import { HeaderDrawer } from './header-drawer';
+import { HeaderOverlay } from './header-overlay';
 import { LanguageMenu } from './language-menu';
 import { shownLanguages, type LanguageLink } from './shown-languages';
 import { ButtonLink, MenuList, isSiteHref, usableItems, type HeaderButton, type MenuItem } from './site-menu';
@@ -31,11 +32,23 @@ export interface SiteHeaderProps extends PrimitiveProps {
   mediaBase?: string;
   /** Goes before the address of a page of the site in this language; empty in the default language. */
   pathPrefix?: string;
+  /** Whether the page shown is the home page; the host knows, the block only reads it. */
+  home?: boolean;
+  /** Where the header lies over the first section: not at all, on the home page only, or on every page. */
+  overlay?: string;
+  /** The colour of the text and icons while the header is transparent. */
+  textColor?: string;
 }
+
+const OVERLAYS = ['off', 'home', 'all'] as const;
+const TEXT_COLORS = ['light', 'dark'] as const;
 
 const heightOf = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(LOGO_HEIGHT.max, Math.max(LOGO_HEIGHT.min, Math.round(value))) : LOGO_HEIGHT.fallback);
 
 // Without script the burger cannot open, so a narrow screen shows the menu itself under the logo.
+// Without script nothing can turn the transparent header solid on scroll, so it keeps its normal look.
+const OVERLAY_NO_SCRIPT_CSS = '[data-site-header][data-overlay][data-overlay]{background:var(--color-bg);color:var(--color-text)}';
+
 const NO_SCRIPT_CSS = (() => {
   const root = '[data-site-header][data-site-header]';
   const show = `${root} [data-header-menu][data-header-menu]{display:block}${root} [data-header-actions] > :not([data-header-burger]){display:inline-flex}${root} [data-header-burger][data-header-burger]{display:none}`;
@@ -57,6 +70,9 @@ export function SiteHeader({
   siteName,
   mediaBase,
   pathPrefix = '',
+  home = false,
+  overlay,
+  textColor,
   editor,
   dragRef,
   ...props
@@ -69,11 +85,15 @@ export function SiteHeader({
   const name = siteName || t('home', locale);
   const picture = isMediaUrl(logoSrc);
   const menu = items.length > 0;
+  const mode = OVERLAYS.find((o) => o === overlay) ?? 'off';
+  // The editor does not know which page it edits, so the canvas shows the home setting as it looks on the home page.
+  const over = mode === 'all' || (mode === 'home' && (home || Boolean(editor)));
+  const ink = TEXT_COLORS.find((c) => c === textColor) ?? 'light';
 
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
-      <div id={id} className={`${styles.root} ${className}`} data-site-header="" data-layout={kind} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
+      <div id={id} className={`${styles.root} ${className}`} data-site-header="" data-layout={kind} {...(over ? { 'data-overlay': ink } : {})} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
         <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
           {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
         </a>
@@ -105,9 +125,10 @@ export function SiteHeader({
               <HeaderDrawer items={items} languages={shown} locale={locale} cta={button} />
             ))}
         </div>
-        {menu && !editor && (
+        {over && !editor && id && <HeaderOverlay headerId={id} />}
+        {!editor && (menu || over) && (
           <noscript>
-            <style>{NO_SCRIPT_CSS}</style>
+            <style>{`${over ? OVERLAY_NO_SCRIPT_CSS : ''}${menu ? NO_SCRIPT_CSS : ''}`}</style>
           </noscript>
         )}
       </div>
