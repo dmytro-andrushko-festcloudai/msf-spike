@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openEditor, type TreeNode } from './support/fixture';
+import { openEditor, openSite, type TreeNode } from './support/fixture';
 
 const node = (type: string, props: Record<string, unknown>, children?: TreeNode[]): TreeNode => ({ type, props: { ...props, ...(children ? { children } : {}) } as TreeNode['props'] });
 
@@ -59,6 +59,45 @@ test.describe('the ready header in the editor', () => {
     await open.canvas.locator('[data-puck-component="hd2"]').click({ position: { x: 3, y: 3 }, force: true });
     await expect(page.getByTestId('block-problems')).toContainText('The site header can have only one header block');
     expect((await headerChildren(page)).length).toBe(2);
+  });
+});
+
+test.describe('the ready header on the canvas', () => {
+  const dump = (e: Element) => {
+    const cs = getComputedStyle(e);
+    const top = (selector: string) => Math.round(e.querySelector(selector)!.getBoundingClientRect().top);
+    return { display: cs.display, areas: cs.gridTemplateAreas, logo: top('a[aria-label]'), menu: top('[data-header-menu]'), actions: top('[data-header-actions]') };
+  };
+  const header = node('SiteHeader', { id: 'hd', layout: 'classic', items: MENU, showCart: true, showLanguageSwitcher: false });
+
+  test('the header is one grid row on a wide canvas, as on the site', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, [node('Stack', { id: 'site-header', as: 'header' }, [header]), body, footer]);
+    expect(await open.canvasWidth()).toBeGreaterThan(1100);
+    const canvas = await open.canvas.locator('[data-site-header]').first().evaluate(dump);
+    expect(canvas.display).toBe('grid');
+    expect(canvas.areas).toBe('"logo menu actions"');
+    expect(canvas.menu).toBeLessThan(canvas.logo + 30);
+    expect(canvas.actions).toBeLessThan(canvas.logo + 30);
+
+    const site = await openSite(page, [node('Stack', { id: 'site-header', as: 'header' }, [header]), body, footer], 1700);
+    const published = await site.locator('[data-site-header]').first().evaluate(dump);
+    expect(canvas.display).toBe(published.display);
+    expect(canvas.areas).toBe(published.areas);
+  });
+
+  test('a narrow canvas collapses to the logo and the burger, as the site does at that width', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const tree = [node('Stack', { id: 'site-header', as: 'header' }, [header]), body, footer];
+    const open = await openEditor(page, tree);
+    await page.getByTestId('device:mobile').click();
+    await expect.poll(open.canvasWidth).toBeLessThan(500);
+    const canvas = open.canvas.locator('[data-site-header]').first();
+    const [display, areas, menuShown, burgerShown] = await canvas.evaluate((e) => [getComputedStyle(e).display, getComputedStyle(e).gridTemplateAreas, getComputedStyle(e.querySelector('[data-header-menu]')!).display, getComputedStyle(e.querySelector('[class*=burger]')!).display]);
+    expect(display).toBe('grid');
+    expect(areas).toBe('"logo actions"');
+    expect(menuShown).toBe('none');
+    expect(burgerShown).not.toBe('none');
   });
 });
 

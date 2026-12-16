@@ -37,8 +37,8 @@
   margin-top: auto;
 }
 
-/* Puck wraps a legacy block (Header, Banner, Faq...) in a div that the site does not have. As a flex column it lays the block out as the page does: a block with auto margins hugs its content instead of filling the wrapper. Primitives are not wrapped: only a Stack is a div, and it carries the dropzone attribute; a Checkbox is a div of its own, which keeps the block layout it has on the site. */
-.msf-canvas div[data-puck-component]:not([data-puck-dropzone]):not([class*='_check_']) {
+/* Puck wraps a legacy block (Header, Banner, Faq...) in a div that the site does not have. As a flex column it lays the block out as the page does: a block with auto margins hugs its content instead of filling the wrapper. Primitives are not wrapped: only a Stack is a div, and it carries the dropzone attribute; a Checkbox is a div of its own, which keeps the block layout it has on the site. The ready header and footer are not wrapped either: Puck's component attribute sits on their own root, which is a grid. */
+.msf-canvas div[data-puck-component]:not([data-puck-dropzone]):not([class*='_check_']):not([data-site-header]):not([data-site-footer]) {
   display: flex;
   flex-direction: column;
 }
