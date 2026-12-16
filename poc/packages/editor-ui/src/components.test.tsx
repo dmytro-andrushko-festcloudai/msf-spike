@@ -382,6 +382,15 @@ describe('ColorSwatches', () => {
     expect(h.host.querySelector('input[aria-label="Colour"]')).not.toBeNull();
   });
 
+  it('moves along the swatches with the arrow keys, writing the colour it lands on', async () => {
+    const onValueChange = vi.fn();
+    await h.render(<ColorSwatches label="Text colour" swatches={swatches} value="var(--color-primary-default)" onValueChange={onValueChange} custom={null} />);
+    const first = radios()[0]! as HTMLElement;
+    await act(async () => first.focus());
+    await press(first, 'ArrowRight');
+    expect(onValueChange).toHaveBeenCalledWith('var(--color-text)');
+  });
+
   it('has no accessibility violations', async () => {
     await h.render(<ColorSwatches label="Text colour" swatches={swatches} value={undefined} onValueChange={() => {}} custom={null} />);
     expect(await violations(h.host)).toEqual([]);

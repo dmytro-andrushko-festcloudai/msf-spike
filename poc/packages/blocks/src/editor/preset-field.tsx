@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { ColorSwatches } from '@msf/editor-ui';
 import { presetMatching, type Preset } from './presets';
 import { joinSides, splitSides, type Sides } from './sides';
 import styles from './preset-field.module.css';
@@ -98,13 +99,17 @@ interface ChoicesProps {
 }
 
 function Choices({ label, presets, value, onChange, custom, customOpen, setCustomOpen }: ChoicesProps) {
+  const colors = presets.some((p) => p.swatch);
+  if (colors) {
+    const swatches = presets.flatMap((p) => (p.swatch ? [{ label: p.label, value: p.value, color: p.swatch }] : []));
+    return <ColorSwatches label={label} swatches={swatches} value={typeof value === 'string' ? value : undefined} onValueChange={onChange} custom={custom} />;
+  }
   const match = presetMatching(presets, value);
   const isCustom = customOpen || (!match && !isEmpty(value));
-  const colors = presets.some((p) => p.swatch);
 
   return (
     <>
-      <div role="radiogroup" aria-label={label} className={colors ? styles.swatches : styles.steps}>
+      <div role="radiogroup" aria-label={label} className={styles.steps}>
         {presets.map((preset) => (
           <button
             key={preset.value}
@@ -113,13 +118,13 @@ function Choices({ label, presets, value, onChange, custom, customOpen, setCusto
             aria-checked={!isCustom && match === preset}
             aria-label={preset.label}
             title={preset.label}
-            className={colors ? styles.swatch : styles.step}
+            className={styles.step}
             onClick={() => {
               setCustomOpen(false);
               onChange(preset.value);
             }}
           >
-            {preset.swatch ? <span data-swatch style={{ background: preset.swatch }} className={styles.chip} /> : preset.label}
+            {preset.label}
           </button>
         ))}
         <button type="button" role="radio" aria-checked={isCustom} aria-label="Custom" className={styles.step} onClick={() => setCustomOpen(true)}>
