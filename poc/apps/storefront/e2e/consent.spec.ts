@@ -72,7 +72,7 @@ test('Escape and a click outside leave the question open, and the first button h
   expect((await page.context().cookies()).find((c) => c.name === 'msf_consent')).toBeUndefined();
   await dialog.getByRole('button').nth(1).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: /^(Cookie settings|Ustawienia cookie)$/ })).toBeFocused();
+  await expect(page.locator('button[data-consent]')).toBeFocused();
 });
 
 test('declining loads nothing and the choice is kept on the next page', async ({ page }) => {
