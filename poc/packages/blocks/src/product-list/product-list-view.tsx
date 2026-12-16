@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Input } from '@base-ui/react/input';
 import { t } from '../i18n/t';
+import { SelectControl } from '../primitives/select-field';
 import { readRecent } from '../shop/recent';
 import { arrange, pageCount, windowOf, type CardInfo, type SortKey } from './arrange';
 import styles from './product-list.module.css';
@@ -18,6 +20,13 @@ export interface ProductListViewProps {
   locale?: string;
   children: ReactNode;
 }
+
+const sortChoices = (locale: string | undefined) => [
+  { value: 'default', label: t('sortDefault', locale) },
+  { value: 'priceAsc', label: t('sortPriceAsc', locale) },
+  { value: 'priceDesc', label: t('sortPriceDesc', locale) },
+  { value: 'name', label: t('sortName', locale) },
+];
 
 const fill = (text: string, values: Record<string, number>) => text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
 
@@ -57,14 +66,17 @@ export function ProductListView({ cards, source, search, sort, mode, pageSize, s
 
   const controls = (search || sort) && (
     <div className={styles.toolbar}>
-      {search && <input type="search" className={styles.search} aria-label={t('searchProducts', locale)} placeholder={t('searchProducts', locale)} maxLength={100} value={query} disabled={editor} onChange={(e) => change(() => setQuery(e.target.value))} />}
+      {search && <Input type="search" className={styles.search} aria-label={t('searchProducts', locale)} placeholder={t('searchProducts', locale)} maxLength={100} value={query} disabled={editor} onChange={(e) => change(() => setQuery(e.target.value))} />}
       {sort && (
-        <select className={styles.sort} aria-label={t('sortProducts', locale)} value={order} disabled={editor} onChange={(e) => change(() => setOrder(e.target.value as SortKey))}>
-          <option value="default">{t('sortDefault', locale)}</option>
-          <option value="priceAsc">{t('sortPriceAsc', locale)}</option>
-          <option value="priceDesc">{t('sortPriceDesc', locale)}</option>
-          <option value="name">{t('sortName', locale)}</option>
-        </select>
+        <SelectControl
+          className={`${styles.sort} ${styles.sortSelect}`}
+          choices={sortChoices(locale)}
+          ariaLabel={t('sortProducts', locale)}
+          disabled={editor}
+          editor={editor}
+          value={order}
+          onValueChange={(next) => change(() => setOrder(next as SortKey))}
+        />
       )}
     </div>
   );

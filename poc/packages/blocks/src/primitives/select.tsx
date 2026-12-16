@@ -1,6 +1,7 @@
 import { NodeStyles } from '../style/node-styles';
 import { fieldStyleOf } from './field-style';
-import { refOf, type PrimitiveProps } from './shared';
+import { SelectField, uniqueChoices } from './select-field';
+import type { PrimitiveProps } from './shared';
 import styles from './input.module.css';
 
 export interface SelectProps extends PrimitiveProps {
@@ -13,26 +14,24 @@ export interface SelectProps extends PrimitiveProps {
 
 export function Select({ id, name, label, options, placeholder, required, editor, dragRef, ...props }: SelectProps) {
   const { layout, controlClass, atoms } = fieldStyleOf('Select', id, props, editor);
-  const choices = Array.isArray(options) ? options.filter((option): option is string => typeof option === 'string') : [];
+  const strings = Array.isArray(options) ? options.filter((option): option is string => typeof option === 'string') : [];
+  const choices = uniqueChoices(strings.map((option) => ({ value: option, label: option })));
 
   return (
     <>
       <NodeStyles atoms={atoms} custom={layout.custom} editor={editor} />
-      <label id={id} className={`${styles.field} ${layout.className}`} ref={refOf(editor, dragRef)}>
-        {label && <span className={styles.label}>{label}</span>}
-        <select className={`${styles.control} ${styles.select} ${controlClass}`.trim()} name={name} required={required === true} defaultValue={placeholder ? '' : undefined}>
-          {placeholder && (
-            <option value="" disabled>
-              {placeholder}
-            </option>
-          )}
-          {choices.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        id={id}
+        className={`${styles.field} ${layout.className}`}
+        controlClass={`${styles.control} ${styles.select} ${controlClass}`.trim()}
+        name={name}
+        label={label}
+        choices={choices}
+        placeholder={placeholder || undefined}
+        required={required === true}
+        editor={editor}
+        dragRef={dragRef}
+      />
     </>
   );
 }

@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PortalHost } from '../popup/portal-host';
 import { recordRecent } from '../shop/recent';
 import { ProductList, type ProductCardData } from './product-list';
 
@@ -71,6 +72,12 @@ describe('ProductList on the server', () => {
     expect(html({ columns: 3 })).toContain('--msf-slides:3');
   });
 
+  it('draws the sort as a native list with the four stored values and no name before the page is live', () => {
+    const out = html({ sort: true });
+    expect([...out.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1])).toEqual(['default', 'priceAsc', 'priceDesc', 'name']);
+    expect(out).not.toMatch(/<select[^>]*name=/);
+  });
+
   it('shows the controls that are on as a preview in the editor', () => {
     const out = html({ search: true, sort: true, editor: true });
     expect(out).toMatch(/<input[^>]*disabled/);
@@ -92,7 +99,15 @@ describe('ProductList in the browser', () => {
     host.remove();
   });
 
-  const mount = (props: Record<string, unknown> = {}) => act(async () => root.render(<ProductList id="pl" products={catalog} shop {...props} />));
+  const mount = (props: Record<string, unknown> = {}) =>
+    act(async () =>
+      root.render(
+        <>
+          <PortalHost />
+          <ProductList id="pl" products={catalog} shop {...props} />
+        </>,
+      ),
+    );
   const cards = () => [...host.querySelectorAll<HTMLElement>('[data-product-card]')];
   const shown = () => cards().filter((c) => !c.hidden).sort((a, b) => Number(a.style.order || 0) - Number(b.style.order || 0)).map((c) => c.querySelector('h3')!.textContent);
   const click = (label: string) => act(async () => host.querySelector(`button[aria-label="${label}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
@@ -104,11 +119,12 @@ describe('ProductList in the browser', () => {
     });
   }
   const search = () => host.querySelector('input[type="search"]') as HTMLInputElement;
-  const sortBox = () => host.querySelector('select') as HTMLSelectElement;
+  const sortBox = () => host.querySelector('[role="combobox"]') as HTMLElement;
+  const option = (text: string) => [...document.querySelectorAll('#msf-portal [role="option"]')].find((o) => o.textContent === text) as HTMLElement;
 
   it('has no controls that are off', async () => {
     await mount();
-    expect(host.querySelector('input, select')).toBeNull();
+    expect(host.querySelector('input, select, [role="combobox"]')).toBeNull();
     expect(shown()).toHaveLength(5);
   });
 
@@ -126,17 +142,33 @@ describe('ProductList in the browser', () => {
 
   it('sorts by price and by name', async () => {
     await mount({ sort: true });
-    const choose = async (value: string) =>
-      act(async () => {
-        sortBox().value = value;
-        sortBox().dispatchEvent(new Event('change', { bubbles: true }));
-      });
-    await choose('priceAsc');
+    const choose = async (text: string) => {
+      await act(async () => sortBox().click());
+      await act(async () => option(text).click());
+    };
+    await choose('Price: low to high');
     expect(shown()[0]).toBe('Black coffee');
-    await choose('priceDesc');
+    await choose('Price: high to low');
     expect(shown()[0]).toBe('Cocoa');
-    await choose('name');
+    await choose('Name');
     expect(shown()).toEqual(['Black coffee', 'Cocoa', 'Espresso beans', 'Green tea', 'Mint tea']);
+  });
+
+  it('keeps the sort out of a form around it and keeps its values', async () => {
+    await act(async () =>
+      root.render(
+        <form>
+          <PortalHost />
+          <ProductList id="pl" products={catalog} shop sort search />
+        </form>,
+      ),
+    );
+    const form = host.querySelector('form')!;
+    expect(host.querySelectorAll('[name]')).toHaveLength(0);
+    await act(async () => sortBox().click());
+    expect([...document.querySelectorAll('#msf-portal [role="option"]')].map((o) => o.textContent)).toEqual(['Default order', 'Price: low to high', 'Price: high to low', 'Name']);
+    await act(async () => option('Name').click());
+    expect([...new FormData(form).entries()]).toEqual([]);
   });
 
   it('turns the pages with the buttons and goes back to the first page after a search', async () => {
