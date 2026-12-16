@@ -130,6 +130,14 @@ export const FIELD_LABELS: Record<string, string> = {
   redirectTo: 'After sending go to (empty shows the message)',
 };
 
+// Fields whose plain name differs from the one other blocks use; the nested fields of a list read the same way.
+export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
+  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button' },
+  SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
+};
+
+export const labelOf = (type: BlockType, key: string): string => BLOCK_FIELD_LABELS[type]?.[key] ?? FIELD_LABELS[key] ?? key;
+
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
 export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
@@ -146,6 +154,7 @@ export interface StyleGroupDef {
   tab: Tab;
   title: string;
   keys: string[];
+  labels?: Record<string, string>;
 }
 
 const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
@@ -180,7 +189,7 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   ];
   return groups
     .filter(([, keys]) => keys.length > 0)
-    .map(([id, keys]) => ({ id, tab: id === 'properties' ? 'properties' : 'styles', title: GROUP_TITLES[id], keys }));
+    .map(([id, keys]) => ({ id, tab: id === 'properties' ? 'properties' : 'styles', title: GROUP_TITLES[id], keys, ...(BLOCK_FIELD_LABELS[type] ? { labels: BLOCK_FIELD_LABELS[type] } : {}) }));
 }
 
 /** The sections of the panel, each under the tab it belongs to. */
@@ -301,7 +310,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
               }}
             >
               <span className={styles.label}>
-                {FIELD_LABELS[key] ?? key}
+                {group.labels?.[key] ?? FIELD_LABELS[key] ?? key}
                 {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
                 {overridden.includes(key) && (
                   <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>

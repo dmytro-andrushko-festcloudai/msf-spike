@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { actionProps } from './actions';
 import { BASE } from './base-blocks';
 import type { BlockDefinition } from './blocks';
 import { isSafeHrefValue } from './href';
@@ -27,7 +26,7 @@ export const SITE_FOOTER_LIMITS = {
   logoAlt: 200,
 } as const;
 
-/** How the header behaves when the page scrolls. It belongs to the zone, so a hand-built header has it too; absent means `sticky`. */
+/** How the header behaves when the page scrolls. It belongs to the zone, so a hand-built header has it too. Absent means `static`, so existing sites keep their look; new sites and templates write `sticky`. */
 export const HEADER_SCROLL_VALUES = ['static', 'sticky', 'autoHide'] as const;
 export type HeaderScroll = (typeof HEADER_SCROLL_VALUES)[number];
 
@@ -36,24 +35,31 @@ export const isHeaderScroll = (value: unknown): value is HeaderScroll => (HEADER
 /** The social networks the footer can link to; a subset of the icon list. */
 export const SOCIAL_ICONS = ['instagram', 'tiktok', 'facebook', 'linkedin'] as const;
 
+// `https://@x` has an empty host behind a user name; no address of ours carries a user name at all.
+const hasUserInfo = (value: string) => value.startsWith('https://') && value.slice('https://'.length).split(/[/?#]/, 1)[0]!.includes('@');
+
 const ADDRESS_MESSAGE = 'This address cannot be used. Use a page of your site or a web address starting with https://';
 
 /** A page of the site or an https address; anchors are not offered because the header is on every page. */
 const SiteHref = z
-  .string()
-  .refine((value) => (value.startsWith('/') || value.startsWith('https://')) && isSafeHrefValue(value), { message: ADDRESS_MESSAGE })
-  .describe('Link: a page of the site starting with a single "/" (not "//"), or an address starting with "https://"');
+  .string({ message: 'Choose a page or an address' })
+  .refine((value) => (value.startsWith('/') || value.startsWith('https://')) && isSafeHrefValue(value) && !hasUserInfo(value), { message: ADDRESS_MESSAGE })
+  .describe('A page of the site ("/about") or an "https://" address');
 
 const SocialHref = z
   .string()
-  .refine((value) => value.startsWith('https://') && isSafeHrefValue(value), { message: 'Social links must start with https://' })
-  .describe('Address of the profile, starting with "https://"');
+  .refine((value) => value.startsWith('https://') && isSafeHrefValue(value) && !hasUserInfo(value), { message: 'Social links must start with https://' })
+  .describe('Profile address, "https://"');
+
+// Spaces, zero-width and other invisible characters count as nothing.
+const INVISIBLE = /[\s\u00ad\u034f\u061c\u115f\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/gu;
 
 const label = (max: number) =>
   z
     .string()
-    .min(1, { message: 'Write the text' })
-    .max(max, { message: `Use up to ${max} characters` });
+    .trim()
+    .refine((value) => value.replace(INVISIBLE, '') !== '', { message: 'Write the text' })
+    .refine((value) => value.length <= max, { message: `Use up to ${max} characters` });
 
 const Logo = {
   logoSrc: MediaUrl.optional(),
@@ -62,14 +68,11 @@ const Logo = {
 
 const NavLink = z.strictObject({ label: label(SITE_HEADER_LIMITS.label), href: SiteHref });
 
+// A plain link: the header is on every page, so a button that controls another block would break the pages that lack it.
 const HeaderButton = z.strictObject({
   label: label(SITE_HEADER_LIMITS.ctaLabel),
-  href: SiteHref.optional(),
+  href: SiteHref,
   newTab: z.boolean().optional(),
-  action: z.literal('invoke', { message: 'Choose a link or show a popup' }).optional(),
-  target: actionProps.target,
-  method: actionProps.method,
-  arg: actionProps.arg,
 });
 
 const SiteHeaderSchema = blockSchema(

@@ -1,7 +1,7 @@
 import { MEDIA_URL_MESSAGE } from './media-url';
 import { walkNodes, type PageNode, type ValidationIssue } from './validate';
 
-const KEYS = ['src', 'backgroundImage'] as const;
+const KEYS = ['src', 'backgroundImage', 'logoSrc'] as const;
 
 /** The owner segments of a library address: `[tenant, 'library']` or `[tenant, 'websites', site]`. */
 function ownerOf(value: string): string[] | undefined {

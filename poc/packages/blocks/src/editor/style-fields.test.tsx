@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
-import { CUSTOM_CSS_HINT, FIELD_LABELS, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
+import { CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
+import { buildPuckConfig } from '../config';
 
 type P = Record<string, unknown>;
 const TYPES: BlockType[] = [...PRIMITIVE_TYPES, ...SECTION_TYPES];
@@ -377,5 +378,41 @@ describe('Input settings in the panel', () => {
     );
     expect(html).toContain('data-field="multiline"');
     for (const key of ['rows', 'min', 'max', 'step', 'stepper']) expect(html, key).not.toContain(`data-field="${key}"`);
+  });
+});
+
+describe('the fields of the ready header and footer', () => {
+  const keysOf = (schema: unknown, path = ''): string[] => {
+    let node = schema as { unwrap?: () => unknown; element?: unknown; shape?: Record<string, unknown> };
+    while (node?.unwrap) node = node.unwrap() as typeof node;
+    if (node?.element) return keysOf(node.element, path);
+    if (!node?.shape) return [];
+    return Object.entries(node.shape).flatMap(([key, child]) => (key === 'adaptive' ? [] : [`${path}${key}`, ...keysOf(child, `${path}${key}.`)]));
+  };
+
+  it('read in plain words: none falls back to a raw key or to the screen reader label', () => {
+    for (const type of ['SiteHeader', 'SiteFooter'] as const) {
+      for (const path of keysOf(blockDefinitions[type].schema)) {
+        const key = path.split('.').pop()!;
+        expect(labelOf(type, key), `${type}.${path}`).not.toBe(key);
+        expect(labelOf(type, key), `${type}.${path}`).not.toBe('Description for screen readers');
+        expect(labelOf(type, key), `${type}.${path}`).toMatch(/^[A-Z][A-Za-z ().-]+$/);
+      }
+    }
+  });
+
+  it('names the nested fields by what the owner sees, and leaves other blocks alone', () => {
+    expect(labelOf('SiteHeader', 'items')).toBe('Menu');
+    expect(labelOf('SiteHeader', 'href')).toBe('Page or address');
+    expect(labelOf('SiteFooter', 'links')).toBe('Links');
+    expect(labelOf('SiteFooter', 'title')).toBe('Title');
+    expect(labelOf('Iframe', 'title')).toBe('Description for screen readers');
+    expect(labelOf('Link', 'href')).toBe('Link');
+  });
+
+  it('gives the nested fields of the Puck config the same labels', () => {
+    const field = (type: string, key: string) => (buildPuckConfig({ editor: false }).components[type]!.fields as Record<string, { arrayFields?: Record<string, { label?: string }> }>)[key]!;
+    expect(field('SiteHeader', 'items').arrayFields!.href!.label).toBe('Page or address');
+    expect(field('SiteFooter', 'columns').arrayFields!.title!.label).toBe('Title');
   });
 });

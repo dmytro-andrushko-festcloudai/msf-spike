@@ -13,7 +13,7 @@ import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
 import { nameForField } from './editor/field-name';
-import { FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
+import { BLOCK_FIELD_LABELS, FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
 
 export interface SiteContacts {
   email?: string;
@@ -108,7 +108,7 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
   return node.type === 'array' && !node.items?.properties && !node.items?.type;
 }
 
-function fieldFor(key: string, node: JsonSchemaNode): Field {
+function fieldFor(key: string, node: JsonSchemaNode, labels?: Record<string, string>): Field {
   const options = optionsOf(node);
   if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
@@ -117,7 +117,7 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
     return {
       type: 'array',
       label: key,
-      arrayFields: fieldsFor(node.items.properties, true) as never,
+      arrayFields: fieldsFor(node.items.properties, true, labels) as never,
     };
   }
   return { type: LONG_TEXT_KEYS.has(key) ? 'textarea' : 'text', label: key };
@@ -126,19 +126,19 @@ function fieldFor(key: string, node: JsonSchemaNode): Field {
 const FIELD_TYPES: ReadonlySet<string> = new Set(['Input', 'Select', 'Checkbox', 'Switcher']);
 const isProductType = (type: string) => (PRODUCT_ELEMENT_TYPES as readonly string[]).includes(type);
 
-function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false): Fields {
+function fieldsFor(properties: Record<string, JsonSchemaNode>, labelled = false, labels?: Record<string, string>): Fields {
   const fields: Record<string, Field> = {};
   for (const [key, node] of Object.entries(properties)) {
     if (key === 'adaptive') continue; // per-breakpoint overrides get their own editor UI
-    const field = isFreeFormList(node) ? { type: 'slot', allow: [...ALL_BLOCK_TYPES] } : fieldFor(key, node);
-    fields[key] = (labelled && 'label' in field ? { ...field, label: FIELD_LABELS[key] ?? key } : field) as Field;
+    const field = isFreeFormList(node) ? { type: 'slot', allow: [...ALL_BLOCK_TYPES] } : fieldFor(key, node, labels);
+    fields[key] = (labelled && 'label' in field ? { ...field, label: labels?.[key] ?? FIELD_LABELS[key] ?? key } : field) as Field;
   }
   return fields as Fields;
 }
 
 function fieldsOfBlock(type: BlockType): Fields {
   const json = z.toJSONSchema(blockDefinitions[type].schema) as JsonSchemaNode;
-  const fields = fieldsFor(json.properties ?? {}) as Record<string, Field>;
+  const fields = fieldsFor(json.properties ?? {}, false, BLOCK_FIELD_LABELS[type]) as Record<string, Field>;
   // Each system page keeps the view it was made with.
   if (type === CART_BLOCK) delete fields.view;
   return fields as Fields;

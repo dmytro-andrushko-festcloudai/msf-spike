@@ -91,3 +91,29 @@ describe('pictures of the items of a List', () => {
   });
 });
 
+
+describe('the logo of the site header and footer', () => {
+  const part = (type: string, logoSrc: string) => node(type, { id: type.toLowerCase(), logoSrc });
+  const tests = [
+    ['SiteHeader', 'site-header'],
+    ['SiteFooter', 'site-footer'],
+  ] as const;
+
+  it.each(tests)('%s: allows a logo of its own site and tenant library', (type) => {
+    expect(foreignMediaIssues([node('Stack', { id: 'z', children: [part(type, MINE)] })], 'tenant-a', 'site-a')).toEqual([]);
+    expect(foreignMediaIssues([part(type, '/media/tenant-a/library/a1.png')], 'tenant-a', 'site-a')).toEqual([]);
+  });
+
+  it.each(tests)('%s: refuses a logo of another tenant or of another site', (type) => {
+    for (const src of ['/media/tenant-b/websites/site-a/a1.png', '/media/tenant-b/library/a1.png', '/media/tenant-a/websites/site-b/a1.png']) {
+      expect(foreignMediaIssues([node('Stack', { id: 'z', children: [part(type, src)] })], 'tenant-a', 'site-a'), src).toEqual([
+        { path: 'content.0.props.children.0.props.logoSrc', message: 'Choose an image from the media library' },
+      ]);
+    }
+  });
+
+  it.each(tests)('%s: counts as a use of the file, so a used logo cannot be deleted', (type) => {
+    expect(usesMedia([node('Stack', { id: 'z', children: [part(type, MINE)] })], { id: 'x', url: MINE })).toBe(true);
+    expect(usesMedia([part(type, MINE)], { id: 'x', url: '/media/tenant-a/websites/site-a/other.png' })).toBe(false);
+  });
+});

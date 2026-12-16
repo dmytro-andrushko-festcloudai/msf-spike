@@ -66,7 +66,6 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
       if (zone !== ready.part) report('id', `The site ${ready.part} block can only be placed directly in the site ${ready.part}`);
       else if (readyCount[ready.part]++ > 0) report('id', `The site ${ready.part} can have only one ${ready.part} block`);
       if (text(props.logoSrc) !== undefined && !text(props.logoAlt)?.trim()) report('logoAlt', 'Describe the logo for screen readers');
-      if (node.type === 'SiteHeader' && typeof props.cta === 'object' && props.cta !== null) headerButtonIssues(props.cta as ClickProps, report);
     }
 
     if (node.type === 'Button' && !text(props.label)?.trim() && !text(props.ariaLabel)?.trim()) {
@@ -152,15 +151,6 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   });
 
   return issues;
-
-  function headerButtonIssues(cta: ClickProps, report: (field: string, message: string) => void) {
-    for (const issue of clickIssues(cta)) report(`cta.${issue.field}`, issue.message);
-    if (cta.action !== 'invoke') return;
-    const { target, method } = cta;
-    if (!target) return;
-    if (!typeOfId.has(target)) report('cta.target', 'The block to control is not on this page');
-    else if (method && !canDo(typeOfId.get(target)!, propsOfId.get(target)!, method)) report('cta.method', 'This block cannot do that');
-  }
 
   function formIssues(node: PageNode, above: { node: PageNode }[], report: (field: string, message: string) => void) {
     forms++;

@@ -14,7 +14,23 @@ const header = blockDefinitions.SiteHeader.schema;
 const footer = blockDefinitions.SiteFooter.schema;
 
 const LOGO = '/block-assets/placeholder-square.svg';
-const UNSAFE = ['javascript:alert(1)', 'data:text/html,x', '//evil.test', '/\\evil.test', 'http://plain.test', 'JaVaScRiPt:alert(1)', '/a b'];
+const UNSAFE = [
+  'javascript:alert(1)',
+  'data:text/html,x',
+  '//evil.test',
+  '/\\evil.test',
+  'http://plain.test',
+  'JaVaScRiPt:alert(1)',
+  '/a b',
+  '/a\tb',
+  '/\t/evil.test',
+  '/a\nb',
+  '/a\u200bb',
+  'https://@x',
+  'https://',
+  'https:///path',
+  'HTTPS://x.test/a',
+];
 
 const menu = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Page ${i}`, href: `/p${i}` }));
 const links = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Link ${i}`, href: `/l${i}` }));
@@ -104,11 +120,15 @@ describe('SiteHeader', () => {
     expect(r.error!.issues[0]!.message).toBe('This address cannot be used. Use a page of your site or a web address starting with https://');
   });
 
-  it('gives the button only the actions of a link: a page, an address or showing a popup, never shopping', () => {
-    expect(header.safeParse({ cta: { label: 'Open', action: 'invoke', target: 'popup', method: 'open' } }).success).toBe(true);
-    for (const action of ['addToCart', 'toggleWishlist', 'submit', 'eval']) {
-      expect(header.safeParse({ cta: { label: 'Buy', action } }).success, action).toBe(false);
+  it('makes the button a plain link: an address is required and no action is accepted', () => {
+    expect(header.safeParse({ cta: { label: 'Open', href: '/a', newTab: true } }).success).toBe(true);
+    const missing = header.safeParse({ cta: { label: 'Open' } });
+    expect(missing.success).toBe(false);
+    expect(missing.error!.issues[0]!.message).toBe('Choose a page or an address');
+    for (const action of ['invoke', 'addToCart', 'toggleWishlist', 'submit', 'eval']) {
+      expect(header.safeParse({ cta: { label: 'x', href: '/a', action } }).success, action).toBe(false);
     }
+    expect(header.safeParse({ cta: { label: 'Open', target: 'popup', method: 'open' } }).success).toBe(false);
     expect(header.safeParse({ cta: { label: 'x', href: '/a', onclick: 'x()' } }).success).toBe(false);
   });
 
@@ -273,16 +293,17 @@ describe('the logo needs a description', () => {
   });
 });
 
-describe('the header button', () => {
-  it('refuses a link together with an action, a missing target and a missing block, in words', () => {
-    const at = (cta: Record<string, unknown>) => messages([zone('header', [node('SiteHeader', { cta }), node('Modal', { children: [] }, 'popup')])]);
-    expect(at({ label: 'Open', action: 'invoke', target: 'popup', method: 'open' })).toEqual([]);
-    expect(at({ label: 'Open', action: 'invoke', target: 'popup', method: 'open', href: '/a' }).map((i) => i.message)).toEqual(['Choose either a link or an action']);
-    expect(at({ label: 'Open', action: 'invoke' }).map((i) => i.path)).toEqual([
-      'content.0.props.children.0.props.cta.target',
-      'content.0.props.children.0.props.cta.method',
-    ]);
-    expect(at({ label: 'Open', action: 'invoke', target: 'missing', method: 'open' }).map((i) => i.message)).toEqual(['The block to control is not on this page']);
-    expect(at({ label: 'Go', href: '#top' }).map((i) => i.path)).toEqual(['content.0.props.children.0.props.cta.href']);
+describe('blank labels', () => {
+  const BLANK = ['', ' ', '   ', '\u200b', ' \u200b\u00a0 ', '\u2060', '\ufeff', '\u3164'];
+  it.each(BLANK)('refuses the blank text %j in a menu item, a footer link, a column title and the button', (label) => {
+    expect(header.safeParse({ items: [{ label, href: '/a' }] }).success).toBe(false);
+    expect(header.safeParse({ cta: { label, href: '/a' } }).success).toBe(false);
+    expect(footer.safeParse({ columns: [{ title: 'Shop', links: [{ label, href: '/a' }] }] }).success).toBe(false);
+    expect(footer.safeParse({ columns: [{ title: label, links: [] }] }).success).toBe(false);
+  });
+
+  it('trims the text it keeps', () => {
+    expect((header.parse({ items: [{ label: '  Shop  ', href: '/a' }] }) as { items: { label: string }[] }).items[0]!.label).toBe('Shop');
+    expect((header.parse({ cta: { label: ' Buy ', href: '/a' } }) as { cta: { label: string } }).cta.label).toBe('Buy');
   });
 });
