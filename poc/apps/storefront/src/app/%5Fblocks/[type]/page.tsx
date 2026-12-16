@@ -36,6 +36,6 @@ export default async function BlockPage({ params, searchParams }: { params: Para
   const products = catalog.map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl }));
   const theme = await themeOfStore(one(q.theme));
   const data = { content: previewTree(type, example, `${type}-${variant}`), root: { props: {} } };
-  const context = needsProduct(type) ? { product: DEMO_PRODUCT } : type === 'SiteHeader' ? { siteName: 'Clay Shop', languages: SAMPLE_LANGUAGES } : {};
+  const context = needsProduct(type) ? { product: DEMO_PRODUCT } : type === 'SiteHeader' ? { siteName: 'Clay Shop', languages: SAMPLE_LANGUAGES } : type === 'SiteFooter' ? { siteName: 'Clay Shop', languages: SAMPLE_LANGUAGES, site: { email: 'hello@clay.example', phone: '+380 44 000 00 00' } } : {};
   return renderPage(data, theme, { products, shop: false }, context);
 }

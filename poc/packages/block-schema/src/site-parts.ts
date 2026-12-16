@@ -193,6 +193,18 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
         showContacts: true,
         showLanguageSwitcher: true,
       },
+      {
+        layout: 'simple',
+        about: 'Handmade ceramics from Kyiv.',
+        columns: [{ title: 'Shop', links: [{ label: 'Catalog', href: '/catalog' }, { label: 'Delivery', href: '/delivery' }, { label: 'Contact', href: '/contact' }] }],
+        social: [
+          { icon: 'instagram', href: 'https://instagram.com/example' },
+          { icon: 'facebook', href: 'https://facebook.com/example' },
+        ],
+        copyright: '2026 Example Shop',
+        showContacts: true,
+        showLanguageSwitcher: true,
+      },
     ],
   }),
 };

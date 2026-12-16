@@ -8,7 +8,7 @@ import { Form } from './form/form';
 import { LanguageSwitcher } from './layout/language-switcher';
 import { Modal } from './layout/modal';
 import { SiteHeader } from './layout/site-header';
-import { SiteFooter } from './layout/site-part-placeholder';
+import { SiteFooter } from './layout/site-footer';
 import { Cart } from './cart/cart-block';
 import { ProductMeta } from './product/elements';
 import { ProductGallery } from './product/gallery';
