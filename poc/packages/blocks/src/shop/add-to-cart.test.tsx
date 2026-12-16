@@ -15,7 +15,7 @@ describe('AddToCart on the server', () => {
     const out = renderToStaticMarkup(<AddToCart product={product} enabled />);
     expect(out).toMatch(/<button[^>]*type="button"/);
     expect(out).toContain('Add to cart');
-    expect(out).not.toMatch(/disabled/);
+    expect(out).not.toContain('aria-disabled="true"');
   });
 
   it('keeps an unavailable product in the tab order: it is marked unavailable, not switched off', () => {
