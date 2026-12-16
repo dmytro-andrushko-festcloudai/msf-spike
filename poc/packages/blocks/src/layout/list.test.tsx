@@ -102,6 +102,17 @@ describe('List in the browser', () => {
     expect(shown()).toEqual(['Item 3', 'Item 4']);
   });
 
+  it('names both page buttons, announces the page politely and disables the one that cannot move', async () => {
+    await mount();
+    const previous = host.querySelector<HTMLButtonElement>('button[aria-label="Previous page"]')!;
+    const next = host.querySelector<HTMLButtonElement>('button[aria-label="Next page"]')!;
+    expect([previous.type, next.type]).toEqual(['button', 'button']);
+    expect([previous.disabled, next.disabled]).toEqual([true, false]);
+    expect(host.querySelector('[aria-live="polite"]')!.textContent).toBe('Page 1 of 3');
+    await click('Next page');
+    expect(host.querySelector('[aria-live="polite"]')!.textContent).toBe('Page 2 of 3');
+  });
+
   it('has no buttons without pagination, and then shows every item', async () => {
     await mount({ pagination: false });
     expect(host.querySelector('button')).toBeNull();

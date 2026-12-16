@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { moveCarousel } from '../actions/carousel-scroll';
 import { Text } from '../primitives/text';
 import { Carousel } from './carousel';
 
@@ -108,6 +109,56 @@ describe('Carousel in the browser', () => {
     track.scrollTo = ((options: ScrollToOptions) => calls.push(options.left as number)) as never;
     await act(async () => host.querySelectorAll('button[aria-label^="Go to slide"]')[2]!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(calls).toEqual([200]);
+  });
+
+  describe('accessibility', () => {
+    it('is a carousel for screen readers, and its track is a named group the keyboard can reach', async () => {
+      const track = await mount({ slidesPerView: 1, label: 'Our work' });
+      expect(host.querySelector('#c')!.getAttribute('aria-roledescription')).toBe('carousel');
+      expect(track.getAttribute('role')).toBe('group');
+      expect(track.getAttribute('aria-label')).toBe('Our work');
+      expect(track.tabIndex).toBe(0);
+    });
+
+    it('names the track even when the label is empty', async () => {
+      const track = await mount({ slidesPerView: 1, label: '' });
+      expect(track.getAttribute('aria-label')).toBe('Slides');
+    });
+
+    it('marks only the active dot as current, and every dot has a name', async () => {
+      await mount({ slidesPerView: 1 });
+      const dots = [...host.querySelectorAll('button[aria-label^="Go to slide"]')];
+      expect(dots.map((d) => d.getAttribute('aria-label'))).toEqual(['Go to slide 1', 'Go to slide 2', 'Go to slide 3', 'Go to slide 4']);
+      expect(dots.map((d) => d.getAttribute('aria-current'))).toEqual(['true', null, null, null]);
+    });
+
+    it('moves the current mark with the scroll position', async () => {
+      const track = await mount({ slidesPerView: 1 });
+      track.scrollLeft = 200;
+      await act(async () => track.dispatchEvent(new Event('scroll')));
+      const dots = [...host.querySelectorAll('button[aria-label^="Go to slide"]')];
+      expect(dots.map((d) => d.getAttribute('aria-current'))).toEqual([null, null, 'true', null]);
+    });
+
+    it('disables the previous arrow at the start and the next arrow at the end, so they cannot be activated', async () => {
+      const track = await mount({ slidesPerView: 1 });
+      const previous = () => host.querySelector<HTMLButtonElement>('button[aria-label="Previous slide"]')!;
+      const next = () => host.querySelector<HTMLButtonElement>('button[aria-label="Next slide"]')!;
+      expect([previous().disabled, next().disabled]).toEqual([true, false]);
+      track.scrollLeft = 300;
+      await act(async () => track.dispatchEvent(new Event('scroll')));
+      expect([previous().disabled, next().disabled]).toEqual([false, true]);
+    });
+
+    it('moves on `invoke next` and `invoke previous` without any button', async () => {
+      const track = await mount({ slidesPerView: 1 });
+      const calls: number[] = [];
+      track.scrollTo = ((options: ScrollToOptions) => calls.push(options.left as number)) as never;
+      track.scrollLeft = 100;
+      moveCarousel(host.querySelector('#c'), 'next');
+      moveCarousel(host.querySelector('#c'), 'previous');
+      expect(calls).toEqual([200, 0]);
+    });
   });
 
   it('copes with one slide and with none', async () => {
