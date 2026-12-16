@@ -22,7 +22,7 @@ const Chevron = () => (
   </svg>
 );
 
-/** A titled part of a panel; the title is a button with a chevron on the right that folds the part away. */
+/** A titled part of a panel; the title is a button with a chevron on the right that folds the part away. The content stays in the page while folded, only hidden. */
 export function Section({ title, badge, defaultOpen = true, forceOpen = false, nested = false, children, ...rest }: SectionProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
@@ -32,7 +32,7 @@ export function Section({ title, badge, defaultOpen = true, forceOpen = false, n
         {badge && <span className={styles.badge}>{badge}</span>}
         <Chevron />
       </Collapsible.Trigger>
-      <Collapsible.Panel className={styles.panel}>{children}</Collapsible.Panel>
+      <Collapsible.Panel keepMounted className={styles.panel}>{children}</Collapsible.Panel>
     </Collapsible.Root>
   );
 }

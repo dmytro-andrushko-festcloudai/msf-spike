@@ -10,6 +10,7 @@ import {
   parseCustomCss,
   type BlockType,
 } from '@msf/block-schema';
+import { Field, Section } from '@msf/editor-ui';
 import type { z } from 'zod';
 import type { Device } from './device';
 import { humanMessage } from './messages';
@@ -326,11 +327,11 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
   const shown = (key: string) => group.keys.includes(key) && (visible?.(key) ?? true);
   const scopeOf = (key: string) => (device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all');
 
-  const label = (key: string, text: string) => {
+  const aside = (key: string) => {
     const scope = scopeOf(key);
+    if (!scope && !overridden.includes(key)) return undefined;
     return (
-      <span className={styles.label}>
-        {text}
+      <span className={styles.aside}>
         {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
         {overridden.includes(key) && (
           <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
@@ -340,18 +341,16 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
       </span>
     );
   };
-  const error = (key: string) =>
-    errors[key] && (
-      <p className={styles.error} role="alert">
-        {errors[key]}
-      </p>
-    );
-  const wrap = (key: string, children: ReactNode, className = styles.field) => {
+  // One row of the section: its label, device badge and reset, the control, and the message of a refused value.
+  const wrap = (key: string, text: string, children: ReactNode, { group = false }: { group?: boolean } = {}) => {
     const scope = scopeOf(key);
     return (
-      <div
+      <Field
         key={key}
-        className={className}
+        label={text}
+        aside={aside(key)}
+        error={errors[key]}
+        group={group}
         data-field={key}
         {...(scope ? { 'data-scope': scope } : {})}
         onBlur={() => onBlur?.(key)}
@@ -360,7 +359,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
         }}
       >
         {children}
-      </div>
+      </Field>
     );
   };
 
@@ -371,35 +370,26 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
       <div key={axis.mode} className={styles.axis} data-size-axis={axis.mode}>
         {wrap(
           axis.mode,
-          <>
-            {label(axis.mode, axis.label)}
-            <div className={styles.segments} role="group" aria-label={axis.label}>
-              {SIZE_MODES.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={styles.segment}
-                  data-mode={option.value}
-                  aria-pressed={mode === option.value}
-                  onClick={() => onChange(axis.mode, option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            {error(axis.mode)}
-          </>,
+          axis.label,
+          <div className={styles.segments} role="group" aria-label={axis.label}>
+            {SIZE_MODES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={styles.segment}
+                data-mode={option.value}
+                aria-pressed={mode === option.value}
+                onClick={() => onChange(axis.mode, option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>,
+          { group: true },
         )}
         {mode === 'fixed' &&
           shown(axis.value) &&
-          wrap(
-            axis.value,
-            <>
-              {label(axis.value, `Fixed ${axis.label.toLowerCase()}`)}
-              <Control fieldKey={axis.value} value={values[axis.value]} onChange={(value) => onChange(axis.value, value)} />
-              {error(axis.value)}
-            </>,
-          )}
+          wrap(axis.value, `Fixed ${axis.label.toLowerCase()}`, <Control fieldKey={axis.value} value={values[axis.value]} onChange={(value) => onChange(axis.value, value)} />)}
       </div>
     );
   };
@@ -408,78 +398,57 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
   const limitsSet = limitKeys.filter((key) => values[key] !== undefined && values[key] !== '').length;
   const limitsFailed = limitKeys.some((key) => errors[key]);
   const limits = limitKeys.length > 0 && (
-    <details className={styles.limits} data-style-subgroup="limits" {...(limitsFailed ? { open: true } : {})}>
-      <summary className={styles.limitsTitle}>
-        Limits
-        {limitsSet > 0 && <span className={styles.count}>{limitsSet} set</span>}
-      </summary>
+    <Section nested title="Limits" badge={limitsSet > 0 ? `${limitsSet} set` : undefined} defaultOpen={false} forceOpen={limitsFailed} data-style-subgroup="limits">
       <p className={styles.hint}>The smallest and the largest size the block may take, whatever Width and Height say.</p>
       {SIZE_AXES.map((axis) => {
         const keys = axis.limits.filter(shown);
         return (
           keys.length > 0 && (
             <div key={axis.mode} className={styles.pair}>
-              {keys.map((key) =>
-                wrap(
-                  key,
-                  <>
-                    {label(key, LIMIT_LABELS[key]!)}
-                    <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />
-                    {error(key)}
-                  </>,
-                  styles.compact,
-                ),
-              )}
+              {keys.map((key) => wrap(key, LIMIT_LABELS[key]!, <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />))}
             </div>
           )
         );
       })}
-    </details>
+    </Section>
   );
 
   const rest = group.id === 'size' ? [] : group.keys;
 
   return (
-    <details className={styles.group} data-style-group={group.id} open={group.id !== 'extra'}>
-      <summary className={styles.title}>{group.title}</summary>
-      <div className={styles.rows}>
-        {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
-        {Object.entries(FIELD_HINTS).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true)).map(([key, text]) => (
-          <p key={key} className={styles.hint} data-field-hint={key}>
+    <Section title={group.title} defaultOpen={group.id !== 'extra'} data-style-group={group.id}>
+      {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
+      {Object.entries(FIELD_HINTS).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true)).map(([key, text]) => (
+        <p key={key} className={styles.hint} data-field-hint={key}>
+          {text}
+        </p>
+      ))}
+      {Object.entries(group.hints ?? {})
+        .filter(([name]) => {
+          const [key, only] = name.split('=') as [string, string | undefined];
+          return group.keys.includes(key) && (visible?.(key) ?? true) && (only === undefined || values[key] === only);
+        })
+        .map(([name, text]) => (
+          <p key={name} className={styles.hint} data-field-hint={name}>
             {text}
           </p>
         ))}
-        {Object.entries(group.hints ?? {})
-          .filter(([name]) => {
-            const [key, only] = name.split('=') as [string, string | undefined];
-            return group.keys.includes(key) && (visible?.(key) ?? true) && (only === undefined || values[key] === only);
-          })
-          .map(([name, text]) => (
-            <p key={name} className={styles.hint} data-field-hint={name}>
-              {text}
-            </p>
+      {group.keys.includes('headerScroll') && (visible?.('headerScroll') ?? true) && <p className={styles.hint}>{HEADER_SCROLL_HINT}</p>}
+      {group.id === 'size' && SIZE_AXES.map(sizeAxis)}
+      {group.id === 'size' && limits}
+      {rest
+        .filter((key) => visible?.(key) ?? true)
+        .map((key) => {
+          const own = special?.(key);
+          return wrap(key, group.labels?.[key] ?? FIELD_LABELS[key] ?? key, own ?? <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />, { group: own !== undefined });
+        })}
+      {issues.length > 0 && (
+        <ul className={styles.issues} data-css-issues>
+          {issues.map((message, i) => (
+            <li key={i}>{message}</li>
           ))}
-        {group.keys.includes('headerScroll') && (visible?.('headerScroll') ?? true) && <p className={styles.hint}>{HEADER_SCROLL_HINT}</p>}
-        {group.id === 'size' && SIZE_AXES.map(sizeAxis)}
-        {group.id === 'size' && limits}
-        {rest.filter((key) => visible?.(key) ?? true).map((key) =>
-          wrap(
-            key,
-            <>
-              {label(key, group.labels?.[key] ?? FIELD_LABELS[key] ?? key)}
-              {special?.(key) ?? <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />}
-              {error(key)}
-            </>,
-          ),
-        )}
-        {issues.length > 0 && (
-          <ul className={styles.issues} data-css-issues>
-            {issues.map((message, i) => (
-              <li key={i}>{message}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </details>
+        </ul>
+      )}
+    </Section>
   );
 }

@@ -157,7 +157,7 @@ test.describe('the native Puck shell', () => {
     await expect(text).toHaveCSS('color', 'rgb(255, 0, 0)');
     await text.click();
     await editor.page.getByRole('tab', { name: 'Styles' }).click();
-    await editor.page.locator('summary:visible', { hasText: 'Advanced' }).click();
+    await editor.page.getByRole('button', { name: 'Advanced' }).click();
     await editor.page.locator('[data-field="customCss"] textarea:visible').fill('color: rgb(0, 0, 255)');
     await expect(text).toHaveCSS('color', 'rgb(0, 0, 255)');
     // Playwright's text filters skip <style> contents, so count the rules in the page itself.

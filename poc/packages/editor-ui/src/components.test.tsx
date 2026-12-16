@@ -247,7 +247,7 @@ describe('Tabs', () => {
 describe('Section', () => {
   const h = ctx();
 
-  it('folds its content away with the button of its title', async () => {
+  it('hides its content with the button of its title, keeping it in the page', async () => {
     await h.render(
       <Section title="General" data-style-group="properties">
         <p>Inside</p>
@@ -257,10 +257,11 @@ describe('Section', () => {
     expect(button.textContent).toContain('General');
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(h.host.querySelector('[data-style-group="properties"]')).not.toBeNull();
-    expect(h.host.textContent).toContain('Inside');
+    const inside = h.host.querySelector('p')!;
+    expect(inside.closest('[hidden]')).toBeNull();
     await click(button);
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect(h.host.textContent).not.toContain('Inside');
+    expect(inside.closest('[hidden]')).not.toBeNull();
   });
 
   it('starts folded when asked to, and stays open when forced', async () => {
@@ -274,10 +275,11 @@ describe('Section', () => {
         </Section>
       </>,
     );
-    expect(h.host.textContent).not.toContain('Folded');
-    expect(h.host.textContent).toContain('Forced');
+    const [folded, forced] = [...h.host.querySelectorAll('p')];
+    expect(folded!.closest('[hidden]')).not.toBeNull();
+    expect(forced!.closest('[hidden]')).toBeNull();
     await click(h.host.querySelectorAll('button')[1]!);
-    expect(h.host.textContent).toContain('Forced');
+    expect(forced!.closest('[hidden]')).toBeNull();
   });
 
   it('shows a badge beside the title', async () => {

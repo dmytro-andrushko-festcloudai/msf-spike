@@ -241,7 +241,7 @@ describe('the Size section', () => {
 
   it('puts the limits in a collapsed Limits section, two compact fields per row', () => {
     const html = render({ widthMode: 'hug', minWidth: '10px' });
-    expect(html).toMatch(/<details[^>]*data-style-subgroup="limits"(?![^>]*open)/);
+    expect(html).toMatch(/<div[^>]*data-closed=""[^>]*data-style-subgroup="limits"/);
     expect(html).toContain('Limits');
     expect(html).toContain('1 set');
     for (const key of ['minWidth', 'maxWidth', 'minHeight', 'maxHeight']) expect(html).toContain(`data-field="${key}"`);
@@ -251,7 +251,7 @@ describe('the Size section', () => {
 
   it('opens Limits when one of its values was refused, so the message is seen', () => {
     const html = render({}, { errors: { maxWidth: 'Size: 0, auto or a number with px, rem, em, %, vw, vh' } });
-    expect(html).toMatch(/data-style-subgroup="limits" open/);
+    expect(html).toMatch(/<div[^>]*data-open=""[^>]*data-style-subgroup="limits"/);
     expect(html).toContain('role="alert"');
   });
 

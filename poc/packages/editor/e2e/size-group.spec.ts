@@ -11,7 +11,7 @@ test('the Size section: one choice per axis, the number only for Fixed, limits f
   const width = size.getByRole('group', { name: 'Width' });
   await expect(width.getByRole('button', { name: 'Hug' })).toHaveAttribute('aria-pressed', 'true');
   await expect(size.locator('[data-field="width"]')).toHaveCount(0);
-  await expect(size.locator('[data-style-subgroup="limits"]')).not.toHaveAttribute('open', '');
+  await expect(size.locator('[data-style-subgroup="limits"]')).toHaveAttribute('data-closed', '');
   await expect(size.locator('[data-field="minWidth"]')).toBeHidden();
 
   await width.getByRole('button', { name: 'Fixed' }).click();

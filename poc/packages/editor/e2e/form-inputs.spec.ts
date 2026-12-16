@@ -24,7 +24,7 @@ test.describe('Input field in the panel', () => {
     await expect(open.canvas.locator('textarea')).toHaveCount(1);
 
     await page.getByRole('tab', { name: 'Styles' }).click();
-    await page.locator('summary:visible', { hasText: 'Advanced' }).click();
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await expect(page.locator('[data-style-group="extra"] [data-field="name"]')).toBeVisible();
   });
 });
@@ -129,7 +129,7 @@ test.describe('Form block', () => {
     await label.fill('Your phone');
     await label.blur();
     await page.getByRole('tab', { name: 'Styles' }).click();
-    await page.locator('summary:visible', { hasText: 'Advanced' }).click();
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await expect(page.locator('[data-style-group="extra"] [data-field="name"] input')).toHaveValue('your_phone');
   });
 });
