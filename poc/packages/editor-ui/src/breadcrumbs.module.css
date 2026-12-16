@@ -21,6 +21,8 @@
 }
 
 .link {
+  text-transform: none;
+  letter-spacing: normal;
   max-width: 140px;
   padding: 0;
   border: 0;

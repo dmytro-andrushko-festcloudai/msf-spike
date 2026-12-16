@@ -123,4 +123,14 @@ describe('the plain fields of the panel write what Puck\'s own fields wrote', ()
     await act(async () => segments('align')[1]!.click());
     expect(last().data.props.align).toBe('start');
   });
+
+  it('shows a yes or no setting as a switch, named by its label, and writes true or false', async () => {
+    await mount('Stack', { as: 'div', direction: 'column', wrap: false, children: [] });
+    const toggle = host.querySelector<HTMLElement>('[data-field="wrap"] [role="switch"]')!;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(host.querySelector('[data-field="wrap"] label')!.textContent).toBe('Wrap');
+    expect(host.querySelector('[data-field="wrap"] label')!.getAttribute('for')).toBe(host.querySelector('[data-field="wrap"] input')!.id);
+    await act(async () => toggle.click());
+    expect(last().data.props.wrap).toBe(true);
+  });
 });

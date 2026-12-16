@@ -18,6 +18,8 @@
 }
 
 .tab {
+  text-transform: none;
+  letter-spacing: normal;
   position: relative;
   height: 40px;
   padding: 0 var(--ed-space-3);

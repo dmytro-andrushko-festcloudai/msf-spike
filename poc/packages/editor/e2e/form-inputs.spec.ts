@@ -19,7 +19,7 @@ test.describe('Input field in the panel', () => {
     await expect(open.canvas.locator('input[type="number"]')).toHaveCount(1);
 
     await choose(general.locator('[data-field="type"]'), 'Text');
-    await general.locator('[data-field="multiline"]').getByText('Yes', { exact: true }).click();
+    await general.locator('[data-field="multiline"]').getByRole('switch').click();
     await expect(general.locator('[data-field="rows"]')).toBeVisible();
     await expect(open.canvas.locator('textarea')).toHaveCount(1);
 

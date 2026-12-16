@@ -22,6 +22,18 @@ describe('Field', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('does not rename the controls of a group row: each keeps its own name', async () => {
+    await h.render(
+      <Field label="On click" group>
+        <Select aria-label="Popup" value="a" options={[{ value: 'a', label: 'Alpha' }]} onValueChange={() => {}} />
+      </Field>,
+    );
+    const trigger = h.host.querySelector('button')!;
+    expect(trigger.getAttribute('aria-label')).toBe('Popup');
+    expect(trigger.getAttribute('aria-labelledby')).toBeNull();
+    expect(h.host.querySelector('label')).toBeNull();
+  });
+
   it('shows no alert when there is no error', async () => {
     await h.render(
       <Field label="Name">

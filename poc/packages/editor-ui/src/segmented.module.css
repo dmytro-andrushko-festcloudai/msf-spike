@@ -10,19 +10,21 @@
 }
 
 .segment {
+  text-transform: none;
+  letter-spacing: normal;
   flex: 1;
   min-width: 0;
-  height: var(--ed-segment-height);
-  padding: 0 var(--ed-space-3);
+  min-height: var(--ed-segment-height);
+  padding: var(--ed-space-1) var(--ed-space-2);
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--ed-color-secondary);
   font-family: var(--ed-font);
   font-size: var(--ed-size-text);
-  line-height: var(--ed-leading-text);
+  line-height: var(--ed-leading-small);
   font-weight: 500;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }

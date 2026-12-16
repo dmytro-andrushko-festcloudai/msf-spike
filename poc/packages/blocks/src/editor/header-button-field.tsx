@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { SITE_HEADER_LIMITS, blockDefinitions } from '@msf/block-schema';
+import { Field, Switch, TextInput } from '@msf/editor-ui';
 import styles from './style-fields.module.css';
 
 export interface HeaderButton {
@@ -79,25 +80,18 @@ export function HeaderButtonField({ value, onChange }: HeaderButtonFieldProps) {
   };
 
   const text = (key: 'label' | 'href', name: string, maxLength?: number) => (
-    <label className={styles.field}>
-      <span className={styles.hint}>{name}</span>
-      <input type="text" aria-label={name} value={draft[key]} maxLength={maxLength} onChange={(e) => update({ ...draft, [key]: e.target.value })} />
-      {problems[key] && (
-        <p className={styles.error} role="alert">
-          {problems[key]}
-        </p>
-      )}
-    </label>
+    <Field label={name} error={problems[key]}>
+      <TextInput aria-label={name} value={draft[key]} maxLength={maxLength} onChange={(e) => update({ ...draft, [key]: e.target.value })} />
+    </Field>
   );
 
   return (
     <div className={styles.click} data-header-button>
       {text('label', 'Label', SITE_HEADER_LIMITS.ctaLabel)}
       {text('href', 'Page or address')}
-      <label className={styles.check}>
-        <input type="checkbox" checked={draft.newTab} onChange={(e) => update({ ...draft, newTab: e.target.checked })} />
-        Open in a new tab
-      </label>
+      <Field label="Open in a new tab">
+        <Switch checked={draft.newTab} onCheckedChange={(checked) => update({ ...draft, newTab: checked })} />
+      </Field>
       <p className={styles.hint}>Leave both fields empty to have no button.</p>
     </div>
   );

@@ -11,7 +11,7 @@ export interface FieldProps extends Omit<ComponentProps<typeof BaseField.Root>, 
   hint?: ReactNode;
   /** The message shown under the control, in plain words. */
   error?: ReactNode;
-  /** The control is a group of buttons, not one input, so the label names it and does not point at it. */
+  /** The row holds a group of controls, each named by itself: the label is plain text, so it does not rename the controls inside. */
   group?: boolean;
   children: ReactNode;
 }
@@ -21,9 +21,7 @@ export function Field({ label, aside, hint, error, group = false, children, ...r
   return (
     <BaseField.Root className={styles.field} invalid={error ? true : undefined} {...rest}>
       <div className={styles.head}>
-        <BaseField.Label className={styles.label} {...(group ? { render: <span />, nativeLabel: false } : {})}>
-          {label}
-        </BaseField.Label>
+        {group ? <span className={styles.label}>{label}</span> : <BaseField.Label className={styles.label}>{label}</BaseField.Label>}
         {aside}
       </div>
       {children}

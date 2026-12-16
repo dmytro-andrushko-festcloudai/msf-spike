@@ -38,7 +38,7 @@ describe('HeaderButtonField', () => {
     await mount({ label: 'Order now', href: '/catalog', newTab: true });
     expect(input('Label').value).toBe('Order now');
     expect(input('Page or address').value).toBe('/catalog');
-    expect((host.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
+    expect(host.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
     expect(host.textContent).toContain('Open in a new tab');
     expect(host.textContent).not.toMatch(/href|newTab|undefined|JSON/);
   });
@@ -88,7 +88,7 @@ describe('HeaderButtonField', () => {
 
   it('stores the new tab choice with the button', async () => {
     const onChange = await mount({ label: 'Order now', href: 'https://example.com' });
-    await act(async () => (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
+    await act(async () => (host.querySelector('[role="switch"]') as HTMLElement).click());
     expect(onChange).toHaveBeenLastCalledWith({ label: 'Order now', href: 'https://example.com', newTab: true });
   });
 

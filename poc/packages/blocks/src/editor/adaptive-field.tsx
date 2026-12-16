@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { NumberInput, Segmented, Select, TextArea, TextInput, type SelectOption } from '@msf/editor-ui';
+import { NumberInput, Segmented, Select, Switch, TextArea, TextInput, type SelectOption } from '@msf/editor-ui';
 import { ACCORDION_MAX_ITEMS, AccordionItems, LIST_MAX_ITEMS, ListItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
@@ -57,6 +57,7 @@ function Control({ fieldKey, value, onChange }: ControlProps) {
     case 'select':
     case 'radio': {
       const listed = (Array.isArray(def.options) ? def.options : []) as SelectOption<Choice>[];
+      if (def.type === 'radio' && listed.length === 2 && listed.every((o) => typeof o.value === 'boolean')) return <Switch checked={value === true} onCheckedChange={write} />;
       const segments = segmentsFor(fieldKey, listed, blank.has(fieldKey));
       if (segments) return <Segmented label={labelOf(fieldKey)} value={String(value ?? '')} options={segments} onValueChange={write} />;
       if (def.type === 'radio') return <AutoField field={{ ...def, label: undefined } as Field} value={value ?? ''} onChange={write} />;

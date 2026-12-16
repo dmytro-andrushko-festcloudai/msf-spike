@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Href, type OnClick, type PageNode } from '@msf/block-schema';
+import { Field, Select, Switch, TextInput } from '@msf/editor-ui';
 import { humanMessage } from './messages';
 import { blockChoices, clickOf, optionIdOf, optionsFor, popupChoices, carouselChoices, quantityChoices, type ClickDraft, type ClickOptionId } from './on-click';
 import styles from './style-fields.module.css';
@@ -90,81 +91,39 @@ export function OnClickField({ value, onChange, page, selfId, hasProduct }: OnCl
     commit('addToCart', next);
   };
 
+  const listOf = (items: { id: string; label: string }[], none: string) => [{ value: '', label: none }, ...items.map((b) => ({ value: b.id, label: b.label }))];
+
   return (
     <div className={styles.click} data-on-click>
-      <select aria-label="On click" value={option} onChange={(e) => chooseOption(e.target.value as ClickOptionId)}>
-        {options.map((o) => (
-          <option key={o.id} value={o.id} disabled={o.disabled} title={o.hint}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      <Select
+        aria-label="On click"
+        value={option}
+        options={options.map((o) => ({ value: o.id, label: o.label, ...(o.disabled ? { disabled: true } : {}), ...(o.hint ? { hint: o.hint } : {}) }))}
+        onValueChange={chooseOption}
+      />
       {option === 'link' && (
         <>
-          <input
-            type="text"
-            aria-label="Link address"
-            placeholder="/catalog or https://example.com"
-            value={draft.href}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              aria-label="Open in a new tab"
+          <TextInput aria-label="Link address" placeholder="/catalog or https://example.com" value={draft.href} onChange={(e) => setAddress(e.target.value)} />
+          <Field label="Open in a new tab">
+            <Switch
               checked={draft.newTab}
-              onChange={(e) => {
-                const next = { ...draft, newTab: e.target.checked };
+              onCheckedChange={(checked) => {
+                const next = { ...draft, newTab: checked };
                 setDraft(next);
                 commit('link', next);
               }}
             />
-            Open in a new tab
-          </label>
+          </Field>
         </>
       )}
-      {BLOCK_OPTIONS.includes(option) && (
-        <select aria-label="Block" value={draft.block} onChange={(e) => chooseBlock(e.target.value)}>
-          <option value="">Choose a block</option>
-          {blocks.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.label}
-            </option>
-          ))}
-        </select>
-      )}
-      {POPUP_OPTIONS.includes(option) && (
-        <select aria-label="Popup" value={draft.block} onChange={(e) => chooseBlock(e.target.value)}>
-          <option value="">Choose a popup</option>
-          {popups.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.label}
-            </option>
-          ))}
-        </select>
-      )}
-      {CAROUSEL_OPTIONS.includes(option) && (
-        <select aria-label="Carousel" value={draft.block} onChange={(e) => chooseBlock(e.target.value)}>
-          <option value="">Choose a carousel</option>
-          {carousels.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.label}
-            </option>
-          ))}
-        </select>
-      )}
+      {BLOCK_OPTIONS.includes(option) && <Select aria-label="Block" value={draft.block} options={listOf(blocks, 'Choose a block')} onValueChange={chooseBlock} />}
+      {POPUP_OPTIONS.includes(option) && <Select aria-label="Popup" value={draft.block} options={listOf(popups, 'Choose a popup')} onValueChange={chooseBlock} />}
+      {CAROUSEL_OPTIONS.includes(option) && <Select aria-label="Carousel" value={draft.block} options={listOf(carousels, 'Choose a carousel')} onValueChange={chooseBlock} />}
       {option === 'addToCart' &&
         (quantities.length === 0 ? (
           <p className={styles.hint}>Add a number field to this page to let visitors choose how many</p>
         ) : (
-          <select aria-label="Quantity field" value={draft.quantityFrom} onChange={(e) => chooseQuantity(e.target.value)}>
-            <option value="">Always one</option>
-            {quantities.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.label}
-              </option>
-            ))}
-          </select>
+          <Select aria-label="Quantity field" value={draft.quantityFrom} options={listOf(quantities, 'Always one')} onValueChange={chooseQuantity} />
         ))}
       {error && (
         <p className={styles.error} role="alert">

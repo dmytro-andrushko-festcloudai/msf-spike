@@ -31,7 +31,7 @@ test.describe('Accordion in the panel', () => {
     await page.locator('[data-style-group="properties"] [data-field="openItem"] :is(input, textarea)').fill('2');
     await expect(open.canvas.locator('details[open] summary')).toHaveText('Third?');
 
-    await page.locator('[data-style-group="properties"] [data-field="allowMultiple"]').getByText('Yes', { exact: true }).click();
+    await page.locator('[data-style-group="properties"] [data-field="allowMultiple"]').getByRole('switch').click();
     await expect(open.canvas.locator('details[name]')).toHaveCount(0);
   });
 });
@@ -55,16 +55,19 @@ test.describe('Modal in the panel', () => {
 
     await open.canvas.locator('[data-puck-component="opener"]').click();
     const general = page.locator('[data-style-group="properties"]');
-    await general.getByLabel('On click').selectOption('open');
-    await general.getByLabel('Popup').selectOption('sub');
-    await expect(general.getByLabel('Popup')).toHaveValue('sub');
+    await general.getByRole('combobox', { name: 'On click' }).click();
+    await page.getByRole('listbox').getByRole('option', { name: 'Open a popup', exact: true }).click();
+    await general.getByRole('combobox', { name: 'Popup' }).click();
+    await page.getByRole('listbox').getByRole('option', { name: /Subscribe/ }).click();
+    await expect(general.getByRole('combobox', { name: 'Popup' })).toHaveText(/Subscribe/);
   });
 
   test('offers to open a popup only once the page has one', async ({ page }) => {
     const open = await openEditor(page, [node('Stack', { id: 'box', children: [node('Stack', { id: 'opener', padding: '20px', children: [] })] })]);
     await open.canvas.locator('[data-puck-component="opener"]').click();
-    const option = page.locator('[data-style-group="properties"]').getByLabel('On click').locator('option[value="open"]');
-    await expect(option).toBeDisabled();
+    await page.locator('[data-style-group="properties"]').getByRole('combobox', { name: 'On click' }).click();
+    const option = page.getByRole('listbox').getByRole('option', { name: 'Open a popup', exact: true });
+    await expect(option).toHaveAttribute('aria-disabled', 'true');
     await expect(option).toHaveAttribute('title', 'Add a popup to this page first');
   });
 });
