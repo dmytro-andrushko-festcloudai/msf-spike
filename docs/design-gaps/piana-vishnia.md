@@ -8,8 +8,8 @@ Each item has a status: **Requirements to write** (agreed as a block, the requir
 
 | Block | Status | What the designs show |
 | --- | --- | --- |
-| `Rating` | Requirements to write | Five stars with a half-filled fifth star and the number next to them ("4.5", see the product page). Observation only: it must show fractions, not whole stars. Where the value comes from (`product.rating`: platform catalog or entered by the owner) is not decided. |
-| `Reviews` | Requirements to write | A **shop block**: custom and product-aware, in the commerce category like `ProductList` (it reads the reviews of the product on the page and is not assembled from simple blocks). Observed in the frame: a section heading; a summary card with the big score (4.5), stars with a half star, a count ("23 reviews") and a "Leave a review" button; a list where each review has the author name, a date (16.05.2023), its own star rating with the number, the text, a "Reply" button and a divider; page buttons under the list. Needs a data model, moderation and personal-data rules. |
+| `Rating` | Deferred (2026-12-16, not implemented until the owner of the project decides) | Five stars with a half-filled fifth star and the number next to them ("4.5", see the product page). Observation only: it must show fractions, not whole stars. Where the value comes from (`product.rating`: platform catalog or entered by the owner) is not decided. |
+| `Reviews` | Deferred (2026-12-16, not implemented until the owner of the project decides) | A **shop block**: custom and product-aware, in the commerce category like `ProductList` (it reads the reviews of the product on the page and is not assembled from simple blocks). Observed in the frame: a section heading; a summary card with the big score (4.5), stars with a half star, a count ("23 reviews") and a "Leave a review" button; a list where each review has the author name, a date (16.05.2023), its own star rating with the number, the text, a "Reply" button and a divider; page buttons under the list. Needs a data model, moderation and personal-data rules. |
 
 ## New abilities of existing blocks
 
