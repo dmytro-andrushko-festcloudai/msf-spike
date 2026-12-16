@@ -10,4 +10,4 @@ export { Segmented, type SegmentedOption, type SegmentedProps } from './segmente
 export { Select, type SelectOption, type SelectProps } from './select';
 export { Switch, type SwitchProps } from './switch';
 export { Tabs, type TabOption, type TabsProps } from './tabs';
-export { TextArea, TextInput, type TextAreaProps, type TextInputProps } from './text-input';
+export { NumberInput, TextArea, TextInput, type NumberInputProps, type TextAreaProps, type TextInputProps } from './text-input';

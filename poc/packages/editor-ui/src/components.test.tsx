@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { Breadcrumbs, ColorSwatches, Field, IconButton, Popover, Section, Segmented, Select, Switch, Tabs, TextArea, TextInput } from './index';
+import { Breadcrumbs, ColorSwatches, Field, IconButton, NumberInput, Popover, Section, Segmented, Select, Switch, Tabs, TextArea, TextInput } from './index';
 import { click, press, typeInto, useHost, violations } from './test-support';
 
 const ctx = useHost;
@@ -76,6 +76,32 @@ describe('TextInput and TextArea', () => {
   it('render a textarea with room for several lines', async () => {
     await h.render(<TextArea aria-label="Two" defaultValue="x" />);
     expect(h.host.querySelector('textarea')!.getAttribute('rows')).toBe('4');
+  });
+});
+
+describe('NumberInput', () => {
+  const h = ctx();
+
+  it('reports numbers, and nothing for text that is not a number yet', async () => {
+    const seen: (number | undefined)[] = [];
+    function Probe() {
+      const [value, setValue] = useState<number | undefined>(3);
+      return <NumberInput aria-label="Rows" value={value} onValueChange={(next) => (seen.push(next), setValue(next))} />;
+    }
+    await h.render(<Probe />);
+    const input = h.host.querySelector('input')!;
+    expect(input.type).toBe('number');
+    expect(input.value).toBe('3');
+    await typeInto(input, '12');
+    await typeInto(input, '');
+    expect(seen).toEqual([12, undefined]);
+    expect(input.value).toBe('');
+  });
+
+  it('follows a value that changes from outside, such as undo', async () => {
+    await h.render(<NumberInput aria-label="Rows" value={1} onValueChange={() => {}} />);
+    await h.render(<NumberInput aria-label="Rows" value={5} onValueChange={() => {}} />);
+    expect(h.host.querySelector('input')!.value).toBe('5');
   });
 });
 

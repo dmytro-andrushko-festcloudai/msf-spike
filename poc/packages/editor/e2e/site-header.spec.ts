@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openEditor, openSite, type TreeNode } from './support/fixture';
+import { choose, openEditor, optionsOf, openSite, type TreeNode } from './support/fixture';
 
 const node = (type: string, props: Record<string, unknown>, children?: TreeNode[]): TreeNode => ({ type, props: { ...props, ...(children ? { children } : {}) } as TreeNode['props'] });
 
@@ -31,7 +31,7 @@ test.describe('the ready header in the editor', () => {
     const added = (await headerChildren(page))[0];
     await open.canvas.locator(`[data-puck-component="${added.props.id}"]`).click({ position: { x: 3, y: 3 }, force: true });
     await expect(page.getByTestId('block-problems')).toHaveCount(0);
-    await expect(page.locator('[data-field="layout"] select')).toBeVisible();
+    await expect(page.locator('[data-field="layout"]').getByRole('combobox')).toBeVisible();
   });
 
   test('keeps the menu, the button and the switches when the layout changes', async ({ page }) => {
@@ -40,11 +40,11 @@ test.describe('the ready header in the editor', () => {
     const open = await openEditor(page, [node('Stack', { id: 'site-header', as: 'header' }, [header]), body, footer]);
     await open.canvas.locator('[data-puck-component="hd"]').click({ position: { x: 3, y: 3 }, force: true });
 
-    const layout = page.locator('[data-field="layout"] select');
-    await expect(layout).toBeVisible();
-    await layout.selectOption({ label: 'Logo in the middle, menu below' });
+    const layout = page.locator('[data-field="layout"]');
+    await expect(layout.getByRole('combobox')).toBeVisible();
+    await choose(layout, 'Logo in the middle, menu below');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('centered');
-    await layout.selectOption({ label: 'Logo and a menu button only' });
+    await choose(layout, 'Logo and a menu button only');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('minimal');
 
     const props = (await headerChildren(page))[0].props as Record<string, unknown>;
@@ -153,9 +153,9 @@ test.describe('the header over the first section in the editor', () => {
     const open = await openEditor(page, tree({}));
     await open.canvas.locator('[data-puck-component="hd"]').click({ position: { x: 3, y: 3 }, force: true });
     await expect(page.locator('[data-field="textColor"]')).toHaveCount(0);
-    await page.locator('[data-field="overlay"] select').selectOption({ label: 'Home page only' });
+    await choose(page.locator('[data-field="overlay"]'), 'Home page only');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).overlay).toBe('home');
-    await expect(page.locator('[data-field="textColor"] select')).toBeVisible();
+    await expect(page.locator('[data-field="textColor"]').getByRole('combobox')).toBeVisible();
     await expect(page.getByText('Add some top space to that section')).toBeVisible();
     expect((await rect(open, '[data-puck-component="site-header"]')).height).toBe(0);
   });
@@ -166,13 +166,13 @@ test.describe('the scrolling choice of the header container', () => {
     page.setDefaultTimeout(10_000);
     const open = await openEditor(page, [node('Stack', { id: 'site-header', as: 'header', direction: 'column', padding: '20px' }, [node('SiteHeader', { id: 'hd', items: MENU })]), body, footer]);
     await open.canvas.locator('[data-puck-component="site-header"]').click({ position: { x: 3, y: 3 }, force: true });
-    const field = page.locator('[data-field="headerScroll"] select');
-    await expect(field).toBeVisible();
-    const labels = await field.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).label).filter((l) => l !== '' && l !== '—'));
+    const field = page.locator('[data-field="headerScroll"]');
+    await expect(field.getByRole('combobox')).toBeVisible();
+    const labels = (await optionsOf(field)).filter((l) => l !== '' && l !== '—');
     expect(labels).toEqual(['Scrolls away', 'Stays at the top', 'Hides on scroll down']);
-    await field.selectOption({ label: 'Stays at the top' });
+    await choose(field, 'Stays at the top');
     await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('sticky');
-    await field.selectOption({ label: 'Hides on scroll down' });
+    await choose(field, 'Hides on scroll down');
     await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('autoHide');
   });
 

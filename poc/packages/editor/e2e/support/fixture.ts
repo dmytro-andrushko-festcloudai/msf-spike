@@ -44,3 +44,21 @@ export async function openSite(page: Page, tree: Tree, width: number, height = 9
   await site.goto(`${BASE}?mode=site${query}`);
   return site;
 }
+
+/** Picks an option in a list of the panel: opens the field's list and clicks the option with this name. */
+export async function choose(field: Locator, name: string): Promise<void> {
+  await field.getByRole('combobox').click();
+  await field.page().getByRole('listbox').getByRole('option', { name, exact: true }).click();
+}
+
+/** The names of the options a list of the panel offers; the list is closed again afterwards. */
+export async function optionsOf(field: Locator): Promise<string[]> {
+  const page = field.page();
+  await field.getByRole('combobox').click();
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
+  const names = await list.getByRole('option').allTextContents();
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  return names;
+}

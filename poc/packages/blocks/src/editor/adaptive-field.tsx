@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
+import { NumberInput, Select, TextArea, TextInput, type SelectOption } from '@msf/editor-ui';
 import { ACCORDION_MAX_ITEMS, AccordionItems, LIST_MAX_ITEMS, ListItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
@@ -33,15 +34,31 @@ interface Defs {
 
 const DefsContext = createContext<Defs>({ fields: {}, blank: new Set() });
 
+type Choice = string | number | boolean;
+
 // One module-level component: a new identity per render would remount the input and lose focus on every keystroke.
 function Control({ fieldKey, value, onChange }: ControlProps) {
   const { fields, blank } = useContext(DefsContext);
   const def = fields[fieldKey];
   const bound = usePuck((s) => Boolean(s.selectedItem?.props.source));
   if (!def || (fieldKey === 'text' && bound)) return null;
-  const options = 'options' in def && Array.isArray(def.options) ? def.options : undefined;
-  const field = (blank.has(fieldKey) && options ? { ...def, options: [{ label: '—', value: '' }, ...options] } : def) as Field;
-  return <AutoField field={{ ...field, label: undefined } as Field} value={value ?? ''} onChange={onChange as (v: unknown) => void} />;
+  const write = onChange as (v: unknown) => void;
+
+  switch (def.type) {
+    case 'text':
+      return <TextInput value={String(value ?? '')} onChange={(e) => write(e.target.value)} />;
+    case 'textarea':
+      return <TextArea value={String(value ?? '')} onChange={(e) => write(e.target.value)} />;
+    case 'number':
+      return <NumberInput value={typeof value === 'number' ? value : undefined} onValueChange={(next) => write(next ?? '')} />;
+    case 'select': {
+      const listed = (Array.isArray(def.options) ? def.options : []) as SelectOption<Choice>[];
+      const options = blank.has(fieldKey) ? [{ label: '—', value: '' }, ...listed] : listed;
+      return <Select value={(value ?? '') as Choice} options={options} onValueChange={write} />;
+    }
+    default:
+      return <AutoField field={{ ...def, label: undefined } as Field} value={value ?? ''} onChange={write} />;
+  }
 }
 
 interface Drafts {
