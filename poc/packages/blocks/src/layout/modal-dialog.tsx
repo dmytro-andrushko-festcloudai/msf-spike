@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import { openerOf, registerDialog } from '../actions/controls';
+import { registerDialog, takeOpener } from '../actions/controls';
 import { usePortalContainer } from '../popup/portal-host';
 import styles from './modal.module.css';
 
@@ -25,7 +25,10 @@ export function ModalDialog({ id, name, size, closeOnBackdrop, openAtStart, chil
     <Dialog.Root modal handle={handle} defaultOpen={openAtStart} disablePointerDismissal={!closeOnBackdrop}>
       <Dialog.Portal container={container}>
         <Dialog.Backdrop className={styles.backdrop} data-msf-modal-backdrop="" />
-        <Dialog.Popup aria-modal="true" className={`${styles.dialog} ${styles[size]}`} finalFocus={() => (openerOf(id) instanceof HTMLElement ? (openerOf(id) as HTMLElement) : true)}>
+        <Dialog.Popup aria-modal="true" className={`${styles.dialog} ${styles[size]}`} finalFocus={() => {
+          const opener = takeOpener(id);
+          return opener instanceof HTMLElement ? opener : true;
+        }}>
           <Dialog.Title className={styles.title}>{name}</Dialog.Title>
           <Dialog.Close className={styles.close} aria-label="Close">
             ×

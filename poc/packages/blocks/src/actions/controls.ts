@@ -22,7 +22,8 @@ export function registerDialog(id: string, handle: DialogHandle): () => void {
 export function openDialog(id: string): boolean {
   const entry = dialogs.get(id);
   if (!entry) return false;
-  entry.opener = document.activeElement;
+  const active = document.activeElement;
+  entry.opener = active && active !== document.body && active.isConnected ? active : null;
   entry.handle.open(null);
   return true;
 }
@@ -37,6 +38,14 @@ export function closeDialog(id: string): boolean {
 /** The element that had focus when the dialog was opened by an action, so focus can go back to it. */
 export function openerOf(id: string): Element | null {
   return dialogs.get(id)?.opener ?? null;
+}
+
+/** Gives the recorded opener once and forgets it, so a later close by Escape or a click does not send focus to a stale element. */
+export function takeOpener(id: string): Element | null {
+  const entry = dialogs.get(id);
+  const opener = entry?.opener ?? null;
+  if (entry) entry.opener = null;
+  return opener;
 }
 
 export function registerNumber(id: string, step: (direction: 1 | -1) => void): () => void {

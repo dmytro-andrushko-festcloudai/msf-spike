@@ -2,7 +2,6 @@
   position: fixed;
   inset: 0;
   background: rgb(0 0 0 / 0.5);
-  transition: opacity 150ms;
 }
 
 .backdrop[data-starting-style],
@@ -25,13 +24,17 @@
   color: var(--color-text);
   font-family: var(--font-body);
   overflow: auto;
-  transition: opacity 150ms, scale 150ms;
 }
 
 .dialog[data-starting-style],
 .dialog[data-ending-style] {
   opacity: 0;
   scale: 0.97;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop { transition: opacity 150ms }
+  .dialog { transition: opacity 150ms, scale 150ms }
 }
 
 .title {

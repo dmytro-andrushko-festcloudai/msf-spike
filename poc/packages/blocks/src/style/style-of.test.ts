@@ -413,6 +413,17 @@ describe('styleOf customCss', () => {
   });
 });
 
+describe('styleOf customCss on a Modal', () => {
+  it('keeps every rule scoped to the node class, so it cannot reach the popup host', () => {
+    const r = styleOf('Modal', { id: 'm', children: [], customCss: 'position: fixed; color: red; #msf-portal { display: none } @mobile { position: fixed }' });
+    const css = r.custom?.css ?? '';
+    expect(css).toContain('color:red');
+    expect(css).not.toContain('#msf-portal');
+    expect(css).not.toContain('display:none');
+    for (const rule of css.match(/[^{}]+\{/g) ?? []) if (!rule.startsWith('@')) expect(rule).toContain('.b-m');
+  });
+});
+
 describe('styleOf editor option', () => {
   it('drops top-level display, position and transform but keeps nested ones', () => {
     const customCss =

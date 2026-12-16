@@ -134,7 +134,7 @@ export const layoutDefinitions: Record<LayoutType, BlockDefinition> = {
     label: 'Popup',
     category: 'layout',
     description:
-      'A popup window over the page that holds other blocks (children). It is opened by a click on another block (a button, link, image or container) set to open it by this popup\'s id, and has a built-in close button. size is sm, md or lg; closeOnBackdrop closes it on a click outside; openAtStart opens it when the page loads (only one popup may). label is the name for screen readers.',
+      'A popup window over the page that holds other blocks (children). It is opened by a click on another block (a button, link, image or container) set to open it by this popup\'s id, and has a built-in close button. size is sm, md or lg; closeOnBackdrop closes it on a click outside; openAtStart opens it when the page loads (only one popup may). label is the name for screen readers. Its content is not in the page HTML (search engines do not see it) and does not show without script, so put nothing essential only in a popup.',
     schema: ModalSchema,
     defaults: { label: 'Popup', size: 'md', closeOnBackdrop: true, openAtStart: false, children: [] },
     examples: [

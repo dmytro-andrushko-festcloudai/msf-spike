@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeDialog, openDialog, openerOf, registerDialog, registerNumber, stepControl } from './controls';
+import { closeDialog, openDialog, openerOf, registerDialog, registerNumber, stepControl, takeOpener } from './controls';
 
 type Handle = Parameters<typeof registerDialog>[1];
 const handle = () => ({ open: vi.fn(), close: vi.fn() }) as unknown as Handle & { open: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
@@ -48,6 +48,36 @@ describe('dialog registry', () => {
     expect(openDialog('toString')).toBe(false);
     expect(({} as Record<string, unknown>).open).toBeUndefined();
     expect(Object.getPrototypeOf({})).toBe(Object.prototype);
+  });
+
+  it('records no opener for body or a detached element, and forgets the opener once taken', () => {
+    undo.push(registerDialog('a', handle()));
+    openDialog('a');
+    expect(openerOf('a')).toBeNull();
+    const button = document.createElement('button');
+    document.body.append(button);
+    button.focus();
+    openDialog('a');
+    expect(takeOpener('a')).toBe(button);
+    expect(takeOpener('a')).toBeNull();
+    button.focus();
+    openDialog('a');
+    button.remove();
+    openDialog('a');
+    expect(openerOf('a')).toBeNull();
+  });
+
+  it('lets a second registration of the same id replace the first, and the first cleanup then leaves the second alone', () => {
+    const first = handle();
+    const second = handle();
+    const undoFirst = registerDialog('dup', first);
+    undo.push(registerDialog('dup', second));
+    openDialog('dup');
+    expect(second.open).toHaveBeenCalledTimes(1);
+    expect(first.open).not.toHaveBeenCalled();
+    undoFirst();
+    expect(openDialog('dup')).toBe(true);
+    expect(second.open).toHaveBeenCalledTimes(2);
   });
 
   it('refuses an id the invoke action could not name', () => {
