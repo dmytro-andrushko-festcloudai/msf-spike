@@ -27,7 +27,7 @@ export async function openEditor(page: Page, tree: Tree, query = '', zoom: 'actu
   await page.addInitScript((t) => ((window as unknown as { __tree: unknown }).__tree = t), tree);
   await page.goto(`${BASE}${query}`);
   const canvas = page.locator('.msf-canvas');
-  await expect(canvas.locator(tree === 'all' || tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').first()).toBeVisible();
+  await expect(canvas.locator(tree === 'all' || tree.length > 0 ? '[data-puck-component]' : '[data-puck-dropzone]').filter({ visible: true }).first()).toBeVisible();
   // The block drawer is closed until asked for
   await page.getByTestId('rail:add').click();
   if (zoom === 'actual') {

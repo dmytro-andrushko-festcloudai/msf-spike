@@ -353,8 +353,9 @@
   position: relative;
 }
 
+/* Puck gives a block it selects an inline `position: relative`, which would pull the header back into the flow. */
 .root[data-overlay] {
-  position: absolute;
+  position: absolute !important;
   top: 0;
   left: 0;
   right: 0;

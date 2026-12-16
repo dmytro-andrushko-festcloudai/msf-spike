@@ -61,3 +61,63 @@ test.describe('the ready header in the editor', () => {
     expect((await headerChildren(page)).length).toBe(2);
   });
 });
+
+test.describe('the header over the first section in the editor', () => {
+  const tree = (props: Record<string, unknown>) => [
+    node('Stack', { id: 'site-header', as: 'header', direction: 'column' }, [node('SiteHeader', { id: 'hd', items: MENU, ...props })]),
+    node('Stack', { id: 'hero', as: 'section', direction: 'column', height: '300px' }, [node('Text', { id: 'hero-text', text: 'Hero' })]),
+    footer,
+  ];
+  const rect = (open: { canvas: import('@playwright/test').Locator }, selector: string) => open.canvas.locator(selector).first().evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, height: r.height };
+  });
+
+  test('an ordinary header keeps its own space above the first section', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, tree({}));
+    const header = await rect(open, '[data-puck-component="hd"]');
+    const hero = await rect(open, '[data-puck-component="hero"]');
+    expect(header.height).toBeGreaterThan(30);
+    expect(hero.top).toBeGreaterThanOrEqual(header.bottom - 1);
+  });
+
+  for (const overlay of ['home', 'all']) test(`with "${overlay}" the zone takes no space and the first section lies under the header`, async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, tree({ overlay, textColor: 'dark' }));
+    await expect(open.canvas.locator('[data-puck-component="hd"][data-overlay="dark"]')).toHaveCount(1);
+    const zone = await rect(open, '[data-puck-component="site-header"]');
+    const header = await rect(open, '[data-puck-component="hd"]');
+    const hero = await rect(open, '[data-puck-component="hero"]');
+    expect(zone.height).toBe(0);
+    expect(header.height).toBeGreaterThan(30);
+    expect(header.top).toBeCloseTo(hero.top, 0);
+    expect(hero.top).toBeLessThan(header.bottom - 10);
+    expect(await open.canvas.locator('[data-puck-component="hd"]').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    expect(await open.canvas.locator('[data-puck-component="hd"] a').first().evaluate((e) => getComputedStyle(e).color)).toBe('rgb(17, 17, 17)');
+  });
+
+  test('is still there when the header is selected and hovered', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, tree({ overlay: 'all' }));
+    const block = open.canvas.locator('[data-puck-component="hd"]');
+    await block.click({ position: { x: 3, y: 3 }, force: true });
+    await expect(page.locator('[data-field="overlay"]')).toBeVisible();
+    expect(await rect(open, '[data-puck-component="hd"]').then((r) => r.top)).toBeCloseTo((await rect(open, '[data-puck-component="hero"]')).top, 0);
+    expect((await rect(open, '[data-puck-component="site-header"]')).height).toBe(0);
+    await block.hover({ force: true });
+    expect(await block.evaluate((e) => getComputedStyle(e).position)).toBe('absolute');
+  });
+
+  test('the owner turns it on from the panel, and the text colour appears only then', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, tree({}));
+    await open.canvas.locator('[data-puck-component="hd"]').click({ position: { x: 3, y: 3 }, force: true });
+    await expect(page.locator('[data-field="textColor"]')).toHaveCount(0);
+    await page.locator('[data-field="overlay"] select').selectOption({ label: 'Home page only' });
+    await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).overlay).toBe('home');
+    await expect(page.locator('[data-field="textColor"] select')).toBeVisible();
+    await expect(page.getByText('Add some top space to that section')).toBeVisible();
+    expect((await rect(open, '[data-puck-component="site-header"]')).height).toBe(0);
+  });
+});

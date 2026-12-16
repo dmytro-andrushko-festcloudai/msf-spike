@@ -50,7 +50,7 @@ const heightOf = (value: unknown) => (typeof value === 'number' && Number.isFini
 // the zone takes its height again, and a solid bar does not cover the top of the first section.
 const OVERLAY_NO_SCRIPT_CSS = (() => {
   const block = '[data-site-header][data-overlay][data-overlay][data-overlay]';
-  return `#site-header:has(> ${block}),[data-puck-component='site-header']:has(> ${block}){height:auto;min-height:0;max-height:none}${block}{position:relative;background:var(--color-bg);color:var(--color-text)}`;
+  return `#site-header:has(> ${block}),[data-puck-component='site-header']:has(> ${block}){height:auto;min-height:0;max-height:none}${block}{position:relative !important;background:var(--color-bg);color:var(--color-text)}`;
 })();
 
 const NO_SCRIPT_CSS = (() => {

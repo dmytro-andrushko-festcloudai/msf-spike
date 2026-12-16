@@ -183,6 +183,9 @@ const PLUMBING_KEYS = ['name'];
 const CLICK_FIELDS: ReadonlySet<string> = new Set(CLICK_KEYS);
 const SHARED = new Set([...SIZE_KEYS, ...ALIGN_KEYS, ...SPACING_KEYS, ...LOOK_KEYS, ...EXTRA_KEYS, ...PLUMBING_KEYS, ...INTERNAL_KEYS, 'adaptive', 'children']);
 
+// `overlay` is the picture overlay colour on containers, but on the ready header it is the choice of lying over the first section: an own field, never per device.
+const ownKeyOf = (type: BlockType, key: string) => type === 'SiteHeader' && key === 'overlay';
+
 const shapeOf = (type: BlockType): Record<string, z.ZodType> => (blockDefinitions[type].schema as unknown as { shape: Record<string, z.ZodType> }).shape;
 
 /** The right-panel sections for a block, as Meta4's layout sections: own fields, size, alignment (containers only), spacing, look, extra. */
@@ -191,13 +194,13 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   const clickable = 'action' in shape;
   // A form is told apart by its name in the list of messages, so the name is asked for first and not hidden under Advanced.
   const named = type === 'Form';
-  const own = [...(named ? ['displayName'] : []), ...Object.keys(shape).filter((k) => !SHARED.has(k) && !(clickable && CLICK_FIELDS.has(k)))];
+  const own = [...(named ? ['displayName'] : []), ...Object.keys(shape).filter((k) => (ownKeyOf(type, k) || !SHARED.has(k)) && !(clickable && CLICK_FIELDS.has(k)))];
   const groups: [GroupId, string[]][] = [
     ['properties', clickable ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],
     ['align', ALIGN_KEYS.every((k) => k in shape) ? ALIGN_KEYS : []],
     ['spacing', SPACING_KEYS],
-    ['look', LOOK_KEYS.filter((k) => k in shape)],
+    ['look', LOOK_KEYS.filter((k) => k in shape && !ownKeyOf(type, k))],
     ['extra', [...EXTRA_KEYS.filter((k) => !(named && k === 'displayName')), ...PLUMBING_KEYS.filter((k) => k in shape)]],
   ];
   return groups
@@ -238,7 +241,8 @@ function withoutBlanks(raw: unknown): unknown {
   );
 }
 
-export function applyEdit(type: BlockType, props: Props, device: Device, key: string, raw: unknown): EditResult {
+export function applyEdit(type: BlockType, props: Props, shown: Device, key: string, raw: unknown): EditResult {
+  const device = ownKeyOf(type, key) ? 'desktop' : shown;
   const schema = shapeOf(type)[key];
   if (!schema) return { props, error: `Unknown field ${key}` };
 
@@ -267,8 +271,8 @@ export function cssIssues(text: string): string[] {
 }
 
 /** What a field is displayed with at `device`: its stored value, else the schema default. */
-export function displayValue(type: BlockType, props: Props, device: Device, key: string): unknown {
-  return readAt(props, device, key) ?? (blockDefinitions[type].defaults as Props)[key] ?? EFFECTIVE_DEFAULTS[key];
+export function displayValue(type: BlockType, props: Props, shown: Device, key: string): unknown {
+  return readAt(props, ownKeyOf(type, key) ? 'desktop' : shown, key) ?? (blockDefinitions[type].defaults as Props)[key] ?? EFFECTIVE_DEFAULTS[key];
 }
 
 export function overriddenKeys(props: Props, device: Device, keys: readonly string[]): string[] {

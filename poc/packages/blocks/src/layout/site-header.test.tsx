@@ -285,7 +285,7 @@ describe('SiteHeader over the first section', () => {
   it('keeps the header readable without script, and adds no inline style from the values', () => {
     const html = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" textColor="dark" />);
     const noscript = html.match(/<noscript><style>([^<]*)<\/style>/)![1]!;
-    expect(noscript).toMatch(/\{position:relative;background:var\(--color-bg\);color:var\(--color-text\)\}/);
+    expect(noscript).toMatch(/\{position:relative !important;background:var\(--color-bg\);color:var\(--color-text\)\}/);
     expect(noscript).toMatch(/#site-header:has\(> \[data-site-header\][^{]*\{height:auto;min-height:0;max-height:none\}/);
     const plain = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} />);
     expect(plain).not.toContain('data-overlay');
@@ -294,7 +294,7 @@ describe('SiteHeader over the first section', () => {
 
   it('keeps the position, the stacking and the colours in the block stylesheet behind the two values', () => {
     const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.root\[data-overlay\]\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.root\[data-overlay\]\s*\{[^}]*position:\s*absolute !important/);
     expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
