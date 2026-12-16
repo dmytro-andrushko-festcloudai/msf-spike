@@ -129,3 +129,14 @@ describe('Switcher once the page is live', () => {
     expect(host.querySelectorAll('input[type="radio"][name="size"]')).toHaveLength(3);
   });
 });
+
+describe('Switcher radio names', () => {
+  it('gives every live radio the text of its option as its accessible name', async () => {
+    await mount(withForm({ options: ['Small', 'Medium', 'Large'] }));
+    const names = radios().map((r) => {
+      const ids = (r.getAttribute('aria-labelledby') ?? '').split(' ').filter(Boolean);
+      return ids.map((i) => document.getElementById(i)?.textContent ?? '').join(' ') || r.getAttribute('aria-label') || '';
+    });
+    expect(names).toEqual(['Small', 'Medium', 'Large']);
+  });
+});

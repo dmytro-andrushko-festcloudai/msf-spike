@@ -46,6 +46,7 @@ test('the same form works with scripts switched off and shows the thank-you mess
   await expect(page.locator('#contact-form-sent')).toBeHidden();
   await form.locator('input[name="name"]').fill('Bob NoScript');
   await form.locator('input[name="email"]').fill('bob@example.com');
+  await expect(form.locator('input[name="consent"]')).toHaveCount(1);
   await form.getByRole('checkbox').check();
   await form.getByRole('button').click();
   await expect(page).toHaveURL(/\/contact#contact-form-sent$/);
