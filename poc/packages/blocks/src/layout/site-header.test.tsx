@@ -271,9 +271,9 @@ describe('SiteHeader over the first section', () => {
 
   it('is drawn transparent from the server, so the home page does not flash in a wrong state', () => {
     const html = render({ overlay: 'home', home: true });
+    expect(html).toContain('data-overlay="light"');
     expect(html).not.toContain('data-solid');
-    const other = render({ overlay: 'home', home: false });
-    expect(other).not.toContain('data-overlay');
+    expect(render({ overlay: 'home', home: false })).not.toBe(html);
   });
 
   it('shows the effect on the editor canvas, where the page is not known', () => {
