@@ -135,6 +135,12 @@ describe('Accordion in the browser', () => {
     const other = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
     await act(async () => triggers()[0]!.dispatchEvent(other));
     expect(other.defaultPrevented).toBe(false);
+    for (const mod of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey']) {
+      const combo = new KeyboardEvent('keydown', { key: 'ArrowDown', [mod]: true, bubbles: true, cancelable: true });
+      await act(async () => triggers()[0]!.dispatchEvent(combo));
+      expect(combo.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(triggers()[0]);
+    }
     const outside = document.createElement('input');
     host.append(outside);
     outside.focus();

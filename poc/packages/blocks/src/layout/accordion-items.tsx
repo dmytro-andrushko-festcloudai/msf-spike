@@ -11,9 +11,9 @@ export interface AccordionItemsProps {
   openAt: number;
 }
 
-/** The questions of an Accordion on Base UI. Every panel stays mounted so the answers are in the page HTML and can be found by search. */
 // Base UI 1.9 Accordion has no arrow-key navigation, so the WAI-ARIA accordion keys are handled here.
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
   const triggers = [...event.currentTarget.querySelectorAll<HTMLElement>('h3 > button:not([disabled])')];
   const at = triggers.findIndex((t) => t === document.activeElement);
   if (at < 0) return;
@@ -23,6 +23,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   triggers[next]!.focus();
 }
 
+/** The questions of an Accordion on Base UI. Every panel stays mounted so the answers are in the page HTML and can be found by search. */
 export function AccordionItems({ items, allowMultiple, openAt }: AccordionItemsProps) {
   return (
     <Accordion.Root onKeyDown={moveFocus} key={`${openAt}:${items.length}:${allowMultiple}`} className={styles.root} multiple={allowMultiple} defaultValue={openAt >= 0 ? [openAt] : []}>
