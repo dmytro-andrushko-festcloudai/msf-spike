@@ -2,6 +2,7 @@ import { MAX_PAGE_BYTES } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, GoneError, NotFoundError, ValidationError, defaultLocaleOf } from '@msf/data';
 import { AuthError } from './auth';
 import { getData } from './data';
+import { OmsUnavailable } from './oms';
 
 const ENVELOPE_ALLOWANCE = 1_000;
 export const MAX_BODY_BYTES = MAX_PAGE_BYTES + ENVELOPE_ALLOWANCE;
@@ -27,6 +28,7 @@ export function errorResponse(e: unknown): Response {
   if (e instanceof ConflictError) return json({ error: e.message }, 409);
   if (e instanceof GoneError) return json({ error: e.message }, 410);
   if (e instanceof BadRequest) return json({ error: e.message }, 400);
+  if (e instanceof OmsUnavailable) return json({ error: 'The product list is unavailable right now. Try again in a moment' }, 502);
   console.error(e);
   return json({ error: 'Internal error' }, 500);
 }

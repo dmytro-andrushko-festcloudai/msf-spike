@@ -45,6 +45,21 @@ export interface Store {
   draftChangedAt: string;
   /** Id of the first revision of the page served at `/`; absent while the site has no page that can be it. */
   homePageId?: string;
+  /** The platform collection the shop is built from; its products and prices are read from the platform again and again. */
+  platformSource?: PlatformSource;
+}
+
+export interface PlatformSource {
+  workgroupId: string;
+  collectionId: string;
+}
+
+/** A product as the platform sells it: a nomenclature with its current price. */
+export interface PlatformItem {
+  id: string;
+  sku: string;
+  name: string;
+  price: number;
 }
 
 /** Draft against the live version: `removed` is still live but deleted from the draft. */
@@ -577,6 +592,13 @@ export interface DataStore {
     unlinkProduct(tenantId: string, storeId: string, productId: string): Promise<AdminProduct>;
     removeProduct(tenantId: string, storeId: string, productId: string): Promise<void>;
     platformProducts(tenantId: string, storeId: string): Promise<PlatformOffer[]>;
+    /** Binds the shop to a platform collection, or unbinds it with `null`. Rows already synced stay until the next sync. */
+    setPlatformSource(tenantId: string, storeId: string, source: PlatformSource | null): Promise<Store>;
+    /**
+     * Makes the shop's platform-sourced products equal to `items`: adds the new, follows changes of name, SKU and price,
+     * removes what left the collection. Own products and products of another origin are not touched.
+     */
+    syncPlatform(tenantId: string, storeId: string, items: PlatformItem[]): Promise<{ added: number; updated: number; removed: number }>;
     /** The imports below skip a product the site has by platform id or SKU; the result holds what was added. */
     importCatalogs(tenantId: string, storeId: string, catalogIds: unknown): Promise<AdminProduct[]>;
     addPlatformProducts(tenantId: string, storeId: string, productIds: unknown): Promise<AdminProduct[]>;

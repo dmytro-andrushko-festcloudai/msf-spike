@@ -3,6 +3,7 @@ import { revalidateTag } from 'next/cache';
 import { requireClaims } from '../../../../lib/auth';
 import { getData, getJobs } from '../../../../lib/data';
 import { BadRequest, handle, json, noContent, readJsonObject, str } from '../../../../lib/http';
+import { bindCollection, checkChoice, readCollectionChoice } from '../../../../lib/seed-collection';
 
 type Ctx = { params: Promise<{ storeId: string }> };
 
@@ -30,14 +31,18 @@ export function PATCH(req: Request, ctx: Ctx): Promise<Response> {
     const others = [body.name, body.serveType, body.theme, body.merge, body.settings];
     if (body.shopEnabled !== undefined || body.catalogId !== undefined || body.catalogIds !== undefined) {
       if (others.some((v) => v !== undefined)) throw new BadRequest('The shop is changed on its own');
+      const choice = readCollectionChoice(body);
+      if (choice && body.shopEnabled !== true) throw new BadRequest('A collection needs the online shop');
+      if (choice) await checkChoice(choice);
       const patch = {
         shopEnabled: body.shopEnabled as boolean | undefined,
         catalogId: body.catalogId as string | undefined,
         catalogIds: body.catalogIds as string[] | undefined,
       };
       const store = await getData().stores.update(claims.tenantId, storeId, patch, claims.sub);
+      const seeded = choice ? await bindCollection(claims.tenantId, storeId, choice) : undefined;
       revalidateTag(`store:${storeId}`, { expire: 0 });
-      return json(store);
+      return json(seeded ? { ...store, seededProducts: seeded } : store);
     }
     if (body.settings !== undefined) {
       if (body.name !== undefined || body.serveType !== undefined || body.theme !== undefined || body.merge !== undefined) {

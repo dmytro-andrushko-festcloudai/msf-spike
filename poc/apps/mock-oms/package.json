@@ -1,0 +1,13 @@
+{
+  "name": "mock-oms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "reset": "node src/server.mjs --reset",
+    "test": "vitest run src"
+  },
+  "dependencies": {
+    "graphql": "^16.9.0"
+  }
+}

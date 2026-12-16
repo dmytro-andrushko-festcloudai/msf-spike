@@ -443,6 +443,9 @@ function normalize(state: State): State {
 
 const parse = (path: string): State => normalize(JSON.parse(readFileSync(/*turbopackIgnore: true*/ path, 'utf8')));
 
+const PLATFORM_PREFIX = 'oms-';
+const isPlatformId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id);
+
 export function createMockData(opts: { statePath?: string } = {}): DataStore {
   const { statePath } = opts;
   let state: State = statePath && existsSync(/*turbopackIgnore: true*/ statePath) ? parse(statePath) : normalize(seededShops());
@@ -1514,6 +1517,61 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           if (!row.platformProductId) (state.retiredProducts[store.id] ??= {})[row.id] = shown(row).name;
           state.storeProducts[store.id] = productRows(store.id).filter((r) => r !== row);
           state.productPrices = state.productPrices.filter((p) => p.storeId !== store.id || p.productId !== row.id);
+        }),
+
+      setPlatformSource: (tenantId, storeId, source) =>
+        write(() => {
+          const store = assertOwner(tenantId, storeId);
+          if (source !== null) {
+            if (!store.shopEnabled) throw new ValidationError('The site has no shop');
+            if (!isPlatformId(source.workgroupId) || !isPlatformId(source.collectionId)) throw new ValidationError('Invalid platform collection');
+            store.platformSource = { workgroupId: source.workgroupId, collectionId: source.collectionId };
+          } else {
+            delete store.platformSource;
+          }
+          return store;
+        }),
+
+      syncPlatform: (tenantId, storeId, items) =>
+        write(() => {
+          const store = assertShop(tenantId, storeId);
+          const source = store.platformSource;
+          if (!source) throw new ValidationError('The site has no platform collection');
+          const currency = siteCurrency(store.settings);
+          const counts = { added: 0, updated: 0, removed: 0 };
+          const seen = new Set<string>();
+          for (const item of items) {
+            if (!isPlatformId(item.id) || !(item.price > 0)) continue;
+            const id = PLATFORM_PREFIX + item.id;
+            seen.add(id);
+            const platform: Product = { id, collectionId: PLATFORM_PREFIX + source.collectionId, sku: item.sku, name: item.name, description: '', price: item.price, imageUrl: '' };
+            const known = state.products.find((p) => p.id === id);
+            let changed = false;
+            if (!known) state.products.push(platform);
+            else if (known.sku !== item.sku || known.name !== item.name || known.price !== item.price || known.collectionId !== platform.collectionId) {
+              Object.assign(known, { sku: item.sku, name: item.name, price: item.price, collectionId: platform.collectionId });
+              changed = true;
+            }
+            const row = productRows(store.id).find((r) => r.platformProductId === id);
+            if (!row) {
+              newLinkedRow(store, id);
+              counts.added += 1;
+              continue;
+            }
+            const sale = state.productPrices.find((p) => p.storeId === store.id && p.productId === row.id && p.type === 'SALE');
+            if (sale?.money.amount !== item.price) {
+              setPrices(state.productPrices, row, startingPrices(platform, currency));
+              changed = true;
+            }
+            if (changed) counts.updated += 1;
+          }
+          const gone = productRows(store.id).filter((r) => r.platformProductId?.startsWith(PLATFORM_PREFIX) && !seen.has(r.platformProductId));
+          if (gone.length > 0) {
+            state.storeProducts[store.id] = productRows(store.id).filter((r) => !gone.includes(r));
+            state.productPrices = state.productPrices.filter((p) => p.storeId !== store.id || !gone.some((r) => r.id === p.productId));
+            counts.removed = gone.length;
+          }
+          return counts;
         }),
 
       platformProducts: (tenantId, storeId) =>

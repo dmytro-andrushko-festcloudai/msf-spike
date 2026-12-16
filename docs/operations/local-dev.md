@@ -59,6 +59,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | `POC_JWT_SECRET` | Секрет HS256. Обовʼязковий у production; поза ним без нього вбудований секрет розробки |
 | `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` для `/_preview` і `/_blocks` та CORS для API. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
 | `OMS_GRAPHQL_URL` | Where the server reads workgroups, product collections and their products for the "New site" and "Enable online shop" dialogs. Default `http://127.0.0.1:3210/v1/graphql` (the mock-oms); anything else must be `https`. No credentials are sent, so it is the mock only until the real OMS call carries the user's token |
+| `PLATFORM_PRODUCTS_TTL_SECONDS` | How long a shop bound to a platform collection trusts its last read of the platform before reading again. Default 30; `0` reads on every request. A price changed on the platform reaches the shop within this time (plus the CDN copy) |
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
 | `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
 | `USE_CLAUDE_CLI=1` | Агент іде через локальний Claude Code CLI (`claude -p`, підписка після `claude login`, без API-ключа); має пріоритет над `ANTHROPIC_API_KEY`. Деталі в [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів) |

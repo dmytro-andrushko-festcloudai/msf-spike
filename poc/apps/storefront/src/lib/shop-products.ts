@@ -1,10 +1,12 @@
 import { toProductContext, type ProductContext } from '@msf/blocks';
 import { toShopProduct, type AdminProduct, type Store } from '@msf/data';
 import { getData } from './data';
+import { refreshPlatformProducts } from './platform-products';
 import { NO_SHOP, type SiteShop } from './render-page';
 
-export async function siteShopOf(store: Pick<Store, 'id' | 'tenantId' | 'shopEnabled'>): Promise<SiteShop> {
+export async function siteShopOf(store: Pick<Store, 'id' | 'tenantId' | 'shopEnabled' | 'platformSource'>): Promise<SiteShop> {
   if (!store.shopEnabled) return NO_SHOP;
+  await refreshPlatformProducts(store);
   const products = await getData().shop.products(store.tenantId, store.id);
   return {
     shop: true,
