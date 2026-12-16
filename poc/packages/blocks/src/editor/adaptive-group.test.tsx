@@ -14,7 +14,7 @@ import { AdaptiveGroup } from './adaptive-field';
 
 const panel = (id: string) => {
   selected = { props: { id } };
-  const fields = (buildPuckConfig({ editor: false }).components as Record<string, { fields: Record<string, never> }>).Stack!.fields;
+  const fields = (buildPuckConfig({ editor: false }).components as unknown as Record<string, { fields: Record<string, never> }>).Stack!.fields;
   return renderToStaticMarkup(<AdaptiveGroup type="Stack" groupId="properties" fields={fields} />);
 };
 
