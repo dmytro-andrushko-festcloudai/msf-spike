@@ -102,6 +102,6 @@ describe('option labels', () => {
         }
       }
     };
-    for (const [type, def] of Object.entries(components)) check((def as { fields: never }).fields, type);
+    for (const [type, def] of Object.entries(components)) check((def as unknown as { fields: never }).fields, type);
   });
 });

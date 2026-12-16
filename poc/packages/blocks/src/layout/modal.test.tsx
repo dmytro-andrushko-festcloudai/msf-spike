@@ -184,7 +184,7 @@ describe('Modal in the browser', () => {
     await wait();
     const dialogs = document.querySelectorAll('[role="dialog"]');
     expect(dialogs).toHaveLength(1);
-    expect(dialogs[0].textContent).toContain('Second');
+    expect(dialogs[0]?.textContent).toContain('Second');
     await act(async () => void closeDialog('a'));
     await wait();
     expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
