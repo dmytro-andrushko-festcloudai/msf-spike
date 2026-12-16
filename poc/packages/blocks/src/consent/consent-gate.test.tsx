@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DICTIONARY } from '../i18n/dictionary';
+import { analyticsMarker } from './analytics-templates';
 import { ConsentGate } from './consent-gate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,10 +56,13 @@ describe('ConsentGate', () => {
     expect(button('Cookie settings')).toBeUndefined();
   });
 
-  it('is a dialog with a name', async () => {
+  const nameOf = (el: Element) => el.getAttribute('aria-label') ?? document.getElementById(el.getAttribute('aria-labelledby')!)?.textContent;
+
+  it('is a dialog with a name and a description', async () => {
     await mount();
-    expect(dialog()!.getAttribute('aria-label')).toBe(DICTIONARY.en.consentTitle);
+    expect(nameOf(dialog()!)).toBe(DICTIONARY.en.consentTitle);
     expect(dialog()!.textContent).toContain(DICTIONARY.en.consentText);
+    expect(document.getElementById(dialog()!.getAttribute('aria-describedby')!)?.textContent).toBe(DICTIONARY.en.consentText);
   });
 
   it('gives both buttons the same look', async () => {
@@ -70,7 +74,7 @@ describe('ConsentGate', () => {
   it.each(['en', 'uk', 'pl'] as const)('speaks the language of the page: %s', async (locale) => {
     await mount(locale);
     const messages = DICTIONARY[locale];
-    expect(dialog()!.getAttribute('aria-label')).toBe(messages.consentTitle);
+    expect(nameOf(dialog()!)).toBe(messages.consentTitle);
     expect(button(messages.accept)).toBeDefined();
     expect(button(messages.decline)).toBeDefined();
   });
@@ -142,6 +146,66 @@ describe('ConsentGate', () => {
     expect(dialog()!.contains(document.activeElement)).toBe(true);
     await click('Decline');
     expect(document.activeElement).toBe(button('Cookie settings'));
+  });
+
+  describe('as a dialog that does not decide for the visitor', () => {
+    const press = (target: Element | Document, key: string) =>
+      act(async () => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      });
+
+    it('puts the focus on the first button when it appears', async () => {
+      await mount();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(document.activeElement).toBe(button('Accept'));
+    });
+
+    it('stays open on Escape', async () => {
+      await mount();
+      await press(document.activeElement!, 'Escape');
+      await press(document, 'Escape');
+      expect(dialog()).not.toBeNull();
+      expect(written).toEqual([]);
+    });
+
+    it('stays open on a click or a press outside, and the page behind stays usable', async () => {
+      const outside = document.createElement('button');
+      outside.textContent = 'Page';
+      document.body.append(outside);
+      await mount();
+      await act(async () => {
+        outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        outside.click();
+      });
+      expect(dialog()).not.toBeNull();
+      expect(outside.getAttribute('aria-hidden')).toBeNull();
+      expect(outside.closest('[inert]')).toBeNull();
+      outside.remove();
+    });
+
+    it('moves the focus to the first button each time it is shown again, and back to Cookie settings after a choice', async () => {
+      document.cookie = 'msf_consent=granted; Path=/';
+      await mount();
+      expect(button('Cookie settings')).toBeDefined();
+      await click('Cookie settings');
+      expect(document.activeElement).toBe(button('Accept'));
+      await click('Accept');
+      expect(document.activeElement).toBe(button('Cookie settings'));
+    });
+
+    it('loads the tracking scripts only after the visitor chose Accept', async () => {
+      const marker = document.createElement('div');
+      for (const [name, value] of Object.entries(analyticsMarker({ ga4Id: 'G-TEST123456' }))) marker.setAttribute(name, value);
+      document.body.append(marker);
+      await mount();
+      expect(document.querySelectorAll('script')).toHaveLength(0);
+      await click('Accept');
+      expect(document.querySelectorAll('script[src*="googletagmanager"]').length).toBeGreaterThan(0);
+      document.querySelectorAll('script, [data-msf-analytics]').forEach((el) => el.remove());
+      delete (window as { dataLayer?: unknown }).dataLayer;
+      delete (window as { __msfLoaded?: unknown }).__msfLoaded;
+    });
   });
 
   it('sends nothing and loads nothing by itself', async () => {

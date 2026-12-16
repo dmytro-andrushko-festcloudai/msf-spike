@@ -61,6 +61,20 @@ test('before a choice nothing is requested from a third party and no tracking ob
   expect(state.scripts.filter((src) => !ours(new URL(src).hostname))).toEqual([]);
 });
 
+test('Escape and a click outside leave the question open, and the first button has the focus', async ({ page }) => {
+  await page.goto(`http://${HOST}/`);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
+  expect((await page.context().cookies()).find((c) => c.name === 'msf_consent')).toBeUndefined();
+  await dialog.getByRole('button').nth(1).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: /^(Cookie settings|Ustawienia cookie)$/ })).toBeFocused();
+});
+
 test('declining loads nothing and the choice is kept on the next page', async ({ page }) => {
   const hosts = await watchOutsideHosts(page);
   await page.goto(`http://${HOST}/`);

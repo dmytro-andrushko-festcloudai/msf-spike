@@ -78,7 +78,7 @@ describe('buildPuckConfig', () => {
     const render = config.components.ProductList!.render as (p: object) => React.ReactElement;
     const html = renderToStaticMarkup(render({ id: 'x' }));
     expect(html).toContain('href="/products/p0"');
-    expect(html).not.toMatch(/<button[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*aria-disabled="true"/);
   });
 
   it('ProductList off a shop site has no product link and a disabled add to cart', () => {
@@ -86,7 +86,7 @@ describe('buildPuckConfig', () => {
     const render = config.components.ProductList!.render as (p: object) => React.ReactElement;
     const html = renderToStaticMarkup(render({ id: 'x' }));
     expect(html).not.toContain('href="/p/');
-    expect(html).toMatch(/<button[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*aria-disabled="true"/);
   });
 
   it('resolves products through the context', () => {

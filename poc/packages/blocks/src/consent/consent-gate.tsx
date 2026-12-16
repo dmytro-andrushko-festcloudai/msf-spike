@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
 import { t } from '../i18n/t';
 import { AnalyticsLoader, CONSENT_CHANGED_EVENT } from './analytics-loader';
 import { consentCookie, consentOf, type Consent } from './consent';
@@ -14,9 +15,9 @@ export function ConsentGate({ locale }: { locale: string }) {
   const [live, setLive] = useState(false);
   const [choice, setChoice] = useState<Consent | undefined>(undefined);
   const [asking, setAsking] = useState(false);
-  const dialog = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const accept = useRef<HTMLButtonElement>(null);
   const settings = useRef<HTMLButtonElement>(null);
-  const moveFocus = useRef(false);
 
   useEffect(() => {
     const stored = consentOf(document.cookie);
@@ -25,57 +26,51 @@ export function ConsentGate({ locale }: { locale: string }) {
     setLive(true);
   }, []);
 
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = false;
-    (asking ? dialog.current?.querySelector('button') : settings.current)?.focus();
-  }, [asking]);
-
   if (!live) return null;
 
   const choose = (value: Consent) => {
     document.cookie = consentCookie(value, window.location.protocol === 'https:');
-    moveFocus.current = true;
     window.dispatchEvent(new Event(CONSENT_CHANGED_EVENT));
     setChoice(value);
     setAsking(false);
   };
 
-  if (asking) {
-    return (
-      <>
-        <AnalyticsLoader />
-        <div ref={dialog} role="dialog" aria-label={t('consentTitle', locale)} className={styles.banner}>
-          <p className={styles.title}>{t('consentTitle', locale)}</p>
-          <p className={styles.text}>{t('consentText', locale)}</p>
-          <div className={styles.buttons}>
-            <button type="button" className={styles.button} onClick={() => choose('granted')}>
-              {t('accept', locale)}
-            </button>
-            <button type="button" className={styles.button} onClick={() => choose('denied')}>
-              {t('decline', locale)}
-            </button>
-          </div>
-        </div>
-      </>
-    );
-  }
-
   return (
     <>
       <AnalyticsLoader />
-      <button
-        ref={settings}
-        type="button"
-        className={styles.settings}
-        data-consent={choice}
-        onClick={() => {
-          moveFocus.current = true;
-          setAsking(true);
-        }}
-      >
-        {t('cookieSettings', locale)}
-      </button>
+      {/* The banner is not the visitor's decision to dismiss: Escape and a click outside leave it open, and the page behind stays usable. */}
+      <div ref={setBox} />
+      <Dialog.Root modal={false} open={asking} disablePointerDismissal>
+        <Dialog.Portal container={box}>
+          <Dialog.Popup className={styles.banner} initialFocus={accept} finalFocus={settings}>
+            <Dialog.Title render={<p />} className={styles.title}>
+              {t('consentTitle', locale)}
+            </Dialog.Title>
+            <Dialog.Description render={<p />} className={styles.text}>
+              {t('consentText', locale)}
+            </Dialog.Description>
+            <div className={styles.buttons}>
+              <button ref={accept} type="button" className={styles.button} onClick={() => choose('granted')}>
+                {t('accept', locale)}
+              </button>
+              <button type="button" className={styles.button} onClick={() => choose('denied')}>
+                {t('decline', locale)}
+              </button>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+      {!asking && (
+        <button
+          ref={settings}
+          type="button"
+          className={styles.settings}
+          data-consent={choice}
+          onClick={() => setAsking(true)}
+        >
+          {t('cookieSettings', locale)}
+        </button>
+      )}
     </>
   );
 }
