@@ -65,7 +65,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     if ((part === 'header' || node.type === 'SiteHeader') && typeof props.customCss === 'string' && clipsOverflow(props.customCss)) {
       report('customCss', 'Hiding or scrolling what overflows the header would cut off the menu and break a header that stays on top; remove the "overflow" lines');
     }
-    if (part === 'header' && typeof props.customCss === 'string' && setsPosition(props.customCss)) {
+    if ((part === 'header' || node.type === 'SiteHeader') && typeof props.customCss === 'string' && setsPosition(props.customCss)) {
       report('customCss', 'The header stays at the top or scrolls away through the "When scrolling" setting; remove the "position" lines');
     }
     const ready = READY_BLOCKS[node.type];
@@ -246,7 +246,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
 const clipsOverflow = (css: string) =>
   parseCustomCss(css).rules.some((rule) => rule.declarations.some((d) => d.prop.startsWith('overflow') && d.value.trim().toLowerCase() !== 'visible'));
 
-// `position` on the header zone would replace what "When scrolling" sets and silently break a header that stays at the top.
+// `position` on the header zone would replace what "When scrolling" sets and silently break a header that stays at the top; on the ready block it would undo the header over the first section.
 const setsPosition = (css: string) => parseCustomCss(css).rules.some((rule) => rule.declarations.some((d) => d.prop === 'position'));
 
 const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Form', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart', 'LanguageSwitcher', 'SiteHeader', 'SiteFooter']);

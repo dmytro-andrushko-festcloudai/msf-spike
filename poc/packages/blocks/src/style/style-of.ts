@@ -281,14 +281,14 @@ const MAIN: Record<string, string> = { start: 'Start', center: 'Center', end: 'E
 const CROSS: Record<string, string> = { start: 'Start', center: 'Center', end: 'End', stretch: 'Stretch', 'space-between': 'Start' };
 const cap = (mode: unknown) => (mode === 'fill' ? 'Fill' : mode === 'fixed' ? 'Fixed' : 'Hug');
 
-function customOf(props: unknown, editor: boolean): StyleAtom | undefined {
+function customOf(type: PrimitiveType, props: unknown, editor: boolean): StyleAtom | undefined {
   if (!isObject(props) || typeof props.customCss !== 'string') return undefined;
   const id = props.id;
   if (typeof id !== 'string' || !NodeId.safeParse(id).success) return undefined;
 
   const parsed = parseCustomCss(props.customCss);
   let rules: CssRule[] = Array.isArray(parsed.rules) ? parsed.rules : [];
-  if (props.id === LAYOUT_PARTS.header.id) {
+  if (props.id === LAYOUT_PARTS.header.id || type === 'SiteHeader') {
     // The same rule the page check applies: these two would break a header that stays on top or cut off its menu panel.
     rules = rules
       .map((rule) => ({ ...rule, declarations: rule.declarations.filter((d) => d.prop !== 'position' && !(d.prop.startsWith('overflow') && d.value.trim().toLowerCase() !== 'visible')) }))
@@ -382,7 +382,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
 
   if (eff.desktop.borderColor) add('bordered');
 
-  const custom = customOf(props, editor);
+  const custom = customOf(type, props, editor);
   if (custom && isObject(props)) classNames.push(`b-${props.id as string}`);
 
   return { className: classNames.join(' '), atoms, ...(custom ? { custom } : {}) };

@@ -352,6 +352,13 @@ describe('layout.module.css', () => {
 });
 
 describe('styleOf customCss on the header zone', () => {
+  it('ignores position and clipping overflow on the ready header block too, keeps the rest', () => {
+    const r = styleOf('SiteHeader', { id: 'site-header-block', customCss: 'position: static; overflow: hidden; color: red' });
+    expect(r.custom!.css).toContain('color:red');
+    expect(r.custom!.css).not.toMatch(/position|overflow/);
+    expect(styleOf('SiteHeader', { id: 'site-header-block', customCss: '&:hover { position: fixed }' }).custom).toBeUndefined();
+  });
+
   it('ignores position and clipping overflow, keeps the rest', () => {
     const r = styleOf('Stack', { id: 'site-header', children: [], customCss: 'position: relative; overflow: hidden; overflow-y: auto; color: red' });
     expect(r.custom!.css).toContain('color:red');
