@@ -17,7 +17,8 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   const triggers = [...event.currentTarget.querySelectorAll<HTMLElement>('h3 > button:not([disabled])')];
   const at = triggers.findIndex((t) => t === document.activeElement);
   if (at < 0) return;
-  const next = { ArrowDown: (at + 1) % triggers.length, ArrowUp: (at - 1 + triggers.length) % triggers.length, Home: 0, End: triggers.length - 1 }[event.key as 'Home'];
+  const last = triggers.length - 1;
+  const next = { arrowdown: at === last ? 0 : at + 1, arrowup: at === 0 ? last : at - 1, home: 0, end: last }[event.key.toLowerCase() as 'home'];
   if (next === undefined) return;
   event.preventDefault();
   triggers[next]!.focus();
