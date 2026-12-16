@@ -1,0 +1,99 @@
+.trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-2);
+  width: 100%;
+  min-width: 0;
+  height: var(--ed-control-height);
+  padding: 0 var(--ed-space-3);
+  border: 1px solid var(--ed-color-border);
+  border-radius: var(--ed-radius);
+  background: var(--ed-color-surface);
+  color: var(--ed-color-text);
+  font-family: var(--ed-font);
+  font-size: var(--ed-size-text);
+  line-height: var(--ed-leading-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease;
+}
+
+.trigger:hover:not([data-disabled]) {
+  border-color: var(--ed-color-border-hover);
+}
+
+.trigger:focus-visible,
+.trigger[data-popup-open] {
+  outline: none;
+  border-color: var(--ed-color-primary);
+  box-shadow: 0 0 0 1px var(--ed-color-primary);
+}
+
+.trigger[data-disabled] {
+  color: var(--ed-color-disabled);
+  cursor: not-allowed;
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--ed-color-secondary);
+}
+
+.positioner {
+  z-index: 2000;
+}
+
+.popup {
+  box-sizing: border-box;
+  min-width: var(--anchor-width);
+  max-height: min(var(--available-height), 320px);
+  overflow-y: auto;
+  border-radius: var(--ed-radius);
+  background: var(--ed-color-surface);
+  box-shadow: var(--ed-shadow-popup);
+  font-family: var(--ed-font);
+  font-size: var(--ed-size-text);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ed-space-1);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--ed-space-3);
+  border-radius: var(--ed-radius-sm);
+  color: var(--ed-color-text);
+  line-height: var(--ed-leading-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.item[data-highlighted] {
+  background: var(--ed-color-bg);
+}
+
+.item[data-selected] {
+  color: var(--ed-color-primary);
+  font-weight: 500;
+}
+
+.item[data-disabled] {
+  color: var(--ed-color-disabled);
+  cursor: not-allowed;
+}

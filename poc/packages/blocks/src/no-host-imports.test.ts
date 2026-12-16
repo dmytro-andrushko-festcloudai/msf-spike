@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -45,6 +45,10 @@ function specifiers(file: string): string[] {
 }
 
 const allowed = (spec: string) => spec.startsWith('.') || ALLOWED.some((a) => spec === a || spec.startsWith(`${a}/`));
+// The editor's own fields draw with the editor UI package; nothing else in the two packages may.
+const EDITOR_UI = '@msf/editor-ui';
+const editorDir = join(packagesDir, 'blocks', 'src', 'editor') + sep;
+const allowedIn = (file: string, spec: string) => allowed(spec) || (file.startsWith(editorDir) && (spec === EDITOR_UI || spec.startsWith(`${EDITOR_UI}/`)));
 
 describe('block packages are host-agnostic', () => {
   const files = roots.flatMap(sourceFiles);
@@ -56,7 +60,7 @@ describe('block packages are host-agnostic', () => {
   it('imports only react, react-dom, zod, stylis, @base-ui/react, @puckeditor/core and each other', () => {
     const offenders = files.flatMap((file) =>
       specifiers(file)
-        .filter((spec) => !allowed(spec))
+        .filter((spec) => !allowedIn(file, spec))
         .map((spec) => `${relative(packagesDir, file)} imports ${spec}`),
     );
     expect(offenders).toEqual([]);

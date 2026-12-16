@@ -10,6 +10,7 @@
   "dependencies": {
     "@msf/block-schema": "*",
     "@msf/blocks": "*",
+    "@msf/editor-ui": "*",
     "@puckeditor/core": "0.23.0"
   },
   "devDependencies": {

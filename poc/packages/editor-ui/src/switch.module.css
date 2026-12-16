@@ -1,0 +1,45 @@
+.root {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 40px;
+  height: 24px;
+  padding: 2px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ed-color-placeholder);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.root[data-checked] {
+  background: var(--ed-color-primary);
+}
+
+.root[data-checked]:hover:not([data-disabled]) {
+  background: var(--ed-color-primary-hover);
+}
+
+.root:focus-visible {
+  outline: none;
+  box-shadow: var(--ed-focus-ring);
+}
+
+.root[data-disabled] {
+  background: var(--ed-color-border);
+  cursor: not-allowed;
+}
+
+.thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ed-color-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 15%);
+  transition: transform 120ms ease;
+}
+
+.thumb[data-checked] {
+  transform: translateX(16px);
+}

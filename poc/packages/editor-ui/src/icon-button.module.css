@@ -1,0 +1,30 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ed-radius);
+  background: transparent;
+  color: var(--ed-color-secondary);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.button:hover:not([data-disabled]) {
+  background: var(--ed-color-track);
+  color: var(--ed-color-title);
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--ed-focus-ring);
+}
+
+.button[data-disabled] {
+  color: var(--ed-color-disabled);
+  cursor: not-allowed;
+}

@@ -19,6 +19,7 @@ export default defineConfig({
       { find: /^@puckeditor\/core\/puck\.css$/, replacement: join(dist, 'index.css') },
       { find: /^@puckeditor\/core\/rsc$/, replacement: join(dist, 'rsc.mjs') },
       { find: /^@puckeditor\/core$/, replacement: join(dist, 'index.mjs') },
+      { find: /^@msf\/editor-ui$/, replacement: join(here, '../../../editor-ui/src/index.ts') },
       { find: /^@msf\/editor$/, replacement: join(here, '../../src/index.ts') },
       { find: /^react$/, replacement: join(poc, 'node_modules/react') },
       { find: /^react\/(.*)$/, replacement: join(poc, 'node_modules/react/$1') },
