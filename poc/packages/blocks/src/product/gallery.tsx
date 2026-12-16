@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { Toggle } from '@base-ui/react/toggle';
+import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { t } from '../i18n/t';
 import { isSafeHref } from '../link';
 import type { ProductContext } from './context';
@@ -29,20 +31,21 @@ export function ProductGallery({ product, thumbnails, aspectRatio, locale, edito
         </div>
       )}
       {images.length > 1 && (
-        <div className={styles.thumbs}>
+        <ToggleGroup
+          className={styles.thumbs}
+          aria-label={product.name}
+          value={[String(images[selected] ? selected : 0)]}
+          onValueChange={(value) => {
+            // Pressing the chosen thumbnail again would clear the group; one photo always stays chosen.
+            if (!editor && value[0] !== undefined) setSelected(Number(value[0]));
+          }}
+        >
           {images.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              className={`${styles.thumb} ${src === current ? styles.selected : ''}`}
-              aria-label={`${t('photo', locale)} ${i + 1}`}
-              aria-pressed={src === current}
-              onClick={editor ? undefined : () => setSelected(i)}
-            >
+            <Toggle key={src} value={String(i)} className={`${styles.thumb} ${i === (images[selected] ? selected : 0) ? styles.selected : ''}`} aria-label={`${t('photo', locale)} ${i + 1}`}>
               <img src={src} alt="" />
-            </button>
+            </Toggle>
           ))}
-        </div>
+        </ToggleGroup>
       )}
     </div>
   );
