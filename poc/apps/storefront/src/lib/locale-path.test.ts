@@ -110,7 +110,7 @@ describe('prefixHref', () => {
   });
 
   it('leaves the paths that are not pages', () => {
-    for (const href of ['/media/a.pdf', '/api/shop/orders', '/block-assets/x.svg', '/_next/x.js']) expect(en(href)).toBe(href);
+    for (const href of ['/media/a.pdf', '/api/shop/orders', '/block-assets/x.svg', '/stock/landscape-sand.svg', '/_next/x.js']) expect(en(href)).toBe(href);
   });
 
   it('never prefixes what is not a safe link, and never makes one from it', () => {

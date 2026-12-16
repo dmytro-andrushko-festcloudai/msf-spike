@@ -43,7 +43,7 @@ export function pathPrefix(locale: string, site: SiteLocales): string {
 }
 
 // Files and the storefront's own endpoints are served the same in every language.
-const NOT_A_PAGE = /^\/(media|api|block-assets|_next|_blocks|_preview)(?=[/?#]|$)/;
+const NOT_A_PAGE = /^\/(media|stock|api|block-assets|_next|_blocks|_preview)(?=[/?#]|$)/;
 
 /**
  * An address of a page of the site, written in a language, with that language's prefix. An external address, an

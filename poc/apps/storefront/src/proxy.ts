@@ -8,8 +8,9 @@ import { liveMaintenance, maintenancePageOf } from './lib/maintenance';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
-const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|block-previews\\/|block-icons\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|stock\\/|block-previews\\/|block-icons\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
 const MEDIA = /^\/media\//;
+const STOCK = /^\/stock\//;
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;
@@ -137,6 +138,8 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
       'Content-Security-Policy',
       MEDIA.test(path)
         ? "sandbox; default-src 'none'; frame-ancestors 'none'"
+        : STOCK.test(path)
+          ? "default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'"
         : `frame-ancestors ${framed ? allowedOrigins().join(' ') : "'none'"}; frame-src ${EMBED_FRAME_SOURCES.join(' ')}`,
     );
   }

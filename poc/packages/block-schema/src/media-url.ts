@@ -40,7 +40,7 @@ export const MediaUrl = z
   .string()
   .regex(PATTERN, { message: MEDIA_URL_MESSAGE })
   .refine(isMediaUrl, { message: MEDIA_URL_MESSAGE })
-  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif, svg) a built-in "/block-assets/<name>.svg" or a shared picture "/stock/<name>.svg" from the list in the picker; pick it in the editor, never type an address');
+  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif, svg), a built-in "/block-assets/<name>.svg" or a shared picture "/stock/<name>.svg" from the list in the picker; pick it in the editor, never type an address');
 
 export const MediaId = z
   .string()

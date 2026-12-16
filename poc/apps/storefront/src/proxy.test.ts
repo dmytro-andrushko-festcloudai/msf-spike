@@ -63,6 +63,22 @@ describe('media files', () => {
   });
 });
 
+describe('shared stock pictures', () => {
+  it('are served from every site host without a rewrite', async () => {
+    const res = await run('/stock/landscape-sand.svg');
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+  });
+  it('carry the same hardening as media files: nothing runs, never framed, no sniffing', async () => {
+    const res = await run('/stock/landscape-sand.svg');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'");
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('are not claimed by a page slug that only starts with stock', async () => {
+    expect((await run('/stockists')).headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/stockists');
+  });
+});
+
 describe('frame-src', () => {
   it('lets every page and the preview frame only the embed hosts, from the same list as the Iframe block', async () => {
     for (const path of ['/', '/products/p-1', '/api/blocks']) {
