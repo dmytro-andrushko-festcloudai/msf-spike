@@ -17,6 +17,8 @@ import { fitScale, ZOOM_STEPS } from './canvas-zoom';
 import { ICONS } from './shell-icons';
 import { PageContext, ZoomContext, type CanvasPage } from './shell-context';
 import { GlobalMarks, Layers } from './shell-layers';
+import { PanelResizer, useBodyWidth, usePanelWidth, type PanelWidth } from './panel-resizer';
+import { LEFT_PANEL, RIGHT_PANEL, maxPanelWidth } from './panel-size';
 
 const usePuck = createUsePuck();
 
@@ -212,10 +214,11 @@ function BlockProblems() {
   );
 }
 
-function Inspector({ onClose }: { onClose: () => void }) {
+function Inspector({ onClose, panel }: { onClose: () => void; panel: PanelWidth }) {
   const title = usePuck((s) => (s.selectedItem ? (s.config.components[s.selectedItem.type]?.label ?? s.selectedItem.type) : 'Page'));
   return (
-    <aside className="msf-shell__inspector">
+    <aside className="msf-shell__inspector" style={{ width: panel.width }}>
+      <PanelResizer side="right" label="Resize properties panel" limits={RIGHT_PANEL} panel={panel} testId="resize:right" />
       <div className="msf-shell__panel-head">
         <span>{title}</span>
         <IconButton label="Hide inspector" onClick={onClose}>
@@ -249,6 +252,11 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
     { name: 'outline', label: 'Layers', icon: ICONS.outline, render: () => <Layers /> },
   ];
   const active = tabs.find((tab) => tab.name === open);
+  const body = useBodyWidth();
+  const leftCeiling = maxPanelWidth(LEFT_PANEL, body.width, inspector ? RIGHT_PANEL.min : 0);
+  const left = usePanelWidth('left', LEFT_PANEL, leftCeiling);
+  const rightCeiling = maxPanelWidth(RIGHT_PANEL, body.width, active ? left.width : 0);
+  const right = usePanelWidth('right', RIGHT_PANEL, rightCeiling);
   const toggle = (name: string) => setOpen((current) => (current === name ? null : name));
 
   return (
@@ -278,7 +286,7 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
           <DeviceButtons />
         </div>
       </div>
-      <div className="msf-shell__body">
+      <div ref={body.ref} className="msf-shell__body">
         <nav className="msf-shell__rail" aria-label="Editor panels">
           {tabs.map((tab) => (
             <IconButton key={tab.name} label={tab.label} data-testid={`rail:${tab.name}`} aria-pressed={open === tab.name} onClick={() => toggle(tab.name)}>
@@ -287,7 +295,8 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
           ))}
         </nav>
         {active && (
-          <section className="msf-shell__drawer" aria-label={active.label}>
+          <section className="msf-shell__drawer" aria-label={active.label} style={{ width: left.width }}>
+            <PanelResizer side="left" label="Resize side panel" limits={LEFT_PANEL} panel={left} testId="resize:left" />
             <div className="msf-shell__panel-head">
               <span>{active.label}</span>
               <IconButton label="Close panel" onClick={() => setOpen(null)}>
@@ -299,7 +308,7 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
         )}
         <CanvasFrame path={path} />
         {inspector ? (
-          <Inspector onClose={() => setInspector(false)} />
+          <Inspector onClose={() => setInspector(false)} panel={right} />
         ) : (
           <div className="msf-shell__reopen">
             <IconButton label="Show inspector" onClick={() => setInspector(true)}>

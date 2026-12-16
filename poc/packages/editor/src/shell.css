@@ -146,9 +146,51 @@
   display: flex;
   flex: none;
   flex-direction: column;
+  position: relative;
   width: 260px;
   min-height: 0;
   background: #fff;
+}
+
+.msf-shell__resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.msf-shell__resizer[data-side='left'] {
+  right: -4px;
+}
+
+.msf-shell__resizer[data-side='right'] {
+  left: -4px;
+}
+
+.msf-shell__resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+}
+
+.msf-shell__resizer:hover::after,
+.msf-shell__resizer:focus-visible::after,
+.msf-shell__resizer[data-dragging]::after {
+  background: var(--msf-shell-accent, #1976d2);
+}
+
+body.msf-shell--resizing {
+  cursor: col-resize;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .msf-shell__drawer {
