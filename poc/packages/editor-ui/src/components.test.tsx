@@ -191,6 +191,13 @@ describe('Segmented', () => {
     expect(onValueChange).toHaveBeenCalledWith('fill');
   });
 
+  it('can have a choice with an empty value, such as "Default"', async () => {
+    const onValueChange = vi.fn();
+    await h.render(<Segmented label="Align" value="start" options={[{ value: '', label: 'Default' }, { value: 'start', label: 'Start' }]} onValueChange={onValueChange} />);
+    await click(h.host.querySelector('button')!);
+    expect(onValueChange).toHaveBeenCalledWith('');
+  });
+
   it('can be chosen with the keyboard', async () => {
     const onValueChange = vi.fn();
     await h.render(<Segmented label="Width" value="hug" options={options} onValueChange={onValueChange} />);

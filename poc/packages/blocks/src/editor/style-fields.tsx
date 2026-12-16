@@ -10,7 +10,7 @@ import {
   parseCustomCss,
   type BlockType,
 } from '@msf/block-schema';
-import { Field, Section } from '@msf/editor-ui';
+import { Field, Section, Segmented } from '@msf/editor-ui';
 import type { z } from 'zod';
 import type { Device } from './device';
 import { humanMessage } from './messages';
@@ -371,20 +371,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
         {wrap(
           axis.mode,
           axis.label,
-          <div className={styles.segments} role="group" aria-label={axis.label}>
-            {SIZE_MODES.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={styles.segment}
-                data-mode={option.value}
-                aria-pressed={mode === option.value}
-                onClick={() => onChange(axis.mode, option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>,
+          <Segmented label={axis.label} value={typeof mode === 'string' ? mode : undefined} options={SIZE_MODES} onValueChange={(next) => onChange(axis.mode, next)} />,
           { group: true },
         )}
         {mode === 'fixed' &&

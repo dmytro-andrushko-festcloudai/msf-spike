@@ -56,7 +56,7 @@ describe('the "When scrolling" field in the panel', () => {
 });
 
 describe('the plain fields of the panel write what Puck\'s own fields wrote', () => {
-  const mount = async (type: 'Text' | 'Input', props: Record<string, unknown>) => {
+  const mount = async (type: 'Text' | 'Input' | 'Stack', props: Record<string, unknown>) => {
     selected = { type, props: { id: 'b', ...props } };
     dispatched.length = 0;
     const fields = (buildPuckConfig({ editor: false }).components as unknown as Record<string, { fields: Record<string, never> }>)[type]!.fields;
@@ -100,5 +100,27 @@ describe('the plain fields of the panel write what Puck\'s own fields wrote', ()
     expect(last().data.props.rows).toBe(6);
     await type(rows, '');
     expect('rows' in last().data.props && last().data.props.rows !== undefined).toBe(false);
+  });
+
+  const segments = (key: string) => [...host.querySelectorAll<HTMLElement>(`[data-field="${key}"] [role="group"] button`)];
+
+  it('shows a choice of a few short words as segments and writes the value of the clicked one', async () => {
+    await mount('Stack', { as: 'div', direction: 'column', children: [] });
+    expect(segments('direction').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
+      ['Side by side', 'false'],
+      ['One under another', 'true'],
+    ]);
+    await act(async () => segments('direction')[0]!.click());
+    expect(last().data.props.direction).toBe('row');
+  });
+
+  it('gives a choice that may stay unset a first segment to take it back', async () => {
+    await mount('Text', { text: 'Hi', align: 'center' });
+    expect(segments('align').map((b) => b.textContent)).toEqual(['Default', 'Start', 'Center', 'End']);
+    expect(segments('align')[2]!.getAttribute('aria-pressed')).toBe('true');
+    await act(async () => segments('align')[0]!.click());
+    expect(last().data.props.align).toBeUndefined();
+    await act(async () => segments('align')[1]!.click());
+    expect(last().data.props.align).toBe('start');
   });
 });

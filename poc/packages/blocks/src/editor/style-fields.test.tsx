@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
 import { FIELD_HINTS, HEADER_SCROLL_HINT, CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
+import { Segmented } from '@msf/editor-ui';
 import { buildPuckConfig } from '../config';
 
 type P = Record<string, unknown>;
@@ -222,8 +223,8 @@ describe('the Size section', () => {
     const html = render({ widthMode: 'hug', heightMode: 'fill' });
     expect(html).toMatch(/aria-label="Width"[^]*>Fill<[^]*>Hug<[^]*>Fixed</);
     expect(html).toMatch(/aria-label="Height"/);
-    expect(html).toMatch(/data-mode="hug"[^>]*aria-pressed="true"/);
-    expect(html).toMatch(/data-mode="fill"[^>]*aria-pressed="false"/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-value="hug"/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-value="fill"/);
     expect(html).not.toContain('Width (mode)');
     expect(html).not.toContain('Height (mode)');
   });
@@ -277,10 +278,9 @@ describe('the Size section', () => {
   it('writes the same value as the old radio: the mode string, nothing else', () => {
     const onChange = vi.fn();
     const tree = StyleGroupView({ group: size(), device: 'desktop', values: { widthMode: 'hug' }, errors: {}, overridden: [], Control, onChange, onReset: () => {} });
-    const fixed = find(tree, (el) => el.props['data-mode'] === 'fixed');
-    expect(fixed).toHaveLength(2);
-    (fixed[0]!.props.onClick as () => void)();
-    (fixed[1]!.props.onClick as () => void)();
+    const choices = find(tree, (el) => el.type === Segmented);
+    expect(choices.map((el) => el.props.label)).toEqual(['Width', 'Height']);
+    for (const choice of choices) (choice.props.onValueChange as (value: string) => void)('fixed');
     expect(onChange.mock.calls).toEqual([
       ['widthMode', 'fixed'],
       ['heightMode', 'fixed'],

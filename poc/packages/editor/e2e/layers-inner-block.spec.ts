@@ -23,13 +23,13 @@ test.describe('the ready header and footer blocks in Layers', () => {
     await header.click();
     await expect(header).toHaveAttribute('aria-pressed', 'true');
     await expect(layers.locator('.msf-layers__inner[data-selected]')).toHaveCount(1);
-    await expect(page.locator('[data-field="layout"] select')).toBeVisible();
+    await expect(page.locator('[data-field="layout"]').getByRole('combobox')).toBeVisible();
     await expect(open.canvas.locator('[data-puck-component="site-header-block"]')).toBeVisible();
 
     await footer.click();
     await expect(footer).toHaveAttribute('aria-pressed', 'true');
     await expect(header).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.locator('[data-field="layout"] select')).toBeVisible();
+    await expect(page.locator('[data-field="layout"]').getByRole('combobox')).toBeVisible();
   });
 
   test('keep the Global rows: selecting the zone and the eye still work', async ({ page }) => {

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { AutoField, createUsePuck, useGetPuck, type Field } from '@puckeditor/core';
-import { NumberInput, Select, TextArea, TextInput, type SelectOption } from '@msf/editor-ui';
+import { NumberInput, Segmented, Select, TextArea, TextInput, type SelectOption } from '@msf/editor-ui';
 import { ACCORDION_MAX_ITEMS, AccordionItems, LIST_MAX_ITEMS, ListItems, SWITCHER_MAX_OPTIONS, blockDefinitions, onClickOf, type BlockType, type PageNode } from '@msf/block-schema';
 import { deviceOfWidth, type Device } from './device';
 import { clickPropsOf } from '../primitives/click';
@@ -18,6 +18,7 @@ import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
 import { FIELD_TYPES, fieldsNear, nameForField } from './field-name';
+import { segmentsFor } from './segments';
 import { FIELD_LABELS, StyleGroupView, isFieldShown, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
 import { writeAt } from './write-at';
 
@@ -30,15 +31,17 @@ interface Defs {
   fields: Record<string, Field>;
   // Optional enums with no schema default get a blank choice so the value can be cleared.
   blank: ReadonlySet<string>;
+  /** The visible label of a field, which names a group of buttons for screen readers. */
+  labelOf(key: string): string;
 }
 
-const DefsContext = createContext<Defs>({ fields: {}, blank: new Set() });
+const DefsContext = createContext<Defs>({ fields: {}, blank: new Set(), labelOf: (key) => key });
 
 type Choice = string | number | boolean;
 
 // One module-level component: a new identity per render would remount the input and lose focus on every keystroke.
 function Control({ fieldKey, value, onChange }: ControlProps) {
-  const { fields, blank } = useContext(DefsContext);
+  const { fields, blank, labelOf } = useContext(DefsContext);
   const def = fields[fieldKey];
   const bound = usePuck((s) => Boolean(s.selectedItem?.props.source));
   if (!def || (fieldKey === 'text' && bound)) return null;
@@ -51,8 +54,12 @@ function Control({ fieldKey, value, onChange }: ControlProps) {
       return <TextArea value={String(value ?? '')} onChange={(e) => write(e.target.value)} />;
     case 'number':
       return <NumberInput value={typeof value === 'number' ? value : undefined} onValueChange={(next) => write(next ?? '')} />;
-    case 'select': {
+    case 'select':
+    case 'radio': {
       const listed = (Array.isArray(def.options) ? def.options : []) as SelectOption<Choice>[];
+      const segments = segmentsFor(fieldKey, listed, blank.has(fieldKey));
+      if (segments) return <Segmented label={labelOf(fieldKey)} value={String(value ?? '')} options={segments} onValueChange={write} />;
+      if (def.type === 'radio') return <AutoField field={{ ...def, label: undefined } as Field} value={value ?? ''} onChange={write} />;
       const options = blank.has(fieldKey) ? [{ label: '—', value: '' }, ...listed] : listed;
       return <Select value={(value ?? '') as Choice} options={options} onValueChange={write} />;
     }
@@ -188,7 +195,7 @@ export function AdaptiveGroup({
   if (group.tab !== activeTab) return first ? <PanelTabs type={type} /> : null;
 
   return (
-    <DefsContext.Provider value={{ fields, blank }}>
+    <DefsContext.Provider value={{ fields, blank, labelOf: (key) => group.labels?.[key] ?? FIELD_LABELS[key] ?? key }}>
       {first && <PanelTabs type={type} />}
       <StyleGroupView
         group={group}

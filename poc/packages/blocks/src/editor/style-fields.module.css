@@ -91,34 +91,6 @@
   gap: var(--ed-space-4);
 }
 
-.segments {
-  display: flex;
-  border: 1px solid var(--puck-color-border, #dcdcdc);
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.segment {
-  flex: 1;
-  padding: 6px 4px;
-  border: 0;
-  border-left: 1px solid var(--puck-color-border, #dcdcdc);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.segment:first-child {
-  border-left: 0;
-}
-
-.segment[aria-pressed='true'] {
-  background: var(--puck-color-interactive-subtle, #e7eef7);
-  color: var(--puck-color-interactive, #0158ad);
-  font-weight: 600;
-}
-
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
