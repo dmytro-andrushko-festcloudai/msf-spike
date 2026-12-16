@@ -208,6 +208,37 @@ describe('ActionDispatcher on a number field', () => {
     expect(field().value).toBe('0');
   });
 
+  it('steps a field with buttons through the registry, by block id and by field id', async () => {
+    const withButtons = (target: string) => (
+      <>
+        <ActionDispatcher />
+        <Input id="qty" name="qty" type="number" min={0} max={3} step={1} stepper />
+        <Button id="b" label="Go" action="invoke" target={target} method="stepUp" />
+      </>
+    );
+    for (const target of ['qty', 'qty-field']) {
+      await mount(withButtons(target));
+      const go = host.querySelector('button[data-msf-action]') as HTMLButtonElement;
+      for (let i = 0; i < 5; i++) await act(async () => go.click());
+      expect(field().value).toBe('3');
+    }
+  });
+
+  it('reads the quantity of a field with buttons for addToCart', async () => {
+    await mount(
+      <>
+        <ActionDispatcher />
+        <Input id="qty" name="qty" type="number" min={1} max={99} stepper />
+        <Button id="b" label="Buy" action="addToCart" quantityFrom="qty" product={product} />
+      </>,
+    );
+    const buy = () => host.querySelector('button[data-msf-action="addToCart"]') as HTMLButtonElement;
+    const up = host.querySelector('button[aria-label="Increase"]') as HTMLButtonElement;
+    for (let i = 0; i < 3; i++) await act(async () => up.click());
+    await act(async () => buy().click());
+    expect(readCart()).toEqual([expect.objectContaining({ productId: 'p1', quantity: 3 })]);
+  });
+
   it('does nothing when the target is not a number field', async () => {
     await mount(
       <>

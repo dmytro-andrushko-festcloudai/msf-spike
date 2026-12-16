@@ -246,7 +246,7 @@ describe('primitives', () => {
       <Input id="i" name="n" label="L" padding="4px" widthMode="fill" bgColor="#ff0000" borderColor="#00ff00" borderRadius="6px" />,
     );
     const label = html.match(/<label id="[^"]*" class="([^"]*)"/)![1]!.split(' ');
-    const control = html.match(/<input class="([^"]*)"/)![1]!.split(' ');
+    const control = html.match(/<input [^>]*class="([^"]*)"/)![1]!.split(' ');
     const rule = (prop: string) => html.match(new RegExp(`\\.(a-[a-z0-9]+)\\.\\1\\{${prop}:`))![1]!;
     for (const prop of ['background-color', 'border-top-color', 'border-top-left-radius']) {
       expect(control).toContain(rule(prop));
@@ -262,7 +262,7 @@ describe('primitives', () => {
 
   it('Input without visual props adds no atom classes to the field, and a textarea gets them too', () => {
     const plain = renderToStaticMarkup(<Input id="i" name="n" />);
-    expect(plain.match(/<input class="([^"]*)"/)![1]).not.toMatch(/\ba-/);
+    expect(plain.match(/<input [^>]*class="([^"]*)"/)![1]).not.toMatch(/\ba-/);
     const area = renderToStaticMarkup(<Input id="i" name="n" multiline bgColor="#fff" />);
     expect(area.match(/<textarea class="([^"]*)"/)![1]).toMatch(/\ba-/);
   });

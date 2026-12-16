@@ -5,10 +5,11 @@ import { addLine, readCart, writeCart } from '../shop/cart';
 import { readWishlist, toggleWishlistId, writeWishlist } from '../shop/wishlist';
 import { stepNumber } from '../primitives/number-step';
 import { moveCarousel } from './carousel-scroll';
-import { closeDialog, openDialog } from './controls';
+import { closeDialog, openDialog, stepControl } from './controls';
 import { closestAction, dispatch, type DispatchDeps } from './dispatch';
 
 function stepNumberOf(id: string, direction: 1 | -1): void {
+  if (stepControl(id, direction)) return;
   const block = document.getElementById(id);
   const input = block instanceof HTMLInputElement ? block : block?.querySelector('input[type="number"]');
   if (input instanceof HTMLInputElement && input.type === 'number') stepNumber(input, direction);

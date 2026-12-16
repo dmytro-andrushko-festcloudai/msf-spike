@@ -174,16 +174,16 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.4. Input і NumberField
 
-- [ ] Тести (червоні):
+- [x] Тести (червоні):
   - `text`/`email`/`tel`: Base UI `Input` на місці: той самий `<input>` із `name`, `type`, `placeholder`, `required`, `autocomplete` без змін, HTML сервера побайтово збігається з клієнтським першим рендером; підпис у `<label>` і клік по тексту фокусує поле; `multiline` лишається `<textarea>`.
   - число без `stepper`: поле лишається рідним `type=number` з `min`, `max`, `step`.
   - число зі `stepper`: сервер малює рідне `type=number` (без кнопок, як зараз до гідратації); після `useLive()` стає `NumberField` (`Decrement`, `Input`, `Increment`) з тими ж `name`, `min`, `max`, `step`; введене до заміни значення збережено; `FormData` до й після заміни однакові; клавіатура: ↑/↓ крок, Home/End межі, PageUp/PageDown великий крок; кнопки мають `aria-label` «Decrease»/«Increase».
   - `invoke stepUp/stepDown` за id блока і за id поля працює для `NumberField` через реєстр, для рідного поля через старий шлях; `addToCart` з `quantityfrom` читає значення поля (1..99, інше дає 1).
   - у редакторі поле не стає живим; `data-site-only` і пастка форми не зачеплені.
-- [ ] Реалізація: `input.tsx` (`Input` з `@base-ui/react/input` для `text/email/tel`), `number-field.tsx` (`NumberFieldControl` з `useLive`, читання початкового значення з рідного елемента через `ref`), `actions/dispatcher.tsx` (`stepNumberOf` спершу `stepControl`, потім рідний `stepUp`; `quantityFieldOf` читає `input[type=number]`, у т.ч. схований Base UI), видалити `number-stepper.tsx` після зеленого.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e `forms.spec.ts`, `shop.spec.ts`.
+- [x] Реалізація: `input.tsx` (`Input` з `@base-ui/react/input` для `text/email/tel`), `number-field.tsx` (`NumberFieldControl` з `useLive`, читання початкового значення з рідного елемента через `ref`), `actions/dispatcher.tsx` (`stepNumberOf` спершу `stepControl`, потім рідний `stepUp`; `quantityFieldOf` читає `input[type=number]`, у т.ч. схований Base UI), видалити `number-stepper.tsx` після зеленого.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e `forms.spec.ts`, `shop.spec.ts`.
 
-**Результат 14.4:** (заповнити)
+**Результат 14.4:** 2026-12-16. `text`/`email`/`tel` малює Base UI `Input` на місці (той самий `<input>`), число без `stepper` і `multiline` лишились рідними. Число зі `stepper`: `primitives/number-field.tsx` малює рідне `type=number` до `useLive()`, потім `NumberField` (`Group`, `Decrement`, `Input`, `Increment`) з тими ж `name`, межами й введеним значенням; `FormData` до й після заміни однакові (тест із `hydrateRoot`); у редакторі поле не оживає. `invoke stepUp/stepDown` іде через реєстр (id блока й id поля), для рідного поля старим шляхом; `addToCart` читає схований `input[type=number]`. `number-stepper.tsx` видалено. Відхилення: у Base UI 1.9.0 `NumberField` немає PageUp/PageDown, їх дає власний `onKeyDown` (крок ×10). Тести: vitest 217 файлів зелені, лише відсутній jsdom (2 файли) і `i18n/t.test.ts` через чужий `accordion-items.tsx` (Home); typecheck і `check:english` чисті; e2e `forms`, `shop`, `blocks` зелені; JS +7.0 КБ gzip (усі чанки).
 
 ## Стадія 14.5. Checkbox і Switcher (за рішенням 3)
 

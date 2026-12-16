@@ -1,6 +1,7 @@
 import { NodeStyles } from '../style/node-styles';
 import { fieldStyleOf } from './field-style';
-import { NumberStepper } from './number-stepper';
+import { Input as BaseInput } from '@base-ui/react/input';
+import { NumberFieldControl } from './number-field';
 import { refOf, type PrimitiveProps } from './shared';
 import styles from './input.module.css';
 
@@ -38,9 +39,11 @@ export function Input({ id, name, label, type, multiline, rows, min, max, step, 
         {multiline ? (
           <textarea className={`${styles.control} ${styles.textarea} ${fieldClass}`.trim()} rows={rows ?? 4} {...common} />
         ) : withButtons ? (
-          <NumberStepper controlClass={controlClass} field={{ ...common, ...limits, id: `${id}-field` }} editor={editor} />
+          <NumberFieldControl ids={[id, `${id}-field`]} controlClass={controlClass} fieldId={`${id}-field`} name={name} placeholder={common.placeholder} required={common.required} min={min} max={max} step={step} editor={editor} />
+        ) : inputType === 'number' ? (
+          <input className={controlClass} type="number" {...common} {...limits} />
         ) : (
-          <input className={controlClass} type={inputType} {...common} {...limits} />
+          <BaseInput className={controlClass} type={inputType} {...common} />
         )}
       </label>
     </>
