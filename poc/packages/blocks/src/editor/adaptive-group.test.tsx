@@ -22,7 +22,7 @@ describe('the "When scrolling" field in the panel', () => {
   it('is offered for the site header container, with its plain choices', () => {
     const html = panel('site-header');
     expect(html).toContain('When scrolling');
-    expect(html).toContain('Scrolls away with the page|Stays at the top|Hides when scrolling down, shows when scrolling up');
+    expect(html).toContain('Scrolls away|Stays at the top|Hides on scroll down');
   });
 
   it('is not offered for any other container', () => {

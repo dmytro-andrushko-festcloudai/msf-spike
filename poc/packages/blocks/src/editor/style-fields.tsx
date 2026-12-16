@@ -140,7 +140,7 @@ export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string
 
 export const labelOf = (type: BlockType, key: string): string => BLOCK_FIELD_LABELS[type]?.[key] ?? FIELD_LABELS[key] ?? key;
 
-export const HEADER_SCROLL_HINT = 'The editor canvas always shows the header in place. See the effect in preview or on the published site.';
+export const HEADER_SCROLL_HINT = 'Hides on scroll down: the header goes away when the visitor scrolls down and comes back when they scroll up. The editor canvas always shows the header in place; see the effect in preview or on the published site.';
 /** What a switch of the ready header says when it has nothing to show yet. */
 export const FIELD_HINTS: Record<string, string> = {
   showCart: 'Add products to show the cart',

@@ -169,10 +169,10 @@ test.describe('the scrolling choice of the header container', () => {
     const field = page.locator('[data-field="headerScroll"] select');
     await expect(field).toBeVisible();
     const labels = await field.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).label).filter((l) => l !== '' && l !== '—'));
-    expect(labels).toEqual(['Scrolls away with the page', 'Stays at the top', 'Hides when scrolling down, shows when scrolling up']);
+    expect(labels).toEqual(['Scrolls away', 'Stays at the top', 'Hides on scroll down']);
     await field.selectOption({ label: 'Stays at the top' });
     await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('sticky');
-    await field.selectOption({ label: 'Hides when scrolling down, shows when scrolling up' });
+    await field.selectOption({ label: 'Hides on scroll down' });
     await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('autoHide');
   });
 

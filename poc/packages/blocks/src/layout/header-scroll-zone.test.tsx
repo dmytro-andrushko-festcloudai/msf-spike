@@ -88,9 +88,9 @@ describe('the field in the panel', () => {
   it('offers the three choices in plain words', () => {
     const fields = buildPuckConfig().components.Stack!.fields as Record<string, { options: { label: string; value: string }[] }>;
     expect(fields.headerScroll!.options).toEqual([
-      { label: 'Scrolls away with the page', value: 'static' },
+      { label: 'Scrolls away', value: 'static' },
       { label: 'Stays at the top', value: 'sticky' },
-      { label: 'Hides when scrolling down, shows when scrolling up', value: 'autoHide' },
+      { label: 'Hides on scroll down', value: 'autoHide' },
     ]);
   });
 });

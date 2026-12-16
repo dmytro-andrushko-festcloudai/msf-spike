@@ -78,9 +78,9 @@ const YES_NO = [
 ];
 
 const HEADER_SCROLL_LABELS: Record<string, string> = {
-  static: 'Scrolls away with the page',
+  static: 'Scrolls away',
   sticky: 'Stays at the top',
-  autoHide: 'Hides when scrolling down, shows when scrolling up',
+  autoHide: 'Hides on scroll down',
 };
 
 const OVERLAY_LABELS: Record<string, string> = { off: 'Off', home: 'Home page only', all: 'All pages' };
