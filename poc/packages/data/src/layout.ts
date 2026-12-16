@@ -23,10 +23,10 @@ export interface SiteFooterOptions {
 }
 
 /**
- * The ready header in its zone: the block draws the site name itself (from the site, so a rename follows), so `name`
- * is only for the callers' sake. `sticky` is written because a zone without a value stays where the page puts it.
+ * The ready header in its zone. The block draws the site name itself, from the site, so a rename follows. `sticky` is
+ * written because a zone without a value stays where the page puts it.
  */
-export function siteHeader(_name: string, nav: NavLink[], { showCart = false }: SiteHeaderOptions = {}): PageNode {
+export function siteHeader(nav: NavLink[], { showCart = false }: SiteHeaderOptions = {}): PageNode {
   const { id, as } = LAYOUT_PARTS.header;
   return made('Stack', {
     id,
@@ -78,6 +78,6 @@ export function composePage(layout: SiteLayout, data: PageData): PageData {
 
 /** What a site starts with where it has no header or footer of its own. */
 export const defaultLayout = (name: string, year: number): SiteLayout => ({
-  header: [siteHeader(name, [])],
+  header: [siteHeader([])],
   footer: [siteFooter(`© ${year} ${name}`, [], true)],
 });

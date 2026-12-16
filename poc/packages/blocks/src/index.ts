@@ -47,7 +47,7 @@ export { TABS, sectionsOf, GROUP_TITLES, StyleGroupView, applyEdit, cssIssues, d
 export { AdaptiveGroup, useDevice } from './editor/adaptive-field';
 export * from './block-previews';
 export { BlockIconItem } from './editor/block-icon-item';
-export { OfferedItem, isOfferedIn, offeredTypes, zoneOfSelection, type PaletteZone } from './editor/palette-zone';
+export { OfferedItem, PaletteNote, blockNotices, isOfferedIn, noteFor, offeredTypes, paletteKey, paletteState, stateOfKey, zoneOfSelection, type PaletteState, type PaletteZone } from './editor/palette-zone';
 export type { CartView as ShopView } from './cart/cart-block';
 export { DEMO_PRODUCT, toProductContext, type ProductContext, type ProductSource } from './product/context';
 export { bindProduct } from './product/bind-product';

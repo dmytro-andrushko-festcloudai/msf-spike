@@ -322,6 +322,26 @@
   pointer-events: none;
 }
 
+/* The line over the tiles that says why the ready header or footer is not offered, and the problems of the selected block. */
+.msf-shell__note {
+  margin: 0 0 12px;
+  font: 12px/1.4 system-ui, sans-serif;
+  color: #555;
+}
+
+.msf-shell__problems {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #7a1c14;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+.msf-shell__problems p {
+  margin: 0;
+}
+
 /* A block that the selected zone does not offer (the site header outside the header) leaves a marker, and its whole card goes. */
 .msf-shell__components [class*='_Drawer-draggable_']:has([data-msf-not-offered]) {
   display: none;

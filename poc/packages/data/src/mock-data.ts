@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { LOCALE_NAMES, MAX_SITE_LOCALES, blockDefinitions, foreignMediaIssues, isLocaleLikeSlug, isSiteLocale, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type ValidationIssue } from '@msf/block-schema';
+import { LOCALE_NAMES, MAX_SITE_LOCALES, blockDefinitions, foreignMediaIssues, isLocaleLikeSlug, isSiteLocale, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type PageNode, type ValidationIssue } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { checkValues, cleanMetadata, formSpecsOf, retentionCutoff } from './forms';
 import { formatVersion, summarizeStore } from './history';
@@ -634,11 +634,27 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     return live && pageIn(live, slug, locale)?.data;
   };
 
+  // A site that starts selling gets the cart in its ready header. A header built by hand has no ready block and is left alone.
+  const showCartInHeader = (layout: SiteLayout | undefined) => {
+    let changed = false;
+    for (const zone of layout?.header ?? []) {
+      if (layoutPartOf(zone) !== 'header' || !Array.isArray(zone.props.children)) continue;
+      for (const child of zone.props.children as PageNode[]) {
+        if (child.type === 'SiteHeader' && child.props.showCart !== true) {
+          child.props.showCart = true;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  };
+
   // Adds what a shop cannot do without and returns the pages that are safe to publish right away.
   const ensureShopPages = (store: Store, actor: string, catalogId?: string) => {
     let added = false;
     const publishable: { slug: string; locale: string }[] = [];
     for (const locale of store.locales) {
+      if (showCartInHeader(store.layouts?.[locale])) added = true;
       const slug = draftHome(state, store)?.slug ?? 'home';
       const home = draftRevisions(pageKey(store.id, slug, locale))?.at(-1);
       if (home && !JSON.stringify(home.data).includes('"type":"ProductList"')) {

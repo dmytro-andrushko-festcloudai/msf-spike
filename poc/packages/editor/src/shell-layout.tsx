@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
-import { DEVICES, DEVICE_WIDTHS, deviceOfWidth, type Device } from '@msf/blocks';
+import { DEVICES, DEVICE_WIDTHS, PaletteNote, blockNotices, deviceOfWidth, paletteKey, stateOfKey, type Device } from '@msf/blocks';
 import { fitScale, ZOOM_STEPS } from './canvas-zoom';
 import { ICONS } from './shell-icons';
 import { PageContext, ZoomContext, type CanvasPage } from './shell-context';
@@ -188,6 +188,30 @@ function CanvasFrame({ path }: { path?: string }) {
   );
 }
 
+const selectedId = (s: { selectedItem?: { props?: unknown } | null }) => (s.selectedItem?.props as { id?: string } | undefined)?.id;
+
+/** Why the ready header or footer is not offered, above the tiles. */
+function AddNote() {
+  const key = usePuck((s) => paletteKey(s.appState.data.content as never, selectedId(s)));
+  return <PaletteNote state={stateOfKey(key)} className="msf-shell__note" />;
+}
+
+/** What is wrong with the selected block, in the words of the page rules, so a misplaced header is not found only when saving. */
+function BlockProblems() {
+  const joined = usePuck((s) => {
+    const id = selectedId(s);
+    return id === undefined ? '' : (blockNotices(s.appState.data.content as never).get(id) ?? []).join('\n');
+  });
+  if (joined === '') return null;
+  return (
+    <div className="msf-shell__problems" role="alert" data-testid="block-problems">
+      {joined.split('\n').map((message) => (
+        <p key={message}>{message}</p>
+      ))}
+    </div>
+  );
+}
+
 function Inspector({ onClose }: { onClose: () => void }) {
   const title = usePuck((s) => (s.selectedItem ? (s.config.components[s.selectedItem.type]?.label ?? s.selectedItem.type) : 'Page'));
   return (
@@ -199,6 +223,7 @@ function Inspector({ onClose }: { onClose: () => void }) {
         </IconButton>
       </div>
       <div className="msf-shell__panel-body">
+        <BlockProblems />
         <Puck.Fields />
       </div>
     </aside>
@@ -215,6 +240,7 @@ export function ShellLayout({ headerStart: Start, headerEnd: End, toolbarStart: 
       icon: ICONS.add,
       render: () => (
         <div className="msf-shell__components">
+          <AddNote />
           <Puck.Components />
         </div>
       ),

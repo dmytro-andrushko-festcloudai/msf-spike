@@ -1,3 +1,4 @@
+import { VISUALLY_HIDDEN, srRules, withoutVisuallyHidden } from './css-test-utils';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -94,6 +95,8 @@ describe('the field in the panel', () => {
   });
 });
 
+const squash = (body: string) => body.replace(/\s+/g, '');
+
 describe('nothing around the header clips', () => {
   const cssFiles = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? cssFiles(join(dir, e.name)) : e.name.endsWith('.css') ? [join(dir, e.name)] : []));
@@ -101,18 +104,25 @@ describe('nothing around the header clips', () => {
   it('has no overflow rule in the CSS of the header, the stack and the layout atoms', () => {
     for (const file of ['layout/site-header.module.css', 'primitives/stack.module.css', 'style/layout.module.css']) {
       // The visually hidden text clips only itself: it is 1px and absolute, so it holds nothing of the header.
-      const css = readFileSync(join(HERE, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.sr\s*\{[^}]*\}/g, '');
+      const source = readFileSync(join(HERE, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const css = withoutVisuallyHidden(source);
       const clipping = (css.match(/overflow(-x|-y)?\s*:\s*[^;}]+/g) ?? []).filter((d) => !/overflow-y:\s*auto/.test(d));
       expect(clipping, file).toEqual([]);
     }
   });
 
-  it('clips the visually hidden text of the cart, so that its words, longer in some languages, never widen the page', () => {
-    const css = readFileSync(join(HERE, 'layout/site-header.module.css'), 'utf8');
-    const hidden = /\.sr\s*\{([^}]*)\}/.exec(css)![1]!;
-    expect(hidden).toMatch(/position:\s*absolute/);
-    expect(hidden).toMatch(/width:\s*1px/);
-    expect(hidden).toMatch(/overflow:\s*hidden/);
+  it('clips the visually hidden text of the cart, so that its words, longer in some languages, never widen the page, and only with that exact rule', () => {
+    const css = readFileSync(join(HERE, 'layout/site-header.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(srRules(css)).toHaveLength(1);
+    expect(squash(/\{([^}]*)\}/.exec(srRules(css)[0]!)![1]!)).toBe(VISUALLY_HIDDEN);
+    expect(withoutVisuallyHidden(css)).not.toContain('.sr');
+  });
+
+  it('does not exempt a changed or a second .sr rule from the overflow ban', () => {
+    const changed = '.sr { position: absolute; overflow: hidden; width: 300px; }';
+    expect(withoutVisuallyHidden(changed)).toBe(changed);
+    const doubled = `.sr { ${VISUALLY_HIDDEN} }\n.sr { overflow: hidden; }`;
+    expect(withoutVisuallyHidden(doubled)).toContain('overflow: hidden;');
   });
 
   it('allows overflow-y: auto only on the panel of the burger, which is inside the header', () => {

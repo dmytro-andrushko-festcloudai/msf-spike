@@ -19,13 +19,13 @@ describe('the site header and footer', () => {
   const blockOf = (zone: PageNode, type: string) => (zone.props.children as PageNode[]).find((n) => n.type === type)!;
 
   it('are valid pages around a body', () => {
-    const data = page([siteHeader('Grain', nav), text('body'), siteFooter('© 2026 Grain', nav)]);
+    const data = page([siteHeader(nav), text('body'), siteFooter('© 2026 Grain', nav)]);
     expect(validatePage(data).ok).toBe(true);
-    expect(validateTree([siteHeader('Grain', nav, { showCart: true }), siteFooter('©', nav, true)])).toEqual([]);
+    expect(validateTree([siteHeader(nav, { showCart: true }), siteFooter('©', nav, true)])).toEqual([]);
   });
 
   it('keep the reserved id and tag of the zone and put the ready block inside it', () => {
-    const header = siteHeader('Grain', nav);
+    const header = siteHeader(nav);
     const footer = siteFooter('© 2026 Grain', nav);
     expect(header.type).toBe('Stack');
     expect(header.props).toMatchObject({ id: 'site-header', as: 'header' });
@@ -35,25 +35,25 @@ describe('the site header and footer', () => {
   });
 
   it('write the scroll behaviour of the header zone as sticky, since a missing value means static', () => {
-    expect(siteHeader('Grain', nav).props).toMatchObject({ headerScroll: 'sticky' });
+    expect(siteHeader(nav).props).toMatchObject({ headerScroll: 'sticky' });
     expect(siteFooter('©', nav).props).not.toHaveProperty('headerScroll');
   });
 
   it('carry the menu in the header block and the links in one footer column', () => {
-    expect(blockOf(siteHeader('Grain', nav), 'SiteHeader').props).toMatchObject({ items: nav, showCart: false, showLanguageSwitcher: true });
+    expect(blockOf(siteHeader(nav), 'SiteHeader').props).toMatchObject({ items: nav, showCart: false, showLanguageSwitcher: true });
     expect(blockOf(siteFooter('©', nav), 'SiteFooter').props).toMatchObject({ columns: [{ title: 'Links', links: nav }], copyright: '©' });
     expect(blockOf(siteFooter('©', nav, false, { columnTitle: 'Menu' }), 'SiteFooter').props).toMatchObject({ columns: [{ title: 'Menu', links: nav }] });
     expect(blockOf(siteFooter('©', []), 'SiteFooter').props).toMatchObject({ columns: [] });
   });
 
   it('switch the cart on only when asked, and the contacts only when asked', () => {
-    expect(blockOf(siteHeader('Grain', nav, { showCart: true }), 'SiteHeader').props).toMatchObject({ showCart: true });
+    expect(blockOf(siteHeader(nav, { showCart: true }), 'SiteHeader').props).toMatchObject({ showCart: true });
     expect(blockOf(siteFooter('©', nav, true), 'SiteFooter').props).toMatchObject({ showContacts: true });
     expect(blockOf(siteFooter('©', nav), 'SiteFooter').props).toMatchObject({ showContacts: false });
   });
 
   it('are told apart from the body by their reserved ids, not by a type', () => {
-    const data = page([siteHeader('Grain', nav), text('body'), siteFooter('©', nav)]);
+    const data = page([siteHeader(nav), text('body'), siteFooter('©', nav)]);
     expect(layoutOf(data.content).header.map((n) => n.props.id)).toEqual(['site-header']);
     expect(layoutOf(data.content).footer.map((n) => n.props.id)).toEqual(['site-footer']);
     expect(bodyOf(data).content.map((n) => n.props.id)).toEqual(['body']);
@@ -200,6 +200,83 @@ describe('a language added to a site', () => {
     expect(footer).toHaveLength(1);
     expect(typesOf([...header, ...footer])).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
     expect((await d.pages.list(T, id)).filter((p) => p.locale === 'pl').map((p) => p.slug)).not.toContain('home');
+  });
+});
+
+describe('turning the shop on for a site', () => {
+  const T = 'tenant-b';
+  const readyHeader = (data: PageData) => (data.content.find((n) => n.props.id === 'site-header')!.props.children as PageNode[]).find((n) => n.type === 'SiteHeader');
+  const turnOn = (d: ReturnType<typeof createMockData>, id: string) => d.stores.update(T, id, { shopEnabled: true, catalogId: 'col-grocery' }, 'user-b');
+
+  it('switches the cart on in the ready header of every language, which a site without a shop had off', async () => {
+    const d = createMockData();
+    await d.locales.add(T, 'site-b4', { locale: 'en', copyFrom: true });
+    for (const locale of ['uk', 'en']) expect(readyHeader((await d.pages.getDraft(T, 'site-b4', 'home', locale)).data)!.props.showCart).toBe(false);
+    await turnOn(d, 'site-b4');
+    for (const locale of ['uk', 'en']) expect(readyHeader((await d.pages.getDraft(T, 'site-b4', 'home', locale)).data)!.props.showCart, locale).toBe(true);
+  });
+
+  it('starts a new site made with a shop from a template without one with the cart on', async () => {
+    const d = createMockData();
+    const s = await d.stores.create(T, { name: 'Blog shop', subdomain: 'blog-shop-cart', templateId: 'tpl-blog', shopEnabled: true, catalogId: 'col-grocery' } as never, 'user-b');
+    expect(readyHeader((await d.pages.getDraft(T, s.id, 'home', 'uk')).data)!.props.showCart).toBe(true);
+  });
+
+  it('leaves a header built by hand as it is', async () => {
+    const d = createMockData();
+    const draft = await d.pages.getDraft(T, 'site-b4', 'home', 'uk');
+    const old = { type: 'Stack', props: { id: 'site-header', as: 'header', direction: 'row', children: [{ type: 'Link', props: { id: 'logo', text: 'Old', href: '/' } }] } } as PageNode;
+    await d.pages.saveDraft(T, 'site-b4', 'home', 'uk', { ...draft.data, content: draft.data.content.map((n) => (n.props.id === 'site-header' ? old : n)) }, 'editor', 'user-b');
+    await turnOn(d, 'site-b4');
+    const after = (await d.pages.getDraft(T, 'site-b4', 'home', 'uk')).data.content.find((n) => n.props.id === 'site-header');
+    expect(after).toEqual(old);
+  });
+
+  it('keeps a cart the owner has already switched on, and touches nothing else of the header', async () => {
+    const d = createMockData();
+    const before = readyHeader((await d.pages.getDraft(T, 'site-b4', 'home', 'uk')).data)!.props;
+    await turnOn(d, 'site-b4');
+    const after = readyHeader((await d.pages.getDraft(T, 'site-b4', 'home', 'uk')).data)!.props;
+    expect({ ...after, showCart: false }).toEqual({ ...before, showCart: false });
+    await d.stores.update(T, 'site-b4', { shopEnabled: false }, 'user-b');
+    expect(readyHeader((await d.pages.getDraft(T, 'site-b4', 'home', 'uk')).data)!.props.showCart).toBe(true);
+  });
+});
+
+describe('a ready block outside its zone cannot come from a copy', () => {
+  const T = 'tenant-a';
+  const misplaced = (data: PageData) => ({ ...data, content: [...data.content, { type: 'SiteHeader', props: { id: 'stray' } } as PageNode] });
+
+  it('is refused when it is saved in a page body', async () => {
+    const d = createMockData();
+    const draft = await d.pages.getDraft(T, 'store-a', 'home', 'uk');
+    await expect(d.pages.saveDraft(T, 'store-a', 'home', 'uk', misplaced(draft.data), 'editor', 'user-a')).rejects.toThrow();
+  });
+
+  it('is not made by restoring a revision, duplicating a page or copying a language', async () => {
+    const d = createMockData();
+    const s = await d.stores.create(T, { name: 'Copy', subdomain: 'copy-zones', templateId: 'tpl-fashion' }, 'user-a');
+    const strays = async (locale: string, slug: string) => {
+      const data = (await d.pages.getDraft(T, s.id, slug, locale)).data;
+      const found: string[] = [];
+      walkNodes(data.content, (n, info) => {
+        const part = n.type === 'SiteHeader' ? 'site-header' : n.type === 'SiteFooter' ? 'site-footer' : undefined;
+        if (part && info.parent?.props.id !== part) found.push(`${n.type} in ${info.parent?.props.id ?? 'page'}`);
+      });
+      expect(validatePage(data).ok, `${locale}/${slug}`).toBe(true);
+      return found;
+    };
+    const first = await d.pages.getDraft(T, s.id, 'home', 'uk');
+    await d.pages.saveDraft(T, s.id, 'home', 'uk', { ...first.data, root: { props: { title: 'Changed' } } }, 'editor', 'user-a');
+    const revisions = await d.pages.listRevisions(T, s.id, 'home', 'uk');
+    await d.pages.restoreRevision(T, s.id, revisions.at(-1)!.id, 'user-a');
+    expect(await strays('uk', 'home')).toEqual([]);
+
+    const copy = await d.pages.duplicate(T, s.id, 'home', 'uk', 'user-a');
+    expect(await strays('uk', copy.slug)).toEqual([]);
+
+    await d.locales.add(T, s.id, { locale: 'en', copyFrom: true });
+    for (const page of (await d.pages.list(T, s.id)).filter((p) => p.locale === 'en')) expect(await strays('en', page.slug), page.slug).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
-import { HEADER_SCROLL_HINT, CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
+import { FIELD_HINTS, HEADER_SCROLL_HINT, CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 import { buildPuckConfig } from '../config';
 
@@ -322,6 +322,16 @@ describe('the Advanced section', () => {
     const props = { group, device: 'desktop' as const, values: {}, errors: {}, overridden: [], Control: () => null, onChange() {}, onReset() {} };
     expect(renderToStaticMarkup(<StyleGroupView {...props} visible={() => true} />)).toContain(HEADER_SCROLL_HINT);
     expect(renderToStaticMarkup(<StyleGroupView {...props} visible={(key) => key !== 'headerScroll'} />)).not.toContain(HEADER_SCROLL_HINT);
+  });
+
+  it('explains the cart and the language switcher of the ready header, so a switch that has nothing to show is not a mystery', () => {
+    expect(FIELD_HINTS.showCart).toBe('Add products to show the cart');
+    expect(FIELD_HINTS.showLanguageSwitcher).toBe('Add a second language to show this');
+    const group = styleGroupsOf('SiteHeader').find((g) => g.keys.includes('showCart'))!;
+    const props = { group, device: 'desktop' as const, values: {}, errors: {}, overridden: [], Control: () => null, onChange() {}, onReset() {} };
+    const html = renderToStaticMarkup(<StyleGroupView {...props} />);
+    expect(html).toContain('Add products to show the cart');
+    expect(html).toContain('Add a second language to show this');
   });
 
   it('shows the hint above the custom CSS field', () => {
