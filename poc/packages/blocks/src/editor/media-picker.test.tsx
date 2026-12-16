@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEDIA_MESSAGES } from '@msf/block-schema';
+import { MEDIA_MESSAGES, STOCK_MEDIA } from '@msf/block-schema';
 import { MediaPicker, type MediaApi, type MediaItem } from './media-picker';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,7 +86,7 @@ describe('MediaPicker', () => {
     await open();
     const dialog = host.querySelector('[role="dialog"]')!;
     expect(dialog.getAttribute('aria-label')).toBe('Media');
-    const imgs = [...dialog.querySelectorAll('img')];
+    const imgs = [...dialog.querySelectorAll('[data-media-section="site"] img')];
     expect(imgs.map((i) => i.getAttribute('alt'))).toEqual(['A cat', 'dog.png']);
     expect(imgs[0]!.getAttribute('src')).toBe(CAT.url);
   });
@@ -97,9 +97,9 @@ describe('MediaPicker', () => {
     expect(host.querySelector('img')!.getAttribute('src')).toBe(`https://shop.example.com${CAT.url}`);
     await click(buttonWith('Change image'));
     await flush();
-    const thumbs = [...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('src'));
+    const thumbs = [...host.querySelectorAll('[role="dialog"] [data-media-section="site"] img')].map((i) => i.getAttribute('src'));
     expect(thumbs).toEqual([`https://shop.example.com${CAT.url}`, `https://shop.example.com${DOG.url}`]);
-    await click(host.querySelector('[role="dialog"] img')!.closest('button'));
+    await click(host.querySelector('[role="dialog"] [data-media-section="site"] img')!.closest('button'));
     expect(onChange).toHaveBeenCalledWith({ src: CAT.url, mediaId: CAT.id });
   });
 
@@ -108,7 +108,7 @@ describe('MediaPicker', () => {
     api.list.mockResolvedValueOnce([DOG]);
     await type(byLabel('Search by name'), 'dog');
     expect(api.list).toHaveBeenLastCalledWith('dog');
-    expect([...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
+    expect([...host.querySelectorAll('[role="dialog"] [data-media-section="site"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
   });
 
   it('keeps the answer of the last search when an earlier one arrives late', async () => {
@@ -119,7 +119,7 @@ describe('MediaPicker', () => {
     await type(byLabel('Search by name'), 'd');
     await type(byLabel('Search by name'), 'dog');
     await act(async () => late([CAT]));
-    expect([...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
+    expect([...host.querySelectorAll('[role="dialog"] [data-media-section="site"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
   });
 
   it('says so when the library is empty, or nothing matches', async () => {
@@ -236,6 +236,49 @@ describe('MediaPicker', () => {
   });
 });
 
+describe('MediaPicker: shared pictures', () => {
+  const shared = () => host.querySelector('[data-media-section="shared"]') as HTMLElement;
+
+  it('shows a Shared section next to This site, with the closed list of stock pictures and a note that they cannot be deleted', async () => {
+    await open();
+    expect(host.querySelector('[data-media-section="site"] h3')?.textContent).toBe('This site');
+    expect(shared().querySelector('h3')?.textContent).toBe('Shared');
+    expect(shared().textContent).toContain('Shared photos are available to every site and cannot be deleted');
+    expect(shared().querySelectorAll('li')).toHaveLength(STOCK_MEDIA.length);
+    expect([...shared().querySelectorAll('button')].map((b) => b.getAttribute('data-media-id'))).toEqual(STOCK_MEDIA.map((i) => i.id));
+  });
+
+  it('has no delete button on a shared picture, even when the editor can delete its own', async () => {
+    await open();
+    expect(shared().querySelector('[aria-label^="Delete"]')).toBeNull();
+    expect(host.querySelectorAll('[data-media-section="site"] [aria-label^="Delete"]')).toHaveLength(2);
+    expect(api.remove).not.toHaveBeenCalled();
+  });
+
+  it('chooses a shared picture by its address from the list', async () => {
+    await open();
+    const first = STOCK_MEDIA[0]!;
+    await click(shared().querySelector(`[data-media-id="${first.id}"]`));
+    expect(onChange).toHaveBeenCalledWith({ src: first.url, mediaId: first.id });
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('is searched by name too, and says so when nothing matches', async () => {
+    await open();
+    await type(byLabel('Search by name'), 'lake');
+    expect([...shared().querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Quiet lake']);
+    await type(byLabel('Search by name'), 'zzz');
+    expect(shared().textContent).toContain('No shared photos match this search');
+  });
+
+  it('draws shared pictures from the address the host gives', async () => {
+    await render(undefined, { previewUrl: (url) => `https://shop.example.com${url}` });
+    await click(buttonWith('Choose image'));
+    await flush();
+    expect(shared().querySelector('img')!.getAttribute('src')).toBe(`https://shop.example.com${STOCK_MEDIA[0]!.url}`);
+  });
+});
+
 describe('MediaPicker: deleting an image', () => {
   const del = (name: string) => click(host.querySelector(`[aria-label="Delete ${name}"]`));
 
@@ -245,7 +288,7 @@ describe('MediaPicker: deleting an image', () => {
     await del('cat.png');
     expect(api.remove).toHaveBeenCalledWith('a1', false);
     await flush();
-    expect([...host.querySelectorAll('[role="dialog"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
+    expect([...host.querySelectorAll('[role="dialog"] [data-media-section="site"] img')].map((i) => i.getAttribute('alt'))).toEqual(['dog.png']);
   });
 
   it('asks first when pages show the image, says which, and keeps it until the person agrees', async () => {

@@ -23,6 +23,7 @@ export { useItem, type ListItemData } from './layout/item-context';
 export { Image, type MediaFacts } from './primitives/image';
 export { buildPuckConfig, type BlockContext } from './config';
 export { MediaPicker, type MediaApi, type MediaItem, type MediaPickerProps } from './editor/media-picker';
+export { MediaLibrary, SHARED_NOTE, type MediaLibraryProps } from './editor/media-library';
 export type { ProductCardData } from './product-list/product-card';
 export { ProductList } from './product-list/product-list';
 export { RecordView } from './shop/record-view';
