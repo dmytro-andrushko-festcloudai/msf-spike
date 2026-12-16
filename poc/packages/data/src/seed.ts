@@ -273,9 +273,9 @@ const TEMPLATE_NAV: Partial<Record<Layout, { label: string; href: string }[]>> =
   ],
 };
 
-const header = (f: Flavor, _key: string) => siteHeader(f.name, (f.isTemplate ? TEMPLATE_NAV[f.layout] : undefined) ?? NAV[f.layout]);
+const header = (f: Flavor, _key: string) => siteHeader(f.name, (f.isTemplate ? TEMPLATE_NAV[f.layout] : undefined) ?? NAV[f.layout], { showCart: f.layout === 'shop' });
 
-const footer = (f: Flavor, _key: string) => siteFooter(`© 2026 ${f.name}`, [{ label: 'Контакти', href: '/contact' }]);
+const footer = (f: Flavor, _key: string) => siteFooter(`© 2026 ${f.name}`, [{ label: 'Контакти', href: '/contact' }], false, { columnTitle: 'Меню' });  // uk-input
 
 /** The page as it was at `at`, with the edits made by then. */
 function pageAt(f: Flavor, h: History | undefined, slug: Slug, now: number, at: string): PageData {

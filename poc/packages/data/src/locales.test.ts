@@ -15,8 +15,8 @@ async function setup() {
 
 const logoOf = (data: { content: { type: string; props: Record<string, unknown> }[] }) => {
   const header = data.content.find((n) => n.props.id === 'site-header')!;
-  const logo = (header.props.children as { props: Record<string, unknown> }[]).find((n) => n.props.id === 'site-header-logo')!;
-  return logo.props.text;
+  const block = (header.props.children as { type: string; props: Record<string, unknown> }[]).find((n) => n.type === 'SiteHeader')!;
+  return (block.props.items as { label: string }[])[0]!.label;
 };
 
 const rejects = async (p: Promise<unknown>, type: new (...a: never[]) => Error, message?: string) => {
@@ -101,7 +101,8 @@ describe('the header and footer of each language', () => {
     const ukBefore = logoOf((await d.pages.getDraft(T, id, 'home', 'uk')).data as never);
     const content = JSON.parse(JSON.stringify(en.data.content)) as { props: Record<string, unknown> }[];
     const header = content.find((n) => n.props.id === 'site-header')!;
-    (header.props.children as { props: Record<string, unknown> }[]).find((n) => n.props.id === 'site-header-logo')!.props.text = 'English shop';
+    const block = (header.props.children as { type: string; props: Record<string, unknown> }[]).find((n) => n.type === 'SiteHeader')!;
+    (block.props.items as { label: string }[])[0]!.label = 'English shop';
     await d.pages.saveDraft(T, id, 'home', 'en', { ...en.data, content } as never, 'editor', 'user-a');
 
     expect(logoOf((await d.pages.getDraft(T, id, 'home', 'en')).data as never)).toBe('English shop');

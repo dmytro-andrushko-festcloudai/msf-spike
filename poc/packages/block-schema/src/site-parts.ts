@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { BASE } from './base-blocks';
 import type { BlockDefinition } from './blocks';
+import type { LayoutPart } from './layout-parts';
 import { hasUserInfo, isSafeHrefValue } from './href';
 import { MediaUrl } from './media-url';
 import { blockSchema } from './props';
 
 export const SITE_PART_TYPES = ['SiteHeader', 'SiteFooter'] as const;
 export type SitePartType = (typeof SITE_PART_TYPES)[number];
+
+/** The one zone each ready block may stand in: the tree rules refuse it elsewhere, and the palette offers it there only. */
+export const SITE_PART_ZONE: Record<SitePartType, LayoutPart> = { SiteHeader: 'header', SiteFooter: 'footer' };
 
 export const SITE_HEADER_LIMITS = {
   items: 12,

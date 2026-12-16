@@ -463,7 +463,7 @@ describe('buildPuckConfig categories', () => {
 
   it('lists the five categories of the palette in order, then hides the shop elements and system blocks', () => {
     const c = cats(true);
-    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system', 'siteParts']);
+    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system']);
     expect(Object.entries(c).filter(([, v]) => v.visible !== false).map(([k]) => k)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks']);
   });
 
@@ -471,7 +471,7 @@ describe('buildPuckConfig categories', () => {
     const c = cats(true);
     expect(c.basic).toMatchObject({ title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] });
     expect(c.forms).toMatchObject({ title: 'Form Inputs', components: ['Form', 'Input', 'Select', 'Checkbox', 'Switcher'] });
-    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion', 'LanguageSwitcher'] });
+    expect(c.layout).toMatchObject({ title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion', 'LanguageSwitcher', 'SiteHeader', 'SiteFooter'] });
     expect(c.sections).toMatchObject({ title: 'Sections', components: [...SECTION_TYPES] });
     expect(c.shopBlocks).toMatchObject({ title: 'ShopBlocks', components: ['ProductList'] });
   });
@@ -485,10 +485,6 @@ describe('buildPuckConfig categories', () => {
     expect(withProduct.shopBlocks!.components).toEqual(['ProductList', ...elements]);
     expect(withProduct.shopElements?.components ?? []).toEqual([]);
     expect(onProductPage.shopBlocks!.components).not.toContain('ProductGallery');
-  });
-
-  it('keeps the ready header and footer out of the palette until a zone offers them', () => {
-    expect(cats(true).siteParts).toMatchObject({ visible: false, components: ['SiteHeader', 'SiteFooter'] });
   });
 
   it('keeps the system blocks out of sight', () => {

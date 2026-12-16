@@ -8,7 +8,7 @@ import './canvas.css';
 import './shell.css';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActionBar, Puck, createUsePuck, type Config, type Data, type Overrides, type UiState, type Viewports } from '@puckeditor/core';
-import { BlockIconItem, VIEWPORTS } from '@msf/blocks';
+import { BlockIconItem, OfferedItem, VIEWPORTS, zoneOfSelection } from '@msf/blocks';
 import { PageContext, ZoomContext, type CanvasPage, type ZoomState } from './shell-context';
 import { ShellLayout, type ShellLayoutProps } from './shell-layout';
 
@@ -56,7 +56,12 @@ type DrawerItem = NonNullable<Overrides['drawerItem']>;
 // The host may draw its own cards (the Sections tab does); the icon goes around whichever card is drawn.
 export function withBlockIcon(host?: DrawerItem): DrawerItem {
   return function DrawerItemWithIcon({ name, children }) {
-    return <BlockIconItem name={name}>{host ? host({ name, children }) : children}</BlockIconItem>;
+    const zone = usePuck((s) => zoneOfSelection(s.appState.data.content as never, (s.selectedItem?.props as { id?: string } | undefined)?.id));
+    return (
+      <OfferedItem name={name} zone={zone}>
+        <BlockIconItem name={name}>{host ? host({ name, children }) : children}</BlockIconItem>
+      </OfferedItem>
+    );
   };
 }
 

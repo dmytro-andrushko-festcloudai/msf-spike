@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validatePage, validateTree, walkNodes, type PageData, type PageNode } from '@msf/block-schema';
 import { bodyOf, composePage, defaultLayout, layoutOf, siteFooter, siteHeader } from './layout';
@@ -13,18 +16,40 @@ const typesOf = (nodes: PageNode[]) => {
 
 describe('the site header and footer', () => {
   const nav = [{ label: 'Shop', href: '/catalog' }, { label: 'About', href: '/about' }];
+  const blockOf = (zone: PageNode, type: string) => (zone.props.children as PageNode[]).find((n) => n.type === type)!;
 
-  it('are valid pages made of primitives only', () => {
+  it('are valid pages around a body', () => {
     const data = page([siteHeader('Grain', nav), text('body'), siteFooter('© 2026 Grain', nav)]);
     expect(validatePage(data).ok).toBe(true);
-    expect(new Set(typesOf([siteHeader('Grain', nav), siteFooter('© 2026 Grain', nav)]))).toEqual(new Set(['Stack', 'Link', 'Text']));
+    expect(validateTree([siteHeader('Grain', nav, { showCart: true }), siteFooter('©', nav, true)])).toEqual([]);
   });
 
-  it('carry the links in a nav and the name as a link home', () => {
+  it('keep the reserved id and tag of the zone and put the ready block inside it', () => {
     const header = siteHeader('Grain', nav);
-    const links: { text: unknown; href: unknown }[] = [];
-    walkNodes([header], (n) => n.type === 'Link' && links.push(n.props as never));
-    expect(links.map((l) => [l.text, l.href])).toEqual([['Grain', '/'], ['Shop', '/catalog'], ['About', '/about']]);
+    const footer = siteFooter('© 2026 Grain', nav);
+    expect(header.type).toBe('Stack');
+    expect(header.props).toMatchObject({ id: 'site-header', as: 'header' });
+    expect(footer.props).toMatchObject({ id: 'site-footer', as: 'footer' });
+    expect(typesOf([header])).toEqual(['Stack', 'SiteHeader']);
+    expect(typesOf([footer])).toEqual(['Stack', 'SiteFooter']);
+  });
+
+  it('write the scroll behaviour of the header zone as sticky, since a missing value means static', () => {
+    expect(siteHeader('Grain', nav).props).toMatchObject({ headerScroll: 'sticky' });
+    expect(siteFooter('©', nav).props).not.toHaveProperty('headerScroll');
+  });
+
+  it('carry the menu in the header block and the links in one footer column', () => {
+    expect(blockOf(siteHeader('Grain', nav), 'SiteHeader').props).toMatchObject({ items: nav, showCart: false, showLanguageSwitcher: true });
+    expect(blockOf(siteFooter('©', nav), 'SiteFooter').props).toMatchObject({ columns: [{ title: 'Links', links: nav }], copyright: '©' });
+    expect(blockOf(siteFooter('©', nav, false, { columnTitle: 'Menu' }), 'SiteFooter').props).toMatchObject({ columns: [{ title: 'Menu', links: nav }] });
+    expect(blockOf(siteFooter('©', []), 'SiteFooter').props).toMatchObject({ columns: [] });
+  });
+
+  it('switch the cart on only when asked, and the contacts only when asked', () => {
+    expect(blockOf(siteHeader('Grain', nav, { showCart: true }), 'SiteHeader').props).toMatchObject({ showCart: true });
+    expect(blockOf(siteFooter('©', nav, true), 'SiteFooter').props).toMatchObject({ showContacts: true });
+    expect(blockOf(siteFooter('©', nav), 'SiteFooter').props).toMatchObject({ showContacts: false });
   });
 
   it('are told apart from the body by their reserved ids, not by a type', () => {
@@ -46,22 +71,19 @@ describe('the site header and footer', () => {
     expect(shown.content.map((n) => n.props.id)).toEqual(['site-header', 'body', 'site-footer']);
   });
 
-  it('start with the site name and the year in the default layout', () => {
+  it('start with the ready blocks in the default layout, and without a cart', () => {
     const { header, footer } = defaultLayout('Grain', 2026);
-    expect(JSON.stringify(header)).toContain('Grain');
+    expect(typesOf(header)).toContain('SiteHeader');
+    expect(typesOf(footer)).toContain('SiteFooter');
+    expect(header[0]!.props).toMatchObject({ headerScroll: 'sticky' });
+    expect(blockOf(header[0]!, 'SiteHeader').props).toMatchObject({ showCart: false });
     expect(JSON.stringify(footer)).toContain('© 2026 Grain');
+    expect(validateTree([...header, ...footer])).toEqual([]);
   });
 
-  it('give a new footer a row for the site e-mail and phone, which stay out of footers made without it', () => {
-    const sources = (nodes: unknown) => [...JSON.stringify(nodes).matchAll(/"source":"(site\.[a-z]+)"/g)].map((m) => m[1]);
-    expect(sources(defaultLayout('Grain', 2026).footer)).toEqual(['site.email', 'site.phone']);
-    expect(sources(siteFooter('©', []))).toEqual([]);
-    expect(validateTree(defaultLayout('Grain', 2026).footer)).toEqual([]);
-  });
-
-  it('leave the footers of seeded sites as they were', async () => {
-    const home = await createMockData().pages.getPublished('store-a', '', 'uk');
-    expect(JSON.stringify(home!.data.content)).not.toContain('site.email');
+  it('give a new footer the contacts of the site settings, which stay off in footers made without them', () => {
+    expect(blockOf(defaultLayout('Grain', 2026).footer[0]!, 'SiteFooter').props).toMatchObject({ showContacts: true });
+    expect(blockOf(siteFooter('©', []), 'SiteFooter').props).toMatchObject({ showContacts: false });
   });
 });
 
@@ -73,6 +95,111 @@ describe('seeded sites', () => {
     expect(ids[0]).toBe('site-header');
     expect(ids.at(-1)).toBe('site-footer');
     expect(home!.data.content.every((n) => n.type !== ('Header' as string) && n.type !== ('Footer' as string))).toBe(true);
+  });
+});
+
+describe('the seeded sites and templates', () => {
+  const T = 'tenant-a';
+  const headerOf = (content: PageNode[]) => content.find((n) => n.props.id === 'site-header')!.props.children as PageNode[];
+  const headerBlock = async (storeId: string, locale = 'uk') => {
+    const home = await createMockData().pages.getPublished(storeId, '', locale);
+    const header = home!.data.content.find((n) => n.props.id === 'site-header')!;
+    return { header, block: headerOf([header]).find((n) => n.type === 'SiteHeader')! };
+  };
+
+  it('wear the ready header and footer and a sticky header on every page', async () => {
+    const data = createMockData();
+    for (const id of ['store-a', 'site-b4']) {
+      const home = await data.pages.getPublished(id, '', 'uk');
+      expect(typesOf(home!.data.content), id).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
+      expect(home!.data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'sticky' });
+      expect(validatePage(home!.data).ok, id).toBe(true);
+    }
+  });
+
+  it('show the cart in the header of the shops and not of the other sites', async () => {
+    expect((await headerBlock('store-a')).block.props).toMatchObject({ showCart: true });
+    expect((await headerBlock('site-b4')).block.props).toMatchObject({ showCart: false });
+  });
+
+  it('show the cart in the header of the shop templates and of nothing else the platform offers', async () => {
+    const d = createMockData();
+    const showCart = new Map<string, unknown>();
+    for (const t of await d.stores.listTemplates()) {
+      const zone = t.layouts!.uk!.header[0];
+      if (zone) showCart.set(t.id, headerOf(t.layouts!.uk!.header).find((n) => n.type === 'SiteHeader')!.props.showCart);
+    }
+    expect(showCart.get('tpl-fashion')).toBe(true);
+    expect(showCart.get('tpl-grocery')).toBe(true);
+    for (const id of ['tpl-business', 'tpl-landing', 'tpl-blog', 'tpl-event']) expect(showCart.get(id), id).toBe(false);
+    expect([...showCart.values()].filter(Boolean)).toHaveLength(2);
+  });
+
+  it('give a site made from a template a copy of the ready header, with the cart of its kind', async () => {
+    const d = createMockData();
+    const shop = await d.stores.create(T, { name: 'Shop', subdomain: 'from-shop', templateId: 'tpl-fashion' }, 'user-a');
+    const blog = await d.stores.create(T, { name: 'Blog', subdomain: 'from-blog', templateId: 'tpl-blog' }, 'user-a');
+    const of = async (id: string) => headerOf((await d.pages.getDraft(T, id, 'home', 'uk')).data.content).find((n) => n.type === 'SiteHeader')!;
+    expect((await of(shop.id)).props).toMatchObject({ showCart: true });
+    expect((await of(blog.id)).props).toMatchObject({ showCart: false });
+    expect((await d.pages.getDraft(T, shop.id, 'home', 'uk')).data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'sticky' });
+  });
+});
+
+describe('a site that was made before the ready blocks', () => {
+  it('keeps its own header when the state file is read again', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'layout-'));
+    const statePath = join(dir, 'state.json');
+    const first = createMockData({ statePath });
+    const s = await first.stores.create('tenant-a', { name: 'Old', subdomain: 'old-header', templateId: 'tpl-fashion' }, 'user-a');
+    await first.publish.create('tenant-a', s.id, 'user-a');
+
+    const old = { type: 'Stack', props: { id: 'site-header', as: 'header', direction: 'row', children: [{ type: 'Link', props: { id: 'site-header-logo', text: 'Old logo', href: '/' } }] } };
+    const raw = JSON.parse(readFileSync(statePath, 'utf8'));
+    raw.stores[s.id].layouts.uk.header = [old];
+    for (const version of raw.versions[s.id].list) version.layouts.uk.header = [old];
+    writeFileSync(statePath, JSON.stringify(raw));
+
+    const reread = createMockData({ statePath });
+    const header = (data: PageData) => data.content.find((n) => n.props.id === 'site-header')!;
+    expect(header((await reread.pages.getDraft('tenant-a', s.id, 'home', 'uk')).data)).toEqual(old);
+    expect(header((await reread.pages.getPublished(s.id, 'home', 'uk'))!.data)).toEqual(old);
+    expect(typesOf((await reread.pages.getDraft('tenant-a', s.id, 'home', 'uk')).data.content)).not.toContain('SiteHeader');
+  });
+});
+
+describe('a language added to a site', () => {
+  const T = 'tenant-a';
+  const setup = async () => {
+    const d = createMockData();
+    const s = await d.stores.create(T, { name: 'Shop', subdomain: 'lang-parts', templateId: 'tpl-fashion' }, 'user-a');
+    return { d, id: s.id };
+  };
+  const zonesOf = async (d: ReturnType<typeof createMockData>, id: string, locale: string) => {
+    const content = (await d.pages.getDraft(T, id, 'cart', locale)).data.content;
+    return { header: content.filter((n) => n.props.id === 'site-header'), footer: content.filter((n) => n.props.id === 'site-footer') };
+  };
+
+  it('with a copy has the ready header and footer of the default language, with the same menu and a sticky header', async () => {
+    const { d, id } = await setup();
+    await d.locales.add(T, id, { locale: 'en', copyFrom: true });
+    const home = await d.pages.getDraft(T, id, 'home', 'en');
+    const uk = await d.pages.getDraft(T, id, 'home', 'uk');
+    const zone = (data: PageData, part: string) => data.content.find((n) => n.props.id === part)!;
+    expect(zone(home.data, 'site-header')).toEqual(zone(uk.data, 'site-header'));
+    expect(zone(home.data, 'site-footer')).toEqual(zone(uk.data, 'site-footer'));
+    expect(zone(home.data, 'site-header').props).toMatchObject({ headerScroll: 'sticky' });
+    expect(typesOf(home.data.content)).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
+  });
+
+  it('without a copy still gets the ready header and footer, and no pages of the default language', async () => {
+    const { d, id } = await setup();
+    await d.locales.add(T, id, { locale: 'pl' });
+    const { header, footer } = await zonesOf(d, id, 'pl');
+    expect(header).toHaveLength(1);
+    expect(footer).toHaveLength(1);
+    expect(typesOf([...header, ...footer])).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
+    expect((await d.pages.list(T, id)).filter((p) => p.locale === 'pl').map((p) => p.slug)).not.toContain('home');
   });
 });
 

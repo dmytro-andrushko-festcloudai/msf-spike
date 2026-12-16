@@ -324,3 +324,56 @@ describe('page trees in the agent', () => {
     expect(PAGE_TREE_INSTRUCTION).toContain('props.children');
   });
 });
+
+describe('the ready header and footer in the agent', () => {
+  const header = { type: 'SiteHeader', props: { id: 'hd' } };
+  const page = (content: unknown[]) => ({ content, root: { props: {} } });
+
+  it('are known to the agent with their props, and the scroll behaviour of the header is explained with its zone', async () => {
+    const { pageJsonSchema } = await import('./page-schema');
+    const json = JSON.stringify(pageJsonSchema());
+    for (const type of ['SiteHeader', 'SiteFooter']) expect(json, type).toContain(`"const":"${type}"`);
+    expect(json).toContain('"enum":["static","sticky","autoHide"]');
+    expect(json).toContain('Only on the site header container (id site-header)');
+    expect(json.length).toBeLessThan(64_000);
+  });
+
+  it('say in their own descriptions where they may be placed, so a model that is shown the block list is told', async () => {
+    const { blockDefinitions } = await import('@msf/block-schema');
+    expect(blockDefinitions.SiteHeader.description).toContain('only inside the site header container (id site-header)');
+    expect(blockDefinitions.SiteHeader.description).toContain('headerScroll');
+    expect(blockDefinitions.SiteFooter.description).toContain('only inside the site footer container (id site-footer)');
+  });
+
+  it('are refused by the rule when the agent places them outside their zone, and the reason goes back to the model', async () => {
+    const seen: string[] = [];
+    const model: AgentModel = {
+      async generate({ feedback }) {
+        seen.push((feedback ?? []).map((i) => i.message).join('|'));
+        return seen.length === 1 ? page([header]) : page([{ type: 'Text', props: { id: 't', text: 'Hi' } }]);
+      },
+    };
+    const r = await runAgent(model, 'x');
+    expect(r.ok && r.attempts).toBe(2);
+    expect(seen[1]).toBe('The site header block can only be placed directly in the site header');
+  });
+
+  it('are refused in the wrong zone, twice in one zone, and with a scroll behaviour on another block', async () => {
+    const zone = (id: string, as: string, children: unknown[], extra: Record<string, unknown> = {}) => ({ type: 'Stack', props: { id, as, children, ...extra } });
+    const answers = [
+      page([zone('site-header', 'header', [{ type: 'SiteFooter', props: { id: 'ft' } }])]),
+      page([zone('site-footer', 'footer', [{ type: 'SiteHeader', props: { id: 'hd' } }])]),
+      page([zone('site-header', 'header', [header, { type: 'SiteHeader', props: { id: 'hd2' } }])]),
+      page([{ type: 'Stack', props: { id: 'body', children: [], headerScroll: 'sticky' } }]),
+    ];
+    for (const answer of answers) {
+      const r = await runAgent(seq(answer), 'x');
+      expect(r.ok, JSON.stringify(answer)).toBe(false);
+    }
+  });
+
+  it('are accepted in their own zone, with the scroll behaviour of the header', async () => {
+    const r = await runAgent(seq(page([{ type: 'Stack', props: { id: 'site-header', as: 'header', headerScroll: 'autoHide', children: [header] } }])), 'x');
+    expect(r.ok).toBe(true);
+  });
+});

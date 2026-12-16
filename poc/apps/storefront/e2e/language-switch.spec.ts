@@ -10,16 +10,6 @@ const auth = async (tenantId?: string) => ({ authorization: `Bearer ${await toke
 
 let storeId = '';
 
-async function putSwitcherInHeader(request: APIRequestContext, locale: string) {
-  const url = `${ORIGIN}/api/stores/${storeId}/pages/home?locale=${locale}`;
-  const draft = await (await request.get(url, { headers: await auth() })).json();
-  const content = draft.data.content.map((node: { props: { id: string; children?: unknown[] } }) =>
-    node.props.id === 'site-header' ? { ...node, props: { ...node.props, children: [...(node.props.children ?? []), { type: 'LanguageSwitcher', props: { id: 'language' } }] } } : node,
-  );
-  const saved = await request.put(url, { headers: await auth(), data: { data: { content, root: draft.data.root }, source: 'editor' } });
-  expect(saved.status()).toBe(200);
-}
-
 test.beforeAll(async ({ request }) => {
   const res = await request.post(`${ORIGIN}/api/provision`, {
     headers: await auth(),
@@ -35,7 +25,7 @@ test('the owner adds a language with a copy, and nothing shows until it is publi
   expect(added.status()).toBe(201);
   const body = await added.json();
   expect(body.locales.map((l: { locale: string }) => l.locale)).toEqual(['uk', 'en']);
-  expect(body.suggestion).toMatchObject({ block: 'LanguageSwitcher', where: 'header' });
+  expect(body.suggestion).toBeNull();
 
   expect((await request.get(`${SITE}/en/contact`, { maxRedirects: 0 })).status()).toBe(404);
 
@@ -44,19 +34,21 @@ test('the owner adds a language with a copy, and nothing shows until it is publi
 });
 
 test('the visitor opens the new language, switches back and forth, and the form on it leads to its own page', async ({ page, browser, request }) => {
-  await putSwitcherInHeader(request, 'uk');
-  await putSwitcherInHeader(request, 'en');
   const published = await request.post(`${ORIGIN}/api/stores/${storeId}/publish`, { headers: await auth(), data: {} });
   expect(published.status()).toBe(200);
 
   await page.goto(`${SITE}/contact`);
-  const switcher = page.locator('nav#language');
-  await expect(switcher.getByRole('link', { name: 'Українська' })).toHaveAttribute('aria-current', 'true'); // uk-input
-  await switcher.getByRole('link', { name: 'English' }).click();
+  const menu = (name: string) => page.getByRole('button', { name: new RegExp(`: ${name}$`) });
+  const choose = async (name: string) => {
+    await page.locator('[data-site-header] [data-language-trigger]:visible').first().click();
+    await page.locator('[data-language-list]').getByRole('link', { name }).click();
+  };
+  await expect(menu('Українська').first()).toBeVisible(); // uk-input
+  await choose('English');
   await expect(page).toHaveURL(`${SITE}/en/contact`);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(switcher.getByRole('link', { name: 'English' })).toHaveAttribute('aria-current', 'true');
-  await switcher.getByRole('link', { name: 'Українська' }).click(); // uk-input
+  await expect(menu('English').first()).toBeVisible();
+  await choose('Українська'); // uk-input
   await expect(page).toHaveURL(`${SITE}/contact`);
 
   const context = await browser.newContext({ javaScriptEnabled: false });

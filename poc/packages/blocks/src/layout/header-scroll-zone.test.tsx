@@ -100,10 +100,19 @@ describe('nothing around the header clips', () => {
 
   it('has no overflow rule in the CSS of the header, the stack and the layout atoms', () => {
     for (const file of ['layout/site-header.module.css', 'primitives/stack.module.css', 'style/layout.module.css']) {
-      const css = readFileSync(join(HERE, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      // The visually hidden text clips only itself: it is 1px and absolute, so it holds nothing of the header.
+      const css = readFileSync(join(HERE, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.sr\s*\{[^}]*\}/g, '');
       const clipping = (css.match(/overflow(-x|-y)?\s*:\s*[^;}]+/g) ?? []).filter((d) => !/overflow-y:\s*auto/.test(d));
       expect(clipping, file).toEqual([]);
     }
+  });
+
+  it('clips the visually hidden text of the cart, so that its words, longer in some languages, never widen the page', () => {
+    const css = readFileSync(join(HERE, 'layout/site-header.module.css'), 'utf8');
+    const hidden = /\.sr\s*\{([^}]*)\}/.exec(css)![1]!;
+    expect(hidden).toMatch(/position:\s*absolute/);
+    expect(hidden).toMatch(/width:\s*1px/);
+    expect(hidden).toMatch(/overflow:\s*hidden/);
   });
 
   it('allows overflow-y: auto only on the panel of the burger, which is inside the header', () => {

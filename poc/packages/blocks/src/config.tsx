@@ -249,12 +249,12 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
   const categories: Record<string, { title: string; components: string[]; visible?: boolean }> = {
     basic: { title: 'Basic Elements', components: ['Text', 'Button', 'Image', 'Link', 'Icon', 'Iframe', 'Breadcrumbs', 'Badge', 'Divider'] },
     forms: { title: 'Form Inputs', components: ['Form', 'Input', 'Select', 'Checkbox', 'Switcher'] },
-    layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion', 'LanguageSwitcher'] },
+    // The ready header and footer are listed here and shown by the editor only in their own zone (palette-zone.tsx).
+    layout: { title: 'Layout', components: ['Stack', 'Grid', 'Carousel', 'List', 'Modal', 'Accordion', 'LanguageSwitcher', ...SITE_PART_TYPES] },
     sections: { title: 'Sections', components: [...SECTION_TYPES] },
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
     system: { title: 'System', components: [CART_BLOCK], visible: false },
-    siteParts: { title: 'Site Parts', components: [...SITE_PART_TYPES], visible: false },
   };
 
   const shown = (label: string) => ({

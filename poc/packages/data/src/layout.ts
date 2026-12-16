@@ -12,58 +12,49 @@ export interface NavLink {
   href: string;
 }
 
-const links = (id: string, nav: NavLink[]) => nav.map((link, i) => made('Link', { id: `${id}-link-${i + 1}`, text: link.label, href: link.href }));
+export interface SiteHeaderOptions {
+  /** The cart link; on for a shop, off for a site that sells nothing. */
+  showCart?: boolean;
+}
 
-/** A row with the site name on the left and its links on the right; the links stack under the name on a phone. */
-export function siteHeader(name: string, nav: NavLink[]): PageNode {
+export interface SiteFooterOptions {
+  /** The heading of the one column that holds the links. */
+  columnTitle?: string;
+}
+
+/**
+ * The ready header in its zone: the block draws the site name itself (from the site, so a rename follows), so `name`
+ * is only for the callers' sake. `sticky` is written because a zone without a value stays where the page puts it.
+ */
+export function siteHeader(_name: string, nav: NavLink[], { showCart = false }: SiteHeaderOptions = {}): PageNode {
   const { id, as } = LAYOUT_PARTS.header;
   return made('Stack', {
     id,
     as,
-    direction: 'row',
-    wrap: true,
-    gap: '16px',
-    padding: '16px 24px',
-    horizontalAlign: 'space-between',
-    verticalAlign: 'center',
-    adaptive: { mobile: { direction: 'column', horizontalAlign: 'start' } },
-    children: [
-      made('Link', { id: `${id}-logo`, text: name, href: '/', customCss: 'font-size: 1.25rem; font-weight: 700;' }),
-      made('Stack', { id: `${id}-nav`, as: 'nav', direction: 'row', wrap: true, gap: '16px', children: links(id, nav) }),
-    ],
+    direction: 'column',
+    headerScroll: 'sticky',
+    children: [made('SiteHeader', { id: `${id}-block`, items: nav.map(({ label, href }) => ({ label, href })), showCart })],
   });
 }
 
 /**
- * Links and a line of small print. With `contacts`, a row for the site's e-mail and phone from its settings, which
- * draws nothing until the owner sets them.
+ * The ready footer in its zone: the links in one column and a line of small print. With `contacts`, the e-mail and
+ * phone from the site's settings, which draw nothing until the owner sets them.
  */
-export function siteFooter(copyright: string, nav: NavLink[], contacts = false): PageNode {
+export function siteFooter(copyright: string, nav: NavLink[], contacts = false, { columnTitle = 'Links' }: SiteFooterOptions = {}): PageNode {
   const { id, as } = LAYOUT_PARTS.footer;
   return made('Stack', {
     id,
     as,
     direction: 'column',
-    gap: '12px',
-    padding: '32px 24px',
     margin: 'auto 0 0',
     children: [
-      made('Stack', { id: `${id}-nav`, as: 'nav', direction: 'row', wrap: true, gap: '16px', children: links(id, nav) }),
-      ...(contacts
-        ? [
-            made('Stack', {
-              id: `${id}-contacts`,
-              direction: 'row',
-              wrap: true,
-              gap: '16px',
-              children: [
-                made('Text', { id: `${id}-email`, text: 'name@example.com', source: 'site.email', variant: 'small' }),
-                made('Text', { id: `${id}-phone`, text: '+380 00 000 0000', source: 'site.phone', variant: 'small' }),
-              ],
-            }),
-          ]
-        : []),
-      made('Text', { id: `${id}-copyright`, text: copyright, variant: 'small' }),
+      made('SiteFooter', {
+        id: `${id}-block`,
+        columns: nav.length > 0 ? [{ title: columnTitle, links: nav.map(({ label, href }) => ({ label, href })) }] : [],
+        copyright,
+        showContacts: contacts,
+      }),
     ],
   });
 }

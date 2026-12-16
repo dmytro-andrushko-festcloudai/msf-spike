@@ -212,7 +212,7 @@ describe('the styles of the header', () => {
   const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
   it('never hide overflow, which would break a sticky header and cut off the panel of the burger', () => {
-    expect(css).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/);
+    expect(css.replace(/\.sr\s*\{[^}]*\}/, '')).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/);
   });
 
   it('let only the panel scroll, for a phone that is too short for it', () => {

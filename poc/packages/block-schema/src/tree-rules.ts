@@ -1,6 +1,7 @@
 import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
 import { FORM_MAX_FIELDS, PAGE_MAX_FORMS } from './form-blocks';
 import { LAYOUT_PARTS, layoutPartOf, type LayoutPart } from './layout-parts';
+import { SITE_PART_TYPES, SITE_PART_ZONE } from './site-parts';
 import { parseCustomCss } from './custom-css';
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
@@ -214,10 +215,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   }
 }
 
-const READY_BLOCKS: Partial<Record<string, { part: LayoutPart }>> = {
-  SiteHeader: { part: 'header' },
-  SiteFooter: { part: 'footer' },
-};
+const READY_BLOCKS: Partial<Record<string, { part: LayoutPart }>> = Object.fromEntries(SITE_PART_TYPES.map((type) => [type, { part: SITE_PART_ZONE[type] }]));
 
 const FORBIDDEN_IN_FORM: ReadonlySet<string> = new Set(['List', 'ProductList', 'Cart', 'Iframe']);
 const FIELD_TYPES: ReadonlySet<string> = new Set(['Input', 'Select', 'Checkbox', 'Switcher']);

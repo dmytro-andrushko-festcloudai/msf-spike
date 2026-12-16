@@ -64,8 +64,13 @@
   top: -44px !important;
 }
 
-/* Puck tints the hovered and selected block, which hides the block's own colours (white text on a colour band becomes unreadable). The outline stays. */
+/* Puck tints the hovered and selected block, and the container whose area is hovered or selected, which hides the block's own colours (white text on a colour band becomes unreadable). The outline stays. */
 [data-puck-preview] [class*='DraggableComponent-overlay_'] {
+  background: transparent !important;
+}
+
+[data-puck-preview] [class*='DropZone--isAreaSelected'],
+[data-puck-preview] [class*='DropZone--hoveringOverArea'] {
   background: transparent !important;
 }
 

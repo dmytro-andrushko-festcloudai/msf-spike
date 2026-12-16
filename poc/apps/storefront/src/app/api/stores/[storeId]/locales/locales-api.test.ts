@@ -72,12 +72,23 @@ describe('GET /api/stores/:id/locales', () => {
     expect((await list('a', 'no-such-store')).status).toBeGreaterThanOrEqual(403);
   });
 
-  it('suggests the language switcher for the header once the site has a second language, until one is there', async () => {
-    expect((await list()).body.suggestion).toBeNull();
+  it('suggests nothing for a header that already has the switcher, as the ready header has', async () => {
     const added = await add('a', { locale: 'en', copyFrom: true });
-    expect(added.body.suggestion).toMatchObject({ block: 'LanguageSwitcher', where: 'header' });
-    expect(added.body.suggestion.message).toBe('Add a language switcher to the header so visitors can change language.');
+    expect(added.body.suggestion).toBeNull();
+  });
+
+  it('suggests the language switcher for a header of the old kind once the site has a second language, until one is there', async () => {
     const d = getData();
+    await add('a', { locale: 'en', copyFrom: true });
+    const oldHeader = (content: { props: { id: string } }[]) =>
+      content.map((n) => (n.props.id === 'site-header' ? { type: 'Stack', props: { id: 'site-header', as: 'header', direction: 'row', children: [{ type: 'Link', props: { id: 'logo', text: 'Shop', href: '/' } }] } } : n));
+    for (const locale of ['uk', 'en']) {
+      const draft = await d.pages.getDraft('tenant-a', 'store-a', 'home', locale);
+      await d.pages.saveDraft('tenant-a', 'store-a', 'home', locale, { ...draft.data, content: oldHeader(draft.data.content as never) as never }, 'editor', 'user-a');
+    }
+    const suggestion = (await list()).body.suggestion;
+    expect(suggestion).toMatchObject({ block: 'LanguageSwitcher', where: 'header' });
+    expect(suggestion.message).toBe('Add a language switcher to the header so visitors can change language.');
     for (const locale of ['uk', 'en']) {
       const draft = await d.pages.getDraft('tenant-a', 'store-a', 'home', locale);
       const content = draft.data.content.map((n: { props: { id: string; children?: unknown[] } }) =>

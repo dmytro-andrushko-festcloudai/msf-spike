@@ -22,7 +22,10 @@ export const StackSchema = blockSchema({
   direction: adaptive(z.enum(['row', 'column']).default('column')),
   gap: adaptive(SizeValue.optional()),
   wrap: adaptive(z.boolean().optional()),
-  headerScroll: z.enum(HEADER_SCROLL_VALUES).optional(),
+  headerScroll: z
+    .enum(HEADER_SCROLL_VALUES)
+    .optional()
+    .describe('Only on the site header container (id site-header): static scrolls away with the page, sticky stays at the top, autoHide hides when scrolling down and shows when scrolling up. Absent means static; a new site writes sticky'),
   ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,

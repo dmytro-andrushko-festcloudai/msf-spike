@@ -190,7 +190,9 @@ describe('the 404 page', () => {
   });
 });
 
-const hrefsOf = (markup: string) => [...markup.matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
+// The links to the other languages of the ready header are the language switch, not the links of the page; they are checked on their own.
+const withoutLanguageLinks = (markup: string) => markup.replace(/<a [^>]*hrefLang="[^"]*"[^>]*>/g, '');
+const hrefsOf = (markup: string) => [...withoutLanguageLinks(markup).matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
 const pagesOf = (hrefs: string[]) => hrefs.filter((h) => h.startsWith('/') && !/^\/(media|api|block-assets|_next)\b/.test(h));
 
 describe('the system pages in another language', () => {
@@ -322,6 +324,16 @@ describe('the links of a page in another language', () => {
     incoming = {};
     const hrefs = hrefsOf(await html(Page({ params: params(['about']) })));
     expect(pagesOf(hrefs).some((h) => h.startsWith('/en'))).toBe(false);
+  });
+
+  it('lists the languages in the ready header, each with this page in it, and leaves the switch out of the prefix rule', async () => {
+    await withEnglish();
+    await publish();
+    incoming = { 'x-site-locale': 'en' };
+    const markup = await html(Page({ params: params() }));
+    const language = (code: string) => new RegExp(`<a href="([^"]*)" lang="${code}" hrefLang="${code}"`).exec(markup)?.[1];
+    expect(language('uk')).toBe('/');
+    expect(language('en')).toBe('/en');
   });
 
   it('put the prefix on the header and footer of the language', async () => {
