@@ -43,6 +43,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | 3101, 3102 | e2e harness (`e2e/harness/server.mjs`): a page on an allowed and on a foreign origin that frames a `/_preview` link |
 | 3103 | e2e: другий `next start` з `POC_BENCH=1` |
 | 3104 | `scripts/measure.mjs` (виміри H4) |
+| 3210 | `poc/apps/mock-oms`: mock of the OMS Hasura (`npm run start -w mock-oms`); the site-creation dialogs read workgroups and product collections from it |
 | 4209 | remote `storefront-cms` (`nx serve`, хост `ui.internal-dev.festcloud.ai`) |
 | 4200 | shell Meta4 (https, `ui.internal-dev.festcloud.ai`) |
 
@@ -57,6 +58,7 @@ USE_CLAUDE_CLI=1 META4_ORIGIN=https://ui.internal-dev.festcloud.ai:4200,http://l
 | `PUBLIC_STOREFRONT_PORT` | Port that the public address of a site (`canonical`, `hreflang`, sitemap, robots) gets. Set by `npm run dev`, `npm start` and `playwright.config.ts`; leave it unset in production. Never read from the `Host` header |
 | `POC_JWT_SECRET` | Секрет HS256. Обовʼязковий у production; поза ним без нього вбудований секрет розробки |
 | `META4_ORIGIN` | Точні origin через кому: `frame-ancestors` для `/_preview` і `/_blocks` та CORS для API. За замовчуванням `http://localhost:4209`; для low-code сторінок потрібен origin shell |
+| `OMS_GRAPHQL_URL` | Where the server reads workgroups, product collections and their products for the "New site" and "Enable online shop" dialogs. Default `http://127.0.0.1:3210/v1/graphql` (the mock-oms); anything else must be `https`. No credentials are sent, so it is the mock only until the real OMS call carries the user's token |
 | `POC_ALLOW_FAIL_AT=1` | Дозволяє `failAt` у задачах під `next start` |
 | `POC_BENCH=1` | Вмикає `/bench/base-ui` і `/bench/mui` (інакше 404) |
 | `USE_CLAUDE_CLI=1` | Агент іде через локальний Claude Code CLI (`claude -p`, підписка після `claude login`, без API-ключа); має пріоритет над `ANTHROPIC_API_KEY`. Деталі в [agent.md §3](../agent.md#3-як-підключити-без-купівлі-токенів) |
