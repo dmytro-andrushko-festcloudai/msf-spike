@@ -13,12 +13,12 @@ test.describe('Input field in the panel', () => {
     await expect(general.locator('[data-field="multiline"]')).toBeVisible();
     for (const key of ['rows', 'min', 'max', 'step', 'stepper', 'name']) await expect(general.locator(`[data-field="${key}"]`)).toHaveCount(0);
 
-    await general.locator('[data-field="type"] select').selectOption('number');
+    await general.locator('[data-field="type"] select').selectOption({ label: 'Number' });
     for (const key of ['min', 'max', 'step', 'stepper']) await expect(general.locator(`[data-field="${key}"]`)).toBeVisible();
     await expect(general.locator('[data-field="multiline"]')).toHaveCount(0);
     await expect(open.canvas.locator('input[type="number"]')).toHaveCount(1);
 
-    await general.locator('[data-field="type"] select').selectOption('text');
+    await general.locator('[data-field="type"] select').selectOption({ label: 'Text' });
     await general.locator('[data-field="multiline"]').getByText('Yes', { exact: true }).click();
     await expect(general.locator('[data-field="rows"]')).toBeVisible();
     await expect(open.canvas.locator('textarea')).toHaveCount(1);
@@ -96,7 +96,7 @@ test.describe('Switcher field in the panel', () => {
     await expect(open.canvas.locator('input[type="radio"]')).toHaveCount(8);
     await expect(list.getByRole('button', { name: 'Add option' })).toHaveCount(0);
 
-    await general.locator('[data-field="appearance"] select').selectOption('radio');
+    await general.locator('[data-field="appearance"] select').selectOption({ label: 'Radio buttons' });
     await expect(open.canvas.locator('input[type="radio"]').first()).toBeVisible();
   });
 });

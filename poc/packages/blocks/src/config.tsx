@@ -13,6 +13,7 @@ import { DEMO_PRODUCT, type ProductContext } from './product/context';
 import { sectionTree, stripIds } from './sections';
 import { AdaptiveGroup } from './editor/adaptive-field';
 import { nameForField } from './editor/field-name';
+import { optionLabel } from './editor/option-labels';
 import { BLOCK_FIELD_LABELS, FIELD_LABELS, styleGroupsOf } from './editor/style-fields';
 
 export interface SiteContacts {
@@ -77,38 +78,11 @@ const YES_NO = [
   { label: 'No', value: false },
 ];
 
-const HEADER_SCROLL_LABELS: Record<string, string> = {
-  static: 'Scrolls away',
-  sticky: 'Stays at the top',
-  autoHide: 'Hides on scroll down',
-};
-
-const OVERLAY_LABELS: Record<string, string> = { off: 'Off', home: 'Home page only', all: 'All pages' };
-const AFTER_SCROLL_LABELS: Record<string, string> = { solid: 'Becomes solid', transparent: 'Stays transparent', fade: 'Fades out' };
-const TEXT_COLOR_LABELS: Record<string, string> = { light: 'Light', dark: 'Dark' };
-
-const SOURCE_LABELS: Record<string, string> = {
-  'product.name': 'Product name',
-  'product.price': 'Price',
-  'product.compareAtPrice': 'Old price',
-  'product.description': 'Product description',
-  'product.sku': 'Product code',
-  'product.stockStatus': 'Availability',
-  'product.image': 'Product photo',
-  'product.discount': 'Discount',
-  'product.trail': 'Path to the product',
-  'site.email': 'Site e-mail',
-  'site.phone': 'Site phone',
-  'item.title': 'Item title',
-  'item.text': 'Item text',
-  'item.image': 'Item picture',
-};
-
-function optionsOf(node: JsonSchemaNode) {
-  if (node.const !== undefined) return [{ label: String(node.const), value: node.const }];
+function optionsOf(key: string, node: JsonSchemaNode) {
+  if (node.const !== undefined) return [{ label: optionLabel(key, node.const), value: node.const }];
   const values = node.enum ?? node.anyOf?.map((n) => n.const);
   if (!values || values.some((v) => v === undefined)) return null;
-  return (values as (string | number)[]).map((v) => ({ label: String(v), value: v }));
+  return (values as (string | number)[]).map((v) => ({ label: optionLabel(key, v), value: v }));
 }
 
 // An array of unconstrained items can only hold nested blocks (Stack.children); arrays of records stay `array` fields.
@@ -117,8 +91,8 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
 }
 
 function fieldFor(key: string, node: JsonSchemaNode, labels?: Record<string, string>): Field {
-  const options = optionsOf(node);
-  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : key === 'overlay' ? options.map((o) => ({ ...o, label: OVERLAY_LABELS[o.label] ?? o.label })) : key === 'textColor' ? options.map((o) => ({ ...o, label: TEXT_COLOR_LABELS[o.label] ?? o.label })) : key === 'afterScroll' ? options.map((o) => ({ ...o, label: AFTER_SCROLL_LABELS[o.label] ?? o.label })) : options };
+  const options = optionsOf(key, node);
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {

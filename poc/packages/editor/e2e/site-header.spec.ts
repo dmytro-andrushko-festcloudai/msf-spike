@@ -42,9 +42,9 @@ test.describe('the ready header in the editor', () => {
 
     const layout = page.locator('[data-field="layout"] select');
     await expect(layout).toBeVisible();
-    await layout.selectOption({ label: 'centered' });
+    await layout.selectOption({ label: 'Logo in the middle, menu below' });
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('centered');
-    await layout.selectOption({ label: 'minimal' });
+    await layout.selectOption({ label: 'Logo and a menu button only' });
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('minimal');
 
     const props = (await headerChildren(page))[0].props as Record<string, unknown>;
