@@ -8,7 +8,7 @@ import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { alternatesOf, publishedMetadata } from './published-page';
 import { buildMetadata } from './seo';
-import { hasLanguageSwitcher, languageLinksOf } from './language-links';
+import { listsLanguages, languageLinksOf } from './language-links';
 import { renderPage } from './render-page';
 import { contactsOf } from './site-contacts';
 import { shopPageServed } from './sitemap';
@@ -47,7 +47,7 @@ export async function renderSystemPage(
   const { data, theme, settings } = (await cachedPublished(store.id, slug, locale)) ?? (await unpublished(store, slug, locale));
   const view = slug === 'product' || slug === 'products' ? undefined : SHOP_VIEWS[slug];
   const sameAddress = slug === 'products' || slug === 'cart' || slug === 'checkout';
-  const languages = hasLanguageSwitcher(data.content)
+  const languages = listsLanguages(data.content)
     ? await languageLinksOf(store, locale, sameAddress ? { slug, path: `/${slug}`, served: (code) => shopPageServed(store, slug, code) } : null)
     : undefined;
   const page = renderPage(data, theme, await siteShopOf(store), {

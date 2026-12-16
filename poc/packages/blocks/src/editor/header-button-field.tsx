@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
-import { blockDefinitions } from '@msf/block-schema';
+import { SITE_HEADER_LIMITS, blockDefinitions } from '@msf/block-schema';
 import styles from './style-fields.module.css';
 
 export interface HeaderButton {
@@ -92,7 +92,7 @@ export function HeaderButtonField({ value, onChange }: HeaderButtonFieldProps) {
 
   return (
     <div className={styles.click} data-header-button>
-      {text('label', 'Label', 60)}
+      {text('label', 'Label', SITE_HEADER_LIMITS.ctaLabel)}
       {text('href', 'Page or address')}
       <label className={styles.check}>
         <input type="checkbox" checked={draft.newTab} onChange={(e) => update({ ...draft, newTab: e.target.checked })} />

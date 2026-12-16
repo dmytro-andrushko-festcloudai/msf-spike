@@ -47,7 +47,10 @@ const inLocale = (locale: string) => {
   incoming = { host, 'x-site-locale': locale };
 };
 const publishAll = () => getData().publish.create(T, S, 'user-a');
-const headerOf = (markup: string) => /<div id="ready-header"[\s\S]*?<\/noscript><\/div>|<div id="ready-header"[\s\S]*?<\/div><\/div>/.exec(markup)?.[0] ?? '';
+const headerOf = (markup: string) => {
+  const at = markup.indexOf('<div id="ready-header"');
+  return at < 0 ? '' : markup.slice(at, at + 5000);
+};
 
 beforeEach(() => {
   delete (globalThis as { __pocData?: unknown }).__pocData;

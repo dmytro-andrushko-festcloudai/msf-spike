@@ -9,6 +9,8 @@ export const UK: Messages = {
   breadcrumbs: 'Навігаційний ланцюжок',  // uk-input
   language: 'Мова',  // uk-input
   mainMenu: 'Головне меню',  // uk-input
+  menu: 'Меню',  // uk-input
+  siteNamePlaceholder: 'Назва сайту',  // uk-input
   openMenu: 'Відкрити меню',  // uk-input
   closeMenu: 'Закрити меню',  // uk-input
   cartCount: 'Товарів у кошику: {count}',  // uk-input

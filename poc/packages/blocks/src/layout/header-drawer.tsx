@@ -24,7 +24,7 @@ export function HeaderDrawer({ items, languages = [], locale, cta }: HeaderDrawe
   const close = () => setOpen(false);
 
   // The panel lives inside the header: it follows a sticky header, and the container sizes of the page reach it.
-  useEffect(() => setHeader(button.current?.closest<HTMLElement>('[data-site-header]') ?? null), []);
+  useEffect(() => setHeader(button.current?.closest<HTMLElement>('[data-site-header]') ?? document.body), []);
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -35,7 +35,7 @@ export function HeaderDrawer({ items, languages = [], locale, cta }: HeaderDrawe
       </Dialog.Trigger>
       <Dialog.Portal container={header}>
         <Dialog.Backdrop className={styles.backdrop} />
-        <Dialog.Popup className={styles.panel} aria-label={t('mainMenu', locale)}>
+        <Dialog.Popup className={styles.panel} aria-label={t('menu', locale)}>
           <Dialog.Close className={styles.close} aria-label={t('closeMenu', locale)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" />

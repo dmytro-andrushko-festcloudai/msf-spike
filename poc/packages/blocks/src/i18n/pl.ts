@@ -9,6 +9,8 @@ export const PL: Messages = {
   breadcrumbs: 'Ścieżka nawigacji',
   language: 'Język',
   mainMenu: 'Menu główne',
+  menu: 'Menu',
+  siteNamePlaceholder: 'Nazwa strony',
   openMenu: 'Otwórz menu',
   closeMenu: 'Zamknij menu',
   cartCount: 'Produkty w koszyku: {count}',

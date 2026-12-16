@@ -2,6 +2,7 @@
 
 .root {
   position: relative;
+  z-index: 1;
   box-sizing: border-box;
   display: grid;
   align-items: center;
@@ -204,6 +205,7 @@
 
 .backdrop {
   position: absolute;
+  z-index: 39;
   top: 100%;
   left: 0;
   right: 0;

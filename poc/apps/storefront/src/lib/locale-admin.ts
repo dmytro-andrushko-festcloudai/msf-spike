@@ -1,7 +1,7 @@
 import { LOCALE_NAMES, MAX_SITE_LOCALES, SUPPORTED_LOCALES, isSiteLocale } from '@msf/block-schema';
 import { NOT_FOUND_SLUG, isSystemSlug, type LocaleSummary, type Store } from '@msf/data';
 import { getData } from './data';
-import { hasLanguageSwitcher } from './language-links';
+import { listsLanguages } from './language-links';
 
 const nameOf = (locale: string) => (isSiteLocale(locale) ? LOCALE_NAMES[locale] : locale);
 
@@ -41,7 +41,7 @@ export async function localesView(tenantId: string, storeId: string, locales?: L
 /** The languages whose header has no switcher, while the site has more than one language. */
 function switcherSuggestion(store: Store) {
   if (store.locales.length < 2) return null;
-  const without = store.locales.filter((code) => !hasLanguageSwitcher(store.layouts?.[code]?.header));
+  const without = store.locales.filter((code) => !listsLanguages(store.layouts?.[code]?.header));
   if (without.length === 0) return null;
   return {
     block: 'LanguageSwitcher',

@@ -16,15 +16,28 @@ const LANGUAGES = [
 describe('LanguageMenu on the server', () => {
   const html = (props: Record<string, unknown> = {}) => renderToStaticMarkup(<LanguageMenu languages={LANGUAGES} locale="en" {...props} />);
 
-  it('draws the languages as plain links by name, so they are in the HTML and work without script', () => {
+  it('draws the button that the page keeps, named for the current language, closed', () => {
     const out = html();
-    expect(out).toMatch(/^<nav [^>]*aria-label="Language"[^>]*><ul/);
+    expect(out).toMatch(/<button[^>]*aria-label="Language: English"/);
+    expect(out).toMatch(/<button[^>]*aria-expanded="false"/);
+    expect(out).not.toContain('role="dialog"');
+  });
+
+  it('keeps every language as a plain link in the HTML, in a hidden list that a screen reader skips', () => {
+    const out = html();
+    expect(out).toMatch(/<nav class="[^"]*links[^"]*" aria-label="Language" data-language-links="">/);
     expect(out).toContain('<a href="/about"');
     expect(out).toContain('>Українська</a>'); // uk-input
     expect(out).toContain('>Polski</a>');
     expect(out).toMatch(/<a href="\/uk\/about"[^>]*lang="uk"/);
     expect(out.toLowerCase()).toContain('hreflang="uk"');
     expect(out).not.toContain('<script');
+  });
+
+  it('shows the links instead of the button when script is off', () => {
+    const css = /<noscript><style>(.*?)<\/style><\/noscript>/s.exec(html())![1]!;
+    expect(css).toContain('[data-language-links][data-language-links]{display:block}');
+    expect(css).toContain('[data-language-trigger][data-language-trigger]{display:none}');
   });
 
   it('marks the current language', () => {
@@ -38,6 +51,7 @@ describe('LanguageMenu on the server', () => {
 
   it('keeps the plain list in the editor and never turns it into a menu', () => {
     expect(html({ editor: true })).toMatch(/^<nav/);
+    expect(html({ editor: true })).not.toContain('<button');
   });
 });
 
@@ -62,9 +76,17 @@ describe('LanguageMenu in the browser', () => {
   const popup = () => document.querySelector('[data-language-list]') as HTMLElement | null;
   const click = (el: Element) => act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
 
-  it('turns into a button that names the current language and the list, closed at first', async () => {
+  it('has the same button as the server drew, so nothing moves when the page goes live', async () => {
+    // The browser does not draw the content of noscript, and writes the attribute name of a language in lower case.
+    const normal = (markup: string) => markup.replace(/ (id|aria-controls)="[^"]*"/g, '').replace(/<noscript>.*?<\/noscript>/s, '<noscript></noscript>').replace(/hrefLang/g, 'hreflang');
+    const server = renderToStaticMarkup(<LanguageMenu languages={LANGUAGES} locale="en" />);
     await mount();
-    expect(host.querySelector('a')).toBeNull();
+    expect(normal(host.innerHTML)).toBe(normal(server));
+  });
+
+  it('is a closed button that names the current language, with the links still hidden for crawlers', async () => {
+    await mount();
+    expect(host.querySelector('nav[data-language-links]')).not.toBeNull();
     expect(trigger()!.getAttribute('aria-label')).toBe('Language: English');
     expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
     expect(popup()).toBeNull();
@@ -95,5 +117,13 @@ describe('LanguageMenu in the browser', () => {
     await mount({ editor: true });
     expect(host.querySelector('a')).not.toBeNull();
     expect(trigger()).toBeNull();
+  });
+
+  it('opens in the body of the document when the page has no wrapper', async () => {
+    host.className = '';
+    await mount();
+    await click(trigger()!);
+    expect(popup()).not.toBeNull();
+    expect(host.contains(popup())).toBe(false);
   });
 });

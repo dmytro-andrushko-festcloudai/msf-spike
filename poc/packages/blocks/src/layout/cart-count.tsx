@@ -26,7 +26,7 @@ export function CartCount({ locale }: { locale?: string }) {
       <span className={styles.badge} data-cart-count="" aria-hidden="true">
         {count > MAX_SHOWN ? `${MAX_SHOWN}+` : count}
       </span>
-      <span className={styles.sr}>{t('cartCount', locale).replace('{count}', String(count))}</span>
+      <span className={styles.sr}>{t('cartCount', locale).replace('{count}', count > MAX_SHOWN ? `${MAX_SHOWN}+` : String(count))}</span>
     </>
   );
 }

@@ -307,3 +307,27 @@ describe('blank labels', () => {
     expect((header.parse({ cta: { label: ' Buy ', href: '/a' } }) as { cta: { label: string } }).cta.label).toBe('Buy');
   });
 });
+
+describe('custom styles that would cut off the menu panel of the header', () => {
+  const issues = (zoneProps: Record<string, unknown>, headerProps: Record<string, unknown> = {}) =>
+    page([zone('header', [node('SiteHeader', { items: menu(1), ...headerProps })], zoneProps)]);
+
+  it.each(['& { overflow: hidden }', '& { overflow-x: clip }', '& { overflow-y: auto }', '& { overflow: scroll }'])('refuses %s on the header container and on the header block', (customCss) => {
+    const onZone = issues({ customCss });
+    expect(onZone.ok).toBe(false);
+    expect(JSON.stringify(onZone)).toContain('cut off the menu');
+    const onBlock = issues({}, { customCss });
+    expect(onBlock.ok).toBe(false);
+    expect(JSON.stringify(onBlock)).toContain('cut off the menu');
+  });
+
+  it('refuses it for a header made by hand too, since a sticky header breaks the same way', () => {
+    expect(page([zone('header', [], { customCss: '& { overflow: hidden }' })]).ok).toBe(false);
+  });
+
+  it('allows overflow visible, other styles on the header, and overflow on other containers', () => {
+    expect(issues({ customCss: '& { overflow: visible }' }).ok).toBe(true);
+    expect(issues({ customCss: '& { position: sticky }' }).ok).toBe(true);
+    expect(page([node('Stack', { children: [], customCss: '& { overflow: hidden }' })]).ok).toBe(true);
+  });
+});

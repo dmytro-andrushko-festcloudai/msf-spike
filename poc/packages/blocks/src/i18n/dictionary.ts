@@ -10,6 +10,8 @@ const EN = {
   breadcrumbs: 'Breadcrumb trail',
   language: 'Language',
   mainMenu: 'Main menu',
+  menu: 'Menu',
+  siteNamePlaceholder: 'Site name',
   openMenu: 'Open menu',
   closeMenu: 'Close menu',
   cartCount: 'Items in cart: {count}',

@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
-import { hasLanguageSwitcher, languageLinksOf } from './language-links';
+import { listsLanguages, languageLinksOf } from './language-links';
 import { renderPage } from './render-page';
 import { contactsOf } from './site-contacts';
 import { siteShopOf } from './shop-products';
@@ -58,7 +58,7 @@ export function publishedMetadata({ store, published }: PublishedPage): Metadata
 
 export async function renderPublished({ store, published, locale, slug }: PublishedPage) {
   let languages;
-  if (hasLanguageSwitcher(published.data.content)) {
+  if (listsLanguages(published.data.content)) {
     // The home page has one address, `/`, whichever way it was reached.
     const name = slug === (await getData().pages.publishedHome(store.id)) ? '' : slug;
     languages = await languageLinksOf(store, locale, name === undefined ? null : { slug: name, path: name ? `/${name}` : '/' });

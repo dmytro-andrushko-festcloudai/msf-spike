@@ -82,6 +82,14 @@ describe('CartCount', () => {
         window.dispatchEvent(new Event(CART_EVENT));
       });
       expect(host.querySelector('[data-cart-count]')?.textContent).toBe('99+');
+      expect(host.textContent).toContain('Items in cart: 99+');
+      expect(host.textContent).not.toMatch(/\d{4}/);
+    });
+
+    it('counts only the lines the cart accepts, so a line with a huge quantity does not show', async () => {
+      window.localStorage.setItem('msf.cart', JSON.stringify([{ productId: 'a', name: 'a', price: 1, quantity: 1000000 }, { name: 'no id', price: 1, quantity: 2 }]));
+      await mount();
+      expect(host.textContent).toBe('');
     });
 
     it('stops listening when it is removed', async () => {

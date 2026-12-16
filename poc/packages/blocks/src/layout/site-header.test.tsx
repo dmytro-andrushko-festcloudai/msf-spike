@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DICTIONARY } from '../i18n/dictionary';
+import { LanguageMenu } from './language-menu';
 import { SiteHeader } from './site-header';
 
 const noStyle = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<link[^>]*>/g, '');
@@ -150,6 +151,17 @@ describe('SiteHeader on the server', () => {
     expect(html).not.toContain('aria-haspopup');
   });
 
+  it('keeps the logo link named when there is neither a picture nor a site name', () => {
+    const html = render({ siteName: undefined, locale: 'en' });
+    expect(html).toMatch(/<a [^>]*href="\/"[^>]*aria-label="Home"/);
+    expect(render({ siteName: undefined, locale: 'uk' })).toContain(`aria-label="${DICTIONARY.uk.home}"`);
+  });
+
+  it('shows a translated placeholder for the name in the editor when the site has none', () => {
+    expect(render({ editor: true, siteName: undefined })).toContain('>Site name<');
+    expect(render({ editor: true, siteName: undefined, locale: 'uk' })).toContain(`>${DICTIONARY.uk.siteNamePlaceholder}<`);
+  });
+
   it('puts the style of the block on its root', () => {
     expect(render({ padding: { top: 8 } })).toMatch(/^<div id="hd" class="[^"]*"/);
   });
@@ -167,8 +179,8 @@ describe('SiteHeader on the server', () => {
       expect(css).not.toContain('&');
     });
 
-    it('has no noscript without items', () => {
-      expect(render({ items: [] })).not.toContain('<noscript');
+    it('has no menu fallback without items', () => {
+      expect(render({ items: [] })).not.toContain('data-header-burger');
     });
 
     it('keeps the menu links out of the noscript block, so they are not counted twice', () => {
@@ -181,10 +193,11 @@ describe('SiteHeader on the server', () => {
 
 describe('the dictionaries of the header', () => {
   it('have every text of the header in English, Ukrainian and Polish', () => {
-    for (const key of ['mainMenu', 'openMenu', 'closeMenu', 'cartCount'] as const) {
+    for (const key of ['mainMenu', 'menu', 'openMenu', 'closeMenu', 'cartCount', 'siteNamePlaceholder'] as const) {
       for (const locale of ['en', 'uk', 'pl'] as const) expect(DICTIONARY[locale][key], `${locale}.${key}`).toBeTruthy();
       expect(DICTIONARY.uk[key]).not.toBe(DICTIONARY.en[key]);
-      expect(DICTIONARY.pl[key]).not.toBe(DICTIONARY.en[key]);
+      // Polish says "Menu" as English does.
+      if (key !== 'menu') expect(DICTIONARY.pl[key]).not.toBe(DICTIONARY.en[key]);
     }
   });
 });
@@ -207,7 +220,22 @@ describe('the styles of the header', () => {
     expect(css).not.toMatch(/@media\s*\(\s*(max|min)-width/);
   });
 
+  it('give the header its own stacking level, with the backdrop under the panel', () => {
+    expect(css).toMatch(/\.root\s*\{[^}]*z-index:\s*1[;\s]/s);
+    const z = (name: string) => Number(new RegExp(`\\.${name}\\s*\\{[^}]*z-index:\\s*(\\d+)`, 's').exec(css)![1]);
+    expect(z('backdrop')).toBeLessThan(z('panel'));
+  });
+
   it('put the panel under the header, positioned from it', () => {
     expect(css).toMatch(/\.panel\s*\{[^}]*position:\s*absolute[^}]*top:\s*100%/s);
+  });
+});
+
+describe('the list of language links that is not displayed', () => {
+  it('is hidden by a style of the block, not by the hidden attribute, which the page stylesheet forces with !important and so no-script could not undo', () => {
+    const css = readFileSync(new URL('./language-menu.module.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.links\s*\{\s*display:\s*none;?\s*\}/);
+    const html = renderToStaticMarkup(<LanguageMenu languages={LANGUAGES} locale="en" />);
+    expect(html).not.toMatch(/<nav[^>]* hidden/);
   });
 });

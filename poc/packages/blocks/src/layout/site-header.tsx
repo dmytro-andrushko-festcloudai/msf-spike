@@ -76,7 +76,7 @@ export function SiteHeader({
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
       <div id={id} className={`${styles.root} ${className}`} data-site-header="" data-layout={kind} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
         <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
-          {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? 'Site name' : '')}</span>}
+          {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
         </a>
         {menu && (
           <nav className={styles.menu} aria-label={t('mainMenu', locale)} data-header-menu="">

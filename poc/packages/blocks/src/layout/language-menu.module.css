@@ -32,6 +32,10 @@
   font-weight: 600;
 }
 
+.links {
+  display: none;
+}
+
 .trigger {
   display: inline-flex;
   align-items: center;

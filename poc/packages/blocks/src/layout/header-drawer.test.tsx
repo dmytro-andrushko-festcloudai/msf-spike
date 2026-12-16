@@ -58,7 +58,8 @@ describe('HeaderDrawer', () => {
     const panel = dialog()!;
     expect(panel).not.toBeNull();
     expect(host.contains(panel)).toBe(true);
-    expect(panel.getAttribute('aria-label')).toBe('Main menu');
+    expect(panel.getAttribute('aria-label')).toBe('Menu');
+    expect(panel.querySelector('nav')!.getAttribute('aria-label')).toBe('Main menu');
     expect([...panel.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/catalog', '/about', '/about', '/uk/about', '/catalog']);
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });

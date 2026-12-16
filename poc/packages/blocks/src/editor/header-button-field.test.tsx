@@ -43,6 +43,11 @@ describe('HeaderButtonField', () => {
     expect(host.textContent).not.toMatch(/href|newTab|undefined|JSON/);
   });
 
+  it('stops the label at the length the page accepts', async () => {
+    await mount(undefined);
+    expect(input('Label').maxLength).toBe(30);
+  });
+
   it('stores the button once both fields are filled in', async () => {
     const onChange = await mount(undefined);
     await type(input('Label'), 'Order now');

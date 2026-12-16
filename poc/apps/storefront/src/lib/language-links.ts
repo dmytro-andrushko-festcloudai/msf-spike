@@ -15,13 +15,16 @@ export interface HerePage {
   served?: (locale: string) => Promise<boolean>;
 }
 
-/** Whether the tree holds a block that lists the languages (the Language Switcher or the site header), so the other languages are looked up only for a page that shows them. */
-export function hasLanguageSwitcher(node: unknown): boolean {
-  if (Array.isArray(node)) return node.some(hasLanguageSwitcher);
+/** Whether the tree holds a block that lists the languages (a Language Switcher, or a site header or footer that has the switcher on), so the other languages are looked up only for a page that shows them. */
+export function listsLanguages(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(listsLanguages);
   if (node === null || typeof node !== 'object') return false;
   const type = (node as { type?: unknown }).type;
-  if (type === 'LanguageSwitcher' || type === 'SiteHeader') return true;
-  return Object.values(node).some(hasLanguageSwitcher);
+  if (type === 'LanguageSwitcher') return true;
+  if (type === 'SiteHeader' || type === 'SiteFooter') {
+    if ((node as { props?: { showLanguageSwitcher?: unknown } }).props?.showLanguageSwitcher !== false) return true;
+  }
+  return Object.values(node).some(listsLanguages);
 }
 
 /**

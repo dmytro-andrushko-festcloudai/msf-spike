@@ -1,6 +1,7 @@
 import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
 import { FORM_MAX_FIELDS, PAGE_MAX_FORMS } from './form-blocks';
 import { LAYOUT_PARTS, layoutPartOf, type LayoutPart } from './layout-parts';
+import { parseCustomCss } from './custom-css';
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
 /** Blocks that render their children once per item; a control inside one cannot name a single block to control. */
@@ -59,6 +60,9 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
 
     if (props.headerScroll !== undefined && part !== 'header') {
       report('headerScroll', 'Scrolling behaviour can only be set on the site header');
+    }
+    if ((part === 'header' || node.type === 'SiteHeader') && typeof props.customCss === 'string' && clipsOverflow(props.customCss)) {
+      report('customCss', 'Hiding or scrolling what overflows the header would cut off the menu and break a header that stays on top; remove the "overflow" lines');
     }
     const ready = READY_BLOCKS[node.type];
     if (ready) {
@@ -236,6 +240,10 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline === true && props.type !== undefined && props.type !== 'text') report('multiline', 'A multi-line field is plain text');
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
+
+// A menu panel opens below the header, and a sticky header needs its ancestors not to clip, so the header takes no overflow rule but `visible`.
+const clipsOverflow = (css: string) =>
+  parseCustomCss(css).rules.some((rule) => rule.declarations.some((d) => d.prop.startsWith('overflow') && d.value.trim().toLowerCase() !== 'visible'));
 
 const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Form', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart', 'LanguageSwitcher', 'SiteHeader', 'SiteFooter']);
 
