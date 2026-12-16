@@ -583,3 +583,11 @@ describe('breakpoints', () => {
     }
   });
 });
+
+describe('styleOf in the canvas', () => {
+  it('weighs a fill one class more than on the site, so the editor hover tint cannot hide it', () => {
+    const props = { id: 'a', children: [], bgColor: '#3a0d17' };
+    const depth = (editor: boolean) => /^((?:\.a-[0-9a-z]+)+)\{/.exec(css(styleOf('Stack', props, { editor })))![1]!.split('.').length - 1;
+    expect(depth(true)).toBe(depth(false) + 1);
+  });
+});

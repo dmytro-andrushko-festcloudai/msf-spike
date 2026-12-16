@@ -268,10 +268,11 @@ function declarations(type: PrimitiveType, eff: Values, editor: boolean, mediaBa
   return out;
 }
 
-function atomOf(bp: Breakpoint, prop: string, value: string): StyleAtom {
+function atomOf(bp: Breakpoint, prop: string, value: string, editor: boolean): StyleAtom {
   const href = hashOf([bp, prop, value]);
   // One class more than a block's own module CSS can have, so order against it never matters.
-  const selector = `.${href}`.repeat(ORDER.indexOf(bp) + 2);
+  // The canvas gets one more: Puck's hover tint is a `background` shorthand of the same weight on the same node, and the block's own fill must win.
+  const selector = `.${href}`.repeat(ORDER.indexOf(bp) + 2 + (editor ? 1 : 0));
   const rule = `${selector}{${prop}:${value}}`;
   return { href, css: bp === 'desktop' ? rule : `${containerQuery(bp)}{${rule}}` };
 }
@@ -354,7 +355,7 @@ export function styleOf(type: PrimitiveType, props: unknown, opts: StyleOptions 
   for (const bp of ORDER) {
     const current = declarations(type, eff[bp], editor, opts.mediaBase);
     const emit = (prop: string, value: string) => {
-      const atom = atomOf(bp, prop, value);
+      const atom = atomOf(bp, prop, value, editor);
       if (seen.has(atom.href)) return;
       seen.add(atom.href);
       atoms.push(atom);
