@@ -187,7 +187,8 @@ test('the example product list searches, sorts and shows the number of products 
   await expect(page.getByText('Nothing found')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search products' }).fill('');
   await expect(cards.locator('visible=true')).toHaveCount(5);
-  await page.getByRole('combobox', { name: 'Sort products' }).selectOption('priceAsc');
+  await page.getByRole('combobox', { name: 'Sort products' }).click();
+  await page.getByRole('option', { name: 'Price: low to high' }).click();
   const prices = await cards.locator('p').allTextContents();
   const shown = await cards.evaluateAll((els) => els.sort((a, b) => Number((a as HTMLElement).style.order) - Number((b as HTMLElement).style.order)).map((el) => Number(el.querySelector('p')!.textContent!.split(/\s/)[0])));
   expect(prices.length).toBe(5);

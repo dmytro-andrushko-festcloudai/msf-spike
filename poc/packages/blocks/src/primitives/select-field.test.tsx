@@ -169,4 +169,19 @@ describe('Select keyboard', () => {
     await press(trigger(), 'ArrowDown');
     expect(popup()).not.toBeNull();
   });
+
+  it('closes on Tab without choosing, and leaves a modified Tab to the browser', async () => {
+    await mount(withForm());
+    trigger().focus();
+    await open();
+    const ctrlTab = new KeyboardEvent('keydown', { key: 'Tab', ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => items()[1]!.dispatchEvent(ctrlTab));
+    expect(ctrlTab.defaultPrevented).toBe(false);
+    expect(trigger().getAttribute('aria-expanded')).toBe('true');
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    await act(async () => items()[1]!.dispatchEvent(tab));
+    expect(tab.defaultPrevented).toBe(true);
+    expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    expect(entries()).toEqual([['size', 'Small']]);
+  });
 });

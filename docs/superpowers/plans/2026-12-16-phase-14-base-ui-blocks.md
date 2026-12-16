@@ -200,7 +200,7 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.6. Select (найризикованіше без JS)
 
-- [ ] Тести (червоні):
+- [x] Тести (червоні):
   - сервер і перший рендер: рідний `<select name>` з `placeholder` як вимкнений варіант, `required`; без JS обирається й відправляється.
   - після `useLive()`: `Select.Root` (`name`, `required`, `items` з варіантів, значення за замовчуванням порожнє, якщо є `placeholder`), `Trigger` з роллю `combobox`, `Popup` у `PortalHost`; значення, обране до заміни, збережено; `FormData` те саме; порожній вибір з `required` блокує відправлення з нотаткою біля поля.
   - клавіатура: Enter/Space/↓ відкривають, ↑/↓ рухають, друк літери шукає, Esc закриває й повертає фокус на кнопку, Tab закриває.
@@ -208,10 +208,10 @@ Base UI уже використано у двох місцях: `layout/header-d
   - `ProductList`: сортування на Base UI `Select` без `name`, не потрапляє у форму; пошук на `Input`; значення сортування лишаються `default`/`priceAsc`/`priceDesc`/`name`.
   - особливі варіанти: дублікати, порожній рядок, `__proto__`, дуже довгий рядок; без падінь, текст не інтерпретується як розмітка.
   - у редакторі не стає живим, портал не створюється.
-- [ ] Реалізація: `select-field.tsx` (`useLive`, `usePortalContainer`), `select.tsx` лишається серверним; `product-list-view.tsx` бере спільний `SelectField`; стилі `input.module.css`/`popup.module.css`.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e вітрини (форми, ProductList).
+- [x] Реалізація: `select-field.tsx` (`useLive`, `usePortalContainer`), `select.tsx` лишається серверним; `product-list-view.tsx` бере спільний `SelectField`; стилі `input.module.css`/`popup.module.css`.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e вітрини (форми, ProductList).
 
-**Результат 14.6:** (заповнити)
+**Результат 14.6:** 2026-12-16. Select малюється рідним `<select>`, після `useLive()` стає Base UI `Select` (`select-field.tsx`: `SelectField` з підписом і `SelectControl`) з тим самим `name`, `required`, плейсхолдером і обраним значенням; список у `PortalHost`; дублікати варіантів зливаються (`select-choices.ts`, окремий не-клієнтський модуль, бо `select.tsx` серверний). Ширину кнопки задає невидима копія кожного підпису, щоб вона збігалася з рідним списком (e2e: розмір до й після в межах 1 px). Сортування `ProductList` на тому ж `SelectControl` без `name`, значення `default`/`priceAsc`/`priceDesc`/`name`, пошук на Base UI `Input`. Base UI 1.9.0 не закриває список на Tab: додано власний обробник (без Ctrl/Alt/Meta), фокус лишається на кнопці. Закритий список лишається змонтованим із `hidden`. `form.reset()` повертає початкове значення (власний слухач, Base UI не скидає). e2e `select-field.spec.ts` (6): розмір, без JS, клавіатура, 50 варіантів на 320 px, Select у Modal, `__proto__` і довгий текст. Шторку з Select не перевіряв (у шапці немає поля форми). Сервер не пропускає дублікати й порожні варіанти (схема), тож їх покривають лише юніт-тести. vitest 4664 зелених (jsdom бракує, відомо), typecheck і check:english чисті. JS +1 551 B gzip по всіх чанках.
 
 ## Стадія 14.7. Карусель та решта
 

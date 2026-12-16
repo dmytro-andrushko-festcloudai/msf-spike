@@ -67,6 +67,8 @@
 }
 
 .select {
+  cursor: pointer;
+  text-align: left;
   appearance: none;
   padding-right: 2rem;
   background-image: linear-gradient(45deg, transparent 50%, currentcolor 50%), linear-gradient(135deg, currentcolor 50%, transparent 50%);
@@ -137,4 +139,29 @@
 .checkLink {
   color: var(--color-primary-default);
   text-decoration: underline;
+}
+
+.valueBox {
+  display: grid;
+  min-width: 0;
+}
+
+.valueBox > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.valueText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghost::before {
+  content: attr(data-text);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: nowrap;
 }

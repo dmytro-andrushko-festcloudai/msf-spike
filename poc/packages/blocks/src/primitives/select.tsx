@@ -1,6 +1,7 @@
 import { NodeStyles } from '../style/node-styles';
 import { fieldStyleOf } from './field-style';
-import { SelectField, uniqueChoices } from './select-field';
+import { uniqueChoices } from './select-choices';
+import { SelectField } from './select-field';
 import type { PrimitiveProps } from './shared';
 import styles from './input.module.css';
 

@@ -1,23 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from 'react';
 import { Select as BaseSelect } from '@base-ui/react/select';
 import { useLive } from '../popup/use-live';
 import { usePortalContainer } from '../popup/portal-host';
+import type { SelectChoice } from './select-choices';
 import { refOf, type DragRef } from './shared';
 import inputStyles from './input.module.css';
 import popupStyles from '../popup/popup.module.css';
-
-export interface SelectChoice {
-  value: string;
-  label: string;
-}
-
-/** One choice per value, in the order given: a stored duplicate is drawn once. */
-export function uniqueChoices(choices: SelectChoice[]): SelectChoice[] {
-  const seen = new Set<string>();
-  return choices.filter((choice) => !seen.has(choice.value) && seen.add(choice.value));
-}
 
 interface SelectControlProps {
   choices: SelectChoice[];
@@ -51,6 +41,7 @@ export function SelectControl({ choices, className, name, required, placeholder,
   const container = usePortalContainer();
   const native = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const actions = useRef<BaseSelect.Root.Actions | null>(null);
   const controlled = value !== undefined;
   const [own, setOwn] = useState<string | null | undefined>(undefined);
   // The choice made before the swap is read once, in the render that replaces the native select.
@@ -91,6 +82,14 @@ export function SelectControl({ choices, className, name, required, placeholder,
     );
   }
 
+  // A native drop-down is as wide as its widest option; the button reserves the same width with an invisible copy of every label.
+  const widest = [...(placeholder ? [placeholder] : []), ...choices.map((choice) => choice.label)];
+  // Base UI keeps Tab inside the open list; a native drop-down closes on it.
+  const onTab = (event: KeyboardEvent) => {
+    if (event.key !== 'Tab' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    actions.current?.close();
+  };
   const current = controlled ? value : (own ?? null);
   return (
     <BaseSelect.Root
@@ -98,6 +97,7 @@ export function SelectControl({ choices, className, name, required, placeholder,
       required={required === true}
       disabled={disabled}
       items={choices}
+      actionsRef={actions}
       value={current}
       onValueChange={(next) => {
         if (controlled) onValueChange?.(next === null ? '' : String(next));
@@ -113,11 +113,16 @@ export function SelectControl({ choices, className, name, required, placeholder,
         aria-label={ariaLabel}
         aria-labelledby={labelId}
       >
-        <BaseSelect.Value placeholder={placeholder || '​'} />
+        <span className={inputStyles.valueBox}>
+          <BaseSelect.Value className={inputStyles.valueText} placeholder={placeholder || '\u200B'} />
+          {widest.map((text, index) => (
+            <span key={index} className={inputStyles.ghost} data-text={text} aria-hidden="true" />
+          ))}
+        </span>
       </BaseSelect.Trigger>
       <BaseSelect.Portal container={container}>
         <BaseSelect.Positioner className={popupStyles.selectPositioner} alignItemWithTrigger={false} sideOffset={4} collisionPadding={8}>
-          <BaseSelect.Popup className={popupStyles.selectPopup}>
+          <BaseSelect.Popup className={popupStyles.selectPopup} onKeyDown={onTab}>
             <BaseSelect.List className={popupStyles.selectList}>
               {choices.map((choice) => (
                 <BaseSelect.Item key={choice.value} value={choice.value} className={popupStyles.selectItem}>
