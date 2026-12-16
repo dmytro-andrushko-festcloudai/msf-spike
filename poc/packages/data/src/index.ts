@@ -16,3 +16,5 @@ export { defaultLocaleOf } from './locale';
 
 export * from './media';
 export { createLocalMedia, type LocalMedia, type LocalMediaOptions } from './media-local';
+
+export * from './stock-media';

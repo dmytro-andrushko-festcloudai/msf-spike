@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<title>Neutral illustration</title>
+<rect width="1280" height="720" fill="#f3e3c3"/>
+<circle cx="922" cy="216" r="79" fill="#e8b96a"/>
+<path d="M0 490 Q 320 360 640 461 T 1280 432 V 720 H 0 Z" fill="#d9a35b"/>
+<path d="M0 590 Q 384 475 768 576 T 1280 547 V 720 H 0 Z" fill="#c18a45"/>
+</svg>

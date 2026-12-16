@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_HREF_LENGTH } from './href';
+import { STOCK_URLS } from './stock-media';
 
 export const MEDIA_URL_MESSAGE = 'Choose an image from the media library';
 
@@ -9,10 +10,12 @@ const KEY = `${SEGMENT}/(?:websites/${SEGMENT}|library)/[A-Za-z0-9-]{1,64}\\.(?:
 const LIBRARY = new RegExp(`^/media/${KEY}$`);
 // Pictures that ship with the storefront (the placeholders of sections); tenants cannot upload into this folder.
 const BUILT_IN = /^\/block-assets\/[a-z0-9][a-z0-9-]{0,63}\.(?:svg|png|webp|jpg)$/;
+// Shared pictures of the platform: only the addresses of the closed list in `stock-media.ts`.
+const STOCK_SHAPE = /^\/stock\/[a-z0-9][a-z0-9-]{0,63}\.svg$/;
 const HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 // The shape alone, for the JSON Schema an agent reads; `isMediaUrl` adds the host list.
-const PATTERN = new RegExp(`^(?:/media/${KEY}|/block-assets/[a-z0-9][a-z0-9-]{0,63}\\.(?:svg|png|webp|jpg)|https://[a-z0-9.-]{3,253}/media/${KEY})$`);
+const PATTERN = new RegExp(`^(?:/media/${KEY}|/block-assets/[a-z0-9][a-z0-9-]{0,63}\\.(?:svg|png|webp|jpg)|/stock/[a-z0-9][a-z0-9-]{0,63}\\.svg|https://[a-z0-9.-]{3,253}/media/${KEY})$`);
 
 /** Hosts that serve the library besides the site itself (a CDN); none by default. */
 export function mediaHosts(): readonly string[] {
@@ -25,7 +28,7 @@ export function mediaHosts(): readonly string[] {
 
 export function isMediaUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_HREF_LENGTH) return false;
-  if (value.startsWith('/')) return LIBRARY.test(value) || BUILT_IN.test(value);
+  if (value.startsWith('/')) return LIBRARY.test(value) || BUILT_IN.test(value) || (STOCK_SHAPE.test(value) && STOCK_URLS.has(value));
   if (!value.startsWith('https://')) return false;
   const slash = value.indexOf('/', 'https://'.length);
   if (slash < 0) return false;
@@ -37,7 +40,7 @@ export const MediaUrl = z
   .string()
   .regex(PATTERN, { message: MEDIA_URL_MESSAGE })
   .refine(isMediaUrl, { message: MEDIA_URL_MESSAGE })
-  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif, svg) or a built-in "/block-assets/<name>.svg"; pick it in the editor, never type an address');
+  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif, svg) a built-in "/block-assets/<name>.svg" or a shared picture "/stock/<name>.svg" from the list in the picker; pick it in the editor, never type an address');
 
 export const MediaId = z
   .string()
@@ -64,5 +67,5 @@ const ORIGIN = /^https?:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(?::\
  */
 export function withMediaBase(path: string, base: string | undefined): string {
   if (!base || !ORIGIN.test(base)) return path;
-  return path.startsWith('/media/') || path.startsWith('/block-assets/') ? `${base}${path}` : path;
+  return path.startsWith('/media/') || path.startsWith('/block-assets/') || path.startsWith('/stock/') ? `${base}${path}` : path;
 }
