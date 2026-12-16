@@ -304,6 +304,6 @@ describe('SiteHeader over the first section', () => {
 
 describe('SiteHeader without an id', () => {
   it('is not drawn over the section, since nothing could make it solid on scroll', () => {
-    expect(renderToStaticMarkup(<SiteHeader items={ITEMS} overlay="all" />)).not.toContain('data-overlay');
+    expect(renderToStaticMarkup(<SiteHeader id={undefined as unknown as string} items={ITEMS} overlay="all" />)).not.toContain('data-overlay');
   });
 });
