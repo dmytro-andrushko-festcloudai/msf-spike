@@ -52,6 +52,7 @@ describe('SiteHeader over the first section in the page config', () => {
     expect(fields.afterScroll!.options).toEqual([
       { label: 'Becomes solid', value: 'solid' },
       { label: 'Stays transparent', value: 'transparent' },
+      { label: 'Fades out', value: 'fade' },
     ]);
   });
 

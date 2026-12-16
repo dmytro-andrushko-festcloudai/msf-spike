@@ -105,7 +105,14 @@ describe('SiteHeader', () => {
     expect(header.parse({})).toMatchObject({ afterScroll: 'solid' });
     for (const afterScroll of ['solid', 'transparent']) expect(header.safeParse({ afterScroll }).success, afterScroll).toBe(true);
     for (const bad of ['hidden', 'fixed', 'Solid', '', true, 1, null]) expect(header.safeParse({ afterScroll: bad }).success, String(bad)).toBe(false);
-    expect(header.safeParse({ afterScroll: 'nope' }).error!.issues[0]!.message).toBe('Choose Becomes solid or Stays transparent');
+    expect(header.safeParse({ afterScroll: 'fade' }).success).toBe(true);
+    expect(header.safeParse({ afterScroll: 'nope' }).error!.issues[0]!.message).toBe('Choose Becomes solid, Stays transparent or Fades out');
+    expect(header.safeParse({ fadeColor: '#2e0102' }).success).toBe(true);
+    expect(header.safeParse({ fadeColor: 'var(--color-primary-default)' }).success).toBe(true);
+    expect((header.parse({}) as { fadeColor?: string }).fadeColor).toBeUndefined();
+    for (const bad of ['red', 'url(https://evil.test/x)', '#2e0102; background: url(x)', 'var(--x)', 'linear-gradient(red, blue)', '', 3, null]) expect(header.safeParse({ fadeColor: bad }).success, String(bad)).toBe(false);
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'fade', fadeColor: 'red' })])]).ok).toBe(false);
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'fade', fadeColor: '#2e0102' })])]).ok).toBe(true);
     expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'sideways' })])]).ok).toBe(false);
     expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'transparent' })])]).ok).toBe(true);
   });

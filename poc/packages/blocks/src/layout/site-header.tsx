@@ -1,4 +1,4 @@
-import { isMediaUrl, withMediaBase } from '@msf/block-schema';
+import { ColorValue, isMediaUrl, withMediaBase } from '@msf/block-schema';
 import { t } from '../i18n/t';
 import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
@@ -40,10 +40,14 @@ export interface SiteHeaderProps extends PrimitiveProps {
   textColor?: string;
   /** What the header does once the page is scrolled: gets its normal fill (`solid`) or stays transparent. */
   afterScroll?: string;
+  /** The colour of the soft gradient behind a header that fades out; a theme colour or hex. */
+  fadeColor?: string;
 }
 
 const OVERLAYS = ['off', 'home', 'all'] as const;
 const TEXT_COLORS = ['light', 'dark'] as const;
+
+const AFTER = ['solid', 'transparent', 'fade'] as const;
 
 const heightOf = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.min(LOGO_HEIGHT.max, Math.max(LOGO_HEIGHT.min, Math.round(value))) : LOGO_HEIGHT.fallback);
 
@@ -80,6 +84,7 @@ export function SiteHeader({
   overlay,
   textColor,
   afterScroll,
+  fadeColor,
   editor,
   dragRef,
   ...props
@@ -96,12 +101,15 @@ export function SiteHeader({
   // The editor does not know which page it edits, so the canvas shows the home setting as it looks on the home page.
   // Without an id the scroll script cannot find the header to make it solid, so it would stay transparent for good.
   const over = (Boolean(id) || Boolean(editor)) && (mode === 'all' || (mode === 'home' && (home || Boolean(editor))));
+  const after = AFTER.find((a) => a === afterScroll) ?? 'solid';
+  // Only a value the schema accepts reaches the custom property; anything else leaves the default colour.
+  const fade = over && after === 'fade' && ColorValue.safeParse(fadeColor).success ? (fadeColor as string) : undefined;
   const ink = TEXT_COLORS.find((c) => c === textColor) ?? 'light';
 
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
-      <div id={id} className={`${styles.root} ${className}`} data-site-header="" data-layout={kind} {...(over ? { 'data-overlay': ink } : {})} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
+      <div id={id} className={`${styles.root} ${className}`} {...(fade ? { style: { ['--header-fade' as string]: fade } } : {})} data-site-header="" data-layout={kind} {...(over ? { 'data-overlay': ink, 'data-after': after } : {})} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
         <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
           {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
         </a>
@@ -133,7 +141,7 @@ export function SiteHeader({
               <HeaderDrawer items={items} languages={shown} locale={locale} cta={button} />
             ))}
         </div>
-        {over && !editor && id && <HeaderOverlay headerId={id} solidOnScroll={afterScroll !== 'transparent'} />}
+        {over && !editor && id && <HeaderOverlay headerId={id} solidOnScroll={after === 'solid'} />}
         {!editor && (menu || over) && (
           <noscript>
             <style>{`${over ? OVERLAY_NO_SCRIPT_CSS : ''}${menu ? NO_SCRIPT_CSS : ''}`}</style>

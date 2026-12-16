@@ -8,7 +8,7 @@ export interface Preset {
   swatch?: string;
 }
 
-const COLOR_KEYS: ReadonlySet<string> = new Set(['color', 'bgColor', 'borderColor', 'overlay', 'lineColor', 'iconColor']);
+const COLOR_KEYS: ReadonlySet<string> = new Set(['color', 'bgColor', 'borderColor', 'overlay', 'lineColor', 'iconColor', 'fadeColor']);
 const SPACE_KEYS: ReadonlySet<string> = new Set(['padding', 'margin', 'gap']);
 
 export function presetKindOf(key: string): PresetKind | undefined {

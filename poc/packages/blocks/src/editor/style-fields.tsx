@@ -51,6 +51,7 @@ export const FIELD_LABELS: Record<string, string> = {
   headerScroll: 'When scrolling',
   textColor: 'Text colour',
   afterScroll: 'After scrolling',
+  fadeColor: 'Fade colour',
   logoSrc: 'Logo',
   logoAlt: 'Logo description',
   logoHeight: 'Logo height',
@@ -134,7 +135,7 @@ export const FIELD_LABELS: Record<string, string> = {
 
 // Fields whose plain name differs from the one other blocks use; the nested fields of a list read the same way.
 export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
-  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour', afterScroll: 'After scrolling' },
+  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour', afterScroll: 'After scrolling', fadeColor: 'Fade colour' },
   SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
 };
 
@@ -149,7 +150,7 @@ export const FIELD_HINTS: Record<string, string> = {
 };
 /** Hints that belong to one block's field, where the same key means something else on another block. */
 export const BLOCK_FIELD_HINTS: Partial<Record<BlockType, Record<string, string>>> = {
-  SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.', afterScroll: 'The menu stays readable only on a dark picture.' },
+  SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.', 'afterScroll=transparent': 'The menu stays readable only on a dark picture.', 'afterScroll=fade': 'A soft gradient behind the menu keeps it readable over any content.' },
 };
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
@@ -218,6 +219,7 @@ const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepp
 export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
   if (key === 'headerScroll') return values.id === LAYOUT_PARTS.header.id;
   if (key === 'textColor' || key === 'afterScroll') return values.overlay === 'home' || values.overlay === 'all';
+  if (key === 'fadeColor') return (values.overlay === 'home' || values.overlay === 'all') && values.afterScroll === 'fade';
   if (type !== 'Input') return true;
   const kind = values.type ?? 'text';
   if (NUMBER_FIELDS.has(key)) return kind === 'number';
@@ -319,11 +321,16 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
             {text}
           </p>
         ))}
-        {Object.entries(group.hints ?? {}).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true) && (key !== 'afterScroll' || values.afterScroll === 'transparent')).map(([key, text]) => (
-          <p key={key} className={styles.hint} data-field-hint={key}>
-            {text}
-          </p>
-        ))}
+        {Object.entries(group.hints ?? {})
+          .filter(([name]) => {
+            const [key, only] = name.split('=') as [string, string | undefined];
+            return group.keys.includes(key) && (visible?.(key) ?? true) && (only === undefined || values[key] === only);
+          })
+          .map(([name, text]) => (
+            <p key={name} className={styles.hint} data-field-hint={name}>
+              {text}
+            </p>
+          ))}
         {group.keys.includes('headerScroll') && (visible?.('headerScroll') ?? true) && <p className={styles.hint}>{HEADER_SCROLL_HINT}</p>}
         {group.keys.filter((key) => visible?.(key) ?? true).map((key) => {
           const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';

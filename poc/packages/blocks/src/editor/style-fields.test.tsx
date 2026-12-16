@@ -443,7 +443,24 @@ describe('the choice of what the header does after scrolling', () => {
     for (const overlay of ['home', 'all']) expect(isFieldShown('SiteHeader', { overlay }, 'afterScroll'), overlay).toBe(true);
   });
 
-  it('warns about the menu only for "Stays transparent"', () => {
+  it('offers the fade colour only for "Fades out", in plain words', () => {
+    expect(labelOf('SiteHeader', 'fadeColor')).toBe('Fade colour');
+    expect(isFieldShown('SiteHeader', { overlay: 'all', afterScroll: 'fade' }, 'fadeColor')).toBe(true);
+    expect(isFieldShown('SiteHeader', { overlay: 'home', afterScroll: 'fade' }, 'fadeColor')).toBe(true);
+    for (const values of [{ overlay: 'all', afterScroll: 'solid' }, { overlay: 'all', afterScroll: 'transparent' }, { overlay: 'all' }, { overlay: 'off', afterScroll: 'fade' }, {}]) expect(isFieldShown('SiteHeader', values, 'fadeColor'), JSON.stringify(values)).toBe(false);
+    expect(styleGroupsOf('SiteHeader').find((g) => g.id === 'properties')!.keys).toContain('fadeColor');
+  });
+
+  it('says what the fade does, and warns about the menu only for "Stays transparent"', () => {
+    const group = styleGroupsOf('SiteHeader').find((g) => g.keys.includes('afterScroll'))!;
+    const view = (afterScroll: string) =>
+      renderToStaticMarkup(<StyleGroupView group={group} device="desktop" values={{ overlay: 'all', afterScroll }} errors={{}} overridden={[]} Control={() => null} visible={() => true} onChange={() => {}} onReset={() => {}} onBlur={() => {}} onEnter={() => {}} />);
+    expect(view('fade')).toContain('A soft gradient behind the menu keeps it readable over any content.');
+    expect(view('fade')).not.toContain('only on a dark picture');
+    expect(view('solid')).not.toContain('soft gradient');
+  });
+
+  it('warns about the menu only for "Stays transparent" (kept)', () => {
     const group = styleGroupsOf('SiteHeader').find((g) => g.keys.includes('afterScroll'))!;
     const view = (afterScroll: string) =>
       renderToStaticMarkup(<StyleGroupView group={group} device="desktop" values={{ overlay: 'all', afterScroll }} errors={{}} overridden={[]} Control={() => null} visible={() => true} onChange={() => {}} onReset={() => {}} onBlur={() => {}} onEnter={() => {}} />);

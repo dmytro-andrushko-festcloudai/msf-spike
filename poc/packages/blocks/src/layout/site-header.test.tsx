@@ -285,7 +285,7 @@ describe('SiteHeader over the first section', () => {
   it('hands the script what it must do after scrolling: the default and any unknown value become solid', () => {
     const solid = (afterScroll?: unknown) => renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" afterScroll={afterScroll as string} />);
     expect(solid()).toContain('data-overlay');
-    expect(readFileSync(new URL('./site-header.tsx', import.meta.url), 'utf8')).toContain("solidOnScroll={afterScroll !== 'transparent'}");
+    expect(readFileSync(new URL('./site-header.tsx', import.meta.url), 'utf8')).toContain("solidOnScroll={after === 'solid'}");
   });
 
   it('keeps the header readable without script, and adds no inline style from the values', () => {
@@ -304,8 +304,38 @@ describe('SiteHeader over the first section', () => {
     expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
-    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]\s*\{[^}]*box-shadow:\s*0 2px 8px rgb\(0 0 0 \/ 0\.15\)/);
+    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow:\s*0 2px 8px rgb\(0 0 0 \/ 0\.15\)/);
     expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
+  });
+});
+
+describe('SiteHeader that fades out after scrolling', () => {
+  const html = (props: Record<string, unknown>) => renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" afterScroll="fade" {...props} />);
+
+  it('marks the mode and hands the colour to the stylesheet as one custom property, only for a valid colour', () => {
+    expect(html({})).toContain('data-after="fade"');
+    expect(html({})).not.toContain('--header-fade');
+    expect(html({ fadeColor: '#2e0102' })).toContain('style="--header-fade:#2e0102"');
+    expect(html({ fadeColor: 'var(--color-primary-default)' })).toContain('--header-fade:var(--color-primary-default)');
+    for (const bad of ['red', 'url(https://evil.test/x)', '#2e0102;background:url(x)', 'var(--x)', '"><script>']) {
+      const out = html({ fadeColor: bad });
+      expect(out, bad).not.toContain('--header-fade');
+      expect(out, bad).not.toContain('evil.test');
+    }
+  });
+
+  it('takes no colour in the other modes or without the overlay', () => {
+    expect(html({ afterScroll: 'solid', fadeColor: '#2e0102' })).not.toContain('--header-fade');
+    expect(renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} afterScroll="fade" fadeColor="#2e0102" />)).not.toContain('--header-fade');
+    expect(html({ afterScroll: 'melt' })).toContain('data-after="solid"');
+  });
+
+  it('draws the gradient from the block stylesheet only, without a shadow, and not over a solid bar', () => {
+    const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\[data-after='fade'\]\[data-scrolled='true'\]:not\(\[data-solid='true'\]\)\s*\{[^}]*linear-gradient\(to bottom, var\(--header-fade, var\(--header-fade-default\)\), color-mix\(in srgb, var\(--header-fade, var\(--header-fade-default\)\) 0%, transparent\)\)/);
+    expect(css).toMatch(/--header-fade-default:\s*var\(--color-text\)/);
+    expect(css).toMatch(/--header-fade-default:\s*var\(--color-bg\)/);
+    expect(css).toMatch(/\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow/);
   });
 });
 

@@ -84,7 +84,7 @@ const HEADER_SCROLL_LABELS: Record<string, string> = {
 };
 
 const OVERLAY_LABELS: Record<string, string> = { off: 'Off', home: 'Home page only', all: 'All pages' };
-const AFTER_SCROLL_LABELS: Record<string, string> = { solid: 'Becomes solid', transparent: 'Stays transparent' };
+const AFTER_SCROLL_LABELS: Record<string, string> = { solid: 'Becomes solid', transparent: 'Stays transparent', fade: 'Fades out' };
 const TEXT_COLOR_LABELS: Record<string, string> = { light: 'Light', dark: 'Dark' };
 
 const SOURCE_LABELS: Record<string, string> = {

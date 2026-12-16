@@ -254,6 +254,8 @@ test.describe('the header over the first section', () => {
   test('slides away with auto-hide and comes back, staying solid in between', async ({ page, request }) => {
     await setScroll(request, 'autoHide', true, { overlay: 'all' });
     await page.goto(SITE);
+    await page.waitForLoadState('networkidle');
+    await scrollTo(page, 600);
     await scrollTo(page, 1500);
     await expect(header(page)).toHaveAttribute('data-header-hidden', 'true');
     await expect.poll(() => block(page).evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
@@ -315,5 +317,33 @@ test.describe('the header over the first section', () => {
     await expect.poll(async () => (await look(page)).background).not.toBe(TRANSPARENT);
     await page.keyboard.press('Escape');
     await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
+  });
+
+  test('fades out after scrolling: a gradient of one colour behind the menu, no solid fill and no shadow, nothing at the top', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all', afterScroll: 'fade', fadeColor: '#2e0102' });
+    await page.goto(SITE);
+    const paint = () => block(page).evaluate((el) => ({ image: getComputedStyle(el).backgroundImage, colour: getComputedStyle(el).backgroundColor, shadow: getComputedStyle(el).boxShadow, text: getComputedStyle(el).color, height: el.getBoundingClientRect().height }));
+    expect(await paint()).toMatchObject({ image: 'none', colour: TRANSPARENT, shadow: 'none' });
+    await scrollTo(page, 300);
+    await expect(block(page)).toHaveAttribute('data-scrolled', 'true');
+    const now = await paint();
+    expect(now.image).toMatch(/^linear-gradient\(rgb\(46, 1, 2\), .*\/ 0\)\)?$|^linear-gradient\(rgb\(46, 1, 2\), rgba\(\d+, \d+, \d+, 0\)\)$/);
+    expect(now).toMatchObject({ colour: TRANSPARENT, shadow: 'none', text: 'rgb(255, 255, 255)' });
+    await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
+    await scrollTo(page, 0);
+    expect((await paint()).image).toBe('none');
+  });
+
+  test('the fade takes the text colour of the theme when no colour is chosen, and the open menu panel stays solid', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all', afterScroll: 'fade', layout: 'minimal' });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(SITE);
+    await scrollTo(page, 300);
+    expect(await block(page).evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient(');
+    await block(page).locator('button[aria-expanded]').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(block(page)).toHaveAttribute('data-solid', 'true');
+    await expect.poll(() => block(page).evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
+    await expect.poll(async () => (await look(page)).background).not.toBe(TRANSPARENT);
   });
 });
