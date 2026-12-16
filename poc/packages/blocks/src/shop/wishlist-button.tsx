@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Toggle } from '@base-ui/react/toggle';
 import { t } from '../i18n/t';
 import { readWishlist, toggleWishlistId, writeWishlist } from './wishlist';
 import styles from './wishlist-button.module.css';
@@ -22,8 +23,8 @@ export function WishlistButton({ productId, locale }: WishlistButtonProps) {
   };
 
   return (
-    <button type="button" className={`${styles.heart} ${on ? styles.on : ''}`} aria-pressed={on} aria-label={t(on ? 'removeFromWishlist' : 'addToWishlist', locale)} onClick={toggle}>
+    <Toggle className={`${styles.heart} ${on ? styles.on : ''}`} pressed={on} onPressedChange={toggle} aria-label={t(on ? 'removeFromWishlist' : 'addToWishlist', locale)}>
       {on ? '♥' : '♡'}
-    </button>
+    </Toggle>
   );
 }
