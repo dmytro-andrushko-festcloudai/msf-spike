@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 import type { BlockType } from '@msf/block-schema';
+import { Tabs } from '@msf/editor-ui';
 import { TABS, styleGroupsOf, type Tab } from './style-fields';
-import styles from './panel-tabs.module.css';
 
 const TAB_LABELS: Record<Tab, string> = { properties: 'Properties', styles: 'Styles' };
 
@@ -46,13 +46,5 @@ export function PanelTabs({ type }: { type: BlockType }) {
   const tabs = tabsOf(type);
   if (tabs.length < 2) return null;
 
-  return (
-    <div role="tablist" aria-label="Settings" className={styles.tabs}>
-      {tabs.map((tab) => (
-        <button key={tab} type="button" role="tab" aria-selected={tab === active} className={styles.tab} onClick={() => setActive(tab)}>
-          {TAB_LABELS[tab]}
-        </button>
-      ))}
-    </div>
-  );
+  return <Tabs label="Settings" value={active} options={tabs.map((tab) => ({ value: tab, label: TAB_LABELS[tab] }))} onValueChange={(next) => setActive(next as Tab)} />;
 }

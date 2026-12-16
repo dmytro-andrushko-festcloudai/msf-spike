@@ -35,7 +35,7 @@ describe('PanelTabs', () => {
   let root: Root;
 
   function Probe() {
-    return <span data-active>{usePanelTab('Stack')[0]}</span>;
+    return <span data-probe>{usePanelTab('Stack')[0]}</span>;
   }
 
   beforeEach(() => {
@@ -62,7 +62,7 @@ describe('PanelTabs', () => {
     await act(async () => root.render(<><PanelTabs type="Stack" /><Probe /></>));
     await act(async () => tabs()[1]!.click());
     expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
-    expect(host.querySelector('[data-active]')!.textContent).toBe('styles');
+    expect(host.querySelector('[data-probe]')!.textContent).toBe('styles');
   });
 
   it('is not shown for a block with one tab', async () => {

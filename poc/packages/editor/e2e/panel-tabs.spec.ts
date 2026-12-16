@@ -28,4 +28,28 @@ test.describe('Properties and Styles tabs', () => {
     await expect(page.getByRole('tab', { name: 'Styles' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('[data-style-group="spacing"]')).toBeVisible();
   });
+
+  test('leaves no empty bordered rows under the sections of the tab', async ({ page }) => {
+    const open = await openEditor(page, TREE);
+    await open.canvas.locator('[data-puck-component="hello"]').click();
+    const rows = page.locator('.msf-shell__inspector form > div');
+    await expect(page.locator('[data-style-group="properties"]')).toBeVisible();
+    await expect(rows.filter({ visible: true })).toHaveCount(1);
+    await page.getByRole('tab', { name: 'Styles' }).click();
+    await expect(page.locator('[data-style-group="look"]')).toBeVisible();
+    await expect(rows.filter({ visible: true }).filter({ hasNot: page.locator('[data-style-group], [role="tablist"]') })).toHaveCount(0);
+  });
+
+  test('shows where the block is as a trail: Page, its parents, then its own name', async ({ page }) => {
+    const open = await openEditor(page, TREE);
+    const trail = page.getByRole('navigation', { name: 'Where you are in the page' });
+    await expect(trail).toHaveText('Page');
+    await open.canvas.locator('[data-puck-component="hello"]').click();
+    await expect(trail.getByRole('button')).toHaveText(['Page', 'Container']);
+    await expect(trail.locator('[aria-current="page"]')).toHaveText('Text');
+    await trail.getByRole('button', { name: 'Container' }).click();
+    await expect(trail.locator('[aria-current="page"]')).toHaveText('Container');
+    await trail.getByRole('button', { name: 'Page' }).click();
+    await expect(trail.getByRole('button')).toHaveCount(0);
+  });
 });

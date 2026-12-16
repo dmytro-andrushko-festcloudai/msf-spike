@@ -408,3 +408,16 @@ body.msf-shell--resizing {
   padding: 12px;
   box-sizing: border-box;
 }
+
+.msf-shell__panel-head--trail {
+  height: auto;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  border-bottom-color: var(--ed-color-divider, var(--msf-shell-border));
+  font-weight: 400;
+}
+
+/* Each section of a block is one Puck field, and the sections of the other tab render nothing: Puck still draws their bordered, padded rows. */
+.msf-shell__inspector [class*='PuckFields-field_']:has(> [class*='InputWrapper_']:empty) {
+  display: none;
+}

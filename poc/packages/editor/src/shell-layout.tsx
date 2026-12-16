@@ -11,8 +11,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Puck, createUsePuck } from '@puckeditor/core';
+import { Puck, createUsePuck, useGetPuck } from '@puckeditor/core';
+import { Breadcrumbs } from '@msf/editor-ui';
 import { DEVICES, DEVICE_WIDTHS, PaletteNote, blockNotices, deviceOfWidth, paletteKey, stateOfKey, type Device } from '@msf/blocks';
+import { pathToBlock } from './breadcrumb-trail';
 import { fitScale, ZOOM_STEPS } from './canvas-zoom';
 import { ICONS } from './shell-icons';
 import { PageContext, ZoomContext, type CanvasPage } from './shell-context';
@@ -214,13 +216,31 @@ function BlockProblems() {
   );
 }
 
+/** Page > parents > the selected block; a parent is a link that selects it, and Page clears the selection. */
+function InspectorTrail() {
+  const getPuck = useGetPuck();
+  const content = usePuck((s) => s.appState.data.content) as unknown as readonly unknown[];
+  const id = usePuck(selectedId);
+  const labels = usePuck((s) => s.config.components);
+  const labelOf = (type: string) => labels[type]?.label ?? type;
+  const select = (target: string | null) => {
+    const { dispatch, getSelectorForId } = getPuck();
+    dispatch({ type: 'setUi', ui: { itemSelector: target === null ? null : (getSelectorForId(target) ?? null) } });
+  };
+  const blocks = id === undefined ? [] : pathToBlock(content, id, labelOf);
+  const trail = [
+    { id: 'page', label: 'Page', ...(blocks.length > 0 ? { onSelect: () => select(null) } : {}) },
+    ...blocks.map((step, index) => ({ id: step.id, label: step.label, ...(index < blocks.length - 1 ? { onSelect: () => select(step.id) } : {}) })),
+  ];
+  return <Breadcrumbs label="Where you are in the page" trail={trail} />;
+}
+
 function Inspector({ onClose, panel }: { onClose: () => void; panel: PanelWidth }) {
-  const title = usePuck((s) => (s.selectedItem ? (s.config.components[s.selectedItem.type]?.label ?? s.selectedItem.type) : 'Page'));
   return (
     <aside className="msf-shell__inspector" style={{ width: panel.width }}>
       <PanelResizer side="right" label="Resize properties panel" limits={RIGHT_PANEL} panel={panel} testId="resize:right" />
-      <div className="msf-shell__panel-head">
-        <span>{title}</span>
+      <div className="msf-shell__panel-head msf-shell__panel-head--trail">
+        <InspectorTrail />
         <IconButton label="Hide inspector" onClick={onClose}>
           {ICONS.close}
         </IconButton>
