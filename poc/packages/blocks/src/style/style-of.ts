@@ -287,6 +287,12 @@ function customOf(props: unknown, editor: boolean): StyleAtom | undefined {
 
   const parsed = parseCustomCss(props.customCss);
   let rules: CssRule[] = Array.isArray(parsed.rules) ? parsed.rules : [];
+  if (props.id === LAYOUT_PARTS.header.id) {
+    // The same rule the page check applies: these two would break a header that stays on top or cut off its menu panel.
+    rules = rules
+      .map((rule) => ({ ...rule, declarations: rule.declarations.filter((d) => d.prop !== 'position' && !(d.prop.startsWith('overflow') && d.value.trim().toLowerCase() !== 'visible')) }))
+      .filter((rule) => rule.declarations.length > 0);
+  }
   if (editor) {
     // Puck's overlays rely on the node's own display, position and transform.
     rules = rules

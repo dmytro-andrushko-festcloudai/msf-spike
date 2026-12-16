@@ -17,6 +17,7 @@ describe('HeaderScroll on a header built by hand', () => {
     y = 0;
     frames.length = 0;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => void (frames[id - 1] = () => {}));
     Object.defineProperty(window, 'scrollY', { configurable: true, get: () => y });
     host = document.createElement('div');
     host.innerHTML = '<header id="site-header"><a id="link" href="/">Home</a><button id="trigger" aria-expanded="false">Menu</button><details id="more"><summary>More</summary></details></header><main></main>';
@@ -86,7 +87,7 @@ describe('HeaderScroll on a header built by hand', () => {
     expect(hidden()).toBe('true');
   });
 
-  it('does not hide while focus is inside the header, and shows a hidden header when focus enters it', async () => {
+  it('does not hide while keyboard focus is inside the header, and shows a hidden header when focus enters it', async () => {
     await mount();
     (header.querySelector('#link') as HTMLElement).focus();
     scrollTo(300);
@@ -96,6 +97,18 @@ describe('HeaderScroll on a header built by hand', () => {
     expect(hidden()).toBe('true');
     await act(async () => (header.querySelector('#link') as HTMLElement).focus());
     expect(hidden()).toBeNull();
+  });
+
+  it('hides although focus stayed on a button after a mouse click: only visible focus counts', async () => {
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? false : matches.call(this, selector);
+    });
+    await mount();
+    (header.querySelector('#trigger') as HTMLElement).focus();
+    expect(header.contains(document.activeElement)).toBe(true);
+    scrollTo(300);
+    expect(hidden()).toBe('true');
   });
 
   it.each([
@@ -127,6 +140,16 @@ describe('HeaderScroll on a header built by hand', () => {
     await act(async () => root.unmount());
     expect(hidden()).toBeNull();
     expect(remove.mock.calls.some((c) => c[0] === 'scroll')).toBe(true);
+    root = createRoot(document.createElement('div'));
+  });
+
+  it('cancels a frame that is still waiting when it goes away', async () => {
+    await mount();
+    y = 300;
+    window.dispatchEvent(new Event('scroll'));
+    await act(async () => root.unmount());
+    frames.splice(0).forEach((cb) => cb(0));
+    expect(hidden()).toBeNull();
     root = createRoot(document.createElement('div'));
   });
 

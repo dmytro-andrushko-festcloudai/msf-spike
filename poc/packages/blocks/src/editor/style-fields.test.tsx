@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
-import { CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
+import { HEADER_SCROLL_HINT, CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
 import { writeAt } from './write-at';
 import { buildPuckConfig } from '../config';
 
@@ -315,6 +315,13 @@ describe('sectionsOf', () => {
 describe('the Advanced section', () => {
   it('tells the owner that custom CSS is for fine-tuning only', () => {
     expect(CUSTOM_CSS_HINT).toBe('Only for fine-tuning; prefer the settings above');
+  });
+
+  it('says that the canvas does not show the scrolling behaviour, only for the header zone', () => {
+    const group = styleGroupsOf('Stack').find((g) => g.keys.includes('headerScroll'))!;
+    const props = { group, device: 'desktop' as const, values: {}, errors: {}, overridden: [], Control: () => null, onChange() {}, onReset() {} };
+    expect(renderToStaticMarkup(<StyleGroupView {...props} visible={() => true} />)).toContain(HEADER_SCROLL_HINT);
+    expect(renderToStaticMarkup(<StyleGroupView {...props} visible={(key) => key !== 'headerScroll'} />)).not.toContain(HEADER_SCROLL_HINT);
   });
 
   it('shows the hint above the custom CSS field', () => {

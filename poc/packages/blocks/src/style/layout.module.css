@@ -81,6 +81,9 @@
 /* The header zone sticks with CSS alone. No overflow rule may sit on it or on any element above it: a clipping ancestor breaks `sticky`. */
 .headerSticky { position: sticky; top: 0; z-index: 30 }
 
+/* A link to a place on the page would land under the header; 7rem covers the tallest logo (96px) with its padding. */
+:global(html):has(.headerSticky) { scroll-padding-top: 7rem }
+
 /* Only the attribute that HeaderScroll sets hides the header, so without script it stays in view. */
 .headerAutoHide[data-header-hidden="true"] { transform: translateY(-100%) }
 

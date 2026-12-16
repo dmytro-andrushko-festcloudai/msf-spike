@@ -325,9 +325,17 @@ describe('custom styles that would cut off the menu panel of the header', () => 
     expect(page([zone('header', [], { customCss: '& { overflow: hidden }' })]).ok).toBe(false);
   });
 
+  it.each(['& { position: sticky }', '& { position: relative }', '& { position: absolute }', '& { color: red; position: sticky }'])('refuses %s on the header container, with a plain message', (customCss) => {
+    const refused = issues({ customCss });
+    expect(refused.ok).toBe(false);
+    expect(JSON.stringify(refused)).toContain('When scrolling');
+    expect(page([zone('header', [], { customCss })]).ok).toBe(false);
+  });
+
   it('allows overflow visible, other styles on the header, and overflow on other containers', () => {
     expect(issues({ customCss: '& { overflow: visible }' }).ok).toBe(true);
-    expect(issues({ customCss: '& { position: sticky }' }).ok).toBe(true);
+    expect(issues({ customCss: '& { color: red }' }).ok).toBe(true);
+    expect(issues({}, { customCss: '& { position: relative }' }).ok).toBe(true);
     expect(page([node('Stack', { children: [], customCss: '& { overflow: hidden }' })]).ok).toBe(true);
   });
 });

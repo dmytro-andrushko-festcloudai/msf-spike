@@ -138,6 +138,7 @@ export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string
 
 export const labelOf = (type: BlockType, key: string): string => BLOCK_FIELD_LABELS[type]?.[key] ?? FIELD_LABELS[key] ?? key;
 
+export const HEADER_SCROLL_HINT = 'The editor canvas always shows the header in place. See the effect in preview or on the published site.';
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
 export const SCOPE_LABELS = { all: 'all devices', tablet: 'tablet', mobile: 'mobile' } as const;
@@ -295,6 +296,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
       <summary className={styles.title}>{group.title}</summary>
       <div className={styles.rows}>
         {group.keys.includes('customCss') && <p className={styles.hint}>{CUSTOM_CSS_HINT}</p>}
+        {group.keys.includes('headerScroll') && (visible?.('headerScroll') ?? true) && <p className={styles.hint}>{HEADER_SCROLL_HINT}</p>}
         {group.keys.filter((key) => visible?.(key) ?? true).map((key) => {
           const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
           const error = errors[key];

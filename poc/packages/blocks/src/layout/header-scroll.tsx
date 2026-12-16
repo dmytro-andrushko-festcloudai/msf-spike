@@ -17,12 +17,17 @@ export function HeaderScroll({ headerId, editor = false }: { headerId: string; e
     const el = header;
 
     let anchor = window.scrollY;
-    let frame = false;
+    let frame: number | undefined;
     const show = () => el.removeAttribute('data-header-hidden');
-    const inUse = () => el.contains(document.activeElement) || el.querySelector(OPEN) !== null;
+    // A click on a button leaves focus on it for good, so only focus that a keyboard user can see counts.
+    const keyboardInside = () => {
+      const active = document.activeElement;
+      return active !== null && el.contains(active) && active.matches(':focus-visible');
+    };
+    const inUse = () => keyboardInside() || el.querySelector(OPEN) !== null;
 
     function update() {
-      frame = false;
+      frame = undefined;
       const y = window.scrollY;
       if (y <= TOP_ZONE || inUse()) {
         show();
@@ -36,15 +41,15 @@ export function HeaderScroll({ headerId, editor = false }: { headerId: string; e
       anchor = y;
     }
     function onScroll() {
-      if (frame) return;
-      frame = true;
-      requestAnimationFrame(update);
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(update);
     }
 
     window.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('focusin', show);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      if (frame !== undefined) cancelAnimationFrame(frame);
       el.removeEventListener('focusin', show);
       show();
     };

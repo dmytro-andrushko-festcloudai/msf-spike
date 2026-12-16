@@ -42,6 +42,11 @@ describe('headerScroll on the header zone', () => {
     expect(html).not.toContain('data-header-hidden');
   });
 
+  it('keeps a link to a place on the page from landing under a header that stays on top', () => {
+    const css = readFileSync(join(HERE, 'style/layout.module.css'), 'utf8');
+    expect(css).toMatch(/:global\(html\):has\(\.headerSticky\)\s*\{[^}]*scroll-padding-top:\s*7rem/);
+  });
+
   it('autoHide sticks too and hides only through the attribute, so without script the header is visible', () => {
     expect(classesOf({ headerScroll: 'autoHide' })).toEqual(expect.arrayContaining([styles.headerSticky, styles.headerAutoHide]));
     const css = readFileSync(join(HERE, 'style/layout.module.css'), 'utf8');

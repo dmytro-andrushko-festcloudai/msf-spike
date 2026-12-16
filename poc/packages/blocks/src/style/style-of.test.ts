@@ -351,6 +351,19 @@ describe('layout.module.css', () => {
   });
 });
 
+describe('styleOf customCss on the header zone', () => {
+  it('ignores position and clipping overflow, keeps the rest', () => {
+    const r = styleOf('Stack', { id: 'site-header', children: [], customCss: 'position: relative; overflow: hidden; overflow-y: auto; color: red' });
+    expect(r.custom!.css).toContain('color:red');
+    expect(r.custom!.css).not.toMatch(/position|overflow/);
+    expect(styleOf('Stack', { id: 'site-header', children: [], customCss: 'overflow: visible' }).custom!.css).toContain('overflow:visible');
+  });
+
+  it('leaves other containers alone', () => {
+    expect(styleOf('Stack', { id: 'hero', children: [], customCss: 'position: relative; overflow: hidden' }).custom!.css).toMatch(/position:relative/);
+  });
+});
+
 describe('styleOf customCss', () => {
   it('(g) emits one rule with the b-<id> class repeated five times and its media blocks', () => {
     const r = styleOf('Stack', {
