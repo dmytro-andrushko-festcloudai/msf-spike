@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MEDIA_LIMITS } from '@msf/data';
+import { MEDIA_LIMITS, STOCK_MEDIA } from '@msf/data';
 import { signToken } from '../../../../../lib/auth';
 import { getData } from '../../../../../lib/data';
 import { GET as serve } from '../../../../media/[...key]/route';
@@ -217,6 +217,27 @@ describe('another tenant and another site', () => {
     expect((await call(remove, 'b', { params: { storeId: 'store-b2', assetId: ticket.assetId }, method: 'DELETE' })).status).toBe(404);
     expect((await call(list, 'b', { params: { storeId: 'store-b2' } })).body).toEqual({ assets: [] });
     expect(((await call(list, 'b', { params: { storeId: 'store-b1' } })).body as { assets: unknown[] }).assets).toHaveLength(1);
+  });
+});
+
+describe('shared stock pictures', () => {
+  it('are never in the list of a site, so the server has nothing of them to swap or delete', async () => {
+    await uploaded('a', 'store-a');
+    const assets = ((await call(list, 'a', { params: { storeId: 'store-a' } })).body as { assets: { url: string }[] }).assets;
+    expect(assets.every((a) => a.url.startsWith('/media/'))).toBe(true);
+  });
+
+  it('cannot be deleted: a stock id is not a file of the site', async () => {
+    for (const assetId of STOCK_MEDIA.map((i) => i.id)) {
+      expect((await call(remove, 'a', { params: { storeId: 'store-a', assetId }, method: 'DELETE' })).status).toBe(404);
+    }
+  });
+
+  it('keep the list of a site private when the tenant or the site is swapped', async () => {
+    await uploaded('a', 'store-a');
+    expect((await call(list, 'b', { params: { storeId: 'store-a' } })).status).toBe(403);
+    expect((await call(list, 'a', { params: { storeId: 'store-b1' } })).status).toBe(403);
+    expect((await call(list, 'b', { params: { storeId: 'store-b2' } })).body).toEqual({ assets: [] });
   });
 });
 
