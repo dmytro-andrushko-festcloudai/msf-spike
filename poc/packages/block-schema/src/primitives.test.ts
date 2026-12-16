@@ -32,10 +32,12 @@ const MIN = {
   List: { children: [] },
   ProductList: {},
   Cart: { view: 'cart' },
+  SiteHeader: {},
+  SiteFooter: {},
 } as const;
 
-it('PRIMITIVE_TYPES lists the twenty-three blocks', () => {
-  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'LanguageSwitcher', 'Form', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart']);
+it('PRIMITIVE_TYPES lists the twenty-five blocks', () => {
+  expect(PRIMITIVE_TYPES).toEqual(['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', 'Divider', 'Badge', 'Link', 'Icon', 'Breadcrumbs', 'Iframe', 'LanguageSwitcher', 'Form', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart', 'SiteHeader', 'SiteFooter']);
   expect(Object.keys(primitiveDefinitions)).toEqual([...PRIMITIVE_TYPES]);
 });
 
@@ -110,6 +112,8 @@ describe('adaptive keys', () => {
     List: layout,
     ProductList: [...layout, 'columns', 'gap'],
     Cart: layout,
+    SiteHeader: layout,
+    SiteFooter: layout,
     Carousel: [...layout, 'slidesPerView', 'gap'],
   };
   it.each(PRIMITIVE_TYPES)('%s', (type) => {

@@ -7,6 +7,7 @@ import { ProductList } from './product-list/product-list';
 import { Form } from './form/form';
 import { LanguageSwitcher } from './layout/language-switcher';
 import { Modal } from './layout/modal';
+import { SiteFooter, SiteHeader } from './layout/site-part-placeholder';
 import { Cart } from './cart/cart-block';
 import { ProductMeta } from './product/elements';
 import { ProductGallery } from './product/gallery';
@@ -55,4 +56,6 @@ export const primitiveComponents: { [K in PrimitiveType]: ComponentType<any> } =
   List,
   ProductList,
   Cart,
+  SiteHeader,
+  SiteFooter,
 };

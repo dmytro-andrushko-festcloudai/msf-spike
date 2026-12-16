@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, SITE_PART_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
@@ -73,6 +73,12 @@ const YES_NO = [
   { label: 'No', value: false },
 ];
 
+const HEADER_SCROLL_LABELS: Record<string, string> = {
+  static: 'Scrolls away with the page',
+  sticky: 'Stays at the top',
+  autoHide: 'Hides when scrolling down, shows when scrolling up',
+};
+
 const SOURCE_LABELS: Record<string, string> = {
   'product.name': 'Product name',
   'product.price': 'Price',
@@ -104,7 +110,7 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
 
 function fieldFor(key: string, node: JsonSchemaNode): Field {
   const options = optionsOf(node);
-  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : options };
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {
@@ -246,6 +252,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     shopBlocks: { title: 'ShopBlocks', components: ['ProductList', ...(productPage ? productTypes : [])] },
     shopElements: { title: 'Shop Elements', components: productPage ? [] : productTypes, visible: false },
     system: { title: 'System', components: [CART_BLOCK], visible: false },
+    siteParts: { title: 'Site Parts', components: [...SITE_PART_TYPES], visible: false },
   };
 
   const shown = (label: string) => ({

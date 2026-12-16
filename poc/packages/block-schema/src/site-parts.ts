@@ -1,0 +1,173 @@
+import { z } from 'zod';
+import { actionProps } from './actions';
+import { BASE } from './base-blocks';
+import type { BlockDefinition } from './blocks';
+import { isSafeHrefValue } from './href';
+import { MediaUrl } from './media-url';
+import { blockSchema } from './props';
+
+export const SITE_PART_TYPES = ['SiteHeader', 'SiteFooter'] as const;
+export type SitePartType = (typeof SITE_PART_TYPES)[number];
+
+export const SITE_HEADER_LIMITS = {
+  items: 12,
+  label: 40,
+  ctaLabel: 30,
+  logoAlt: 200,
+  logoHeight: { min: 16, max: 96, default: 40 },
+} as const;
+
+export const SITE_FOOTER_LIMITS = {
+  columns: 4,
+  linksPerColumn: 8,
+  social: 8,
+  label: 40,
+  about: 200,
+  copyright: 120,
+  logoAlt: 200,
+} as const;
+
+/** How the header behaves when the page scrolls. It belongs to the zone, so a hand-built header has it too; absent means `sticky`. */
+export const HEADER_SCROLL_VALUES = ['static', 'sticky', 'autoHide'] as const;
+export type HeaderScroll = (typeof HEADER_SCROLL_VALUES)[number];
+
+export const isHeaderScroll = (value: unknown): value is HeaderScroll => (HEADER_SCROLL_VALUES as readonly unknown[]).includes(value);
+
+/** The social networks the footer can link to; a subset of the icon list. */
+export const SOCIAL_ICONS = ['instagram', 'tiktok', 'facebook', 'linkedin'] as const;
+
+const ADDRESS_MESSAGE = 'This address cannot be used. Use a page of your site or a web address starting with https://';
+
+/** A page of the site or an https address; anchors are not offered because the header is on every page. */
+const SiteHref = z
+  .string()
+  .refine((value) => (value.startsWith('/') || value.startsWith('https://')) && isSafeHrefValue(value), { message: ADDRESS_MESSAGE })
+  .describe('Link: a page of the site starting with a single "/" (not "//"), or an address starting with "https://"');
+
+const SocialHref = z
+  .string()
+  .refine((value) => value.startsWith('https://') && isSafeHrefValue(value), { message: 'Social links must start with https://' })
+  .describe('Address of the profile, starting with "https://"');
+
+const label = (max: number) =>
+  z
+    .string()
+    .min(1, { message: 'Write the text' })
+    .max(max, { message: `Use up to ${max} characters` });
+
+const Logo = {
+  logoSrc: MediaUrl.optional(),
+  logoAlt: z.string().max(200).optional(),
+};
+
+const NavLink = z.strictObject({ label: label(SITE_HEADER_LIMITS.label), href: SiteHref });
+
+const HeaderButton = z.strictObject({
+  label: label(SITE_HEADER_LIMITS.ctaLabel),
+  href: SiteHref.optional(),
+  newTab: z.boolean().optional(),
+  action: z.literal('invoke', { message: 'Choose a link or show a popup' }).optional(),
+  target: actionProps.target,
+  method: actionProps.method,
+  arg: actionProps.arg,
+});
+
+const SiteHeaderSchema = blockSchema(
+  {
+    layout: z.enum(['classic', 'centered', 'minimal']).default('classic'),
+    ...Logo,
+    logoHeight: z
+      .number()
+      .int({ message: 'Logo height: a whole number from 16 to 96' })
+      .min(SITE_HEADER_LIMITS.logoHeight.min, { message: 'Logo height: a whole number from 16 to 96' })
+      .max(SITE_HEADER_LIMITS.logoHeight.max, { message: 'Logo height: a whole number from 16 to 96' })
+      .default(SITE_HEADER_LIMITS.logoHeight.default),
+    items: z.array(NavLink).max(SITE_HEADER_LIMITS.items, { message: `You can add up to ${SITE_HEADER_LIMITS.items} menu items` }).default([]),
+    showCart: z.boolean().default(false),
+    showLanguageSwitcher: z.boolean().default(true),
+    cta: HeaderButton.optional(),
+  },
+  BASE,
+);
+
+const FooterColumn = z.strictObject({
+  title: label(SITE_FOOTER_LIMITS.label),
+  links: z.array(NavLink).max(SITE_FOOTER_LIMITS.linksPerColumn, { message: `You can add up to ${SITE_FOOTER_LIMITS.linksPerColumn} links in a column` }),
+});
+
+const SocialLink = z.strictObject({
+  icon: z.enum(SOCIAL_ICONS, { message: 'Choose a social network from the list' }),
+  href: SocialHref,
+});
+
+const SiteFooterSchema = blockSchema(
+  {
+    layout: z.enum(['columns', 'simple']).default('columns'),
+    ...Logo,
+    about: z.string().max(SITE_FOOTER_LIMITS.about, { message: `Use up to ${SITE_FOOTER_LIMITS.about} characters` }).optional(),
+    columns: z.array(FooterColumn).max(SITE_FOOTER_LIMITS.columns, { message: `You can add up to ${SITE_FOOTER_LIMITS.columns} columns` }).default([]),
+    social: z.array(SocialLink).max(SITE_FOOTER_LIMITS.social, { message: `You can add up to ${SITE_FOOTER_LIMITS.social} social links` }).default([]),
+    copyright: z.string().max(SITE_FOOTER_LIMITS.copyright, { message: `Use up to ${SITE_FOOTER_LIMITS.copyright} characters` }).optional(),
+    showContacts: z.boolean().default(true),
+    showLanguageSwitcher: z.boolean().default(true),
+  },
+  BASE,
+);
+
+type Def = Omit<BlockDefinition, 'type'> & { type: SitePartType };
+const def = (d: Def) => d as unknown as BlockDefinition;
+
+export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
+  SiteHeader: def({
+    type: 'SiteHeader',
+    label: 'Site Header',
+    category: 'layout',
+    description:
+      'The ready site header: the logo (a library picture with a description, or the site name when there is none), a menu of up to 12 links, a language switcher, an optional cart and one button. layout is classic (logo left, menu beside it), centered (logo in the middle, menu under it) or minimal (the menu is always behind a menu button); on a tablet and a phone the menu turns into a menu button by itself. The logo always links to the home page of the current language. Place it only inside the site header container (id site-header), one per site; that container has headerScroll (static, sticky or autoHide) for how the header behaves when the page scrolls. showLanguageSwitcher and showCart switch the parts off; the cart is off by default. Menu and button addresses are pages of the site or https addresses.',
+    schema: SiteHeaderSchema,
+    defaults: { layout: 'classic', logoHeight: 40, items: [{ label: 'Home', href: '/' }], showCart: false, showLanguageSwitcher: true },
+    examples: [
+      {
+        layout: 'classic',
+        logoHeight: 40,
+        items: [
+          { label: 'Shop', href: '/catalog' },
+          { label: 'About', href: '/about' },
+          { label: 'Contact', href: '/contact' },
+        ],
+        showCart: true,
+        showLanguageSwitcher: true,
+        cta: { label: 'Order now', href: '/catalog' },
+      },
+    ],
+  }),
+  SiteFooter: def({
+    type: 'SiteFooter',
+    label: 'Site Footer',
+    category: 'layout',
+    description:
+      'The ready site footer: the logo or site name with a short description (up to 200 characters), up to 4 columns of up to 8 links each, up to 8 social links (https only: instagram, tiktok, facebook, linkedin), the contacts from the site settings, a language switcher and a copyright line. layout is columns or simple (everything centered); on a tablet and a phone the columns stack. Place it only inside the site footer container (id site-footer), one per site. Empty parts are not drawn. Link addresses are pages of the site or https addresses.',
+    schema: SiteFooterSchema,
+    defaults: {
+      layout: 'columns',
+      columns: [{ title: 'Shop', links: [{ label: 'Catalog', href: '/catalog' }] }],
+      social: [],
+      showContacts: true,
+      showLanguageSwitcher: true,
+    },
+    examples: [
+      {
+        layout: 'columns',
+        about: 'Handmade ceramics from Kyiv.',
+        columns: [
+          { title: 'Shop', links: [{ label: 'Catalog', href: '/catalog' }, { label: 'Delivery', href: '/delivery' }] },
+          { title: 'Company', links: [{ label: 'About', href: '/about' }, { label: 'Contact', href: '/contact' }] },
+        ],
+        social: [{ icon: 'instagram', href: 'https://instagram.com/example' }],
+        copyright: '2026 Example Shop',
+        showContacts: true,
+        showLanguageSwitcher: true,
+      },
+    ],
+  }),
+};

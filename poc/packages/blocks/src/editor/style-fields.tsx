@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import {
   CLICK_KEYS,
+  LAYOUT_PARTS,
   MAX_CUSTOM_CSS,
   PRIMITIVE_TYPES,
   blockDefinitions,
@@ -47,6 +48,17 @@ export const FIELD_LABELS: Record<string, string> = {
   dot: 'Dot',
   gap: 'Gap',
   wrap: 'Wrap',
+  headerScroll: 'When scrolling',
+  logoSrc: 'Logo',
+  logoAlt: 'Logo description',
+  logoHeight: 'Logo height',
+  showCart: 'Show cart',
+  showLanguageSwitcher: 'Show language switcher',
+  cta: 'Button',
+  about: 'About',
+  social: 'Social links',
+  copyright: 'Copyright line',
+  showContacts: 'Show contacts',
   text: 'Text',
   variant: 'Variant',
   color: 'Text colour',
@@ -178,6 +190,7 @@ export const sectionsOf = (type: BlockType): { tab: Tab; id: GroupId; title: str
 const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepper']);
 
 export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
+  if (key === 'headerScroll') return values.id === LAYOUT_PARTS.header.id;
   if (type !== 'Input') return true;
   const kind = values.type ?? 'text';
   if (NUMBER_FIELDS.has(key)) return kind === 'number';

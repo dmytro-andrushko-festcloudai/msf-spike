@@ -6,7 +6,7 @@ it('blocksJsonSchema has an entry per BLOCK_TYPES with type "object"', () => {
   for (const type of ALL_BLOCK_TYPES) {
     expect(schemas[type]).toMatchObject({ type: 'object' });
   }
-  expect(Object.keys(schemas)).toHaveLength(31);
+  expect(Object.keys(schemas)).toHaveLength(33);
 });
 
 it('exports the primitives with the media pattern on src and the Href pattern on href', () => {
@@ -95,8 +95,8 @@ describe('pageJsonSchema', () => {
     }
   });
 
-  it('describes children as a recursive reference and stays under 60 KB', () => {
-    expect(json.length).toBeLessThan(60_000);
+  it('describes children as a recursive reference and stays under 64 KB', () => {
+    expect(json.length).toBeLessThan(64_000);
     expect(JSON.stringify(schema.properties.content)).toContain('$ref');
   });
 

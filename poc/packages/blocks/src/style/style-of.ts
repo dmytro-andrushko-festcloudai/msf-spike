@@ -99,6 +99,8 @@ const OWN_KEYS: Record<PrimitiveType, readonly string[]> = {
   ProductList: [],
   Cart: [],
   Iframe: [],
+  SiteHeader: [],
+  SiteFooter: [],
 };
 const VISUAL_KEYS = [...Object.keys(lookProps), ...Object.keys(backgroundProps)];
 
@@ -137,6 +139,8 @@ const NATURAL_DISPLAY: Record<PrimitiveType, string> = {
   ProductList: 'block',
   Cart: 'block',
   Iframe: 'block',
+  SiteHeader: 'block',
+  SiteFooter: 'block',
 };
 
 const RESET: Record<string, string | undefined> = {

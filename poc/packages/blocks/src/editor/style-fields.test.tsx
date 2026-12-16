@@ -30,7 +30,7 @@ describe('styleGroupsOf', () => {
 
   it('maps the Meta4 sections: own fields, size, alignment, spacing, look, extra', () => {
     const keys = (type: BlockType, title: string) => styleGroupsOf(type).find((g) => g.title === title)?.keys;
-    expect(keys('Stack', 'General')).toEqual(['as', 'direction', 'gap', 'wrap', 'ariaLabel', 'onClick']);
+    expect(keys('Stack', 'General')).toEqual(['as', 'direction', 'gap', 'wrap', 'headerScroll', 'ariaLabel', 'onClick']);
     expect(keys('Stack', 'Size')).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
     expect(keys('Stack', 'Alignment')).toEqual(['horizontalAlign', 'verticalAlign']);
     expect(keys('Stack', 'Spacing')).toEqual(['padding', 'margin']);
@@ -364,6 +364,9 @@ describe('Input settings in the panel', () => {
   it('shows every other field of every block, and Input fields that are not conditional', () => {
     expect(isFieldShown('Input', { type: 'email' }, 'label')).toBe(true);
     expect(isFieldShown('Stack', {}, 'rows')).toBe(true);
+    expect(isFieldShown('Stack', { id: 'site-header' }, 'headerScroll')).toBe(true);
+    expect(isFieldShown('Stack', { id: 'hero' }, 'headerScroll')).toBe(false);
+    expect(isFieldShown('Stack', { id: 'site-footer' }, 'headerScroll')).toBe(false);
     expect(isFieldShown('Text', {}, 'min')).toBe(true);
   });
 

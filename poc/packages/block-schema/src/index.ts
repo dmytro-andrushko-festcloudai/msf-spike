@@ -17,6 +17,7 @@ export * from './props';
 export * from './actions';
 export * from './tree-rules';
 export * from './layout-parts';
+export * from './site-parts';
 export * from './sections';
 export * from './locales';
 export * from './site-settings';

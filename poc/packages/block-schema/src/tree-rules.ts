@@ -1,6 +1,6 @@
 import { GENERAL_METHODS, clickIssues, isAction, methodRegistry, type ClickProps } from './actions';
 import { FORM_MAX_FIELDS, PAGE_MAX_FORMS } from './form-blocks';
-import { LAYOUT_PARTS, layoutPartOf } from './layout-parts';
+import { LAYOUT_PARTS, layoutPartOf, type LayoutPart } from './layout-parts';
 import { walkNodes, type PageNode, type ValidationIssue, type WalkInfo } from './validate';
 
 /** Blocks that render their children once per item; a control inside one cannot name a single block to control. */
@@ -44,6 +44,7 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   const reported = new Set<PageNode>();
   let openAtStart = false;
   let forms = 0;
+  const readyCount: Record<LayoutPart, number> = { header: 0, footer: 0 };
   const namesOf = new Map<PageNode, Set<string>>();
 
   walkNodes(content, (node, info) => {
@@ -54,6 +55,18 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
     const part = layoutPartOf(node);
     if (part && (info.depth !== 1 || node.type !== 'Stack' || props.as !== LAYOUT_PARTS[part].as)) {
       report('id', `The site ${part} must be a container of type ${part} at the top of the page`);
+    }
+
+    if (props.headerScroll !== undefined && part !== 'header') {
+      report('headerScroll', 'Scrolling behaviour can only be set on the site header');
+    }
+    const ready = READY_BLOCKS[node.type];
+    if (ready) {
+      const zone = info.depth === 2 && info.parent ? layoutPartOf(info.parent) : undefined;
+      if (zone !== ready.part) report('id', `The site ${ready.part} block can only be placed directly in the site ${ready.part}`);
+      else if (readyCount[ready.part]++ > 0) report('id', `The site ${ready.part} can have only one ${ready.part} block`);
+      if (text(props.logoSrc) !== undefined && !text(props.logoAlt)?.trim()) report('logoAlt', 'Describe the logo for screen readers');
+      if (node.type === 'SiteHeader' && typeof props.cta === 'object' && props.cta !== null) headerButtonIssues(props.cta as ClickProps, report);
     }
 
     if (node.type === 'Button' && !text(props.label)?.trim() && !text(props.ariaLabel)?.trim()) {
@@ -140,6 +153,15 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
 
   return issues;
 
+  function headerButtonIssues(cta: ClickProps, report: (field: string, message: string) => void) {
+    for (const issue of clickIssues(cta)) report(`cta.${issue.field}`, issue.message);
+    if (cta.action !== 'invoke') return;
+    const { target, method } = cta;
+    if (!target) return;
+    if (!typeOfId.has(target)) report('cta.target', 'The block to control is not on this page');
+    else if (method && !canDo(typeOfId.get(target)!, propsOfId.get(target)!, method)) report('cta.method', 'This block cannot do that');
+  }
+
   function formIssues(node: PageNode, above: { node: PageNode }[], report: (field: string, message: string) => void) {
     forms++;
     if (forms > PAGE_MAX_FORMS) report('displayName', `A page can have at most ${PAGE_MAX_FORMS} forms`);
@@ -195,6 +217,11 @@ export function validateTree(content: PageNode[], options: TreeOptions = {}): Va
   }
 }
 
+const READY_BLOCKS: Partial<Record<string, { part: LayoutPart }>> = {
+  SiteHeader: { part: 'header' },
+  SiteFooter: { part: 'footer' },
+};
+
 const FORBIDDEN_IN_FORM: ReadonlySet<string> = new Set(['List', 'ProductList', 'Cart', 'Iframe']);
 const FIELD_TYPES: ReadonlySet<string> = new Set(['Input', 'Select', 'Checkbox', 'Switcher']);
 
@@ -220,7 +247,7 @@ function inputIssues(props: PageNode['props'], report: (field: string, message: 
   if (props.multiline !== true && props.rows !== undefined) report('rows', 'Rows apply to a multi-line field');
 }
 
-const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Form', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart', 'LanguageSwitcher']);
+const INTERACTIVE_TYPES: ReadonlySet<string> = new Set(['Button', 'Input', 'Select', 'Checkbox', 'Switcher', 'Accordion', 'Form', 'Modal', 'Carousel', 'List', 'ProductList', 'Cart', 'LanguageSwitcher', 'SiteHeader', 'SiteFooter']);
 
 function nearestClickable(node: PageNode, ancestors: { node: PageNode; info: WalkInfo; clickable: boolean }[]) {
   const inside = INTERACTIVE_TYPES.has(node.type) || isClickable(node);

@@ -463,7 +463,7 @@ describe('buildPuckConfig categories', () => {
 
   it('lists the five categories of the palette in order, then hides the shop elements and system blocks', () => {
     const c = cats(true);
-    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system']);
+    expect(Object.keys(c)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks', 'shopElements', 'system', 'siteParts']);
     expect(Object.entries(c).filter(([, v]) => v.visible !== false).map(([k]) => k)).toEqual(['basic', 'forms', 'layout', 'sections', 'shopBlocks']);
   });
 
@@ -487,6 +487,10 @@ describe('buildPuckConfig categories', () => {
     expect(onProductPage.shopBlocks!.components).not.toContain('ProductGallery');
   });
 
+  it('keeps the ready header and footer out of the palette until a zone offers them', () => {
+    expect(cats(true).siteParts).toMatchObject({ visible: false, components: ['SiteHeader', 'SiteFooter'] });
+  });
+
   it('keeps the system blocks out of sight', () => {
     expect(cats(true).system).toMatchObject({ visible: false, components: ['Cart'] });
     expect(cats(true).hidden).toBeUndefined();
@@ -495,6 +499,6 @@ describe('buildPuckConfig categories', () => {
   it('shows a block in exactly one visible category, and the primitives in none other than theirs', () => {
     const shown = Object.values(cats(true)).filter((c) => c.visible !== false).flatMap((c) => c.components ?? []);
     // Cart lives in the hidden System category: it belongs to the system pages.
-    for (const type of [...PRIMITIVE_TYPES.filter((t) => t !== 'Cart'), ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
+    for (const type of [...PRIMITIVE_TYPES.filter((t) => t !== 'Cart' && t !== 'SiteHeader' && t !== 'SiteFooter'), ...SECTION_TYPES]) expect(shown.filter((x) => x === type), type).toHaveLength(1);
   });
 });

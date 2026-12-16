@@ -5,11 +5,12 @@ import { ARIA_LABEL, BASE, BASE_TYPES, baseDefinitions, type BaseType } from './
 import { FORM_TYPES, FieldName, formDefinitions, type FormType } from './form-blocks';
 import { LAYOUT_TYPES, layoutDefinitions, type LayoutType } from './layout-blocks';
 import { SHOP_TYPES, shopDefinitions, type ShopType } from './shop-blocks';
+import { HEADER_SCROLL_VALUES, SITE_PART_TYPES, sitePartDefinitions, type SitePartType } from './site-parts';
 import { SizeValue } from './layout';
 import { MediaId, MediaUrl } from './media-url';
 import { adaptive, blockSchema } from './props';
 
-export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES, ...FORM_TYPES, ...LAYOUT_TYPES, ...SHOP_TYPES] as const;
+export const PRIMITIVE_TYPES = ['Stack', 'Grid', 'Text', 'Button', 'Input', 'Image', ...BASE_TYPES, ...FORM_TYPES, ...LAYOUT_TYPES, ...SHOP_TYPES, ...SITE_PART_TYPES] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
 export const AspectRatio = z
@@ -21,6 +22,7 @@ export const StackSchema = blockSchema({
   direction: adaptive(z.enum(['row', 'column']).default('column')),
   gap: adaptive(SizeValue.optional()),
   wrap: adaptive(z.boolean().optional()),
+  headerScroll: z.enum(HEADER_SCROLL_VALUES).optional(),
   ariaLabel: ARIA_LABEL,
   ...linkProps,
   ...actionProps,
@@ -94,7 +96,7 @@ const ImageSchema = blockSchema({
   ...actionProps,
 }, BASE);
 
-function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType | FormType | LayoutType | ShopType> }): BlockDefinition {
+function def<P>(d: Omit<BlockDefinition<P>, 'type'> & { type: Exclude<PrimitiveType, BaseType | FormType | LayoutType | ShopType | SitePartType> }): BlockDefinition {
   return d as unknown as BlockDefinition;
 }
 
@@ -104,7 +106,7 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
     label: 'Container',
     category: 'layout',
     description:
-      'Flex container for other blocks: direction (row or column), gap, wrap, spacing, sizes and alignment. Tag: div, section, header, footer or nav.',
+      'Flex container for other blocks: direction (row or column), gap, wrap, spacing, sizes and alignment. Tag: div, section, header, footer or nav. headerScroll (static, sticky or autoHide) is set only on the site header container (id site-header) and says how the header behaves when the page scrolls.',
     schema: StackSchema,
     defaults: { as: 'div', direction: 'column', children: [] },
     examples: [{ as: 'section', direction: 'row', gap: '16px', padding: '24px', adaptive: { mobile: { direction: 'column' } }, children: [] }],
@@ -161,4 +163,5 @@ export const primitiveDefinitions: Record<PrimitiveType, BlockDefinition> = {
   ...formDefinitions,
   ...layoutDefinitions,
   ...shopDefinitions,
+  ...sitePartDefinitions,
 };

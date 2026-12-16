@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest';
+import {
+  HEADER_SCROLL_VALUES,
+  SITE_FOOTER_LIMITS,
+  SITE_HEADER_LIMITS,
+  blockDefinitions,
+  isHeaderScroll,
+  listBlockMeta,
+  validatePage,
+  type PageNode,
+} from './index';
+
+const header = blockDefinitions.SiteHeader.schema;
+const footer = blockDefinitions.SiteFooter.schema;
+
+const LOGO = '/block-assets/placeholder-square.svg';
+const UNSAFE = ['javascript:alert(1)', 'data:text/html,x', '//evil.test', '/\\evil.test', 'http://plain.test', 'JaVaScRiPt:alert(1)', '/a b'];
+
+const menu = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Page ${i}`, href: `/p${i}` }));
+const links = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Link ${i}`, href: `/l${i}` }));
+
+const node = (type: string, props: Record<string, unknown> = {}, id = type.toLowerCase()): PageNode => ({ type, props: { id, ...props } }) as PageNode;
+const zone = (part: 'header' | 'footer', children: PageNode[], props: Record<string, unknown> = {}): PageNode =>
+  ({ type: 'Stack', props: { id: `site-${part}`, as: part, direction: 'row', children, ...props } }) as PageNode;
+const page = (content: PageNode[]) => validatePage({ content, root: { props: { title: 'Home' } } });
+const messages = (content: PageNode[]) => {
+  const r = page(content);
+  return r.ok ? [] : r.issues;
+};
+
+describe('the limits', () => {
+  it('are one named place for the schema, the panel and the tests', () => {
+    expect(SITE_HEADER_LIMITS).toMatchObject({ items: 12, label: 40, ctaLabel: 30, logoHeight: { min: 16, max: 96 } });
+    expect(SITE_FOOTER_LIMITS).toMatchObject({ columns: 4, linksPerColumn: 8, social: 8, label: 40, about: 200, copyright: 120 });
+  });
+});
+
+describe('HEADER_SCROLL_VALUES', () => {
+  it('are the three choices and nothing else', () => {
+    expect([...HEADER_SCROLL_VALUES]).toEqual(['static', 'sticky', 'autoHide']);
+    expect(isHeaderScroll('sticky')).toBe(true);
+    for (const bad of ['', 'fixed', 'STICKY', undefined, null, 1, {}]) expect(isHeaderScroll(bad)).toBe(false);
+  });
+});
+
+describe('SiteHeader', () => {
+  it('is a layout block that works with no props and with its own defaults', () => {
+    const def = blockDefinitions.SiteHeader;
+    expect(def.category).toBe('layout');
+    expect(def.label).toBe('Site Header');
+    expect(def.description).toMatch(/site header/i);
+    expect(def.description).not.toMatch(/[^\x00-\u024f\u2000-\u206f]/);
+    expect(header.safeParse({}).data).toMatchObject({ layout: 'classic', showCart: false, showLanguageSwitcher: true });
+    expect(header.safeParse(def.defaults).success).toBe(true);
+    expect(listBlockMeta().some((m) => m.type === 'SiteHeader')).toBe(true);
+  });
+
+  it('takes the layout, the logo, the menu, the switches and a button', () => {
+    for (const layout of ['classic', 'centered', 'minimal']) expect(header.safeParse({ layout }).success).toBe(true);
+    expect(header.safeParse({ layout: 'wide' }).success).toBe(false);
+    const full = {
+      layout: 'centered',
+      logoSrc: LOGO,
+      logoAlt: 'Shop logo',
+      logoHeight: 48,
+      items: menu(3),
+      showCart: true,
+      showLanguageSwitcher: false,
+      cta: { label: 'Contact us', href: '/contact' },
+    };
+    expect(header.safeParse(full).success).toBe(true);
+  });
+
+  it('limits the logo height to 16-96 and the logo to the media library', () => {
+    for (const ok of [16, 48, 96]) expect(header.safeParse({ logoHeight: ok }).success, String(ok)).toBe(true);
+    for (const bad of [15, 97, 40.5, '40']) expect(header.safeParse({ logoHeight: bad }).success, String(bad)).toBe(false);
+    expect(header.safeParse({ logoSrc: 'https://evil.test/logo.png', logoAlt: 'x' }).success).toBe(false);
+    expect(header.safeParse({ logoSrc: '/uploads/logo.svg', logoAlt: 'x' }).success).toBe(false);
+  });
+
+  it('allows 12 menu items and refuses the 13th, in words a shop owner understands', () => {
+    expect(header.safeParse({ items: menu(12) }).success).toBe(true);
+    const r = header.safeParse({ items: menu(13) });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0]!.message).toBe('You can add up to 12 menu items');
+  });
+
+  it('keeps labels within 40 characters and the button within 30, and refuses empty ones', () => {
+    expect(header.safeParse({ items: [{ label: 'x'.repeat(40), href: '/a' }] }).success).toBe(true);
+    expect(header.safeParse({ items: [{ label: 'x'.repeat(41), href: '/a' }] }).success).toBe(false);
+    expect(header.safeParse({ items: [{ label: '', href: '/a' }] }).success).toBe(false);
+    expect(header.safeParse({ cta: { label: 'x'.repeat(30), href: '/a' } }).success).toBe(true);
+    expect(header.safeParse({ cta: { label: 'x'.repeat(31), href: '/a' } }).success).toBe(false);
+    expect(header.safeParse({ cta: { label: '', href: '/a' } }).success).toBe(false);
+  });
+
+  it.each(UNSAFE)('refuses the unsafe address %j in a menu item and in the button', (href) => {
+    expect(header.safeParse({ items: [{ label: 'a', href }] }).success).toBe(false);
+    expect(header.safeParse({ cta: { label: 'a', href } }).success).toBe(false);
+  });
+
+  it('says in plain language why an address is refused', () => {
+    const r = header.safeParse({ items: [{ label: 'a', href: 'javascript:alert(1)' }] });
+    expect(r.error!.issues[0]!.message).toBe('This address cannot be used. Use a page of your site or a web address starting with https://');
+  });
+
+  it('gives the button only the actions of a link: a page, an address or showing a popup, never shopping', () => {
+    expect(header.safeParse({ cta: { label: 'Open', action: 'invoke', target: 'popup', method: 'open' } }).success).toBe(true);
+    for (const action of ['addToCart', 'toggleWishlist', 'submit', 'eval']) {
+      expect(header.safeParse({ cta: { label: 'Buy', action } }).success, action).toBe(false);
+    }
+    expect(header.safeParse({ cta: { label: 'x', href: '/a', onclick: 'x()' } }).success).toBe(false);
+  });
+
+  it('refuses unknown keys on the block and on every item', () => {
+    expect(header.safeParse({ nope: 1 }).success).toBe(false);
+    expect(header.safeParse({ items: [{ label: 'a', href: '/a', target: '_top' }] }).success).toBe(false);
+    expect(header.safeParse({ html: '<b>x</b>' }).success).toBe(false);
+    expect(header.safeParse({ children: [] }).success).toBe(false);
+  });
+});
+
+describe('SiteFooter', () => {
+  it('is a layout block that works with no props and with its own defaults', () => {
+    const def = blockDefinitions.SiteFooter;
+    expect(def.category).toBe('layout');
+    expect(def.label).toBe('Site Footer');
+    expect(def.description).not.toMatch(/[^\x00-\u024f\u2000-\u206f]/);
+    expect(footer.safeParse({}).data).toMatchObject({ layout: 'columns', showContacts: true, showLanguageSwitcher: true });
+    expect(footer.safeParse(def.defaults).success).toBe(true);
+  });
+
+  it('takes the layout, a description, columns, social links and a copyright', () => {
+    for (const layout of ['columns', 'simple']) expect(footer.safeParse({ layout }).success).toBe(true);
+    expect(footer.safeParse({ layout: 'grid' }).success).toBe(false);
+    const full = {
+      layout: 'columns',
+      logoSrc: LOGO,
+      logoAlt: 'Shop logo',
+      about: 'Handmade ceramics.',
+      columns: [{ title: 'Shop', links: links(2) }],
+      social: [{ icon: 'instagram', href: 'https://instagram.com/shop' }],
+      copyright: '2026 Shop',
+      showContacts: false,
+      showLanguageSwitcher: false,
+    };
+    expect(footer.safeParse(full).success).toBe(true);
+  });
+
+  it('allows 4 columns of 8 links and 8 social links, and no more', () => {
+    const column = { title: 'Shop', links: links(8) };
+    expect(footer.safeParse({ columns: [column, column, column, column] }).success).toBe(true);
+    const tooMany = footer.safeParse({ columns: [column, column, column, column, column] });
+    expect(tooMany.error!.issues[0]!.message).toBe('You can add up to 4 columns');
+    const tooLong = footer.safeParse({ columns: [{ title: 'Shop', links: links(9) }] });
+    expect(tooLong.error!.issues[0]!.message).toBe('You can add up to 8 links in a column');
+    const icon = { icon: 'facebook', href: 'https://facebook.com/shop' };
+    expect(footer.safeParse({ social: Array.from({ length: 8 }, () => icon) }).success).toBe(true);
+    expect(footer.safeParse({ social: Array.from({ length: 9 }, () => icon) }).error!.issues[0]!.message).toBe('You can add up to 8 social links');
+  });
+
+  it('limits the texts: description 200, copyright 120, titles and labels 40', () => {
+    expect(footer.safeParse({ about: 'x'.repeat(200) }).success).toBe(true);
+    expect(footer.safeParse({ about: 'x'.repeat(201) }).success).toBe(false);
+    expect(footer.safeParse({ copyright: 'x'.repeat(120) }).success).toBe(true);
+    expect(footer.safeParse({ copyright: 'x'.repeat(121) }).success).toBe(false);
+    expect(footer.safeParse({ columns: [{ title: 'x'.repeat(41), links: [] }] }).success).toBe(false);
+    expect(footer.safeParse({ columns: [{ title: 'Shop', links: [{ label: 'x'.repeat(41), href: '/a' }] }] }).success).toBe(false);
+  });
+
+  it.each(UNSAFE)('refuses the unsafe address %j in a column link', (href) => {
+    expect(footer.safeParse({ columns: [{ title: 'Shop', links: [{ label: 'a', href }] }] }).success).toBe(false);
+  });
+
+  it.each(UNSAFE)('refuses the unsafe address %j in a social link', (href) => {
+    expect(footer.safeParse({ social: [{ icon: 'instagram', href }] }).success).toBe(false);
+  });
+
+  it('takes social links only over https and only from the closed list of icons', () => {
+    expect(footer.safeParse({ social: [{ icon: 'tiktok', href: 'https://tiktok.com/@shop' }] }).success).toBe(true);
+    for (const href of ['/instagram', '#top', 'http://instagram.com/shop']) {
+      expect(footer.safeParse({ social: [{ icon: 'instagram', href }] }).success, href).toBe(false);
+    }
+    expect(footer.safeParse({ social: [{ icon: 'instagram', href: '/instagram' }] }).error!.issues[0]!.message).toBe(
+      'Social links must start with https://',
+    );
+    for (const icon of ['cart', 'user', 'mail', 'myspace', '']) {
+      expect(footer.safeParse({ social: [{ icon, href: 'https://x.test/a' }] }).success, icon).toBe(false);
+    }
+  });
+
+  it('refuses unknown keys', () => {
+    expect(footer.safeParse({ nope: 1 }).success).toBe(false);
+    expect(footer.safeParse({ columns: [{ title: 'a', links: [], extra: 1 }] }).success).toBe(false);
+    expect(footer.safeParse({ social: [{ icon: 'instagram', href: 'https://x.test/a', rel: 'me' }] }).success).toBe(false);
+  });
+});
+
+describe('headerScroll on the site header zone', () => {
+  it('accepts the three values on the header zone', () => {
+    for (const value of HEADER_SCROLL_VALUES) expect(messages([zone('header', [], { headerScroll: value })]), value).toEqual([]);
+  });
+
+  it('refuses an unknown value', () => {
+    for (const value of ['fixed', 'STICKY', true, 1]) expect(page([zone('header', [], { headerScroll: value })]).ok, String(value)).toBe(false);
+  });
+
+  it('refuses it on any other block, with the path and a plain message', () => {
+    const issues = messages([zone('header', []), node('Stack', { children: [], headerScroll: 'sticky' }, 'hero')]);
+    expect(issues).toEqual([{ path: 'content.1.props.headerScroll', message: 'Scrolling behaviour can only be set on the site header' }]);
+    const footerIssues = messages([zone('footer', [], { headerScroll: 'sticky' })]);
+    expect(footerIssues.map((i) => i.message)).toEqual(['Scrolling behaviour can only be set on the site header']);
+    expect(page([node('Text', { text: 'x', headerScroll: 'sticky' }, 't')]).ok).toBe(false);
+  });
+});
+
+describe('SiteHeader and SiteFooter stay in their own zone', () => {
+  it('accepts a header block in the header zone and a footer block in the footer zone', () => {
+    expect(messages([zone('header', [node('SiteHeader')]), zone('footer', [node('SiteFooter')])])).toEqual([]);
+  });
+
+  it('refuses a header block on the page, in the footer zone and deeper in the header', () => {
+    const msg = 'The site header block can only be placed directly in the site header';
+    expect(messages([node('SiteHeader')])).toEqual([{ path: 'content.0.props.id', message: msg }]);
+    expect(messages([zone('footer', [node('SiteHeader')])])).toEqual([{ path: 'content.0.props.children.0.props.id', message: msg }]);
+    const box = node('Stack', { children: [node('SiteHeader')] }, 'box');
+    expect(messages([node('Stack', { children: [box] }, 'page')]).map((i) => i.message)).toEqual([msg]);
+    expect(messages([zone('header', [box])]).map((i) => i.message)).toEqual([msg]);
+  });
+
+  it('refuses a footer block on the page, in the header zone and deeper in the footer', () => {
+    const msg = 'The site footer block can only be placed directly in the site footer';
+    expect(messages([node('SiteFooter')]).map((i) => i.message)).toEqual([msg]);
+    expect(messages([zone('header', [node('SiteFooter')])]).map((i) => i.message)).toEqual([msg]);
+    const box = node('Stack', { children: [node('SiteFooter')] }, 'box');
+    expect(messages([zone('footer', [box])]).map((i) => i.message)).toEqual([msg]);
+  });
+
+  it('refuses a second header block in the zone and names it', () => {
+    const issues = messages([zone('header', [node('SiteHeader', {}, 'a'), node('SiteHeader', {}, 'b')])]);
+    expect(issues).toEqual([{ path: 'content.0.props.children.1.props.id', message: 'The site header can have only one header block' }]);
+  });
+
+  it('refuses a second footer block in the zone', () => {
+    const issues = messages([zone('footer', [node('SiteFooter', {}, 'a'), node('SiteFooter', {}, 'b')])]);
+    expect(issues.map((i) => i.message)).toEqual(['The site footer can have only one footer block']);
+  });
+
+  it('keeps a hand-built zone valid: no ready block is required', () => {
+    const handBuilt = zone('header', [node('Link', { text: 'Home', href: '/' }, 'l'), node('Icon', { icon: 'cart', ariaLabel: 'Cart', href: '/cart' }, 'i')], { headerScroll: 'autoHide' });
+    expect(messages([handBuilt, zone('footer', [node('Text', { text: 'Footer' }, 't')])])).toEqual([]);
+  });
+
+  it('keeps a header block valid next to a promo container in the same zone', () => {
+    const promo = node('Stack', { children: [node('Text', { text: 'Free delivery' }, 'promo-text')] }, 'promo');
+    expect(messages([zone('header', [promo, node('SiteHeader')], { direction: 'column', headerScroll: 'sticky' })])).toEqual([]);
+    expect(messages([zone('header', [node('SiteHeader'), promo], { direction: 'column' })])).toEqual([]);
+  });
+
+  it('refuses a block with unknown keys through the page too', () => {
+    expect(page([zone('header', [node('SiteHeader', { script: 'x' })])]).ok).toBe(false);
+  });
+});
+
+describe('the logo needs a description', () => {
+  it('asks for it next to the field when a picture is chosen', () => {
+    const issues = messages([zone('header', [node('SiteHeader', { logoSrc: LOGO })])]);
+    expect(issues).toEqual([{ path: 'content.0.props.children.0.props.logoAlt', message: 'Describe the logo for screen readers' }]);
+    expect(messages([zone('header', [node('SiteHeader', { logoSrc: LOGO, logoAlt: '  ' })])]).map((i) => i.message)).toEqual(['Describe the logo for screen readers']);
+    expect(messages([zone('footer', [node('SiteFooter', { logoSrc: LOGO })])]).map((i) => i.message)).toEqual(['Describe the logo for screen readers']);
+    expect(messages([zone('header', [node('SiteHeader', { logoSrc: LOGO, logoAlt: 'Shop' })])])).toEqual([]);
+    expect(messages([zone('header', [node('SiteHeader')])])).toEqual([]);
+  });
+});
+
+describe('the header button', () => {
+  it('refuses a link together with an action, a missing target and a missing block, in words', () => {
+    const at = (cta: Record<string, unknown>) => messages([zone('header', [node('SiteHeader', { cta }), node('Modal', { children: [] }, 'popup')])]);
+    expect(at({ label: 'Open', action: 'invoke', target: 'popup', method: 'open' })).toEqual([]);
+    expect(at({ label: 'Open', action: 'invoke', target: 'popup', method: 'open', href: '/a' }).map((i) => i.message)).toEqual(['Choose either a link or an action']);
+    expect(at({ label: 'Open', action: 'invoke' }).map((i) => i.path)).toEqual([
+      'content.0.props.children.0.props.cta.target',
+      'content.0.props.children.0.props.cta.method',
+    ]);
+    expect(at({ label: 'Open', action: 'invoke', target: 'missing', method: 'open' }).map((i) => i.message)).toEqual(['The block to control is not on this page']);
+    expect(at({ label: 'Go', href: '#top' }).map((i) => i.path)).toEqual(['content.0.props.children.0.props.cta.href']);
+  });
+});

@@ -1,6 +1,6 @@
 # ADR 0011: one header and footer per site, and where the editor's controls live
 
-Status: **Accepted** for the PoC, 2026-12-11. Extends [ADR 0010](0010-native-editor-vs-iframe.md).
+Status: **Accepted** for the PoC, 2026-12-11. Extends [ADR 0010](0010-native-editor-vs-iframe.md). Partly superseded by [ADR 0012](0012-site-header-and-footer-blocks.md): the header and footer are no longer made only of base blocks; ready `SiteHeader` and `SiteFooter` blocks sit in the same zones.
 
 ## Header and footer
 
