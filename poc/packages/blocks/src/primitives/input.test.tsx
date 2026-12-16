@@ -93,6 +93,26 @@ describe('Input number buttons', () => {
     expect(hidden().value).toBe('0');
   });
 
+  it('leaves PageUp and PageDown with a modifier to the browser, which uses them for tabs and selection', async () => {
+    await mount(<Input id="q" name="qty" type="number" min={0} max={50} step={1} stepper />);
+    const field = host.querySelector('#q-field') as HTMLInputElement;
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey']) {
+      const event = new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true, [modifier]: true });
+      await act(async () => void field.dispatchEvent(event));
+      expect(event.defaultPrevented, modifier).toBe(false);
+    }
+    expect(hidden().value).toBe('');
+  });
+
+  it('keeps required after the swap, so an empty required field blocks the form until a value is set', async () => {
+    await mount(<form><Input id="q" name="qty" type="number" min={1} max={9} required stepper /></form>);
+    const form = host.querySelector('form')!;
+    expect(form.checkValidity()).toBe(false);
+    await act(async () => button('Increase').click());
+    expect(hidden().value).toBe('1');
+    expect(form.checkValidity()).toBe(true);
+  });
+
   it('does not go live in the editor: a native field and no buttons', async () => {
     await mount(<Input id="q" name="qty" type="number" stepper editor />);
     expect(host.querySelector('button')).toBeNull();

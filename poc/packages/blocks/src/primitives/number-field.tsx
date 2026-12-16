@@ -64,6 +64,7 @@ export function NumberFieldControl({ ids, controlClass, fieldId, name, placehold
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+    if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     move.current(event.key === 'PageUp' ? 1 : -1, stepBy * 10);
   };
