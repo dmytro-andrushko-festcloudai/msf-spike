@@ -60,13 +60,48 @@
   background: var(--color-bg);
 }
 
-.buttons .input:checked + .text {
+.radio .input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+.radio .dot {
+  box-sizing: border-box;
+  position: relative;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--color-text) 30%, transparent);
+  border-radius: 50%;
+  background: var(--color-bg);
+  cursor: pointer;
+}
+
+.radio .dot[data-checked] {
+  border-color: var(--color-primary-default);
+}
+
+.radio .dot[data-checked]::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--color-primary-default);
+}
+
+.radio .dot:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 1px;
+}
+
+.buttons .input:checked ~ .text,
+.buttons .input[data-checked] ~ .text {
   border-color: var(--color-primary-default);
   background: var(--color-primary-default);
   color: var(--color-bg);
 }
 
-.buttons .input:focus-visible + .text {
+.buttons .input:focus-visible ~ .text {
   outline: 3px solid var(--color-primary-light-default);
   outline-offset: 1px;
 }

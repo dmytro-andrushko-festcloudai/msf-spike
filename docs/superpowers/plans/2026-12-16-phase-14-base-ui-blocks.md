@@ -187,16 +187,16 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.5. Checkbox і Switcher (за рішенням 3)
 
-- [ ] Тести (червоні):
+- [x] Тести (червоні):
   - сервер і перший рендер: рідні `<input type=checkbox>` і `<input type=radio>` у `<label>` (як зараз); без JS чекбокс і радіо перемикаються й відправляються; `defaultChecked`, `required`, `defaultValue` (Switcher: перший варіант за `required`) без змін.
   - після `useLive()`: `Checkbox.Root` (`role=checkbox`, `aria-checked`) і `RadioGroup` з `Radio.Root`; стан, обраний до заміни, збережено; `FormData` до й після заміни однакові (незазначений чекбокс відсутній); `required` без вибору блокує відправлення, фокус іде на видиму кнопку-роль, а не на схований `<input>`; Space перемикає чекбокс, стрілки рухають радіо, Tab виходить з групи.
   - посилання біля чекбокса (`linkLabel`, `href`, `newTab`) і небезпечна адреса: поведінка й `rel` як зараз.
   - вигляд `buttons` і `radio` у Switcher, напрям `row`/`column` і адаптивні класи: розмір елемента до й після заміни збігається (допуск 1 px, без зсуву розкладки); у редакторі не стає живим; `legend` лишається підписом групи (`Fieldset`).
   - дублікати варіантів і порожній рядок не дають падіння й однакових ключів.
-- [ ] Реалізація: `checkbox-field.tsx`, `switcher-field.tsx` (`useLive`), стилі `input.module.css`/`switcher.module.css` на атрибути `data-checked`, `data-unchecked`, `data-disabled`; серверна частина лишається в `checkbox.tsx` і `switcher.tsx`.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e форм.
+- [x] Реалізація: `checkbox-field.tsx`, `switcher-field.tsx` (`useLive`), стилі `input.module.css`/`switcher.module.css` на атрибути `data-checked`, `data-unchecked`, `data-disabled`; серверна частина лишається в `checkbox.tsx` і `switcher.tsx`.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e форм.
 
-**Результат 14.5:** (заповнити)
+**Результат 14.5:** 2026-12-16. Checkbox і Switcher малюються рідними елементами, після `useLive()` стають Base UI (`Checkbox.Root`; `Fieldset`, `RadioGroup`, `Radio.Root`) з тим самим `name`, станом і `required`; ім'я лише на схованому `<input>`. Нові `checkbox-field.tsx`, `switcher-field.tsx`; дублікати варіантів зливаються в один. Розмір до й після заміни збігається (e2e `choice-fields.spec.ts`, у Chromium без JS і з JS, допуск 1 px). vitest 4647 зелених (jsdom бракує, відомо), typecheck і check:english чисті. JS +2 247 B gzip по всіх чанках. `forms.spec.ts`/`language-switch.spec.ts`: пошук прапорця за роллю замість `input[name]`.
 
 ## Стадія 14.6. Select (найризикованіше без JS)
 

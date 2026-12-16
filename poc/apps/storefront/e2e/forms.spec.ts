@@ -26,7 +26,7 @@ test('a visitor sends the contact form without leaving the page and the owner re
   const form = page.locator('form[action="/api/forms/contact-form"]');
   await form.locator('input[name="name"]').fill('Ann Visitor');
   await form.locator('input[name="email"]').fill('ann@example.com');
-  await form.locator('input[name="consent"]').check();
+  await form.getByRole('checkbox').check();
   await form.getByRole('button').click();
   await expect(page.getByRole('status').filter({ hasText: 'Thank you! We will contact you soon.' }).last()).toBeVisible();
   await expect(page).toHaveURL(/\/contact$/);
@@ -46,7 +46,7 @@ test('the same form works with scripts switched off and shows the thank-you mess
   await expect(page.locator('#contact-form-sent')).toBeHidden();
   await form.locator('input[name="name"]').fill('Bob NoScript');
   await form.locator('input[name="email"]').fill('bob@example.com');
-  await form.locator('input[name="consent"]').check();
+  await form.getByRole('checkbox').check();
   await form.getByRole('button').click();
   await expect(page).toHaveURL(/\/contact#contact-form-sent$/);
   await expect(page.locator('#contact-form-sent')).toBeVisible();

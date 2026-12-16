@@ -57,7 +57,7 @@ test('the visitor opens the new language, switches back and forth, and the form 
   const form = plain.locator('form[action="/api/forms/contact-form"]');
   await form.locator('input[name="name"]').fill('Ann Visitor');
   await form.locator('input[name="email"]').fill('ann@example.com');
-  await form.locator('input[name="consent"]').check();
+  await form.getByRole('checkbox').check();
   await form.getByRole('button').click();
   await expect(plain).toHaveURL(`${SITE}/en/contact#contact-form-sent`);
   await context.close();
