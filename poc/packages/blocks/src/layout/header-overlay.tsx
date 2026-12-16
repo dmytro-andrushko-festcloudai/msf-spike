@@ -7,9 +7,9 @@ const BURGER_OPEN = '[data-header-burger][aria-expanded="true"]';
 
 /**
  * Turns the header that lies over the first section solid once the page has scrolled a little, and keeps it solid
- * while the menu panel is open. It sets one attribute on the header's own element and reads only the scroll position.
+ * while the menu panel is open. It sets two attributes on the header's own element and reads only the scroll position.
  */
-export function HeaderOverlay({ headerId }: { headerId: string }) {
+export function HeaderOverlay({ headerId, solidOnScroll = true }: { headerId: string; solidOnScroll?: boolean }) {
   useEffect(() => {
     const header = document.getElementById(headerId);
     if (!header) return;
@@ -18,7 +18,10 @@ export function HeaderOverlay({ headerId }: { headerId: string }) {
 
     function update() {
       frame = undefined;
-      const solid = window.scrollY > SOLID_AFTER || el.querySelector(BURGER_OPEN) !== null;
+      const scrolled = window.scrollY > SOLID_AFTER;
+      const solid = (solidOnScroll && scrolled) || el.querySelector(BURGER_OPEN) !== null;
+      if (scrolled) el.setAttribute('data-scrolled', 'true');
+      else el.removeAttribute('data-scrolled');
       if (solid) el.setAttribute('data-solid', 'true');
       else el.removeAttribute('data-solid');
     }
@@ -35,8 +38,9 @@ export function HeaderOverlay({ headerId }: { headerId: string }) {
       watcher.disconnect();
       if (frame !== undefined) cancelAnimationFrame(frame);
       el.removeAttribute('data-solid');
+      el.removeAttribute('data-scrolled');
     };
-  }, [headerId]);
+  }, [headerId, solidOnScroll]);
 
   return null;
 }

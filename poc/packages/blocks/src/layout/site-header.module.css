@@ -384,6 +384,11 @@
   color: var(--color-text);
 }
 
+/* A small fixed shadow once the page is scrolled, solid or not, so the bar is told from the page under it. */
+.root[data-overlay][data-scrolled='true'] {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
 :global([data-header-hidden='true']) > .root[data-overlay] {
   transform: translateY(-100%);
 }

@@ -84,6 +84,7 @@ const HEADER_SCROLL_LABELS: Record<string, string> = {
 };
 
 const OVERLAY_LABELS: Record<string, string> = { off: 'Off', home: 'Home page only', all: 'All pages' };
+const AFTER_SCROLL_LABELS: Record<string, string> = { solid: 'Becomes solid', transparent: 'Stays transparent' };
 const TEXT_COLOR_LABELS: Record<string, string> = { light: 'Light', dark: 'Dark' };
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -117,7 +118,7 @@ function isFreeFormList(node: JsonSchemaNode): boolean {
 
 function fieldFor(key: string, node: JsonSchemaNode, labels?: Record<string, string>): Field {
   const options = optionsOf(node);
-  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : key === 'overlay' ? options.map((o) => ({ ...o, label: OVERLAY_LABELS[o.label] ?? o.label })) : key === 'textColor' ? options.map((o) => ({ ...o, label: TEXT_COLOR_LABELS[o.label] ?? o.label })) : options };
+  if (options) return { type: RADIO_KEYS.has(key) ? 'radio' : 'select', label: key, options: key === 'source' ? options.map((o) => ({ ...o, label: SOURCE_LABELS[o.label] ?? o.label })) : key === 'headerScroll' ? options.map((o) => ({ ...o, label: HEADER_SCROLL_LABELS[o.label] ?? o.label })) : key === 'overlay' ? options.map((o) => ({ ...o, label: OVERLAY_LABELS[o.label] ?? o.label })) : key === 'textColor' ? options.map((o) => ({ ...o, label: TEXT_COLOR_LABELS[o.label] ?? o.label })) : key === 'afterScroll' ? options.map((o) => ({ ...o, label: AFTER_SCROLL_LABELS[o.label] ?? o.label })) : options };
   if (node.type === 'boolean') return { type: 'radio', label: key, options: YES_NO };
   if (node.type === 'number' || node.type === 'integer') return { type: 'number', label: key };
   if (node.type === 'array' && node.items?.properties) {

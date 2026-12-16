@@ -282,6 +282,12 @@ describe('SiteHeader over the first section', () => {
     expect(render({ overlay: 'off', editor: true })).not.toContain('data-overlay');
   });
 
+  it('hands the script what it must do after scrolling: the default and any unknown value become solid', () => {
+    const solid = (afterScroll?: unknown) => renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" afterScroll={afterScroll as string} />);
+    expect(solid()).toContain('data-overlay');
+    expect(readFileSync(new URL('./site-header.tsx', import.meta.url), 'utf8')).toContain("solidOnScroll={afterScroll !== 'transparent'}");
+  });
+
   it('keeps the header readable without script, and adds no inline style from the values', () => {
     const html = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} overlay="all" textColor="dark" />);
     const noscript = html.match(/<noscript><style>([^<]*)<\/style>/)![1]!;
@@ -298,6 +304,7 @@ describe('SiteHeader over the first section', () => {
     expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
+    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]\s*\{[^}]*box-shadow:\s*0 2px 8px rgb\(0 0 0 \/ 0\.15\)/);
     expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
   });
 });

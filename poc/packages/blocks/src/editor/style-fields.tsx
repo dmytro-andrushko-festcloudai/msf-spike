@@ -50,6 +50,7 @@ export const FIELD_LABELS: Record<string, string> = {
   wrap: 'Wrap',
   headerScroll: 'When scrolling',
   textColor: 'Text colour',
+  afterScroll: 'After scrolling',
   logoSrc: 'Logo',
   logoAlt: 'Logo description',
   logoHeight: 'Logo height',
@@ -133,7 +134,7 @@ export const FIELD_LABELS: Record<string, string> = {
 
 // Fields whose plain name differs from the one other blocks use; the nested fields of a list read the same way.
 export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
-  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour' },
+  SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour', afterScroll: 'After scrolling' },
   SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
 };
 
@@ -148,7 +149,7 @@ export const FIELD_HINTS: Record<string, string> = {
 };
 /** Hints that belong to one block's field, where the same key means something else on another block. */
 export const BLOCK_FIELD_HINTS: Partial<Record<BlockType, Record<string, string>>> = {
-  SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.' },
+  SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.', afterScroll: 'The menu stays readable only on a dark picture.' },
 };
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
 
@@ -216,7 +217,7 @@ const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepp
 
 export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
   if (key === 'headerScroll') return values.id === LAYOUT_PARTS.header.id;
-  if (key === 'textColor') return values.overlay === 'home' || values.overlay === 'all';
+  if (key === 'textColor' || key === 'afterScroll') return values.overlay === 'home' || values.overlay === 'all';
   if (type !== 'Input') return true;
   const kind = values.type ?? 'text';
   if (NUMBER_FIELDS.has(key)) return kind === 'number';
@@ -318,7 +319,7 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
             {text}
           </p>
         ))}
-        {Object.entries(group.hints ?? {}).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true)).map(([key, text]) => (
+        {Object.entries(group.hints ?? {}).filter(([key]) => group.keys.includes(key) && (visible?.(key) ?? true) && (key !== 'afterScroll' || values.afterScroll === 'transparent')).map(([key, text]) => (
           <p key={key} className={styles.hint} data-field-hint={key}>
             {text}
           </p>

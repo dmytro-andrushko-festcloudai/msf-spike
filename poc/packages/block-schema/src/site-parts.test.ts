@@ -101,6 +101,15 @@ describe('SiteHeader', () => {
     expect(page([zone('header', [node('SiteHeader', { overlay: 'home', textColor: 'dark' })])]).ok).toBe(true);
   });
 
+  it('takes what the header does after scrolling from a closed list, solid by default', () => {
+    expect(header.parse({})).toMatchObject({ afterScroll: 'solid' });
+    for (const afterScroll of ['solid', 'transparent']) expect(header.safeParse({ afterScroll }).success, afterScroll).toBe(true);
+    for (const bad of ['hidden', 'fixed', 'Solid', '', true, 1, null]) expect(header.safeParse({ afterScroll: bad }).success, String(bad)).toBe(false);
+    expect(header.safeParse({ afterScroll: 'nope' }).error!.issues[0]!.message).toBe('Choose Becomes solid or Stays transparent');
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'sideways' })])]).ok).toBe(false);
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'all', afterScroll: 'transparent' })])]).ok).toBe(true);
+  });
+
   it('limits the logo height to 16-96 and the logo to the media library', () => {
     for (const ok of [16, 48, 96]) expect(header.safeParse({ logoHeight: ok }).success, String(ok)).toBe(true);
     for (const bad of [15, 97, 40.5, '40']) expect(header.safeParse({ logoHeight: bad }).success, String(bad)).toBe(false);

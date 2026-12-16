@@ -38,6 +38,8 @@ export interface SiteHeaderProps extends PrimitiveProps {
   overlay?: string;
   /** The colour of the text and icons while the header is transparent. */
   textColor?: string;
+  /** What the header does once the page is scrolled: gets its normal fill (`solid`) or stays transparent. */
+  afterScroll?: string;
 }
 
 const OVERLAYS = ['off', 'home', 'all'] as const;
@@ -77,6 +79,7 @@ export function SiteHeader({
   home = false,
   overlay,
   textColor,
+  afterScroll,
   editor,
   dragRef,
   ...props
@@ -130,7 +133,7 @@ export function SiteHeader({
               <HeaderDrawer items={items} languages={shown} locale={locale} cta={button} />
             ))}
         </div>
-        {over && !editor && id && <HeaderOverlay headerId={id} />}
+        {over && !editor && id && <HeaderOverlay headerId={id} solidOnScroll={afterScroll !== 'transparent'} />}
         {!editor && (menu || over) && (
           <noscript>
             <style>{`${over ? OVERLAY_NO_SCRIPT_CSS : ''}${menu ? NO_SCRIPT_CSS : ''}`}</style>

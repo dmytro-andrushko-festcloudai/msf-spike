@@ -185,6 +185,7 @@ test.describe('the header over the first section', () => {
         blockBottom: el.getBoundingClientRect().bottom,
         firstTop: first.getBoundingClientRect().top + window.scrollY,
         scroll: window.scrollY,
+        shadow: getComputedStyle(el).boxShadow,
       };
     });
   const TRANSPARENT = 'rgba(0, 0, 0, 0)';
@@ -281,5 +282,38 @@ test.describe('the header over the first section', () => {
     expect(now.zoneHeight).toBeGreaterThan(30);
     expect(now.firstTop).toBeGreaterThanOrEqual(now.blockBottom - 1);
     await context.close();
+  });
+
+  for (const mode of [undefined, 'sticky', 'autoHide']) {
+    test(`becomes solid after a small scroll and has a shadow only once scrolled (${mode ?? 'static'})`, async ({ page, request }) => {
+      await setScroll(request, mode, true, { overlay: 'all' });
+      await page.goto(SITE);
+      expect((await look(page)).shadow).toBe('none');
+      await scrollTo(page, 100);
+      await expect(block(page)).toHaveAttribute('data-solid', 'true');
+      await expect(block(page)).toHaveAttribute('data-scrolled', 'true');
+      expect((await look(page)).shadow).toContain('rgba(0, 0, 0, 0.15) 0px 2px 8px');
+      if (mode === undefined) return;
+      await scrollTo(page, 0);
+      await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
+      expect((await look(page)).shadow).toBe('none');
+    });
+  }
+
+  test('stays transparent after scrolling when asked to, with the shadow, and is solid with the menu open', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all', afterScroll: 'transparent', layout: 'minimal' });
+    await page.goto(SITE);
+    await scrollTo(page, 300);
+    await expect(block(page)).toHaveAttribute('data-scrolled', 'true');
+    const now = await look(page);
+    expect(now).toMatchObject({ solid: null, background: TRANSPARENT, color: 'rgb(255, 255, 255)', blockTop: 0 });
+    expect(now.shadow).toContain('0px 2px 8px');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await block(page).locator('button[aria-expanded]').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(block(page)).toHaveAttribute('data-solid', 'true');
+    await expect.poll(async () => (await look(page)).background).not.toBe(TRANSPARENT);
+    await page.keyboard.press('Escape');
+    await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
   });
 });

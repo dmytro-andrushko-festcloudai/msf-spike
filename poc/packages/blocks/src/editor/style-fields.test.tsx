@@ -434,6 +434,24 @@ describe('the fields of the ready header and footer', () => {
   });
 });
 
+describe('the choice of what the header does after scrolling', () => {
+  it('is named in plain words and offered only with the header over the section', () => {
+    expect(labelOf('SiteHeader', 'afterScroll')).toBe('After scrolling');
+    expect(styleGroupsOf('SiteHeader').find((g) => g.id === 'properties')!.keys).toContain('afterScroll');
+    expect(isFieldShown('SiteHeader', { overlay: 'off' }, 'afterScroll')).toBe(false);
+    expect(isFieldShown('SiteHeader', {}, 'afterScroll')).toBe(false);
+    for (const overlay of ['home', 'all']) expect(isFieldShown('SiteHeader', { overlay }, 'afterScroll'), overlay).toBe(true);
+  });
+
+  it('warns about the menu only for "Stays transparent"', () => {
+    const group = styleGroupsOf('SiteHeader').find((g) => g.keys.includes('afterScroll'))!;
+    const view = (afterScroll: string) =>
+      renderToStaticMarkup(<StyleGroupView group={group} device="desktop" values={{ overlay: 'all', afterScroll }} errors={{}} overridden={[]} Control={() => null} visible={() => true} onChange={() => {}} onReset={() => {}} onBlur={() => {}} onEnter={() => {}} />);
+    expect(view('transparent')).toContain('The menu stays readable only on a dark picture.');
+    expect(view('solid')).not.toContain('only on a dark picture');
+  });
+});
+
 describe('the hint of the header over the first section', () => {
   const view = (type: 'SiteHeader' | 'Stack') => {
     const group = styleGroupsOf(type).find((g) => g.keys.includes('overlay'))!;

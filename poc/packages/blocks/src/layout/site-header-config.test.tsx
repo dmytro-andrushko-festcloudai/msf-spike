@@ -46,6 +46,15 @@ describe('SiteHeader over the first section in the page config', () => {
     expect(html({})).not.toContain('data-overlay');
   });
 
+  it('offers the after-scroll choice in plain words', () => {
+    const config = buildPuckConfig({ editor: false });
+    const fields = (config.components as Record<string, { fields: Record<string, { options?: { label: string; value: string }[] }> }>).SiteHeader!.fields;
+    expect(fields.afterScroll!.options).toEqual([
+      { label: 'Becomes solid', value: 'solid' },
+      { label: 'Stays transparent', value: 'transparent' },
+    ]);
+  });
+
   it('offers the choices in plain words in the editor panel', () => {
     const config = buildPuckConfig({ editor: false });
     const fields = (config.components as Record<string, { fields: Record<string, { options?: { label: string; value: string }[] }> }>).SiteHeader!.fields;
