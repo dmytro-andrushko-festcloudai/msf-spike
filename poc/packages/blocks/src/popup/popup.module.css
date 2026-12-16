@@ -1,0 +1,16 @@
+/* One host in the body for every popup: fixed to the window, so a popup is placed by the window and not by the page wrapper, whose container type would otherwise become the reference of `position: fixed`. */
+.host {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  pointer-events: none;
+  container-type: inline-size;
+  container-name: msf;
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.host > * {
+  pointer-events: auto;
+}

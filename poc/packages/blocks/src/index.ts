@@ -33,6 +33,8 @@ export { CartLink } from './shop/cart-link';
 export { t, translate } from './i18n/t';
 export { DICTIONARY, type Locale, type MessageKey } from './i18n/dictionary';
 export { ActionDispatcher } from './actions/dispatcher';
+export { PortalHost, usePortalContainer } from './popup/portal-host';
+export { useLive } from './popup/use-live';
 export { dispatch, closestAction, type DispatchDeps, type DispatchResult } from './actions/dispatch';
 export * from './shop/wishlist';
 export { Link, isSafeHref } from './link';

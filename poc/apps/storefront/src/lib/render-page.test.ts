@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PageData } from '@msf/block-schema';
 import { DEFAULT_THEME, validatePage } from '@msf/block-schema';
+import { PortalHost } from '@msf/blocks';
 import { renderPage, usesHomeOverlay } from './render-page';
 
 const site = { products: [{ id: 'p1', name: 'Nested product', price: 10, imageUrl: 'https://e.com/p.jpg' }], shop: false };
@@ -24,6 +25,20 @@ const mixed: PageData = {
 } as PageData;
 
 const render = (data: PageData) => renderToStaticMarkup(createElement('div', null, renderPage(data, DEFAULT_THEME, site)));
+
+describe('renderPage popup host', () => {
+  const hasPortalHost = (node: unknown): boolean => {
+    if (Array.isArray(node)) return node.some(hasPortalHost);
+    if (node === null || typeof node !== 'object') return false;
+    const element = node as { type?: unknown; props?: { children?: unknown } };
+    return element.type === PortalHost || hasPortalHost(element.props?.children);
+  };
+
+  it('mounts the one portal host next to the action dispatcher, and it adds nothing to the HTML', () => {
+    expect(hasPortalHost(renderPage(mixed, DEFAULT_THEME, site))).toBe(true);
+    expect(render(mixed)).not.toContain('msf-portal');
+  });
+});
 
 describe('renderPage with trees', () => {
   it('the mixed page is valid', () => {

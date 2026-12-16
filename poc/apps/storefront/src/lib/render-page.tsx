@@ -2,7 +2,7 @@ import { themedPage, visibleContent, type SiteTheme } from '@msf/block-schema';
 import { Render } from '@puckeditor/core/rsc';
 import type { PageData } from '@msf/block-schema';
 import { pathPrefix, prefixLinks } from './locale-path';
-import { ActionDispatcher, buildPuckConfig, CartLink, type BlockContext, type ProductCardData } from '@msf/blocks';
+import { ActionDispatcher, buildPuckConfig, CartLink, PortalHost, type BlockContext, type ProductCardData } from '@msf/blocks';
 
 /** What a page shows of its site's catalog: the visible products, and whether the site sells (has a catalog). */
 export interface SiteShop {
@@ -42,6 +42,7 @@ export function renderPage(
         <Render config={buildPuckConfig({ products: () => site.products, shop: site.shop, pathPrefix: prefix, ...blockContext })} data={shown} />
       </main>
       <ActionDispatcher />
+      <PortalHost />
       {site.shop && <CartLink locale={context.locale} pathPrefix={prefix} />}
     </>
   );
