@@ -68,7 +68,8 @@ export async function renderPublished({ store, published, locale, slug }: Publis
   return renderPage(published.data, published.theme, await siteShopOf(store), {
     locale,
     languages,
-    home: wantsHome && slug === liveHome,
+    // The address `/` has the empty slug and always serves the live home page.
+    home: wantsHome && slug !== undefined && (slug === '' || slug === liveHome),
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
     site: contactsOf(published.settings),

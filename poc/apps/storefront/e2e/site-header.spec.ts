@@ -167,3 +167,119 @@ test.fixme('the menu panel keeps Tab inside while it is open', async ({ page, re
     expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]') || document.activeElement?.hasAttribute('data-base-ui-focus-guard'))).toBe(true);
   }
 });
+
+test.describe('the header over the first section', () => {
+  const block = (page: import('@playwright/test').Page) => page.locator('[data-site-header]').first();
+  const look = (page: import('@playwright/test').Page) =>
+    block(page).evaluate((el) => {
+      const zone = document.getElementById('site-header')!;
+      const first = zone.nextElementSibling!;
+      return {
+        solid: el.getAttribute('data-solid'),
+        overlay: el.getAttribute('data-overlay'),
+        position: getComputedStyle(el).position,
+        background: getComputedStyle(el).backgroundColor,
+        color: getComputedStyle(el).color,
+        zoneHeight: zone.getBoundingClientRect().height,
+        blockTop: el.getBoundingClientRect().top,
+        blockBottom: el.getBoundingClientRect().bottom,
+        firstTop: first.getBoundingClientRect().top + window.scrollY,
+        scroll: window.scrollY,
+      };
+    });
+  const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+
+  test('is transparent over the first section at the top, solid after a small scroll, and transparent again at the top', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'home', textColor: 'light' });
+    await page.goto(SITE);
+    await expect(block(page)).toHaveAttribute('data-overlay', 'light');
+    let now = await look(page);
+    expect(now).toMatchObject({ solid: null, position: 'absolute', background: TRANSPARENT, color: 'rgb(255, 255, 255)', zoneHeight: 0 });
+    expect(now.firstTop).toBeCloseTo(now.blockTop, 0);
+    expect(now.firstTop).toBeLessThan(now.blockBottom - 10);
+
+    await scrollTo(page, 10);
+    expect((await look(page)).solid).toBeNull();
+    await scrollTo(page, 100);
+    await expect(block(page)).toHaveAttribute('data-solid', 'true');
+    now = await look(page);
+    expect(now.background).not.toBe(TRANSPARENT);
+    expect(now.color).not.toBe('rgb(255, 255, 255)');
+    expect(now.blockTop).toBe(0);
+    await scrollTo(page, 0);
+    await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
+  });
+
+  test('the dark text colour is used while it is transparent', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all', textColor: 'dark' });
+    await page.goto(SITE);
+    expect((await look(page)).color).toBe('rgb(17, 17, 17)');
+  });
+
+  test('"home" covers the home page only, "all" covers every page', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'home' });
+    await page.goto(`${SITE}/about`);
+    expect((await look(page)).overlay).toBeNull();
+    await page.goto(SITE);
+    expect((await look(page)).overlay).toBe('light');
+    await setScroll(request, 'sticky', true, { overlay: 'all' });
+    await page.goto(`${SITE}/about`);
+    expect((await look(page)).overlay).toBe('light');
+  });
+
+  test('the server HTML already has the right state, so nothing flashes', async ({ request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'home' });
+    expect(await (await request.get(SITE)).text()).toContain('data-overlay="light"');
+    expect(await (await request.get(`${SITE}/about`)).text()).not.toContain('data-overlay');
+  });
+
+  test('keeps the header over the section and sticky while it scrolls, with the menu panel solid and readable', async ({ page, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all', layout: 'minimal' });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(SITE);
+    expect((await look(page)).solid).toBeNull();
+    await block(page).locator('button[aria-expanded]').first().click();
+    const panel = page.getByRole('dialog');
+    await expect(panel).toBeVisible();
+    await expect(block(page)).toHaveAttribute('data-solid', 'true');
+    const colours = await panel.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+    expect(colours.background).not.toBe(TRANSPARENT);
+    expect(colours.color).not.toBe(colours.background);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(block(page)).not.toHaveAttribute('data-solid', /.*/);
+  });
+
+  test('slides away with auto-hide and comes back, staying solid in between', async ({ page, request }) => {
+    await setScroll(request, 'autoHide', true, { overlay: 'all' });
+    await page.goto(SITE);
+    await scrollTo(page, 1500);
+    await expect(header(page)).toHaveAttribute('data-header-hidden', 'true');
+    await expect.poll(() => block(page).evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    await scrollTo(page, 1300);
+    await expect(header(page)).not.toHaveAttribute('data-header-hidden', /.*/);
+    expect((await look(page)).solid).toBe('true');
+    await expect.poll(async () => (await look(page)).blockTop).toBe(0);
+  });
+
+  test('with "static" it scrolls away with the page', async ({ page, request }) => {
+    await setScroll(request, undefined, true, { overlay: 'all' });
+    await page.goto(SITE);
+    expect(await look(page)).toMatchObject({ position: 'absolute', zoneHeight: 0, blockTop: 0 });
+    await scrollTo(page, 1500);
+    expect((await look(page)).blockBottom).toBeLessThan(0);
+  });
+
+  test('without script the header keeps its normal look and does not cover the first section', async ({ browser, request }) => {
+    await setScroll(request, 'sticky', true, { overlay: 'all' });
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const plain = await context.newPage();
+    await plain.goto(SITE);
+    const now = await look(plain);
+    expect(now.background).not.toBe(TRANSPARENT);
+    expect(now.position).toBe('relative');
+    expect(now.zoneHeight).toBeGreaterThan(30);
+    expect(now.firstTop).toBeGreaterThanOrEqual(now.blockBottom - 1);
+    await context.close();
+  });
+});

@@ -38,6 +38,17 @@ describe('the home page and a header set to lie over the first section there', (
     expect(await page('home', 'home')).toContain('data-overlay="light"');
   });
 
+  it('lies over the section at the address `/`, whose slug is empty', async () => {
+    expect(await page('home', '')).toContain('data-overlay="light"');
+  });
+
+  it('is an ordinary header on the 404 page, which has no address', async () => {
+    const store = await getData().stores.get(T, S);
+    const published = { data: tree('home'), theme: DEFAULT_THEME, settings: undefined } as unknown as PublishedPage['published'];
+    const out = await renderPublished({ store, published, locale: 'en' } as PublishedPage);
+    expect(renderToStaticMarkup(createElement('div', null, out))).not.toContain('data-overlay');
+  });
+
   it('stays an ordinary header on every other page of the site', async () => {
     expect(await page('home', 'about')).not.toContain('data-overlay');
     expect(await page('home', 'catalog')).not.toContain('data-overlay');
