@@ -130,7 +130,7 @@ test('the example popup opens as a modal window at the start, and reopens from a
   await expect(dialog).toBeHidden();
 });
 
-test('the example accordion opens one answer at a time, answers Enter, Space and Tab, and keeps every answer in the page HTML', async ({ page, request }) => {
+test('the example accordion opens one answer at a time, answers Enter, Space, Tab, arrows, Home and End, and keeps every answer in the page HTML', async ({ page, request }) => {
   const pt = await blocksToken(request);
   const url = `${STOREFRONT}/_blocks/Accordion?variant=0&theme=store-a&pt=${pt}`;
   const html = await (await request.get(url)).text();
@@ -153,6 +153,16 @@ test('the example accordion opens one answer at a time, answers Enter, Space and
   await expect(second).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Shift+Tab');
   await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(second).toBeFocused();
 });
 
 test('without script every accordion answer is shown by the no-script rule even though its panel is hidden', async ({ browser, request }) => {

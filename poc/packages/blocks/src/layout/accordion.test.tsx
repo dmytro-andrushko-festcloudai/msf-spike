@@ -69,7 +69,7 @@ describe('Accordion on the server', () => {
     const out = html();
     const css = /<noscript><style>([^<]*)<\/style><\/noscript>/.exec(out)![1]!;
     expect(css).toMatch(/\[data-msf-accordion-panel\]\[data-msf-accordion-panel\]\{display:block!important\}/);
-    expect(out.match(/data-msf-accordion-panel/g)!.length).toBeGreaterThan(3);
+    expect(out.match(/data-msf-accordion-panel/g)!.length).toBe(5);
     const editor = renderToStaticMarkup(<Accordion id="acc" items={ITEMS} editor />);
     expect(editor).not.toContain('<noscript');
     expect(html({ items: [] })).not.toContain('<noscript');
@@ -116,6 +116,38 @@ describe('Accordion in the browser', () => {
     expect(open()).toEqual([true, false, true]);
     await click(triggers()[0]!);
     expect(open()).toEqual([false, false, true]);
+  });
+
+  it('moves focus with the arrows (wrapping), Home and End, only from a question button', async () => {
+    await render();
+    const press = (el: Element, key: string) => act(async () => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+    triggers()[0]!.focus();
+    await press(triggers()[0]!, 'ArrowDown');
+    expect(document.activeElement).toBe(triggers()[1]);
+    await press(triggers()[1]!, 'End');
+    expect(document.activeElement).toBe(triggers()[2]);
+    await press(triggers()[2]!, 'ArrowDown');
+    expect(document.activeElement).toBe(triggers()[0]);
+    await press(triggers()[0]!, 'ArrowUp');
+    expect(document.activeElement).toBe(triggers()[2]);
+    await press(triggers()[2]!, 'Home');
+    expect(document.activeElement).toBe(triggers()[0]);
+    const other = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+    await act(async () => triggers()[0]!.dispatchEvent(other));
+    expect(other.defaultPrevented).toBe(false);
+    const outside = document.createElement('input');
+    host.append(outside);
+    outside.focus();
+    const ev = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    await act(async () => outside.dispatchEvent(ev));
+    expect(ev.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('shows markup in the texts as text after the page is live', async () => {
+    await render({ items: [{ question: '<script>alert(1)</script>', answer: '<img src=x onerror=alert(1)>' }] });
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('script')).toBeNull();
   });
 
   it('follows a changed openItem and a changed list', async () => {
