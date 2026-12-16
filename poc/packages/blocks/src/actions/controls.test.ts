@@ -37,6 +37,19 @@ describe('dialog registry', () => {
     expect(h.open).not.toHaveBeenCalled();
   });
 
+  it('registers __proto__ and constructor as ordinary ids without touching Object.prototype', () => {
+    const a = handle();
+    const b = handle();
+    undo.push(registerDialog('__proto__', a), registerDialog('constructor', b));
+    expect(openDialog('__proto__')).toBe(true);
+    expect(openDialog('constructor')).toBe(true);
+    expect(a.open).toHaveBeenCalledTimes(1);
+    expect(b.open).toHaveBeenCalledTimes(1);
+    expect(openDialog('toString')).toBe(false);
+    expect(({} as Record<string, unknown>).open).toBeUndefined();
+    expect(Object.getPrototypeOf({})).toBe(Object.prototype);
+  });
+
   it('refuses an id the invoke action could not name', () => {
     const h = handle();
     undo.push(registerDialog('a b', h), registerDialog('', h), registerDialog('x'.repeat(65), h));

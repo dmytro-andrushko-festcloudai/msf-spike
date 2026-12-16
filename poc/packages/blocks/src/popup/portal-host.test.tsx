@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortalHost, updateHeaderBottom, usePortalContainer } from './portal-host';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -141,6 +141,46 @@ describe('PortalHost mirror of the theme', () => {
     const host = document.getElementById('msf-portal')!;
     expect(host.style.getPropertyValue('--color-primary-500')).toBe('#abcdef');
     expect(host.style.getPropertyValue('--font-body')).toBe('');
+  });
+});
+
+describe('PortalHost against a tenant page', () => {
+  it('does not take position, z-index or display from the page wrapper style', async () => {
+    const el = document.createElement('main');
+    el.className = 'theme-root';
+    el.setAttribute('style', '--color-text: #111; position: absolute; z-index: -5; display: none; pointer-events: none; inset: 10px');
+    document.body.append(el);
+    await act(async () => root.render(<PortalHost />));
+    const host = document.getElementById('msf-portal')!;
+    expect(host.style.getPropertyValue('--color-text')).toBe('#111');
+    for (const property of ['position', 'zIndex', 'display', 'pointerEvents', 'inset']) {
+      expect(host.style[property as 'position'], property).toBe('');
+    }
+  });
+
+  it('does not let a tenant sit on the host id or mark itself as the host through a copied class', async () => {
+    const el = document.createElement('main');
+    el.className = 'theme-root evil';
+    el.id = 'msf-portal-fake';
+    document.body.append(el);
+    await act(async () => root.render(<PortalHost />));
+    const host = document.getElementById('msf-portal')!;
+    expect(host.className.split(' ')).not.toContain('evil');
+    expect(hosts()).toHaveLength(1);
+  });
+});
+
+describe('PortalHost observer', () => {
+  it('does not feed on its own changes: the host is not its own theme source (regression of the endless mirror loop)', async () => {
+    await act(async () => root.render(<PortalHost />));
+    const host = document.getElementById('msf-portal')!;
+    const set = vi.spyOn(host.style, 'setProperty');
+    const remove = vi.spyOn(host.style, 'removeProperty');
+    await act(async () => {
+      host.style.setProperty('--probe', '1');
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(set.mock.calls.length + remove.mock.calls.length).toBeLessThan(5);
   });
 });
 

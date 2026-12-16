@@ -1,4 +1,4 @@
-/* One host in the body for every popup: fixed to the window, so a popup is placed by the window and not by the page wrapper, whose container type would otherwise become the reference of `position: fixed`. */
+/* One host in the body for every popup: a layer placed by the window (not by the page wrapper), where the page behind can be made inert and trapped, and that carries the theme and the `msf` container for every popup. */
 .host {
   position: fixed;
   inset: 0;

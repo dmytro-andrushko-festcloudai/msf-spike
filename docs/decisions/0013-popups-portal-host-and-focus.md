@@ -4,7 +4,7 @@ Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms de
 
 ## Context
 
-- The burger drawer of the header and the language list are Base UI popups portalled into the header and into `.theme-root`. Tab leaves the drawer (the known gap 1 of phase 11), because the popup stays inside the header, a part of the page the dialog cannot make inert and trap.
+- The burger drawer of the header and the language list are Base UI popups portalled into the header and into `.theme-root`. Tab leaves the drawer (the known gap 1 of phase 11). The suspected cause is that the popup stays inside the header, a part of the page the dialog cannot make inert and trap; this is not proven, and stage 14.8 checks it.
 - The page wrapper has `container-type: inline-size` (`PAGE_LAYOUT`). The phase 14 plan assumed this makes the wrapper the reference of `position: fixed`. The spike (`apps/storefront/e2e/popups.spec.ts`, Chromium) did not reproduce it: a fixed element inside the wrapper is centered by the window on a long page too. The host does not depend on that assumption, and the test would show a browser that behaves differently.
 - `*.Portal` with `container={null}` renders nothing, and portals are not rendered on the server at all, so a popup needs an explicit container that exists only in the browser.
 - `tokens.css` forces `[hidden] { display: none !important }`, so a component cannot rely on `hidden="until-found"` or on a block `display` winning over `hidden`.
