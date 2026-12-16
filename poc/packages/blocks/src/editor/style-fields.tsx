@@ -172,6 +172,19 @@ export interface StyleGroupDef {
   hints?: Record<string, string>;
 }
 
+// Width and Height are one choice each (Fill, Hug or Fixed); the number only matters, and is only shown, for Fixed.
+export const SIZE_MODES = [
+  { value: 'fill', label: 'Fill' },
+  { value: 'hug', label: 'Hug' },
+  { value: 'fixed', label: 'Fixed' },
+] as const;
+export const SIZE_AXES = [
+  { label: 'Width', mode: 'widthMode', value: 'width', limits: ['minWidth', 'maxWidth'] },
+  { label: 'Height', mode: 'heightMode', value: 'height', limits: ['minHeight', 'maxHeight'] },
+] as const;
+export const LIMIT_KEYS: readonly string[] = SIZE_AXES.flatMap((axis) => axis.limits);
+const LIMIT_LABELS: Record<string, string> = { minWidth: 'Min width', maxWidth: 'Max width', minHeight: 'Min height', maxHeight: 'Max height' };
+
 const SIZE_KEYS = ['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight'];
 const ALIGN_KEYS = ['horizontalAlign', 'verticalAlign'];
 const SPACING_KEYS = ['padding', 'margin'];
@@ -310,6 +323,121 @@ export interface StyleGroupViewProps {
 
 export function StyleGroupView({ group, device, values, errors, overridden, Control, visible, special, onChange, onReset, onBlur, onEnter }: StyleGroupViewProps) {
   const issues = group.keys.includes('customCss') ? cssIssues(String(values.customCss ?? '')) : [];
+  const shown = (key: string) => group.keys.includes(key) && (visible?.(key) ?? true);
+  const scopeOf = (key: string) => (device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all');
+
+  const label = (key: string, text: string) => {
+    const scope = scopeOf(key);
+    return (
+      <span className={styles.label}>
+        {text}
+        {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
+        {overridden.includes(key) && (
+          <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
+            Reset
+          </button>
+        )}
+      </span>
+    );
+  };
+  const error = (key: string) =>
+    errors[key] && (
+      <p className={styles.error} role="alert">
+        {errors[key]}
+      </p>
+    );
+  const wrap = (key: string, children: ReactNode, className = styles.field) => {
+    const scope = scopeOf(key);
+    return (
+      <div
+        key={key}
+        className={className}
+        data-field={key}
+        {...(scope ? { 'data-scope': scope } : {})}
+        onBlur={() => onBlur?.(key)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') onEnter?.(key);
+        }}
+      >
+        {children}
+      </div>
+    );
+  };
+
+  const sizeAxis = (axis: (typeof SIZE_AXES)[number]) => {
+    if (!shown(axis.mode)) return null;
+    const mode = values[axis.mode];
+    return (
+      <div key={axis.mode} className={styles.axis} data-size-axis={axis.mode}>
+        {wrap(
+          axis.mode,
+          <>
+            {label(axis.mode, axis.label)}
+            <div className={styles.segments} role="group" aria-label={axis.label}>
+              {SIZE_MODES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={styles.segment}
+                  data-mode={option.value}
+                  aria-pressed={mode === option.value}
+                  onClick={() => onChange(axis.mode, option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {error(axis.mode)}
+          </>,
+        )}
+        {mode === 'fixed' &&
+          shown(axis.value) &&
+          wrap(
+            axis.value,
+            <>
+              {label(axis.value, `Fixed ${axis.label.toLowerCase()}`)}
+              <Control fieldKey={axis.value} value={values[axis.value]} onChange={(value) => onChange(axis.value, value)} />
+              {error(axis.value)}
+            </>,
+          )}
+      </div>
+    );
+  };
+
+  const limitKeys = LIMIT_KEYS.filter(shown);
+  const limitsSet = limitKeys.filter((key) => values[key] !== undefined && values[key] !== '').length;
+  const limitsFailed = limitKeys.some((key) => errors[key]);
+  const limits = limitKeys.length > 0 && (
+    <details className={styles.limits} data-style-subgroup="limits" {...(limitsFailed ? { open: true } : {})}>
+      <summary className={styles.limitsTitle}>
+        Limits
+        {limitsSet > 0 && <span className={styles.count}>{limitsSet} set</span>}
+      </summary>
+      <p className={styles.hint}>The smallest and the largest size the block may take, whatever Width and Height say.</p>
+      {SIZE_AXES.map((axis) => {
+        const keys = axis.limits.filter(shown);
+        return (
+          keys.length > 0 && (
+            <div key={axis.mode} className={styles.pair}>
+              {keys.map((key) =>
+                wrap(
+                  key,
+                  <>
+                    {label(key, LIMIT_LABELS[key]!)}
+                    <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />
+                    {error(key)}
+                  </>,
+                  styles.compact,
+                ),
+              )}
+            </div>
+          )
+        );
+      })}
+    </details>
+  );
+
+  const rest = group.id === 'size' ? [] : group.keys;
 
   return (
     <details className={styles.group} data-style-group={group.id} open={group.id !== 'extra'}>
@@ -332,38 +460,18 @@ export function StyleGroupView({ group, device, values, errors, overridden, Cont
             </p>
           ))}
         {group.keys.includes('headerScroll') && (visible?.('headerScroll') ?? true) && <p className={styles.hint}>{HEADER_SCROLL_HINT}</p>}
-        {group.keys.filter((key) => visible?.(key) ?? true).map((key) => {
-          const scope = device === 'desktop' ? undefined : isAdaptiveKey(key) ? device : 'all';
-          const error = errors[key];
-          return (
-            <div
-              key={key}
-              className={styles.field}
-              data-field={key}
-              {...(scope ? { 'data-scope': scope } : {})}
-              onBlur={() => onBlur?.(key)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') onEnter?.(key);
-              }}
-            >
-              <span className={styles.label}>
-                {group.labels?.[key] ?? FIELD_LABELS[key] ?? key}
-                {scope && <span className={styles.scope}>{SCOPE_LABELS[scope]}</span>}
-                {overridden.includes(key) && (
-                  <button type="button" className={styles.reset} data-reset={key} onClick={() => onReset(key)}>
-                    Reset
-                  </button>
-                )}
-              </span>
+        {group.id === 'size' && SIZE_AXES.map(sizeAxis)}
+        {group.id === 'size' && limits}
+        {rest.filter((key) => visible?.(key) ?? true).map((key) =>
+          wrap(
+            key,
+            <>
+              {label(key, group.labels?.[key] ?? FIELD_LABELS[key] ?? key)}
               {special?.(key) ?? <Control fieldKey={key} value={values[key]} onChange={(value) => onChange(key, value)} />}
-              {error && (
-                <p className={styles.error} role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
-          );
-        })}
+              {error(key)}
+            </>,
+          ),
+        )}
         {issues.length > 0 && (
           <ul className={styles.issues} data-css-issues>
             {issues.map((message, i) => (

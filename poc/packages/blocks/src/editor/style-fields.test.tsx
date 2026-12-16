@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, advancedProps, alignProps, backgroundProps, identityProps, lookProps, sizeProps, spacingProps, type BlockType } from '@msf/block-schema';
 import { FIELD_HINTS, HEADER_SCROLL_HINT, CUSTOM_CSS_HINT, FIELD_LABELS, labelOf, isFieldShown, GROUP_TITLES, SCOPE_LABELS, StyleGroupView, TABS, sectionsOf, applyEdit, cssIssues, displayValue, overriddenKeys, styleGroupsOf, type ControlProps } from './style-fields';
@@ -202,6 +203,105 @@ describe('StyleGroupView', () => {
 
   it('shows no issue list for valid customCss', () => {
     expect(view({ group: group('Stack', 'Advanced'), values: { customCss: 'color: red' } })).not.toContain('<li');
+  });
+});
+
+describe('the Size section', () => {
+  const Control = ({ fieldKey, value }: ControlProps) => <i data-control={fieldKey}>{String(value ?? '')}</i>;
+  const size = () => styleGroupsOf('Stack').find((g) => g.id === 'size')!;
+  const render = (values: P = {}, extra: Partial<Parameters<typeof StyleGroupView>[0]> = {}) =>
+    renderToStaticMarkup(
+      <StyleGroupView group={size()} device="desktop" values={values} errors={{}} overridden={[]} Control={Control} onChange={() => {}} onReset={() => {}} {...extra} />,
+    );
+
+  it('keeps the same eight keys for the panel', () => {
+    expect(size().keys).toEqual(['widthMode', 'heightMode', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight']);
+  });
+
+  it('shows Width and Height as one choice each with Fill, Hug and Fixed', () => {
+    const html = render({ widthMode: 'hug', heightMode: 'fill' });
+    expect(html).toMatch(/aria-label="Width"[^]*>Fill<[^]*>Hug<[^]*>Fixed</);
+    expect(html).toMatch(/aria-label="Height"/);
+    expect(html).toMatch(/data-mode="hug"[^>]*aria-pressed="true"/);
+    expect(html).toMatch(/data-mode="fill"[^>]*aria-pressed="false"/);
+    expect(html).not.toContain('Width (mode)');
+    expect(html).not.toContain('Height (mode)');
+  });
+
+  it('shows the number only for Fixed, per axis', () => {
+    expect(render({ widthMode: 'hug', heightMode: 'fill' })).not.toMatch(/data-control="(width|height)"/);
+    const width = render({ widthMode: 'fixed', width: '320px', heightMode: 'hug' });
+    expect(width).toContain('<i data-control="width">320px</i>');
+    expect(width).toContain('Fixed width');
+    expect(width).not.toContain('data-control="height"');
+    const height = render({ widthMode: 'fill', heightMode: 'fixed', height: '50%' });
+    expect(height).toContain('<i data-control="height">50%</i>');
+    expect(height).not.toContain('data-control="width"');
+  });
+
+  it('puts the limits in a collapsed Limits section, two compact fields per row', () => {
+    const html = render({ widthMode: 'hug', minWidth: '10px' });
+    expect(html).toMatch(/<details[^>]*data-style-subgroup="limits"(?![^>]*open)/);
+    expect(html).toContain('Limits');
+    expect(html).toContain('1 set');
+    for (const key of ['minWidth', 'maxWidth', 'minHeight', 'maxHeight']) expect(html).toContain(`data-field="${key}"`);
+    expect(html.match(/class="[^"]*pair[^"]*"/g)).toHaveLength(2);
+    expect(html).toMatch(/Min width[^]*Max width[^]*Min height[^]*Max height/);
+  });
+
+  it('opens Limits when one of its values was refused, so the message is seen', () => {
+    const html = render({}, { errors: { maxWidth: 'Size: 0, auto or a number with px, rem, em, %, vw, vh' } });
+    expect(html).toMatch(/data-style-subgroup="limits" open/);
+    expect(html).toContain('role="alert"');
+  });
+
+  it('hides a field the block does not offer', () => {
+    const html = render({ widthMode: 'fixed' }, { visible: (key) => key !== 'width' && key !== 'minWidth' });
+    expect(html).not.toContain('data-control="width"');
+    expect(html).not.toContain('data-field="minWidth"');
+    expect(html).toContain('data-field="maxWidth"');
+  });
+
+  it('offers a reset and the device badge for an overridden mode on a device', () => {
+    const html = render({ widthMode: 'fill' }, { device: 'mobile', overridden: ['widthMode'] });
+    expect(html).toMatch(/data-field="widthMode"[^>]*data-scope="mobile"/);
+    expect(html).toContain('data-reset="widthMode"');
+  });
+
+  function find(node: ReactNode, test: (el: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>>[] {
+    if (Array.isArray(node)) return node.flatMap((n) => find(n, test));
+    if (!isValidElement<Record<string, unknown>>(node)) return [];
+    return [...(test(node) ? [node] : []), ...find(node.props.children as ReactNode, test)];
+  }
+
+  it('writes the same value as the old radio: the mode string, nothing else', () => {
+    const onChange = vi.fn();
+    const tree = StyleGroupView({ group: size(), device: 'desktop', values: { widthMode: 'hug' }, errors: {}, overridden: [], Control, onChange, onReset: () => {} });
+    const fixed = find(tree, (el) => el.props['data-mode'] === 'fixed');
+    expect(fixed).toHaveLength(2);
+    (fixed[0]!.props.onClick as () => void)();
+    (fixed[1]!.props.onClick as () => void)();
+    expect(onChange.mock.calls).toEqual([
+      ['widthMode', 'fixed'],
+      ['heightMode', 'fixed'],
+    ]);
+  });
+
+  it('stores exactly the schema values: mode and size keys only, nothing added', () => {
+    const base = { id: 's' };
+    const widthFixed = applyEdit('Stack', base, 'desktop', 'widthMode', 'fixed');
+    expect(widthFixed.props).toEqual({ id: 's', widthMode: 'fixed' });
+    const withWidth = applyEdit('Stack', widthFixed.props, 'desktop', 'width', '320px');
+    expect(withWidth.props).toEqual({ id: 's', widthMode: 'fixed', width: '320px' });
+    const limits = applyEdit('Stack', withWidth.props, 'desktop', 'minWidth', '100px');
+    expect(applyEdit('Stack', limits.props, 'desktop', 'maxHeight', '80vh').props).toEqual({ id: 's', widthMode: 'fixed', width: '320px', minWidth: '100px', maxHeight: '80vh' });
+    expect(applyEdit('Stack', base, 'mobile', 'widthMode', 'fill').props).toEqual({ id: 's', adaptive: { mobile: { widthMode: 'fill' } } });
+    expect(applyEdit('Stack', base, 'desktop', 'width', 'wide').error).toBeTruthy();
+  });
+
+  it('keeps a stored size when the mode is switched away from Fixed', () => {
+    const props = { id: 's', widthMode: 'fixed', width: '320px' };
+    expect(applyEdit('Stack', props, 'desktop', 'widthMode', 'fill').props).toEqual({ id: 's', widthMode: 'fill', width: '320px' });
   });
 });
 
