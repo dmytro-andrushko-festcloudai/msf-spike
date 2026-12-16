@@ -69,9 +69,10 @@
   background: transparent !important;
 }
 
+/* The container's own fill must survive, so only the colour Puck reads is cleared, not the property. */
 [data-puck-preview] [class*='DropZone--isAreaSelected'],
 [data-puck-preview] [class*='DropZone--hoveringOverArea'] {
-  background: transparent !important;
+  --puck-slot-color-bg: transparent;
 }
 
 /* A form sends nothing here; the note says so, in the corner so it does not move the fields. */
