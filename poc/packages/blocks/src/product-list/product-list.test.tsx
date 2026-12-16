@@ -35,8 +35,7 @@ describe('ProductList on the server', () => {
 
   it('turns the add to cart button off for a product that is out of stock', () => {
     const out = html({}, [product(1, { stock: 0 })]);
-    expect(out).toMatch(/<button[^>]*disabled[^>]*>Add to cart|<button[^>]*>Add to cart/);
-    expect(out).toMatch(/disabled/);
+    expect(out).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Out of stock<\/button>/);
   });
 
   it('draws at most 200 cards', () => {

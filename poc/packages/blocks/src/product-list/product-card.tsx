@@ -51,7 +51,7 @@ export function ProductCard({ product: p, shop, locale, pathPrefix = '', hidden 
         {p.price.toFixed(2)}
         {sale && <s className={styles.compareAt}>{p.compareAtPrice!.toFixed(2)}</s>}
       </p>
-      <AddToCart product={p} enabled={shop && p.stock !== 0} locale={locale} />
+      <AddToCart product={p} enabled={shop && p.stock !== 0} outOfStock={p.stock === 0} locale={locale} />
     </article>
   );
 }

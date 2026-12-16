@@ -17,6 +17,7 @@
   outline-offset: 2px;
 }
 
+.button[aria-disabled='true'],
 .button:disabled {
   filter: grayscale(0.4) opacity(0.6);
   cursor: not-allowed;
