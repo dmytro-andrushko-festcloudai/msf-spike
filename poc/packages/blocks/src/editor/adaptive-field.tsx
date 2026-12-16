@@ -8,6 +8,7 @@ import { clickPropsOf } from '../primitives/click';
 import { applyClick } from './on-click';
 import { MEDIA_KEYS, MediaField, applyMedia } from './media-field';
 import type { MediaApi } from './media-picker';
+import { HeaderButtonField } from './header-button-field';
 import { OnClickField } from './on-click-field';
 import { DefaultOptionField } from './default-option-field';
 import { ItemListField } from './item-list-field';
@@ -196,6 +197,8 @@ export function AdaptiveGroup({
               selfId={id}
               hasProduct={productPage}
             />
+          ) : key === 'cta' && type === 'SiteHeader' ? (
+            <HeaderButtonField value={props.cta as never} onChange={(next) => commit((current) => ({ ...current, cta: next }))} />
           ) : key === 'options' ? (
             <OptionListField
               key={id}

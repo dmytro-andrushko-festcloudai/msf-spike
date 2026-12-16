@@ -13,6 +13,11 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 type Params = Promise<{ type: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
+const SAMPLE_LANGUAGES = [
+  { locale: 'en', href: '/' },
+  { locale: 'uk', href: '/uk' },
+];
+
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
 
 export default async function BlockPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
@@ -31,5 +36,6 @@ export default async function BlockPage({ params, searchParams }: { params: Para
   const products = catalog.map(({ id, name, price, imageUrl }) => ({ id, name, price, imageUrl }));
   const theme = await themeOfStore(one(q.theme));
   const data = { content: previewTree(type, example, `${type}-${variant}`), root: { props: {} } };
-  return renderPage(data, theme, { products, shop: false }, needsProduct(type) ? { product: DEMO_PRODUCT } : {});
+  const context = needsProduct(type) ? { product: DEMO_PRODUCT } : type === 'SiteHeader' ? { siteName: 'Clay Shop', languages: SAMPLE_LANGUAGES } : {};
+  return renderPage(data, theme, { products, shop: false }, context);
 }

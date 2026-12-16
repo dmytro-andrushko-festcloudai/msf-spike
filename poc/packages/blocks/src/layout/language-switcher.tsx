@@ -1,15 +1,12 @@
-import { LOCALE_NAMES, isSiteLocale } from '@msf/block-schema';
-import { isSafeHref } from '../link';
+import { LOCALE_NAMES } from '@msf/block-schema';
 import { t } from '../i18n/t';
 import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
+import { shownLanguages, type LanguageLink } from './shown-languages';
 import styles from './language-switcher.module.css';
 
-export interface LanguageLink {
-  locale: string;
-  href: string;
-}
+export type { LanguageLink };
 
 export interface LanguageSwitcherProps extends PrimitiveProps {
   /** The published languages of the site with the address of this page in each; the host decides, the block only draws. */
@@ -18,15 +15,9 @@ export interface LanguageSwitcherProps extends PrimitiveProps {
   locale?: string;
 }
 
-// The editor has no site to ask; a plain example shows what the block will be.
-const EXAMPLE: LanguageLink[] = [
-  { locale: 'uk', href: '#' },
-  { locale: 'en', href: '#' },
-];
-
 export function LanguageSwitcher({ id, languages, locale = 'en', editor, dragRef, ...props }: LanguageSwitcherProps) {
-  const shown = (languages ?? (editor ? EXAMPLE : [])).filter((l) => isSiteLocale(l.locale) && (l.href === '#' ? Boolean(editor) : isSafeHref(l.href) && l.href.startsWith('/') && !l.href.startsWith('//')));
-  if (shown.length < 2) return null;
+  const shown = shownLanguages(languages, editor);
+  if (shown.length === 0) return null;
   const { className, atoms, custom } = styleOf('LanguageSwitcher', { id, ...props }, { editor });
 
   return (

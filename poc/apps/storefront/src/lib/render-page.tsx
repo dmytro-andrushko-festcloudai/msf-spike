@@ -17,7 +17,7 @@ export function renderPage(
   theme: SiteTheme,
   site: SiteShop = NO_SHOP,
   context: Pick<BlockContext, 'product'> &
-    Partial<Pick<BlockContext, 'shopContent' | 'locale' | 'media' | 'languages' | 'site'>> & {
+    Partial<Pick<BlockContext, 'shopContent' | 'locale' | 'media' | 'languages' | 'site' | 'siteName'>> & {
       /** The languages of the site: with them, the links of the page get the prefix of the language it is shown in. */
       locales?: readonly string[];
     } = {},

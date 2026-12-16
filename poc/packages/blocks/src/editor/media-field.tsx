@@ -12,6 +12,7 @@ type Chosen = { src: string; mediaId: string } | undefined;
 export const MEDIA_KEYS: Readonly<Record<string, { keepsFile: boolean }>> = {
   src: { keepsFile: true },
   backgroundImage: { keepsFile: false },
+  logoSrc: { keepsFile: false },
 };
 
 export function applyMedia(type: BlockType, props: Props, device: Device, key: string, next: Chosen): EditResult {

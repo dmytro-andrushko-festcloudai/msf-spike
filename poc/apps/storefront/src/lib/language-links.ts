@@ -15,11 +15,12 @@ export interface HerePage {
   served?: (locale: string) => Promise<boolean>;
 }
 
-/** Whether the tree holds a Language Switcher, so the other languages are looked up only for a page that shows them. */
+/** Whether the tree holds a block that lists the languages (the Language Switcher or the site header), so the other languages are looked up only for a page that shows them. */
 export function hasLanguageSwitcher(node: unknown): boolean {
   if (Array.isArray(node)) return node.some(hasLanguageSwitcher);
   if (node === null || typeof node !== 'object') return false;
-  if ((node as { type?: unknown }).type === 'LanguageSwitcher') return true;
+  const type = (node as { type?: unknown }).type;
+  if (type === 'LanguageSwitcher' || type === 'SiteHeader') return true;
   return Object.values(node).some(hasLanguageSwitcher);
 }
 

@@ -69,6 +69,7 @@ export async function renderPublished({ store, published, locale, slug }: Publis
     locales: store.locales,
     media: await mediaMapOf(published.data, store.tenantId, store.id),
     site: contactsOf(published.settings),
+    siteName: store.name,
   });
 }
 

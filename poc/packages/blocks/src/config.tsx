@@ -48,6 +48,8 @@ export interface BlockContext {
   pathPrefix?: string;
   /** The published languages with this page's address in each, for the Language Switcher; the editor has none and shows an example. */
   languages?: LanguageLink[];
+  /** The name of the site, for the header's logo link when the logo is not a picture. */
+  siteName?: string;
   /** Offers the Shop Elements in the editor's Blocks tab. */
   productPage?: boolean;
   // Canvas rendering: hands Puck's dragRef to the primitives and lets the custom CSS follow edits.
@@ -162,7 +164,7 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
-  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, media, mediaApi, mediaBase, theme, site, ...rest } = { ...noProducts, ...ctx };
+  const { products, shop, shopContent, editor, productPage, locale, pathPrefix, languages, siteName, media, mediaApi, mediaBase, theme, site, ...rest } = { ...noProducts, ...ctx };
   const product = rest.product ?? (editor ? DEMO_PRODUCT : undefined);
   const components: Record<string, unknown> = {};
 
@@ -214,7 +216,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
       render: ({ id, puck, ...props }: Record<string, unknown> & { id: string; puck?: { dragRef?: unknown } }) => {
         const own = Object.fromEntries(keys.filter((k) => k in props).map((k) => [k, props[k]]));
         const mediaOf = type === 'Image' && typeof props.mediaId === 'string' ? media?.[props.mediaId] : undefined;
-        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' ? { product: props.product ?? product, locale, site } : type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
+        const bound = type === 'Image' ? { product: props.product ?? product, locale, media: mediaOf, mediaBase } : type === 'Form' ? { mediaBase, locale } : type === 'Stack' || type === 'Grid' ? { mediaBase } : type === CART_BLOCK ? { content: shopContent?.(props.view as CartView), locale } : type === 'ProductList' ? { products: editor && products('').length === 0 ? DEMO_CARDS : products(''), shop, locale, pathPrefix } : type === 'Text' ? { product: props.product ?? product, locale, site } : type === 'Button' || type === 'Badge' ? { product: props.product ?? product, locale } : type === 'LanguageSwitcher' ? { languages, locale } : type === 'SiteHeader' ? { languages, locale, siteName, mediaBase, pathPrefix } : type === 'Breadcrumbs' ? { product: props.product ?? product, locale, pathPrefix } : {};
         return <Component {...own} {...bound} id={id} editor={editor} dragRef={editor ? (puck?.dragRef ?? null) : null} />;
       },
     };

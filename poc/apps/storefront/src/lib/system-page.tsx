@@ -56,6 +56,7 @@ export async function renderSystemPage(
     locales: store.locales,
     product,
     site: contactsOf(settings),
+    siteName: store.name,
     media: await mediaMapOf(data, store.tenantId, store.id),
     shopContent: (v) => (v === view ? content?.({ prefix: pathPrefix(locale, store), locale }) : null),
   });

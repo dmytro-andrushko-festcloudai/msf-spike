@@ -63,7 +63,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pa
   const locale = defaultLocaleOf(store);
   const media = await mediaMapOf(draft.data, store.tenantId, store.id);
   const contacts = contactsOf(store.settings);
-  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media, site: contacts });
+  if (slug !== 'product') return renderPage(draft.data, store.theme, site, { locale, media, site: contacts, siteName: store.name });
   const first = (await getData().shop.products(store.tenantId, store.id)).find((x) => x.visible);
-  return renderPage(draft.data, store.theme, site, { locale, media, site: contacts, product: first ? productContextOf(first) : DEMO_PRODUCT });
+  return renderPage(draft.data, store.theme, site, { locale, media, site: contacts, siteName: store.name, product: first ? productContextOf(first) : DEMO_PRODUCT });
 }

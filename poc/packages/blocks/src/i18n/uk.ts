@@ -8,6 +8,10 @@ export const UK: Messages = {
   home: 'Головна',  // uk-input
   breadcrumbs: 'Навігаційний ланцюжок',  // uk-input
   language: 'Мова',  // uk-input
+  mainMenu: 'Головне меню',  // uk-input
+  openMenu: 'Відкрити меню',  // uk-input
+  closeMenu: 'Закрити меню',  // uk-input
+  cartCount: 'Товарів у кошику: {count}',  // uk-input
   noPhoto: 'Немає фото',  // uk-input
   photo: 'Фото',  // uk-input
   quantity: 'Кількість',  // uk-input

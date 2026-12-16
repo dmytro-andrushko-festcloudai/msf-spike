@@ -1,0 +1,213 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { DICTIONARY } from '../i18n/dictionary';
+import { SiteHeader } from './site-header';
+
+const noStyle = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<link[^>]*>/g, '');
+const withoutNoscript = (html: string) => html.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
+const ITEMS = [
+  { label: 'Shop', href: '/catalog' },
+  { label: 'About', href: '/about' },
+  { label: 'Contact', href: '/contact' },
+];
+const LANGUAGES = [
+  { locale: 'en', href: '/start' },
+  { locale: 'uk', href: '/uk/start' },
+];
+const LOGO = '/media/t1/websites/w1/logo.png';
+const render = (props: Record<string, unknown> = {}) => noStyle(renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} languages={LANGUAGES} locale="en" siteName="Clay Shop" {...props} />));
+const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]);
+
+describe('SiteHeader on the server', () => {
+  it('draws the logo link, the desktop menu as nav, ul, li, a with every item, and the language links', () => {
+    const html = render();
+    expect(html).toMatch(/<a [^>]*href="\/"[^>]*aria-label="Clay Shop"/);
+    expect(html).toMatch(/<nav [^>]*aria-label="Main menu"[^>]*><ul[^>]*>(<li><a href="\/catalog">Shop<\/a><\/li><li><a href="\/about">About<\/a><\/li><li><a href="\/contact">Contact<\/a><\/li>)<\/ul><\/nav>/);
+    expect(html).toContain('lang="uk"');
+    expect(html.toLowerCase()).toContain('hreflang="uk"');
+    expect(html).toContain('>Українська<'); // uk-input
+  });
+
+  it('draws every menu link once on the server: the panel of the burger is not there until it is opened', () => {
+    const html = render();
+    for (const item of ITEMS) expect(hrefs(html).filter((h) => h === item.href), item.href).toHaveLength(1);
+    expect(html).not.toContain('role="dialog"');
+  });
+
+  it('puts the logo, the menu and the right part in this order for every layout', () => {
+    for (const layout of ['classic', 'centered', 'minimal']) {
+      const html = render({ layout, showCart: true, cta: { label: 'Order', href: '/catalog' } }).replace(/hrefLang/g, 'hreflang');
+      expect(html, layout).toContain(`data-layout="${layout}"`);
+      const at = (needle: string | RegExp) => html.search(needle);
+      expect(at('aria-label="Clay Shop"'), layout).toBeLessThan(at('aria-label="Main menu"'));
+      expect(at('aria-label="Main menu"'), layout).toBeLessThan(at('hreflang'));
+      expect(at('hreflang'), layout).toBeLessThan(at('>Order<'));
+      expect(at('>Order<'), layout).toBeLessThan(at('href="/cart"'));
+      expect(at('href="/cart"'), layout).toBeLessThan(at('aria-label="Open menu"'));
+    }
+  });
+
+  it('falls back to the classic layout for a value it does not know', () => {
+    expect(render({ layout: 'sideways' })).toContain('data-layout="classic"');
+  });
+
+  it('has no burger and no menu without items, and does not hide the rest of the header', () => {
+    const html = render({ items: [], cta: { label: 'Order', href: '/catalog' } });
+    expect(html).not.toContain('aria-label="Open menu"');
+    expect(html).not.toContain('aria-label="Main menu"');
+    expect(html).toContain('data-menu="none"');
+    expect(html).toContain('>Order<');
+  });
+
+  it('has a burger button with a translated name and a closed state when there are items', () => {
+    const html = render();
+    expect(html).toMatch(/<button[^>]*aria-label="Open menu"[^>]*aria-expanded="false"|<button[^>]*aria-expanded="false"[^>]*aria-label="Open menu"/);
+    expect(render({ locale: 'uk' })).toContain(`aria-label="${DICTIONARY.uk.openMenu}"`);
+    expect(render({ locale: 'pl' })).toContain(`aria-label="${DICTIONARY.pl.openMenu}"`);
+  });
+
+  it('links the logo and the name to the home page of the current language, not to an address from the props', () => {
+    expect(hrefs(render({ locale: 'en' }))[0]).toBe('/');
+    expect(hrefs(render({ locale: 'uk', pathPrefix: '/uk' }))[0]).toBe('/uk');
+    expect(render({ logoSrc: LOGO, logoAlt: 'Clay Shop logo', href: 'https://evil.example' })).not.toContain('evil.example');
+  });
+
+  it('draws the site name when there is no picture, and the picture from the library when there is one', () => {
+    expect(render()).toMatch(/<a [^>]*aria-label="Clay Shop"[^>]*><span[^>]*>Clay Shop<\/span><\/a>/);
+    const html = render({ logoSrc: LOGO, logoAlt: 'Clay Shop logo', logoHeight: 56 });
+    expect(html).toMatch(/<img [^>]*src="\/media\/t1\/websites\/w1\/logo\.png"[^>]*alt="Clay Shop logo"/);
+    expect(html).toContain('height:56px');
+    expect(html).not.toMatch(/<span[^>]*>Clay Shop<\/span>/);
+  });
+
+  it('draws the name instead of a picture that is not from the library, and keeps the logo height in range', () => {
+    expect(render({ logoSrc: 'https://evil.example/logo.png', logoAlt: 'x' })).not.toContain('<img');
+    expect(render({ logoSrc: LOGO, logoAlt: 'x', logoHeight: 5000 })).toContain('height:96px');
+    expect(render({ logoSrc: LOGO, logoAlt: 'x', logoHeight: 1 })).toContain('height:16px');
+  });
+
+  it('puts the media origin in front of the logo for an editor on another origin', () => {
+    expect(render({ logoSrc: LOGO, logoAlt: 'x', mediaBase: 'https://shop.example' })).toContain('src="https://shop.example/media/t1/websites/w1/logo.png"');
+  });
+
+  it('shows the language links only for two languages or more, and not when switched off', () => {
+    expect(render({ languages: [LANGUAGES[0]] })).not.toMatch(/hreflang/i);
+    expect(render({ languages: undefined })).not.toMatch(/hreflang/i);
+    expect(render({ showLanguageSwitcher: false })).not.toMatch(/hreflang/i);
+  });
+
+  it('leaves out a language link that is not an address of the site', () => {
+    const html = render({ languages: [LANGUAGES[0], { locale: 'uk', href: 'javascript:alert(1)' }, { locale: 'pl', href: '//evil.example' }] });
+    expect(html).not.toContain('javascript');
+    expect(html).not.toContain('evil.example');
+    expect(html).not.toMatch(/hreflang/i);
+  });
+
+  it('draws the cart as a link with the language prefix and no counter in the server HTML', () => {
+    expect(render({ showCart: true })).toMatch(/<a [^>]*href="\/cart"/);
+    expect(render({ showCart: true, pathPrefix: '/uk', locale: 'uk' })).toMatch(/<a [^>]*href="\/uk\/cart"/);
+    expect(render({ showCart: true })).not.toMatch(/Items in cart|data-cart-count/);
+    expect(render()).not.toContain('/cart');
+  });
+
+  it('draws the button as a plain link, and opens a new tab only when asked, safely', () => {
+    const html = render({ cta: { label: 'Order now', href: '/catalog' } });
+    expect(html).toMatch(/<a [^>]*href="\/catalog"[^>]*>Order now<\/a>/);
+    expect(html).not.toContain('target=');
+    const blank = render({ cta: { label: 'Order now', href: 'https://example.com/x', newTab: true } });
+    expect(blank).toMatch(/<a [^>]*target="_blank"[^>]*rel="noopener noreferrer"|<a [^>]*rel="noopener noreferrer"[^>]*target="_blank"/);
+  });
+
+  it('draws a button with an action as nothing: only a link is allowed', () => {
+    const html = render({ cta: { label: 'Buy', action: 'addToCart', href: '/x' } });
+    expect(html).not.toContain('<button type="submit"');
+    expect(html).not.toContain('data-action');
+  });
+
+  it('shows markup in a label as text and leaves out an unsafe address', () => {
+    const html = render({ items: [{ label: '<script>alert(1)</script>', href: '/x' }, { label: 'Bad', href: 'javascript:alert(1)' }], cta: { label: '<img src=x onerror=alert(1)>', href: '/y' } });
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('>Bad<');
+  });
+
+  it('draws no inline script', () => {
+    expect(render({ showCart: true })).not.toContain('<script');
+  });
+
+  it('shows an example with two languages in the editor, as the Language Switcher does', () => {
+    const html = render({ editor: true, languages: undefined }).replace(/hrefLang/g, 'hreflang');
+    expect(html).toContain('hreflang="uk"');
+    expect(html).toContain('hreflang="en"');
+    expect(render({ editor: false, languages: undefined })).not.toMatch(/hreflang/i);
+  });
+
+  it('draws the menu button as a plain picture in the editor, so the canvas keeps its focus', () => {
+    const html = render({ editor: true });
+    expect(html).not.toContain('aria-haspopup');
+  });
+
+  it('puts the style of the block on its root', () => {
+    expect(render({ padding: { top: 8 } })).toMatch(/^<div id="hd" class="[^"]*"/);
+  });
+
+  describe('without script', () => {
+    it('brings a noscript style that shows the menu in a column when the burger cannot open', () => {
+      const html = noStyle(renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} locale="en" siteName="Clay Shop" />));
+      expect(html).toMatch(/<noscript>/);
+      const raw = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} locale="en" siteName="Clay Shop" />);
+      const css = /<noscript>(.*?)<\/noscript>/s.exec(raw)![1]!;
+      expect(css).toContain('<style>');
+      expect(css).toContain('@container msf (max-width: 1024px)');
+      expect(css).toContain('data-header-burger');
+      expect(css).not.toContain('<script');
+      expect(css).not.toContain('&');
+    });
+
+    it('has no noscript without items', () => {
+      expect(render({ items: [] })).not.toContain('<noscript');
+    });
+
+    it('keeps the menu links out of the noscript block, so they are not counted twice', () => {
+      const html = renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} locale="en" siteName="Clay Shop" />);
+      expect(/<noscript>(.*?)<\/noscript>/s.exec(html)![1]).not.toContain('<a ');
+      expect(withoutNoscript(html).match(/href="\/catalog"/g)).toHaveLength(1);
+    });
+  });
+});
+
+describe('the dictionaries of the header', () => {
+  it('have every text of the header in English, Ukrainian and Polish', () => {
+    for (const key of ['mainMenu', 'openMenu', 'closeMenu', 'cartCount'] as const) {
+      for (const locale of ['en', 'uk', 'pl'] as const) expect(DICTIONARY[locale][key], `${locale}.${key}`).toBeTruthy();
+      expect(DICTIONARY.uk[key]).not.toBe(DICTIONARY.en[key]);
+      expect(DICTIONARY.pl[key]).not.toBe(DICTIONARY.en[key]);
+    }
+  });
+});
+
+describe('the styles of the header', () => {
+  const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('never hide overflow, which would break a sticky header and cut off the panel of the burger', () => {
+    expect(css).not.toMatch(/overflow(-[xy])?\s*:\s*(hidden|clip)/);
+  });
+
+  it('let only the panel scroll, for a phone that is too short for it', () => {
+    const outsidePanel = css.replace(/\n\.panel\s*\{[^}]*\}/, '');
+    expect(outsidePanel).not.toMatch(/overflow(-[xy])?\s*:\s*(auto|scroll)/);
+  });
+
+  it('change layout at the container breakpoints of the editor, not at the width of the screen', () => {
+    expect(css).toContain('@container msf (max-width: 1024px)');
+    expect(css).toContain('@container msf (max-width: 640px)');
+    expect(css).not.toMatch(/@media\s*\(\s*(max|min)-width/);
+  });
+
+  it('put the panel under the header, positioned from it', () => {
+    expect(css).toMatch(/\.panel\s*\{[^}]*position:\s*absolute[^}]*top:\s*100%/s);
+  });
+});

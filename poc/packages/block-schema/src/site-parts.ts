@@ -142,6 +142,28 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
         showLanguageSwitcher: true,
         cta: { label: 'Order now', href: '/catalog' },
       },
+      {
+        layout: 'centered',
+        logoHeight: 40,
+        items: [
+          { label: 'Shop', href: '/catalog' },
+          { label: 'About', href: '/about' },
+          { label: 'Contact', href: '/contact' },
+        ],
+        showCart: true,
+        showLanguageSwitcher: true,
+      },
+      {
+        layout: 'minimal',
+        logoHeight: 40,
+        items: [
+          { label: 'Shop', href: '/catalog' },
+          { label: 'About', href: '/about' },
+        ],
+        showCart: false,
+        showLanguageSwitcher: true,
+        cta: { label: 'Order now', href: '/catalog' },
+      },
     ],
   }),
   SiteFooter: def({
