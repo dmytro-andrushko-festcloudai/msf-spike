@@ -1,0 +1,25 @@
+.msf-layers__inner {
+  display: flex;
+  align-items: center;
+  margin: 4px 8px 4px 24px;
+  padding: 0 8px;
+  border: 1px solid var(--msf-shell-border);
+  border-radius: 8px;
+}
+
+.msf-layers__inner[data-selected] {
+  border-color: var(--msf-shell-accent);
+  background: #eff6ff;
+}
+
+.msf-layers__inner-name {
+  flex: 1;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}

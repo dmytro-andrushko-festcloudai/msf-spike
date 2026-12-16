@@ -1,8 +1,10 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Puck, createUsePuck } from '@puckeditor/core';
 import { layoutPartOf } from '@msf/block-schema';
 import { ICONS } from './shell-icons';
+import './shell-layers.css';
 
 const usePuck = createUsePuck();
 
@@ -12,23 +14,30 @@ const GLOBAL_BLOCKS = [
 ] as const;
 const ROOT_ZONE = 'root:default-zone';
 
-/** The site's header and footer as this page shows them; a string per block, so the hook's selector stays cheap to compare. */
-function useGlobalBlocks() {
-  const found = usePuck((s) =>
-    GLOBAL_BLOCKS.map(({ part, flag }) => {
-      const index = s.appState.data.content.findIndex((node) => layoutPartOf(node as { props: { id: string } }) === part);
-      const hidden = Boolean((s.appState.data.root.props as Record<string, unknown> | undefined)?.[flag]);
-      return index < 0 ? '' : `${index}|${hidden ? 1 : 0}|${String(s.appState.data.content[index]!.props.id)}`;
-    }).join('\n'),
-  ).split('\n');
+type Inner = { id: string; index: number; zone: string; label: string };
+export type GlobalBlock = { part: (typeof GLOBAL_BLOCKS)[number]['part']; label: string; flag: string; id: string; index: number; hidden: boolean; inner?: Inner };
+type Node = { type: string; props: { id: string; children?: unknown } };
 
-  return GLOBAL_BLOCKS.map((block, i) => {
-    const [index, hidden, id] = (found[i] ?? '').split('|');
-    return id ? { ...block, id, index: Number(index), hidden: hidden === '1' } : null;
+const INNER = { header: { type: 'SiteHeader', label: 'Site header' }, footer: { type: 'SiteFooter', label: 'Site footer' } } as const;
+
+/** The site's header and footer as this page has them, with the ready block inside each: Puck's own rows for these are hidden. */
+export function findGlobalBlocks(content: Node[], root: { props?: unknown }): (GlobalBlock | null)[] {
+  return GLOBAL_BLOCKS.map((block) => {
+    const index = content.findIndex((node) => layoutPartOf(node) === block.part);
+    if (index < 0) return null;
+    const node = content[index]!;
+    const children = Array.isArray(node.props.children) ? (node.props.children as Node[]) : [];
+    const innerIndex = children.findIndex((child) => child.type === INNER[block.part].type);
+    const inner = innerIndex < 0 ? undefined : { id: String(children[innerIndex]!.props.id), index: innerIndex, zone: `${node.props.id}:children`, label: INNER[block.part].label };
+    return { ...block, id: String(node.props.id), index, hidden: Boolean((root.props as Record<string, unknown> | undefined)?.[block.flag]), inner };
   });
 }
 
-type GlobalBlock = NonNullable<ReturnType<typeof useGlobalBlocks>[number]>;
+/** A string per block keeps the hook's selector cheap to compare. */
+function useGlobalBlocks() {
+  const found = usePuck((s) => JSON.stringify(findGlobalBlocks(s.appState.data.content as Node[], s.appState.data.root)));
+  return useMemo(() => JSON.parse(found) as (GlobalBlock | null)[], [found]);
+}
 
 function GlobalRow({ block }: { block: GlobalBlock }) {
   const dispatch = usePuck((s) => s.dispatch);
@@ -57,6 +66,19 @@ function GlobalRow({ block }: { block: GlobalBlock }) {
   );
 }
 
+function InnerRow({ inner }: { inner: Inner }) {
+  const dispatch = usePuck((s) => s.dispatch);
+  const selected = usePuck((s) => s.selectedItem?.props.id === inner.id);
+
+  return (
+    <div className="msf-layers__inner" data-selected={selected || undefined}>
+      <button type="button" className="msf-layers__inner-name" data-testid={`layers:${inner.id}`} aria-pressed={selected} onClick={() => dispatch({ type: 'setUi', ui: { itemSelector: { index: inner.index, zone: inner.zone } } })}>
+        {inner.label}
+      </button>
+    </div>
+  );
+}
+
 /** Puck's outline with the header and footer in rows of their own: Puck's rows take no extra control. */
 export function Layers() {
   const [header, footer] = useGlobalBlocks();
@@ -64,8 +86,10 @@ export function Layers() {
   return (
     <div className="msf-layers">
       {header && <GlobalRow block={header} />}
+      {header?.inner && <InnerRow inner={header.inner} />}
       <Puck.Outline />
       {footer && <GlobalRow block={footer} />}
+      {footer?.inner && <InnerRow inner={footer.inner} />}
       <style>{[header, footer].map((block) => (block ? `.msf-layers [data-puck-layer-tree-id="${CSS.escape(block.id)}"]{display:none}` : '')).join('')}</style>
     </div>
   );
