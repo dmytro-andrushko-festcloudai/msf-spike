@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { Render } from '@puckeditor/core/rsc';
-import { ALL_BLOCK_TYPES, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, isStockUrl, PRIMITIVE_TYPES, SECTION_TYPES, blockDefinitions, isSafeHrefValue, parseCustomCss, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { buildPuckConfig } from '../config';
 import { regenerateIds, sectionTree } from './index';
 
@@ -20,6 +20,14 @@ const all = (nodes: PageNode[]) => {
 };
 
 describe.each(SECTION_TYPES)('%s', (type) => {
+  it('shows only shared stock pictures, never a grey placeholder', () => {
+    const sources = all(sectionTree(type)).flatMap(({ node }) => [(node.props as Record<string, unknown>).src, (node.props as Record<string, unknown>).backgroundImage].filter((v) => typeof v === 'string'));
+    for (const src of sources) {
+      expect(isStockUrl(src), String(src)).toBe(true);
+      expect(String(src)).not.toContain('placeholder');
+    }
+  });
+
   it('validates as page content with unique ids', () => {
     const tree = sectionTree(type);
     expect(tree).toHaveLength(1);

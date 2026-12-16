@@ -1,4 +1,4 @@
-import type { PageNode } from '@msf/block-schema';
+import { stockByShape, type PageNode } from '@msf/block-schema';
 import { hero, textSection } from './content-blocks';
 
 export const PAGE_TEMPLATE_CATEGORIES = [
@@ -32,7 +32,7 @@ type Props = Record<string, unknown>;
 
 const block = (type: PageNode['type'], props: Props): PageNode => ({ type, props: props as PageNode['props'] });
 
-const PHOTOS = ['/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg', '/block-assets/placeholder-square.svg'];
+const PHOTOS = stockByShape('square').map((item) => item.url);
 
 const banner = (title: string, subtitle: string, ctaLabel?: string, ctaHref = '/contact') =>
   hero(undefined, title, subtitle, ctaLabel ? { label: ctaLabel, href: ctaHref } : undefined);
