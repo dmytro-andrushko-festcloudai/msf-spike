@@ -90,6 +90,8 @@ const SiteHeaderSchema = blockSchema(
     showCart: z.boolean().default(false),
     showLanguageSwitcher: z.boolean().default(true),
     cta: HeaderButton.optional(),
+    overlay: z.enum(['off', 'home', 'all'], { message: 'Choose Off, Home page only or All pages' }).default('off'),
+    textColor: z.enum(['light', 'dark'], { message: 'Choose Light or Dark' }).default('light'),
   },
   BASE,
 );
@@ -127,9 +129,9 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
     label: 'Site Header',
     category: 'layout',
     description:
-      'The ready site header: the logo (a library picture with a description, or the site name when there is none), a menu of up to 12 links, a language switcher, an optional cart and one button. layout is classic (logo left, menu beside it), centered (logo in the middle, menu under it) or minimal (the menu is always behind a menu button); on a tablet and a phone the menu turns into a menu button by itself. The logo always links to the home page of the current language. Place it only inside the site header container (id site-header), one per site; that container has headerScroll (static, sticky or autoHide) for how the header behaves when the page scrolls. showLanguageSwitcher and showCart switch the parts off; the cart is off by default. Menu and button addresses are pages of the site or https addresses.',
+      'The ready site header: the logo (a library picture with a description, or the site name when there is none), a menu of up to 12 links, a language switcher, an optional cart and one button. layout is classic (logo left, menu beside it), centered (logo in the middle, menu under it) or minimal (the menu is always behind a menu button); on a tablet and a phone the menu turns into a menu button by itself. The logo always links to the home page of the current language. Place it only inside the site header container (id site-header), one per site; that container has headerScroll (static, sticky or autoHide) for how the header behaves when the page scrolls. overlay puts the header over the first section instead of above it: off (default), home (only on the home page) or all; the header is then transparent at the top and turns solid after a small scroll, and textColor (light for dark pictures, dark for light ones) sets the colour of its text and icons while it is transparent. showLanguageSwitcher and showCart switch the parts off; the cart is off by default. Menu and button addresses are pages of the site or https addresses.',
     schema: SiteHeaderSchema,
-    defaults: { layout: 'classic', logoHeight: 40, items: [{ label: 'Home', href: '/' }], showCart: false, showLanguageSwitcher: true },
+    defaults: { layout: 'classic', logoHeight: 40, items: [{ label: 'Home', href: '/' }], showCart: false, showLanguageSwitcher: true, overlay: 'off', textColor: 'light' },
     examples: [
       {
         layout: 'classic',

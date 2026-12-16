@@ -87,6 +87,20 @@ describe('SiteHeader', () => {
     expect(header.safeParse(full).success).toBe(true);
   });
 
+  it('puts the header over the first section only with a value from the closed lists, and is off by default', () => {
+    expect(header.parse({})).toMatchObject({ overlay: 'off', textColor: 'light' });
+    for (const overlay of ['off', 'home', 'all']) expect(header.safeParse({ overlay }).success, overlay).toBe(true);
+    for (const textColor of ['light', 'dark']) expect(header.safeParse({ textColor }).success, textColor).toBe(true);
+    for (const bad of ['on', 'ALL', 'fixed', 'absolute', '', true, 1, null, 'all; position: fixed']) expect(header.safeParse({ overlay: bad }).success, String(bad)).toBe(false);
+    for (const bad of ['white', '#fff', 'red', '', 'Light', 1, null]) expect(header.safeParse({ textColor: bad }).success, String(bad)).toBe(false);
+    expect(header.safeParse({ overlay: 'all', zIndex: 99 }).success).toBe(false);
+    expect(header.safeParse({ overlay: 'all', position: 'fixed' }).success).toBe(false);
+    expect(header.safeParse({ overlay: 'nope' }).error!.issues[0]!.message).toBe('Choose Off, Home page only or All pages');
+    expect(header.safeParse({ textColor: 'nope' }).error!.issues[0]!.message).toBe('Choose Light or Dark');
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'sideways' })])]).ok).toBe(false);
+    expect(page([zone('header', [node('SiteHeader', { overlay: 'home', textColor: 'dark' })])]).ok).toBe(true);
+  });
+
   it('limits the logo height to 16-96 and the logo to the media library', () => {
     for (const ok of [16, 48, 96]) expect(header.safeParse({ logoHeight: ok }).success, String(ok)).toBe(true);
     for (const bad of [15, 97, 40.5, '40']) expect(header.safeParse({ logoHeight: bad }).success, String(bad)).toBe(false);
