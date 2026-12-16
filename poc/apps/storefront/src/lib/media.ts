@@ -89,7 +89,7 @@ export const mediaView = (asset: MediaAsset) => ({
 
 export const MEDIA_FILE_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
-  'Content-Security-Policy': "sandbox; default-src 'none'",
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   'Content-Disposition': 'inline',
 } as const;
 

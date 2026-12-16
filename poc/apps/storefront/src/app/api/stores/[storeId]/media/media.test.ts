@@ -106,7 +106,7 @@ describe('create an upload', () => {
   });
 
   it.each([
-    ['an SVG', { mimeType: 'image/svg+xml', filename: 'a.svg' }, 'This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB'],
+    ['a GIF', { mimeType: 'image/gif', filename: 'a.gif' }, 'This file type is not supported. Use JPG, PNG, WebP, AVIF or SVG up to 5 MB'],
     ['a file over the limit', { sizeBytes: MEDIA_LIMITS.maxBytes + 1 }, 'This file is too large. Use a file up to 5 MB'],
     ['an empty file', { sizeBytes: 0 }, 'This file is empty'],
   ])('says in plain words why %s cannot be uploaded, next to the file', async (_n, over, message) => {
@@ -187,7 +187,7 @@ describe('complete', () => {
     await call(send, null, { params: { token: tokenOf(ticket) }, method: 'PUT', body: file, headers: { 'content-type': 'image/png' } });
     const done = await call(complete, 'a', { params: { storeId: 'store-a', assetId: ticket.assetId }, method: 'POST' });
     expect(done.status).toBe(422);
-    expect(done.body).toMatchObject({ error: 'This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB', asset: { status: 'FAILED' } });
+    expect(done.body).toMatchObject({ error: 'This file type is not supported. Use JPG, PNG, WebP, AVIF or SVG up to 5 MB', asset: { status: 'FAILED' } });
     expect(filesOnDisk()).toEqual([]);
   });
 
@@ -260,8 +260,55 @@ describe('GET /media/<key>', () => {
       'content-type': 'image/png',
       'cache-control': 'public, max-age=31536000, immutable',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': "sandbox; default-src 'none'",
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       'content-disposition': 'inline',
+    });
+  });
+
+  describe('SVG, accepted for now with only these headers as protection', () => {
+    const HOSTILE = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30" onload="alert(1)"><script>alert(1)</script><foreignObject><iframe src="https://evil.example"/></foreignObject></svg>';
+    const uploadSvg = async (text: string, who: Who = 'a') => {
+      const file = new TextEncoder().encode(text);
+      const created = await call(create, who, { params: { storeId: 'store-a' }, json: ticketBody(file, { filename: 'logo.svg', mimeType: 'image/svg+xml' }) });
+      if (created.status !== 200 && created.status !== 201) return { created };
+      const ticket = created.body as { assetId: string; uploadUrl: string };
+      await call(send, null, { params: { token: tokenOf(ticket) }, method: 'PUT', body: file, headers: { 'content-type': 'image/svg+xml' } });
+      const done = await call(complete, who, { params: { storeId: 'store-a', assetId: ticket.assetId }, method: 'POST' });
+      return { created, ticket, done };
+    };
+
+    it('is accepted and served only as an image that cannot run, even when it holds a script', async () => {
+      const { ticket, done } = await uploadSvg(HOSTILE);
+      expect(done!.body).toMatchObject({ asset: { status: 'READY', mimeType: 'image/svg+xml', width: 40, height: 30 } });
+      const r = await call(serve, null, { params: { key: ['tenant-a', 'websites', 'store-a', `${ticket!.assetId}.svg`] } });
+      expect(r.status).toBe(200);
+      expect(Object.fromEntries(['content-type', 'x-content-type-options', 'content-security-policy', 'content-disposition'].map((h) => [h, r.headers.get(h)]))).toEqual({
+        'content-type': 'image/svg+xml',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'content-disposition': 'inline',
+      });
+    });
+
+    it('is refused by content when the file named .svg is really something else', async () => {
+      const { done } = await uploadSvg('<html><script>alert(1)</script></html>');
+      expect(done!.status).toBe(422);
+      expect(filesOnDisk()).toEqual([]);
+    });
+
+    it("keeps tenant isolation: another tenant cannot complete or read the SVG's record", async () => {
+      const { ticket } = await uploadSvg(HOSTILE);
+      expect((await call(complete, 'b', { params: { storeId: 'store-a', assetId: ticket!.assetId }, method: 'POST' })).status).toBe(403);
+      expect((await call(list, 'b', { params: { storeId: 'store-a' } })).status).toBe(403);
+    });
+
+    it('drops comments and metadata blocks from the stored file', async () => {
+      const { ticket } = await uploadSvg('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><!-- by Someone --><metadata>GPS 50.4,30.5</metadata><path d="M0 0"/></svg>');
+      const r = await call(serve, null, { params: { key: ['tenant-a', 'websites', 'store-a', `${ticket!.assetId}.svg`] } });
+      const text = new TextDecoder().decode(r.body as Uint8Array);
+      expect(text).not.toContain('Someone');
+      expect(text).not.toContain('GPS');
+      expect(text).toContain('<path d="M0 0"/>');
     });
   });
 

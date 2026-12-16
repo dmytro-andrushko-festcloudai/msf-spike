@@ -140,7 +140,7 @@ describe.each(DRIVERS)('MediaStorage (%s)', (_, make) => {
   });
 
   describe('createUpload refuses before anything is stored', () => {
-    it.each(['image/svg+xml', 'image/gif', 'text/html', 'application/pdf', 'image/PNG', 'image/png; charset=x', ''])('the type %j', async (mimeType) => {
+    it.each(['image/gif', 'image/svg', 'text/html', 'application/pdf', 'image/PNG', 'image/png; charset=x', ''])('the type %j', async (mimeType) => {
       const d = make();
       await expect(d.media.createUpload({ tenantId: T, websiteId: W, filename: 'a', mimeType, sizeBytes: 10 })).rejects.toThrow(MEDIA_MESSAGES.type);
       expect(await d.media.list(T, W)).toEqual([]);
@@ -166,7 +166,7 @@ describe.each(DRIVERS)('MediaStorage (%s)', (_, make) => {
     });
     it('a refusal is a ValidationError a person can read', async () => {
       const d = make();
-      await expect(d.media.createUpload({ tenantId: T, websiteId: W, filename: 'a.svg', mimeType: 'image/svg+xml', sizeBytes: 5 })).rejects.toBeInstanceOf(ValidationError);
+      await expect(d.media.createUpload({ tenantId: T, websiteId: W, filename: 'a.gif', mimeType: 'image/gif', sizeBytes: 5 })).rejects.toBeInstanceOf(ValidationError);
     });
   });
 

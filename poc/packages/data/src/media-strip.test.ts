@@ -263,3 +263,18 @@ describe('stripImageMetadata', () => {
     });
   });
 });
+
+describe('stripImageMetadata for SVG', () => {
+  const svg = (inner: string) => new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6">${inner}</svg>`);
+  const show = (b: Uint8Array) => new TextDecoder().decode(b);
+
+  it('removes comments and metadata blocks and keeps the drawing and its size', () => {
+    const out = stripImageMetadata(svg('<!-- author: secret --><metadata><rdf:RDF>secret</rdf:RDF></metadata><path d="M0 0L8 6"/>'), 'image/svg+xml');
+    expect(show(out)).not.toContain('secret');
+    expect(show(out)).toContain('<path d="M0 0L8 6"/>');
+    expect(sniffImage(out)).toEqual({ mime: 'image/svg+xml', width: 8, height: 6 });
+  });
+  it('refuses bytes that are not UTF-8', () => {
+    expect(() => stripImageMetadata(new Uint8Array([0xff, 0xfe, 0x3c]), 'image/svg+xml')).toThrow();
+  });
+});

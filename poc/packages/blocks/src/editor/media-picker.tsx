@@ -178,7 +178,7 @@ export function MediaPicker({ value, onChange, api }: MediaPickerProps) {
                 }}
               />
             </label>
-            <p className={styles.hint}>JPG, PNG, WebP or AVIF, up to 5 MB</p>
+            <p className={styles.hint}>JPG, PNG, WebP, AVIF or SVG, up to 5 MB</p>
             {busy && <p role="status">Uploading…</p>}
             {uploadError && (
               <p className={styles.error} role="alert">

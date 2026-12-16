@@ -5,7 +5,7 @@ export const MEDIA_URL_MESSAGE = 'Choose an image from the media library';
 
 const SEGMENT = '[A-Za-z0-9_-]{1,64}';
 // <tenant>/websites/<site>/<file> or <tenant>/library/<file>, the shape of a storage key of the media library.
-const KEY = `${SEGMENT}/(?:websites/${SEGMENT}|library)/[A-Za-z0-9-]{1,64}\\.(?:jpg|png|webp|avif)`;
+const KEY = `${SEGMENT}/(?:websites/${SEGMENT}|library)/[A-Za-z0-9-]{1,64}\\.(?:jpg|png|webp|avif|svg)`;
 const LIBRARY = new RegExp(`^/media/${KEY}$`);
 // Pictures that ship with the storefront (the placeholders of sections); tenants cannot upload into this folder.
 const BUILT_IN = /^\/block-assets\/[a-z0-9][a-z0-9-]{0,63}\.(?:svg|png|webp|jpg)$/;
@@ -37,7 +37,7 @@ export const MediaUrl = z
   .string()
   .regex(PATTERN, { message: MEDIA_URL_MESSAGE })
   .refine(isMediaUrl, { message: MEDIA_URL_MESSAGE })
-  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif) or a built-in "/block-assets/<name>.svg"; pick it in the editor, never type an address');
+  .describe('Image from the media library: a path "/media/<tenant>/websites/<site>/<file>.png" (jpg, webp, avif, svg) or a built-in "/block-assets/<name>.svg"; pick it in the editor, never type an address');
 
 export const MediaId = z
   .string()
@@ -47,11 +47,11 @@ export const MediaId = z
 /** One place for what a file may be: the size is the only limit, pixels are read from the header and never limited. */
 export const MEDIA_LIMITS = {
   maxBytes: 5 * 1024 * 1024,
-  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+  mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'],
 } as const;
 
 export const MEDIA_MESSAGES = {
-  type: 'This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB',
+  type: 'This file type is not supported. Use JPG, PNG, WebP, AVIF or SVG up to 5 MB',
   tooLarge: 'This file is too large. Use a file up to 5 MB',
   empty: 'This file is empty',
 } as const;

@@ -12,6 +12,7 @@ export const MEDIA_EXTENSIONS: Record<ImageMime, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'image/avif': 'avif',
+  'image/svg+xml': 'svg',
 };
 
 export { MEDIA_LIMITS, MEDIA_MESSAGES };
@@ -143,9 +144,44 @@ function sniffAvif(b: Uint8Array) {
   return undefined;
 }
 
+const SVG_PROLOG = /^(?:\s*<\?xml\s[^>]*\?>)?(?:\s*<!DOCTYPE[^>[]*>)?(?:\s*<!--(?:(?!-->)[\s\S])*-->)*\s*<svg(?=[\s>/])/;
+const SVG_CLOSED = /<\/svg\s*>\s*$/;
+
+function svgLength(tag: string, name: string): number | undefined {
+  const m = new RegExp(`\\s${name}\\s*=\\s*["']\\s*([0-9.]+)\\s*(?:px)?\\s*["']`).exec(tag);
+  const n = m ? Number(m[1]) : NaN;
+  return n >= 1 && n <= MAX_DIMENSION ? Math.round(n) : undefined;
+}
+
+// TODO(svg): only the shape is checked, scripts and external references are not removed yet; see docs/todo.md "Sanitise uploaded SVG".
+function sniffSvg(b: Uint8Array): SniffedImage | undefined {
+  // Strict UTF-8 without a byte order mark: a UTF-16 or BOM-prefixed file could hide its content from this check.
+  if (b.length < 6 || b.length > MEDIA_LIMITS.maxBytes || b.includes(0)) return undefined;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(b);
+  } catch {
+    return undefined;
+  }
+  if (text.charCodeAt(0) === 0xfeff || !SVG_PROLOG.test(text)) return undefined;
+  if (/<!DOCTYPE[^>]*\[|<!ENTITY/i.test(text)) return undefined;
+  const head = SVG_PROLOG.exec(text)![0].length;
+  const open = /^((?:"[^"]*"|'[^']*'|[^>"'])*)>/.exec(text.slice(head, head + 65536));
+  if (!open) return undefined;
+  const tag = open[1] ?? '';
+  const selfClosing = tag.trimEnd().endsWith('/') && text.slice(head + open[0].length).trim() === '';
+  if (!selfClosing && !SVG_CLOSED.test(text)) return undefined;
+  const viewBox = /\sviewBox\s*=\s*["']\s*[-0-9.eE]+[\s,]+[-0-9.eE]+[\s,]+([0-9.]+)[\s,]+([0-9.]+)\s*["']/.exec(tag);
+  const vw = viewBox ? Number(viewBox[1]) : NaN;
+  const vh = viewBox ? Number(viewBox[2]) : NaN;
+  const width = svgLength(tag, 'width') ?? (vw >= 1 ? Math.round(vw) : 300);
+  const height = svgLength(tag, 'height') ?? (vh >= 1 ? Math.round(vh) : 150);
+  return sized('image/svg+xml', width, height);
+}
+
 /** The type and size of an image by its first bytes; `undefined` for anything else. Nothing is decoded, so a huge picture costs no more than a small one. */
 export function sniffImage(bytes: Uint8Array): SniffedImage | undefined {
-  return sniffPng(bytes) ?? sniffJpeg(bytes) ?? sniffWebp(bytes) ?? sniffAvif(bytes);
+  return sniffPng(bytes) ?? sniffJpeg(bytes) ?? sniffWebp(bytes) ?? sniffAvif(bytes) ?? sniffSvg(bytes);
 }
 
 export interface UploadClaims {

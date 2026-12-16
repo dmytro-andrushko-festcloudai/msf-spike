@@ -176,7 +176,7 @@ describe('MediaPicker', () => {
   });
 
   it.each([
-    ['logo.svg', 'image/svg+xml', 10, MEDIA_MESSAGES.type],
+    ['logo.gif', 'image/gif', 10, MEDIA_MESSAGES.type],
     ['doc.pdf', 'application/pdf', 10, MEDIA_MESSAGES.type],
     ['huge.png', 'image/png', 5 * 1024 * 1024 + 1, MEDIA_MESSAGES.tooLarge],
     ['empty.png', 'image/png', 0, MEDIA_MESSAGES.empty],
@@ -202,7 +202,7 @@ describe('MediaPicker', () => {
 
   it("shows the host's message when the upload fails, in plain words", async () => {
     await open();
-    api.upload.mockRejectedValueOnce(new Error('This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB'));
+    api.upload.mockRejectedValueOnce(new Error('This file type is not supported. Use JPG, PNG, WebP, AVIF or SVG up to 5 MB'));
     await pick(file('fake.png', 'image/png'));
     expect(host.querySelector('[data-drop-zone] [role="alert"]')?.textContent).toBe(MEDIA_MESSAGES.type);
     api.upload.mockRejectedValueOnce(new Error('TypeError: Failed to fetch at fetch (undefined)'));

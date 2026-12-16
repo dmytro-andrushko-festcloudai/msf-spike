@@ -374,6 +374,14 @@ function stripAvif(input: Uint8Array): Uint8Array {
   return b;
 }
 
+const SVG_COMMENT = /<!--(?:(?!-->)[\s\S])*-->/g;
+const SVG_METADATA = /<metadata[\s>](?:(?!<\/metadata\s*>)[\s\S])*<\/metadata\s*>/gi;
+
+function stripSvg(b: Uint8Array): Uint8Array {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(b);
+  return new TextEncoder().encode(text.replace(SVG_COMMENT, '').replace(SVG_METADATA, ''));
+}
+
 /**
  * The same image without its metadata: EXIF, GPS, XMP, IPTC and text chunks are removed or zeroed.
  * Nothing is decoded; only the container is walked. A phone photo keeps its rotation, as a lone orientation tag.
@@ -389,6 +397,8 @@ export function stripImageMetadata(bytes: Uint8Array, mime: ImageMime): Uint8Arr
       return stripWebp(bytes);
     case 'image/avif':
       return stripAvif(bytes);
+    case 'image/svg+xml':
+      return stripSvg(bytes);
     default:
       return bad();
   }

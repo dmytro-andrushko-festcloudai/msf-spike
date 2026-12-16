@@ -19,7 +19,7 @@ import { InvalidImageError, stripImageMetadata } from './media-strip';
 
 const TICKET_TTL_MS = 15 * 60 * 1000;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,64}\/(?:websites\/[A-Za-z0-9_-]{1,64}|library)\/[A-Za-z0-9-]{1,64}\.(?:jpg|png|webp|avif)$/;
+const PUBLIC_KEY = /^[A-Za-z0-9_-]{1,64}\/(?:websites\/[A-Za-z0-9_-]{1,64}|library)\/[A-Za-z0-9-]{1,64}\.(?:jpg|png|webp|avif|svg)$/;
 const MAX_KEY = 300;
 
 interface StoredAsset extends MediaAsset {
@@ -133,6 +133,7 @@ export function createLocalMedia({ root, secret, now = () => Date.now(), website
       persist();
     },
 
+    // TODO(svg): SVG is accepted with only serving headers as protection; see docs/todo.md "Sanitise uploaded SVG".
     async complete(assetId, tenantId) {
       const rec = own(tenantId, assetId);
       if (rec.status !== 'PENDING') return publicOf(rec);

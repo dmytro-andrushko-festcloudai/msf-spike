@@ -220,7 +220,7 @@ describe('List', () => {
 
   it('takes only a picture of the media library and only a safe link', () => {
     expect(valid('List', { children: [], items: [{ title: 'x', image: 'https://example.com/a.png' }] })).toBe(false);
-    expect(valid('List', { children: [], items: [{ title: 'x', image: '/media/tenant-a/library/a1.svg' }] })).toBe(false);
+    expect(valid('List', { children: [], items: [{ title: 'x', image: '/media/tenant-a/library/a1.gif' }] })).toBe(false);
     for (const href of ['javascript:alert(1)', 'data:text/html,x', '//evil.com', '/a b']) {
       expect(valid('List', { children: [], items: [{ title: 'x', href }] }), href).toBe(false);
     }

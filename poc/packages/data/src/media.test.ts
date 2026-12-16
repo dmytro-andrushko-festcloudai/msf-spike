@@ -4,13 +4,13 @@ import { MEDIA_LIMITS, MEDIA_MESSAGES, UploadGoneError, signUploadToken, sniffIm
 import { avif, bytes, jpeg, png, webpExtended, webpLossless, webpLossy } from './media-fixtures';
 
 describe('MEDIA_LIMITS', () => {
-  it('limits the file by its size only: 5 MB, four image types, no limit on pixels', () => {
+  it('limits the file by its size only: 5 MB, five image types, no limit on pixels', () => {
     expect(MEDIA_LIMITS.maxBytes).toBe(5 * 1024 * 1024);
-    expect([...MEDIA_LIMITS.mimeTypes]).toEqual(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
+    expect([...MEDIA_LIMITS.mimeTypes]).toEqual(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml']);
     expect(Object.keys(MEDIA_LIMITS).sort()).toEqual(['maxBytes', 'mimeTypes']);
   });
   it('tells the person what to do in plain words', () => {
-    expect(MEDIA_MESSAGES.type).toBe('This file type is not supported. Use JPG, PNG, WebP or AVIF up to 5 MB');
+    expect(MEDIA_MESSAGES.type).toBe('This file type is not supported. Use JPG, PNG, WebP, AVIF or SVG up to 5 MB');
     expect(MEDIA_MESSAGES.tooLarge).toBe('This file is too large. Use a file up to 5 MB');
     expect(MEDIA_MESSAGES.empty).toBe('This file is empty');
   });
@@ -28,13 +28,31 @@ describe('sniffImage', () => {
     expect(sniffImage(file)).toEqual({ mime, width, height });
   });
 
+  it.each([
+    ['a plain SVG with a size', '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"></svg>', 120, 40],
+    ['a viewBox', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32"><path d="M0 0"/></svg>\n', 64, 32],
+    ['no size at all', '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 300, 150],
+    ['a prolog and a doctype', '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n<svg width="10px" height="20px"></svg>', 10, 20],
+    ['an empty self-closing root', '<svg xmlns="http://www.w3.org/2000/svg" width="5" height="5"/>', 5, 5],
+    ['a script inside, which only the serving headers stop for now', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>', 300, 150],
+  ])('reads %s as an SVG', (_n, text, width, height) => {
+    expect(sniffImage(bytes(text))).toEqual({ mime: 'image/svg+xml', width, height });
+  });
+
   it('does not limit the pixel size: a huge header is read, never decoded', () => {
     expect(sniffImage(png(60000, 60000))).toEqual({ mime: 'image/png', width: 60000, height: 60000 });
   });
 
   it.each([
-    ['an SVG', bytes('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')],
-    ['an SVG with a prolog', bytes('<?xml version="1.0"?><svg/>')],
+    ['an SVG with a byte order mark', new Uint8Array([0xef, 0xbb, 0xbf, ...bytes('<svg xmlns="http://www.w3.org/2000/svg"></svg>')])],
+    ['an SVG in UTF-16', new Uint8Array([0xff, 0xfe, ...[...'<svg></svg>'].flatMap((c) => [c.charCodeAt(0), 0])])],
+    ['HTML that contains an SVG', bytes('<html><svg></svg></html>')],
+    ['HTML after an SVG', bytes('<svg xmlns="http://www.w3.org/2000/svg"></svg><script>alert(1)</script>')],
+    ['an SVG that is not closed', bytes('<svg xmlns="http://www.w3.org/2000/svg"><g>')],
+    ['an SVG-like tag name', bytes('<svgx></svgx>')],
+    ['an SVG with entity definitions', bytes('<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "aaaa">]><svg>&a;</svg>')],
+    ['text before the SVG', bytes('hello <svg></svg>')],
+    ['an SVG with a NUL byte', new Uint8Array([...bytes('<svg>'), 0, ...bytes('</svg>')])],
     ['HTML', bytes('<!doctype html><script>alert(1)</script>')],
     ['a PDF', bytes('%PDF-1.7\n')],
     ['a GIF', bytes('GIF89a\u0001\u0000\u0001\u0000')],

@@ -11,6 +11,8 @@ describe('MediaUrl', () => {
     '/media/tenant-a/library/8f0a1b2c-1111-4222-8333-944455556666.jpg',
     '/media/t_1/websites/s-2/abc-123.webp',
     '/media/t/websites/s/a.avif',
+    '/media/t/websites/s/a.svg',
+    '/media/t/library/a-1.svg',
     '/block-assets/placeholder-16x9.svg',
     '/block-assets/placeholder-square.svg',
   ])('accepts %s', (url) => {
@@ -31,7 +33,6 @@ describe('MediaUrl', () => {
     '/placeholder.png',
     '/media/',
     '/media',
-    '/media/t/websites/s/a.svg',
     '/media/t/websites/s/a.gif',
     '/media/t/websites/s/a.png.exe',
     '/media/t/websites/s/a',
