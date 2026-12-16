@@ -1,3 +1,4 @@
+import { hasUserInfo } from '@msf/block-schema';
 import { isSafeHref } from '../link';
 import styles from './site-header.module.css';
 
@@ -10,9 +11,12 @@ export interface HeaderButton extends MenuItem {
   newTab?: boolean;
 }
 
+/** An address of the header and the footer: safe, and with no user name in it. */
+export const isSiteHref = (href: string | undefined): href is string => isSafeHref(href) && !hasUserInfo(href);
+
 /** The items that can be drawn: a text and an address that is safe to follow. The schema checks the same, so this is the second line of defence. */
 export const usableItems = (items: readonly MenuItem[] | undefined): MenuItem[] =>
-  (Array.isArray(items) ? items : []).filter((i) => typeof i?.label === 'string' && i.label.trim() !== '' && isSafeHref(i.href));
+  (Array.isArray(items) ? items : []).filter((i) => typeof i?.label === 'string' && i.label.trim() !== '' && isSiteHref(i.href));
 
 /** The one menu list: the desktop row and the panel of the burger both draw it from the same items. */
 export function MenuList({ items, className, onNavigate }: { items: readonly MenuItem[]; className?: string; onNavigate?(): void }) {

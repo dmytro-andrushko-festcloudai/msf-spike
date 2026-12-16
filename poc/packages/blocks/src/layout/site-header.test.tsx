@@ -135,6 +135,12 @@ describe('SiteHeader on the server', () => {
     expect(html).not.toContain('>Bad<');
   });
 
+  it('leaves out an address with a user name, in the menu and in the button', () => {
+    const html = render({ items: [...ITEMS, { label: 'Phish', href: 'https://user@host.example/x' }], cta: { label: 'Go', href: 'https://user@host.example/y' } });
+    expect(html).not.toContain('user@');
+    expect(html).toContain('href="/catalog"');
+  });
+
   it('draws no inline script', () => {
     expect(render({ showCart: true })).not.toContain('<script');
   });

@@ -4,12 +4,11 @@ import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
 import { ICON_SHAPES } from '../primitives/icons';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
-import { isSafeHref } from '../link';
 import { CartCount } from './cart-count';
 import { HeaderDrawer } from './header-drawer';
 import { LanguageMenu } from './language-menu';
 import { shownLanguages, type LanguageLink } from './shown-languages';
-import { ButtonLink, MenuList, usableItems, type HeaderButton, type MenuItem } from './site-menu';
+import { ButtonLink, MenuList, isSiteHref, usableItems, type HeaderButton, type MenuItem } from './site-menu';
 import styles from './site-header.module.css';
 
 const LAYOUTS = ['classic', 'centered', 'minimal'] as const;
@@ -65,7 +64,7 @@ export function SiteHeader({
   const { className, atoms, custom } = styleOf('SiteHeader', { id, ...props }, { editor, mediaBase });
   const kind = LAYOUTS.find((l) => l === layout) ?? 'classic';
   const items = usableItems(ownItems);
-  const button = cta && typeof cta.label === 'string' && cta.label.trim() !== '' && isSafeHref(cta.href) ? cta : undefined;
+  const button = cta && typeof cta.label === 'string' && cta.label.trim() !== '' && isSiteHref(cta.href) ? cta : undefined;
   const shown = showLanguageSwitcher === false ? [] : shownLanguages(languages, editor);
   const name = siteName || t('home', locale);
   const picture = isMediaUrl(logoSrc);

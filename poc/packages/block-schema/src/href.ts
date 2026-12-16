@@ -19,6 +19,9 @@ export function isSafeHrefValue(href: unknown): href is string {
   return isValidHostPort(authority.slice(authority.lastIndexOf('@') + 1));
 }
 
+/** `https://user@host`: the schema of the header and the footer refuses it, and so does their render, because the part before the `@` is a classic way to disguise the real host. */
+export const hasUserInfo = (value: string) => value.startsWith('https://') && value.slice('https://'.length).split(/[/?#]/, 1)[0]!.includes('@');
+
 function isValidHostPort(hostPort: string): boolean {
   let host: string;
   let port: string | undefined;

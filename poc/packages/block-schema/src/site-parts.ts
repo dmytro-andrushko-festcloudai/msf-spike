@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BASE } from './base-blocks';
 import type { BlockDefinition } from './blocks';
-import { isSafeHrefValue } from './href';
+import { hasUserInfo, isSafeHrefValue } from './href';
 import { MediaUrl } from './media-url';
 import { blockSchema } from './props';
 
@@ -34,9 +34,6 @@ export const isHeaderScroll = (value: unknown): value is HeaderScroll => (HEADER
 
 /** The social networks the footer can link to; a subset of the icon list. */
 export const SOCIAL_ICONS = ['instagram', 'tiktok', 'facebook', 'linkedin'] as const;
-
-// `https://@x` has an empty host behind a user name; no address of ours carries a user name at all.
-const hasUserInfo = (value: string) => value.startsWith('https://') && value.slice('https://'.length).split(/[/?#]/, 1)[0]!.includes('@');
 
 const ADDRESS_MESSAGE = 'This address cannot be used. Use a page of your site or a web address starting with https://';
 

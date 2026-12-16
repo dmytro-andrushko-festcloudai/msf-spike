@@ -44,7 +44,7 @@ describe('SiteFooter on the server', () => {
 
   it('draws each column with its title and its links as lists', () => {
     const html = render();
-    expect(html).toMatch(/<nav [^>]*aria-label="Footer"/);
+    expect(html).toMatch(/<nav [^>]*aria-label="Footer links"/);
     expect(html).toMatch(/Shop<\/h2><ul[^>]*><li><a href="\/catalog">Catalog<\/a><\/li><li><a href="\/delivery">Delivery<\/a><\/li><\/ul>/);
     expect(html).toMatch(/Company<\/h2><ul[^>]*><li><a href="\/about">About<\/a><\/li><\/ul>/);
   });
@@ -66,8 +66,8 @@ describe('SiteFooter on the server', () => {
   });
 
   it('draws no navigation without columns', () => {
-    expect(render({ columns: [] })).not.toContain('aria-label="Footer"');
-    expect(render({ columns: undefined })).not.toContain('aria-label="Footer"');
+    expect(render({ columns: [] })).not.toContain('aria-label="Footer links"');
+    expect(render({ columns: undefined })).not.toContain('aria-label="Footer links"');
   });
 
   it('draws social links as icons named for the network, https only, with a safe rel', () => {
@@ -217,7 +217,31 @@ describe('SiteFooter on the server', () => {
   });
 });
 
+describe('the footer links that carry a user name', () => {
+  it('draws no link with a user name in the address, in a column or in the social links', () => {
+    const html = render({
+      columns: [{ title: 'T', links: [{ label: 'Bad', href: 'https://user@host.example/x' }, { label: 'Good', href: 'https://host.example/x' }] }],
+      social: [{ icon: 'instagram', href: 'https://user@instagram.com/c' }],
+    });
+    expect(html).not.toContain('user@');
+    expect(html).toContain('href="https://host.example/x"');
+  });
+});
+
+describe('the editor hint of the footer contacts', () => {
+  it('tells where the contacts are set, in every language', () => {
+    expect(DICTIONARY.en.contactsPlaceholder).toContain('Site settings');
+    expect(render({ editor: true, site: undefined })).toContain('Site settings');
+  });
+});
+
 describe('the dictionaries of the footer', () => {
+  it('name the footer navigation as footer links', () => {
+    expect(DICTIONARY.en.footer).toBe('Footer links');
+    expect(DICTIONARY.uk.footer).not.toBe('Підвал');  // uk-input
+    expect(DICTIONARY.pl.footer).not.toBe('Stopka');
+  });
+
   it('have every text in English, Ukrainian and Polish', () => {
     for (const key of ['footer', 'socialNetworks', 'contacts', 'contactsPlaceholder'] as const) {
       for (const locale of ['en', 'uk', 'pl'] as const) {
@@ -274,6 +298,11 @@ describe('the styles of the footer', () => {
     const tablet = /@container msf \(max-width: 1024px\)\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
     expect(tablet).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/);
     expect(css).toMatch(/\.columns\s*\{[^}]*grid-template-columns:[^;]*repeat\(/s);
+  });
+
+  it('give the links and the social icons a tap target of at least 44px', () => {
+    expect(/\.links a\s*\{[^}]*min-height:\s*2\.75rem/s.test(css)).toBe(true);
+    expect(/\.socialLink\s*\{[^}]*min-width:\s*2\.75rem[^}]*min-height:\s*2\.75rem/s.test(css)).toBe(true);
   });
 
   it('wrap long words instead of pushing the page wider', () => {

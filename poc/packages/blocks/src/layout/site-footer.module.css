@@ -1,4 +1,4 @@
-/* The footer sets no overflow rule: the language list opens upwards from it and a long text wraps instead of being cut. */
+/* The footer sets no overflow rule: the language list is not clipped and a long text wraps instead of being cut. */
 
 .root {
   box-sizing: border-box;
@@ -133,8 +133,9 @@
 }
 
 .links a {
-  display: inline-block;
-  padding: var(--space-1) 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -166,8 +167,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   border-radius: var(--radius-md);
   color: inherit;
 }

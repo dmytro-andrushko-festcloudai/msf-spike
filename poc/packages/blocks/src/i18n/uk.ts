@@ -14,10 +14,10 @@ export const UK: Messages = {
   openMenu: 'Відкрити меню',  // uk-input
   closeMenu: 'Закрити меню',  // uk-input
   cartCount: 'Товарів у кошику: {count}',  // uk-input
-  footer: 'Підвал',  // uk-input
+  footer: 'Посилання підвалу',  // uk-input
   socialNetworks: 'Соціальні мережі',  // uk-input
   contacts: 'Контакти',  // uk-input
-  contactsPlaceholder: 'Тут зʼявляться e-mail і телефон із налаштувань сайту',  // uk-input
+  contactsPlaceholder: 'Додайте e-mail і телефон у налаштуваннях сайту (Site settings), щоб показати їх тут',  // uk-input
   noPhoto: 'Немає фото',  // uk-input
   photo: 'Фото',  // uk-input
   quantity: 'Кількість',  // uk-input
