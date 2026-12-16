@@ -215,15 +215,15 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.7. Карусель та решта
 
-- [ ] Тести (червоні) і реалізація по одному блоці:
+- [x] Тести (червоні) і реалізація по одному блоці:
   - `Carousel` і `ListPager`: лишаються власними; додати тести доступності, яких не було: `aria-roledescription`, `role=group` з іменем, `aria-current` на активній крапці, кнопка «Previous slide» недоступна на початку, `invoke next/previous` працює (існуючі тести без правок).
   - `WishlistButton` на `Toggle`: `aria-pressed`, `pressed` синхронізовано з `localStorage`, підпис за станом, без JS кнопка не показується (як зараз).
   - `AddToCart` на `Button` з `focusableWhenDisabled`: недоступний товар знаходиться Tab, не активується, підпис пояснює причину.
   - `ProductGallery` на `ToggleGroup` (один вибір, стрілки між мініатюрами); у редакторі інертна.
   - `ConsentGate` на `Dialog` з `modal={false}`: фокус на першу кнопку при показі, Esc і клік повз не закривають, після вибору фокус на «Cookie settings», `AnalyticsLoader` лише після `granted`; рядки `consentTitle` і `consentText` із словника (як зараз). e2e `consent.spec.ts` без змін плюс Esc.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
 
-**Результат 14.7:** (заповнити)
+**Результат 14.7:** 2026-12-17. Тести доступності Carousel і ListPager додано (існуючі без правок); WishlistButton на Toggle, AddToCart на Button з focusableWhenDisabled (підпис «Out of stock» для товару без залишку), мініатюри галереї на ToggleGroup (одне вибране фото завжди, стрілки/Home/End, інертні в редакторі), ConsentGate на Dialog modal={false} (Esc і клік повз не закривають, фокус на першу кнопку, потім на «Cookie settings»). vitest 4702, typecheck, check:english чисті; e2e consent (+Esc), shop, blocks, popups, site-header, language-switch зелені; JS +7,204 Б gzip (усі чанки).
 
 ## Стадія 14.8. Повторна перевірка шторки бургера й списку мов
 
