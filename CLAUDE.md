@@ -7,7 +7,7 @@ Two requirements come before everything else, in this order, whenever a feature 
 - Page data is data only: tenants and the agent pick from closed lists (blocks, actions, fields, values). No tenant JS, HTML, expressions, CSS outside the allow-list, or "paste code" fields. The server validates every prop against the schema.
 - Tenant isolation on the server for every request; never trust an id from the browser. Keep negative tests for swapped `tenant_id` and `website_fcp_id`.
 - Least privilege: the public role sees only the site's published content; form submissions, settings and the run journal are visible to the site's workgroup only; destructive actions need a confirmation and their own permission.
-- Safe links, media and embeds only: `isSafeHref`, media from the library (user SVG is a temporary exception since 2026-12-16, served sandboxed and shown only through `<img>` until it is sanitised, see [docs/todo.md](docs/todo.md#sanitise-uploaded-svg); metadata stripped), iframe hosts from the allow-list, redirects after a form only to a page of the same site.
+- Safe links, media and embeds only: `isSafeHref`, media from the library (no user SVG, metadata stripped), iframe hosts from the allow-list, redirects after a form only to a page of the same site.
 - Personal data (form submissions, orders): collect only what is needed, never log it, gate viewing and export, define deletion and retention before launch.
 - Third parties only through verified IDs and after visitor consent; outgoing requests (webhooks) only to `https` and never to private networks.
 
