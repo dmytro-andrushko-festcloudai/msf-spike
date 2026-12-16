@@ -34,3 +34,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.section {
+  cursor: grab;
+}
+
+.caption {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+}

@@ -22,10 +22,10 @@ describe('the icon of a block in the Add panel', () => {
     expect(html).toContain('alt=""');
   });
 
-  it('leaves the card of a section as it is', () => {
+  it('wraps the card of a section in a marked wrapper', () => {
     expect(hasIcon('HeroSection')).toBe(false);
     expect(iconDataUrl('HeroSection')).toBeUndefined();
-    expect(renderToStaticMarkup(<BlockIconItem name="HeroSection">card</BlockIconItem>)).toBe('card');
+    expect(renderToStaticMarkup(<BlockIconItem name="HeroSection">card</BlockIconItem>)).toContain('data-msf-section');
   });
 
   it('carries no script', () => {

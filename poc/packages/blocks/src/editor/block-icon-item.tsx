@@ -8,16 +8,23 @@ export const iconDataUrl = (type: string): string | undefined => {
   return svg === undefined ? undefined : `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
-/** A tile of the Add panel: the icon of the block above its name. A section has no icon and keeps the card it came with. */
+export const labelOf = (name: string) => blockDefinitions[name as BlockType]?.label ?? name;
+
+/** The caption under a section's picture, drawn like the name under a block's icon. */
+export function SectionCaption({ name }: { name: string }) {
+  return <span className={styles.caption}>{labelOf(name)}</span>;
+}
+
+/** A tile of the Add panel: the icon of the block above its name. A section has no icon: the card it came with (its picture) goes in a marked wrapper, one per row. */
 export function BlockIconItem({ name, children }: { name: string; children: ReactNode }) {
   const src = iconDataUrl(name);
-  if (!src) return <>{children}</>;
+  if (!src) return <div data-msf-section className={styles.section}>{children}</div>;
   return (
     <div className={styles.tile}>
       <div className={styles.box}>
         <img className={styles.icon} src={src} alt="" aria-hidden />
       </div>
-      <span className={styles.name}>{blockDefinitions[name as BlockType]?.label ?? name}</span>
+      <span className={styles.name}>{labelOf(name)}</span>
     </div>
   );
 }

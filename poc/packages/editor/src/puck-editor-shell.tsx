@@ -8,7 +8,7 @@ import './canvas.css';
 import './shell.css';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActionBar, Puck, createUsePuck, type Config, type Data, type Overrides, type UiState, type Viewports } from '@puckeditor/core';
-import { BlockIconItem, OfferedItem, VIEWPORTS, paletteKey, stateOfKey } from '@msf/blocks';
+import { BlockIconItem, SectionCaption, iconDataUrl, OfferedItem, VIEWPORTS, paletteKey, stateOfKey } from '@msf/blocks';
 import { PageContext, ZoomContext, type CanvasPage, type ZoomState } from './shell-context';
 import { ShellLayout, type ShellLayoutProps } from './shell-layout';
 
@@ -59,7 +59,7 @@ export function withBlockIcon(host?: DrawerItem): DrawerItem {
     const { zone, hasReady } = stateOfKey(usePuck((s) => paletteKey(s.appState.data.content as never, (s.selectedItem?.props as { id?: string } | undefined)?.id)));
     return (
       <OfferedItem name={name} zone={zone} hasReady={hasReady}>
-        <BlockIconItem name={name}>{host ? host({ name, children }) : children}</BlockIconItem>
+        <BlockIconItem name={name}>{host ? host({ name, children: iconDataUrl(name) ? children : <SectionCaption name={name} /> }) : children}</BlockIconItem>
       </OfferedItem>
     );
   };

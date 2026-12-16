@@ -353,3 +353,8 @@
   grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   gap: 12px 8px;
 }
+
+/* Sections are wide pictures, so each takes a row of its own */
+.msf-shell__components [class*='_Drawer_']:has([data-msf-section]) {
+  grid-template-columns: 1fr;
+}

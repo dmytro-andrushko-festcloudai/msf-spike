@@ -46,7 +46,7 @@ export { humanMessage } from './editor/messages';
 export { TABS, sectionsOf, GROUP_TITLES, StyleGroupView, applyEdit, cssIssues, displayValue, styleGroupsOf, type StyleGroupDef, type GroupId } from './editor/style-fields';
 export { AdaptiveGroup, useDevice } from './editor/adaptive-field';
 export * from './block-previews';
-export { BlockIconItem } from './editor/block-icon-item';
+export { BlockIconItem, SectionCaption, iconDataUrl } from './editor/block-icon-item';
 export { OfferedItem, PaletteNote, blockNotices, isOfferedIn, noteFor, offeredTypes, paletteKey, paletteState, stateOfKey, zoneOfSelection, type PaletteState, type PaletteZone } from './editor/palette-zone';
 export type { CartView as ShopView } from './cart/cart-block';
 export { DEMO_PRODUCT, toProductContext, type ProductContext, type ProductSource } from './product/context';
