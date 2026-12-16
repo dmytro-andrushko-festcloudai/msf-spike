@@ -121,3 +121,28 @@ test.describe('the header over the first section in the editor', () => {
     expect((await rect(open, '[data-puck-component="site-header"]')).height).toBe(0);
   });
 });
+
+test.describe('the scrolling choice of the header container', () => {
+  test('is in the panel for the header container, offers the three choices in plain words and keeps the choice', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const open = await openEditor(page, [node('Stack', { id: 'site-header', as: 'header', direction: 'column', padding: '20px' }, [node('SiteHeader', { id: 'hd', items: MENU })]), body, footer]);
+    await open.canvas.locator('[data-puck-component="site-header"]').click({ position: { x: 3, y: 3 }, force: true });
+    const field = page.locator('[data-field="headerScroll"] select');
+    await expect(field).toBeVisible();
+    const labels = await field.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).label).filter((l) => l !== '' && l !== '—'));
+    expect(labels).toEqual(['Scrolls away with the page', 'Stays at the top', 'Hides when scrolling down, shows when scrolling up']);
+    await field.selectOption({ label: 'Stays at the top' });
+    await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('sticky');
+    await field.selectOption({ label: 'Hides when scrolling down, shows when scrolling up' });
+    await expect.poll(async () => (await content(page)).find((n) => n.props.id === 'site-header')!.props.headerScroll).toBe('autoHide');
+  });
+
+  test('is not offered for another container', async ({ page }) => {
+    page.setDefaultTimeout(10_000);
+    const other = node('Stack', { id: 'other-box', as: 'div', padding: '20px' }, [node('Text', { id: 'other-text', text: 'Other' })]);
+    const open = await openEditor(page, [node('Stack', { id: 'site-header', as: 'header', padding: '20px' }, [node('SiteHeader', { id: 'hd', items: MENU })]), other, footer]);
+    await open.canvas.locator('[data-puck-component="other-box"]').click({ position: { x: 3, y: 3 }, force: true });
+    await expect(page.locator('[data-field="direction"]')).toBeVisible();
+    await expect(page.locator('[data-field="headerScroll"]')).toHaveCount(0);
+  });
+});

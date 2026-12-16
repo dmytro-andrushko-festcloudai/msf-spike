@@ -180,7 +180,7 @@ export function AdaptiveGroup({
         errors={errors}
         overridden={overriddenKeys(props, device, group.keys)}
         Control={Control}
-        visible={(key) => isFieldShown(type, values, key)}
+        visible={(key) => isFieldShown(type, { ...values, id: props.id }, key)}
         special={(key) =>
           key in MEDIA_KEYS ? (
             <MediaField
