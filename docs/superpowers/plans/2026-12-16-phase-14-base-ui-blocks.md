@@ -162,15 +162,15 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.3. Accordion
 
-- [ ] Тести (червоні):
+- [x] Тести (червоні):
   - сервер: текст питань і відповідей усіх пунктів є в HTML (`keepMounted`), панелі `hidden`; `openItem` (1-на-початку) відкриває лише свій пункт; `allowMultiple` дає `multiple`; без нього відкриття іншого закриває попередній; порожній список і `openItem` поза межами не падають; рядок з `<script>`/`<img onerror>` лишається текстом.
   - доступність: кнопка заголовка в `<h3>` (`aria-expanded`, `aria-controls`), панель `role=region` з `aria-labelledby`; Enter/Space відкривають; стрілки, Home, End рухають фокус; axe без порушень.
   - без JS: `<noscript>`-стиль показує відповіді (рішення 5); у редакторі акордеон рендериться без `Dialog`/порталів і з тими ж класами.
   - зміна `openItem` у редакторі оновлює стан (раніше це робив `key`).
-- [ ] Реалізація: `layout/accordion.tsx` лишається серверним, список передає в `AccordionItems` (клієнтський острів, `Accordion.Root` з `multiple`, `defaultValue` з `openItem`, `key` від `openItem` і довжини списку); `accordion.module.css`: стилі кнопки, шеврон за `data-panel-open`, висота панелі за `--accordion-panel-height`.
-- [ ] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
+- [x] Реалізація: `layout/accordion.tsx` лишається серверним, список передає в `AccordionItems` (клієнтський острів, `Accordion.Root` з `multiple`, `defaultValue` з `openItem`, `key` від `openItem` і довжини списку); `accordion.module.css`: стилі кнопки, шеврон за `data-panel-open`, висота панелі за `--accordion-panel-height`.
+- [x] Перевірка: vitest, typecheck, `check:english`, e2e вітрини.
 
-**Результат 14.3:** (заповнити)
+**Результат 14.3:** 2026-12-16. Акордеон на Base UI: `layout/accordion.tsx` лишився серверним, пункти малює клієнтський `accordion-items.tsx` (`Accordion.Root`, `Panel keepMounted`, `key` від `openItem`/довжини/`allowMultiple`). Відповіді всіх пунктів у HTML сервера, закриті панелі `hidden`; `<noscript>`-стиль `[data-msf-accordion-panel][data-msf-accordion-panel]{display:block!important}` показує їх без JS (специфічність перевірено e2e з 14.1 і новим тестом без JS). Схема сторінки не змінилась. Відхилення: у Base UI 1.9.0 `Accordion` не має стрілок/Home/End (лише Tab, Enter, Space), тож перевірено їх. axe не запускався (немає помічника). Тести: vitest блоки й схема 108 файлів зелені, typecheck чистий, e2e `blocks.spec.ts` (+2) і `popups.spec.ts` зелені; JS +800 Б gzip.
 
 ## Стадія 14.4. Input і NumberField
 

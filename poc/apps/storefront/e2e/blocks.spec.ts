@@ -130,6 +130,42 @@ test('the example popup opens as a modal window at the start, and reopens from a
   await expect(dialog).toBeHidden();
 });
 
+test('the example accordion opens one answer at a time, answers Enter, Space and Tab, and keeps every answer in the page HTML', async ({ page, request }) => {
+  const pt = await blocksToken(request);
+  const url = `${STOREFRONT}/_blocks/Accordion?variant=0&theme=store-a&pt=${pt}`;
+  const html = await (await request.get(url)).text();
+  expect(html).toContain('Add a product to the cart and check out.');
+  expect(html).toContain('From 1 to 3 days.');
+
+  await page.goto(url);
+  const first = page.getByRole('button', { name: 'How do I order?' });
+  const second = page.getByRole('button', { name: 'How long does delivery take?' });
+  await expect(first).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText('Add a product to the cart and check out.')).toBeVisible();
+  await expect(page.getByText('From 1 to 3 days.')).toBeHidden();
+  await second.click();
+  await expect(page.getByText('From 1 to 3 days.')).toBeVisible();
+  await expect(first).toHaveAttribute('aria-expanded', 'false');
+  await second.focus();
+  await page.keyboard.press('Enter');
+  await expect(second).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Space');
+  await expect(second).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Shift+Tab');
+  await expect(first).toBeFocused();
+});
+
+test('without script every accordion answer is shown by the no-script rule even though its panel is hidden', async ({ browser, request }) => {
+  const pt = await blocksToken(request);
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const plain = await context.newPage();
+  await plain.goto(`${STOREFRONT}/_blocks/Accordion?variant=0&theme=store-a&pt=${pt}`);
+  const panels = plain.locator('[data-msf-accordion-panel]');
+  await expect(panels).toHaveCount(2);
+  for (const panel of await panels.all()) await expect(panel).toBeVisible();
+  await context.close();
+});
+
 test('the example product list searches, sorts and shows the number of products it found', async ({ page, request }) => {
   const pt = await blocksToken(request);
   await page.goto(`${STOREFRONT}/_blocks/ProductList?variant=0&theme=store-a&pt=${pt}`);

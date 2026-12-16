@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Accordion } from './accordion';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ITEMS = [
   { question: 'First?', answer: 'Yes' },
@@ -8,34 +13,44 @@ const ITEMS = [
   { question: 'Third?', answer: 'Maybe' },
 ];
 const html = (props: Record<string, unknown> = {}) => renderToStaticMarkup(<Accordion id="acc" items={ITEMS} {...props} />);
-const details = (out: string) => [...out.matchAll(/<details[^>]*>/g)].map((m) => m[0]);
+const buttons = (out: string) => [...out.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+const panels = (out: string) => [...out.matchAll(/<div[^>]*role="region"[^>]*>/g)].map((m) => m[0]);
 
-describe('Accordion', () => {
-  it('draws one native details element per question with its answer, and no client code', () => {
+describe('Accordion on the server', () => {
+  it('has every question and answer in the page, whether the panel is open or not', () => {
     const out = html();
-    expect(details(out)).toHaveLength(3);
-    expect([...out.matchAll(/<summary[^>]*>([^<]*)<\/summary>/g)].map((m) => m[1])).toEqual(['First?', 'Second?', 'Third?']);
-    for (const item of ITEMS) expect(out).toContain(item.answer);
+    for (const item of ITEMS) {
+      expect(out).toContain(item.question);
+      expect(out).toContain(item.answer);
+    }
+    expect(panels(out)).toHaveLength(3);
+    expect(panels(out).every((p) => p.includes('hidden=""'))).toBe(true);
+    expect(out).not.toContain('until-found');
     expect(out).toMatch(/^(<style[^>]*>.*?<\/style>)?<section id="acc"/);
   });
 
-  it('shares one group name so that only one question is open at a time', () => {
-    const names = details(html()).map((d) => d.match(/name="([^"]*)"/)?.[1]);
-    expect(new Set(names).size).toBe(1);
-    expect(names[0]).toBeTruthy();
+  it('puts each question button in a heading, tied to its answer region', () => {
+    const out = html({ openItem: 1 });
+    expect(out.match(/<h3[^>]*><button/g)).toHaveLength(3);
+    const open = buttons(out)[0]!;
+    const controls = open.match(/aria-controls="([^"]+)"/)![1]!;
+    expect(open).toContain('aria-expanded="true"');
+    expect(buttons(out)[1]).toContain('aria-expanded="false"');
+    const region = panels(out)[0]!;
+    expect(region).toContain(`id="${controls}"`);
+    expect(region).toContain(`aria-labelledby="${open.match(/id="([^"]+)"/)![1]}"`);
+    expect(region).not.toContain('hidden');
   });
 
-  it('lets several questions stay open when asked to', () => {
-    for (const d of details(html({ allowMultiple: true }))) expect(d).not.toContain('name=');
-  });
-
-  it('opens the chosen question at the start, and none otherwise', () => {
-    expect(details(html({ openItem: 2 })).map((d) => d.includes(' open'))).toEqual([false, true, false]);
-    expect(details(html()).some((d) => d.includes(' open'))).toBe(false);
+  it('opens only the chosen question at the start, and none otherwise', () => {
+    expect(buttons(html({ openItem: 2 })).map((b) => b.includes('aria-expanded="true"'))).toEqual([false, true, false]);
+    expect(buttons(html()).some((b) => b.includes('aria-expanded="true"'))).toBe(false);
   });
 
   it('ignores an open question that does not exist', () => {
-    expect(details(html({ openItem: 9 })).some((d) => d.includes(' open'))).toBe(false);
+    for (const openItem of [9, 0, -1, 1.5, Number.NaN]) {
+      expect(buttons(html({ openItem })).some((b) => b.includes('aria-expanded="true"'))).toBe(false);
+    }
   });
 
   it('shows markup in the texts as text', () => {
@@ -44,7 +59,71 @@ describe('Accordion', () => {
     expect(out).not.toContain('<img');
   });
 
-  it('tolerates a missing list', () => {
-    expect(details(html({ items: undefined }))).toEqual([]);
+  it('tolerates a missing or empty list and skips broken entries', () => {
+    expect(panels(html({ items: undefined }))).toEqual([]);
+    expect(panels(html({ items: [] }))).toEqual([]);
+    expect(panels(html({ items: [null, { question: 1, answer: 'x' }, ITEMS[0]] }))).toHaveLength(1);
+  });
+
+  it('brings a no-script rule that shows the answers, and none in the editor', () => {
+    const out = html();
+    const css = /<noscript><style>([^<]*)<\/style><\/noscript>/.exec(out)![1]!;
+    expect(css).toMatch(/\[data-msf-accordion-panel\]\[data-msf-accordion-panel\]\{display:block!important\}/);
+    expect(out.match(/data-msf-accordion-panel/g)!.length).toBeGreaterThan(3);
+    const editor = renderToStaticMarkup(<Accordion id="acc" items={ITEMS} editor />);
+    expect(editor).not.toContain('<noscript');
+    expect(html({ items: [] })).not.toContain('<noscript');
+  });
+
+  it('draws the same classes in the editor, without any portal', () => {
+    const editor = renderToStaticMarkup(<Accordion id="acc" items={ITEMS} editor />);
+    expect(buttons(editor)).toHaveLength(3);
+    expect(editor).not.toContain('msf-portal');
+    expect(editor.match(/<section[^>]*class="([^"]*)"/)![1]).toBe(html().match(/<section[^>]*class="([^"]*)"/)![1]);
+  });
+});
+
+describe('Accordion in the browser', () => {
+  let host: HTMLElement;
+  let root: Root;
+  const render = async (props: Record<string, unknown> = {}) => {
+    await act(async () => root.render(<Accordion id="acc" items={ITEMS} {...props} />));
+  };
+  const triggers = () => [...host.querySelectorAll('button')];
+  const open = () => triggers().map((b) => b.getAttribute('aria-expanded') === 'true');
+  const click = (el: Element) => act(async () => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
+  it('opens one question at a time by default', async () => {
+    await render({ openItem: 1 });
+    expect(open()).toEqual([true, false, false]);
+    await click(triggers()[1]!);
+    expect(open()).toEqual([false, true, false]);
+  });
+
+  it('keeps several open when asked to', async () => {
+    await render({ openItem: 1, allowMultiple: true });
+    await click(triggers()[2]!);
+    expect(open()).toEqual([true, false, true]);
+    await click(triggers()[0]!);
+    expect(open()).toEqual([false, false, true]);
+  });
+
+  it('follows a changed openItem and a changed list', async () => {
+    await render({ openItem: 1 });
+    await render({ openItem: 3 });
+    expect(open()).toEqual([false, false, true]);
+    await render({ openItem: 3, items: [...ITEMS, { question: 'Fourth?', answer: 'Soon' }] });
+    expect(triggers()).toHaveLength(4);
+    expect(open()).toEqual([false, false, true, false]);
   });
 });

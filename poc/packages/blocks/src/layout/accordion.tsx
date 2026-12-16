@@ -1,7 +1,11 @@
 import { NodeStyles } from '../style/node-styles';
 import { styleOf } from '../style/style-of';
 import { refOf, type PrimitiveProps } from '../primitives/shared';
+import { AccordionItems } from './accordion-items';
 import styles from './accordion.module.css';
+
+// Closed panels carry `hidden`, which tokens.css forces to display:none. Doubling the attribute outranks that !important rule.
+const NO_SCRIPT_CSS = '[data-msf-accordion-panel][data-msf-accordion-panel]{display:block!important}';
 
 export interface AccordionItem {
   question: string;
@@ -22,12 +26,12 @@ export function Accordion({ id, items, allowMultiple, openItem, editor, dragRef,
     <>
       <NodeStyles atoms={style.atoms} custom={style.custom} editor={editor} />
       <section id={id} className={`${styles.accordion} ${style.className}`} ref={refOf(editor, dragRef)}>
-        {list.map((item, index) => (
-          <details key={`${index}:${openItem}`} className={styles.item} name={allowMultiple === true ? undefined : id} open={openItem === index + 1}>
-            <summary className={styles.question}>{item.question}</summary>
-            <p className={styles.answer}>{item.answer}</p>
-          </details>
-        ))}
+        <AccordionItems items={list} allowMultiple={allowMultiple === true} openAt={Number.isInteger(openItem) && openItem! >= 1 && openItem! <= list.length ? openItem! - 1 : -1} />
+        {!editor && list.length > 0 && (
+          <noscript>
+            <style>{NO_SCRIPT_CSS}</style>
+          </noscript>
+        )}
       </section>
     </>
   );
