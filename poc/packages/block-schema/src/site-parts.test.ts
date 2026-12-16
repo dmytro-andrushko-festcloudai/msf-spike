@@ -349,7 +349,7 @@ describe('custom styles that would cut off the menu panel of the header', () => 
   it.each(['& { position: static }', '& { position: relative }', '& { position: fixed }', '& { color: red; position: sticky }'])('refuses %s on the header block, so it cannot undo the header over the first section', (customCss) => {
     const refused = issues({}, { overlay: 'all', customCss });
     expect(refused.ok).toBe(false);
-    expect(JSON.stringify(refused)).toContain('"position" lines');
+    expect(JSON.stringify(refused)).toMatch(/remove the .{1,3}position.{1,3} lines/);
   });
 
   it('allows overflow visible, other styles on the header, and overflow on other containers', () => {
