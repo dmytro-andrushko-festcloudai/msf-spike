@@ -1,6 +1,6 @@
 # ADR 0013: one portal host for every popup of a site page
 
-Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms decisions 1, 4 and 5 of [the phase 14 plan](../superpowers/plans/2026-12-16-phase-14-base-ui-blocks.md). Extends [ADR 0012](0012-site-header-and-footer-blocks.md) (the header drawer and the language list) and [ADR 0001, Q14](0001-site-editor.md) (Base UI for the interactive blocks).
+Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms decisions 1, 4 and 5 of [the phase 14 plan](../superpowers/plans/2026-12-16-phase-14-base-ui-blocks.md). The phase is built (stage 14.11, 2026-12-17) and the status is left Proposed: acceptance awaits the owner's confirmation. Extends [ADR 0012](0012-site-header-and-footer-blocks.md) (the header drawer and the language list) and [ADR 0001, Q14](0001-site-editor.md) (Base UI for the interactive blocks).
 
 ## Context
 
@@ -30,7 +30,7 @@ Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms de
 
 ## Consequences
 
-- The content of a `Modal` is not in the server HTML any more (a portal renders only in the browser), and `openAtStart` shows nothing without script. A popup is not content for search; the blocks catalog says so.
+- The content of a `Modal` is not in the server HTML any more (a portal renders only in the browser), and `openAtStart` shows nothing without script. A popup is not content for search; [architecture.md](../architecture.md) (section 6, "Popups and live fields") says so.
 - Without script the accordion shows its answers through the `<noscript>` rule, like the language list shows its links.
 - The base adds a small client island (`PortalHost`) to every page, about 360 bytes gzip measured on the same build with and without it; it imports no Base UI code, so a page without interactive blocks does not receive any.
 - A theme change reaches the host through the observer; the host is outside the block tree, so a tenant's custom CSS cannot change its `position` or `z-index`.

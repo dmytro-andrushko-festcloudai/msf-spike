@@ -47,6 +47,7 @@ Update, 2026-12-10: the editor is no longer embedded through an iframe. See [ADR
 
 Правила переходу:
 
+- Interactive blocks of the PoC (Modal, Accordion, Select, Checkbox, Switcher, number field, carousel, consent banner, header drawer, language list) are on Base UI since phase 14; the shared portal host and the focus rules are in [ADR 0013](0013-popups-portal-host-and-focus.md).
 - Нові блоки на цьому стеку, наявні MUI-блоки співіснують; стилі розводяться CSS layers (`@layer`), щоб модулі й emotion не перебивали одне одного.
 - Токени теми з бази віддаються як CSS-змінні, які читають обидва шари; MUI-тема береться з тих самих токенів.
 - Переписувати блоки за впливом на LCP: Banner, Carousel, ProductCard, Catalog першими.

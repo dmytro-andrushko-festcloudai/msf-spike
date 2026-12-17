@@ -247,27 +247,43 @@ Base UI уже використано у двох місцях: `layout/header-d
 
 ## Стадія 14.11. Закриття
 
-- [ ] Документи: ADR 0013 у статус Accepted (після підтвердження), посилання з ADR 0001 (Q14) і ADR 0012 (прогалина 1 закрита); `architecture.md` (хост порталів, реєстр, правило «рідне спершу»); `catalog.md`; «Що є зараз» палітри; нотатки відомих прогалин фази.
-- [ ] Повні перевірки з `poc/`: `env -u POC_JWT_SECRET -u MEDIA_SIGNING_SECRET npx vitest run`, `npm run typecheck`, `npm run check:english`, `next build` вітрини в тимчасовій копії (порти 3400-3403, сервер розробника на 3100 не чіпати), e2e вітрини повністю (без пропущених, окрім відомих), e2e редактора повністю, вимір JS проти базової лінії 14.0.
-- [ ] Рев'ю фази за списками «Безпека» і «Зручність» (спершу вони), знімки на дошку артефактів.
-- [ ] Таблиця «захист → файл → тест» (заповнити в рев'ю):
+- [x] Документи: ADR 0013 лишається Proposed (прийняття чекає на користувача; у ADR це записано), посилання з ADR 0001 (Q14) і ADR 0012 (прогалина 1 закрита); `architecture.md` (хост порталів, реєстр, правило «рідне спершу»); `catalog.md` не міняли (це каталог OMS, блоків там немає; опис блоків у «Що є зараз» палітри); «Що є зараз» палітри; нотатки відомих прогалин фази.
+- [x] Повні перевірки з `poc/`: `env -u POC_JWT_SECRET -u MEDIA_SIGNING_SECRET npx vitest run`, `npm run typecheck`, `npm run check:english`, `next build` вітрини в тимчасовій копії (порти 3400-3403, сервер розробника на 3100 не чіпати), e2e вітрини повністю (без пропущених, окрім відомих), e2e редактора повністю, вимір JS проти базової лінії 14.0.
+- [x] Рев'ю фази за списками «Безпека» і «Зручність» (спершу вони): у звіті `stage-14.11-report.md`. Знімки на дошку артефактів не робились: це окремий крок після вирішення відкритих питань.
+- [x] Таблиця «захист → файл → тест» (заповнити в рев'ю):
 
 | Захист | Файл | Тест |
 | --- | --- | --- |
-| Хост порталу копіює лише `class` і `style` теми | `popup/portal-host.tsx` | `portal-host.test.tsx` |
-| Текст тенанта лишається текстом у порталі | `layout/modal-dialog.tsx`, `accordion-items.tsx`, `select-field.tsx` | `modal.test.tsx`, `accordion.test.tsx`, `select.test.tsx` |
-| `invoke` лише за зареєстрованим id, без `__proto__` | `actions/controls.ts`, `actions/dispatch.ts` | `controls.test.ts`, `dispatch.test.ts` |
-| Форма відправляється без JS і не змінює дані | `form/form.tsx`, поля з `useLive` | `form.test.tsx`, e2e `forms.spec.ts`, тест рівності `FormData` |
-| Пропси проходять схему, нових пропсів немає | `block-schema` (не змінюється) | тести схем, знімок JSON Schema |
-| Ізоляція тенанта й сайту | маршрути API (не змінюються) | `multitenancy.spec.ts` та тести маршрутів без правок |
-| Фокус не виходить зі спливного шару | `layout/modal-dialog.tsx`, `header-drawer.tsx` | e2e `popups.spec.ts`, `site-header.spec.ts` |
-| Згода: Esc не дає згоди, аналітика лише після `granted` | `consent/consent-gate.tsx` | `consent.spec.ts` |
-| `customCss` не діє на хост порталу | `popup/portal-host.tsx` | `portal-host.test.tsx` |
+| Хост порталу копіює лише `class` і `style` теми (змінні `--*`), не бере `position`/`z-index`/`display` обгортки | `popup/portal-host.tsx` | `popup/portal-host.test.tsx` |
+| Текст тенанта лишається текстом (`<img onerror>`, `<script>`) | `layout/modal-dialog.tsx`, `layout/accordion-items.tsx`, `primitives/select-field.tsx` | `layout/modal.test.tsx`, `layout/accordion.test.tsx`, `primitives/select-field.test.tsx`, `primitives/select.test.tsx`, `primitives/switcher.test.tsx`, `primitives/checkbox.test.tsx` |
+| `invoke` лише за зареєстрованим id, без `__proto__`, `constructor` | `actions/controls.ts`, `actions/dispatch.ts` | `actions/controls.test.ts`, `actions/dispatch.test.ts`, `actions/dispatcher.test.tsx` |
+| Форма відправляється без JS, `FormData` після заміни той самий, `_gotcha` єдина пастка | `form/form.tsx`, `primitives/{input,select-field,checkbox-field,switcher-field}.tsx`, `primitives/use-form-reset.ts` | `form/form.test.tsx`, `form/send.test.ts`, `primitives/{input,select-field,checkbox-field,switcher-field,use-form-reset}.test.tsx`, e2e `forms.spec.ts`, `form-reset.spec.ts`, `select-field.spec.ts` |
+| Пропси проходять схему, нових пропсів немає | `block-schema` (змінено лише опис `Modal`) | `json-schema.test.ts`, `sections.test.ts` (≤ 64 000 Б), новий `phase14-props.test.ts` (власні пропси семи блоків закріплені) |
+| Ізоляція тенанта й сайту | маршрути API (`apps/storefront/src/app/api`, не змінювались з BASE a3e6e8d) | e2e `multitenancy.spec.ts`; тести маршрутів `stores-api.test.ts`, `preview-links.test.ts`, `theme-api.test.ts`, `settings-sections-api.test.ts` без правок |
+| Фокус не виходить зі спливного шару, повертається на відкривач | `layout/modal-dialog.tsx`, `layout/header-drawer.tsx`, `layout/language-menu.tsx` | e2e `popups.spec.ts` (Tab, Shift+Tab у `Modal`), `site-header.spec.ts` (шторка, петля Tab з контролем), `language-switch.spec.ts`; `header-drawer.test.tsx`, `language-menu.test.tsx` |
+| Згода: Esc не дає згоди, аналітика лише після `granted` | `consent/consent-gate.tsx`, `consent/analytics-loader.tsx` | e2e `consent.spec.ts` (Esc і клік поза), `consent/consent-gate.test.tsx` («stays open on Escape»), `consent/analytics-loader.test.tsx` |
+| `customCss` тенанта не діє на хост порталу | `popup/portal-host.tsx`, `style/style-of.ts` | `style/style-of.test.ts` (`#msf-portal`, `position: fixed` відкидаються), `popup/portal-host.test.tsx` |
+| `Select` нічого не пише в сховище й cookie | `primitives/select-field.tsx` | `primitives/select-field.test.tsx` («writes nothing to storage or cookies») |
+| Порожній хост не бере кліки, шар у ньому ловить | `popup/popup.module.css`, `popup/portal-host.tsx` | e2e `popups.spec.ts` |
 
 ## Результати перевірок
 
 - (заповнювати після кожної стадії: дата, vitest N пройшли, typecheck, `check:english`, збірка, e2e вітрини й редактора, розмір JS проти лінії)
 - **Базова лінія JS, 2026-12-16** (BASE a3e6e8d, `next build` + `next start` у тимчасовій копії на порту 3400; сума всіх `<script src>` з `/_next/` у HTML, 14 файлів, стиснення gzip; Turbopack не друкує розмірів маршрутів, тому вимір власним скриптом): `/sites/[host]` сторінка без інтерактивних блоків (Text, Divider) 463 414 Б gzip (1 545 634 Б сирих); сторінка з усіма блоками (усі, крім SiteHeader, SiteFooter, Cart) 463 414 Б gzip, тобто **те саме**: перше завантаження однакове для всіх сторінок сайту, бо всі блоки в спільних чанках; домашня сторінка 463 414 Б. `/_blocks/<Block>`: усі 33 блоки по 461 984 Б gzip (1 541 937 Б сирих). Після змін 14.0 числа ті самі до байта (зміна лише на сервері).
+- **Закриття фази 14, 2026-12-17** (BASE 4a9ed6e): vitest 228 файлів, 4726 тестів пройшли (2 помилки запуску: `preset-field.test.tsx` і `panel-tabs.test.tsx` не стартують без `jsdom`, його немає в середовищі); `typecheck` чисто; `check:english` 0; `next build` вітрини в тимчасовій копії без помилок. e2e вітрини по кожному файлу окремо (21 файл, 126 тестів, жодного пропущеного, `fixme` більше немає): усі зелені. e2e редактора (`packages/editor/e2e/harness/run.sh`, 19 файлів, 103 тести, 102 пройшли першим запуском): один червоний, `layout-containers.spec.ts` (акордеон тепер Base UI, а не `<details>`, а спек шукав `details` і `summary`); спек виправлено, усі зелені. Один тест `select-field.test.tsx` був нестабільним під навантаженням (перевірка зникнення списку відразу після кліку), тепер `vi.waitFor`. Додано `block-schema/src/phase14-props.test.ts` (власні пропси семи блоків закріплені). JS першого завантаження, той самий метод (сума `<script src>` з `/_next/` у HTML домашньої сторінки store-a, gzip): **506 182 Б** (15 файлів, 1 671 603 Б сирих) проти лінії 14.0 463 414 Б: **+42 768 Б (+9,2 %)**; проти виміру 14.1 (489 667 Б) +16 515 Б. Усі чанки `.next/static` разом 771 763 Б gzip (14.8: 772 380 Б). Поріг не встановлено (рішення 9), лише вимір.
+
+## Відомі прогалини фази 14
+
+Відкладені дрібні знахідки рев'ю стадій (не блокують, кожна має свою ціну):
+
+- **Форми.** (1) Прихований чекбокс може розійтися з видимим: позначити до гідратації з `defaultChecked=false`, зняти після, скинути форму (вигляд знятий, відправляється `on`; виведено міркуванням, не відтворено). (2) Частковий текст кроку числа (`-`, `abc`) може лишитися видимим після скидання. (3) Напівнабране `1e` губиться при заміні рідного поля. (4) PageUp з порожнього поля й ArrowUp поводяться по-різному; видиме число локалізоване. (5) Tab у `Select` лишає фокус на кнопці (рідний select ухвалює вибір і йде далі); клік по підпису поля фокусує, але не відкриває список. (6) Не перевірено побайтну рівність серверного HTML до і після; зсув розкладки в момент заміни й axe не перевірялись (немає інструмента).
+- **Спливні шари.** (1) `Modal`, відкритий до появи хоста (край гідратації). (2) `openerOf` у `actions/controls.ts` лишився лише для тесту; `finalFocus` це вбудована стрілка. (3) `updateHeaderBottom()` міряється до `setOpen`. (4) e2e шторки лишає відлагоджувальні знімки за `MSF_SHOTS`. (5) `seen.size` у петлі Tab спирається на унікальні підписи. (6) Firefox і WebKit не запускались. (7) Поки модальна шторка відкрита, шапка `inert`: бургер не закриває її (закривають Close, Esc, фон). (8) Швидкий скрипт чи затиснута клавіша (швидше за один кадр) може вивести фокус зі шару (ADR 0013, «Stage 14.8 finding»). (9) Шторка поруч із `Select` не перевірена (у шапці немає поля).
+- **Згода.** `ConsentGate` переносить фокус на «Accept» при першій появі банера (рішення 8 плану); рев'юер бачить ризик перебити читання з екрана й м'який темний патерн. Питання до користувача.
+- **Решта блоків.** Немає явного тесту Space для `AddToCart`; порожній `div` порталу в `ConsentGate` може впливати на flex/grid батька (не перевірено); історія комітів 8f03ef2/b69cb86 шумна.
+- **Редактор.** Підписи «Hug» і «Fill» це дизайнерський жаргон (кращі: «Fit the content», «Fill the space»); підписи за ключем поля спільні для блоків; текст підписів розкладки шапки придумав виконавець, його треба звірити з дошкою. Акордеон на полотні не розкрити кліком (оверлей Puck перехоплює), тож e2e редактора перевіряє панель і `aria-expanded` від `openItem`.
+- **Дані.** Збережені дублікати варіантів `Select`/`Switcher` тепер зливаються на сервері й у клієнті (змінює серверний HTML таких сайтів, прийнято). Рідні контроли форм змінили розміри й відступи для всіх збережених сайтів навіть без JS (візуально перевірити).
+- **Інструменти.** `jsdom` не встановлено: `preset-field.test.tsx` і `panel-tabs.test.tsx` не запускаються. `PortalHost` додає близько 361 Б gzip на кожну сторінку.
+- **Не зроблено за рішенням:** 14.9 (панель редактора, фаза 18), 14.10 (Meta4 без окремого дозволу), знімки на дошку артефактів.
 
 ## Відкриті питання
 
