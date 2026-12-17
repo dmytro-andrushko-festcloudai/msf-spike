@@ -364,3 +364,165 @@
 .rows {
   display: contents;
 }
+
+/* The checkout page and the order confirmation reuse the cart's cards and summary. */
+.crumbs {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 0.75rem;
+}
+
+.crumbs a {
+  color: inherit;
+}
+
+.checkoutMain,
+.checkoutSide {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.orderCard {
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: 4px 0 6px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.orderLine {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.checkoutForm {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sectionTitle {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.field input:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 2px;
+}
+
+.accept {
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in srgb, var(--color-text) 5%, var(--color-surface));
+  font-size: 0.875rem;
+}
+
+.accept p {
+  margin: 0 0 var(--space-1);
+}
+
+.accept ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.confirmation {
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  max-width: 550px;
+  margin: var(--space-5) auto;
+  padding: 48px;
+  border-radius: 20px;
+  background-color: var(--color-surface);
+  box-shadow: 4px 0 6px color-mix(in srgb, var(--color-text) 8%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-text) 10%, transparent);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  text-align: center;
+}
+
+.confirmation p,
+.confirmation h2 {
+  margin: 0;
+}
+
+.confirmationTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+
+.confirmationNumber {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.confirmationLines {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.confirmationLines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+}
+
+@container msf (max-width: 720px) {
+  .orderLine {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    gap: var(--space-2);
+  }
+
+  .orderLine .picture,
+  .orderLine .lineSum {
+    grid-area: auto;
+  }
+
+  .confirmation {
+    padding: var(--space-4) var(--space-3);
+  }
+}

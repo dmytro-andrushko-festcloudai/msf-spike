@@ -33,6 +33,13 @@ describe('the dictionaries', () => {
     }
   });
 
+  it('translate the words of the checkout page and the order confirmation', () => {
+    for (const key of ['cartCrumb', 'myOrder', 'yourDetails', 'acceptTerms', 'termsLink', 'privacyLink', 'thankYou', 'orderReceived', 'backHome'] as const) {
+      expect(t(key, 'uk'), key).not.toBe(t(key, 'en'));
+      expect(t(key, 'pl'), key).not.toBe(t(key, 'en'));
+    }
+  });
+
   it('translate the consent banner', () => {
     for (const key of ['consentTitle', 'consentText', 'accept', 'decline', 'cookieSettings'] as const) {
       expect(DICTIONARY.en[key], key).toBeTruthy();
