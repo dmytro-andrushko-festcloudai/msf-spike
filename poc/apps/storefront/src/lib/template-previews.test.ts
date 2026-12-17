@@ -18,6 +18,9 @@ describe('template previews', () => {
     const svg = readFileSync(file, 'utf8');
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" /);
     expect(svg).toContain('viewBox="0 0 480 300"');
+    expect(svg).toContain('width="480" height="300"');
+    expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(svg).toMatch(/<rect x="0" y="0" width="480" height="300" rx="0" fill="#ffffff"\/>/);
     expect(svg).not.toMatch(/<script|<foreignObject|<image|<use|<style|<a[ >]|<!ENTITY|<!DOCTYPE/i);
     expect(svg).not.toMatch(/\son[a-z]+\s*=/i);
     expect(svg).not.toMatch(/javascript:|data:|xlink:href|\shref=|url\(\s*['"]?https?:/i);
