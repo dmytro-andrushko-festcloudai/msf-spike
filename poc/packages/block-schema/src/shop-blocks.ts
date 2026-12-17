@@ -16,18 +16,20 @@ export const PRODUCT_LIST_MAX_CARDS = 200;
 export const PRODUCT_CARD_MAX_WIDTH = 280;
 export const PRODUCT_LIST_GAP = 16;
 export const PRODUCT_LIST_SIDE_PADDING = 24;
+export const PRODUCT_LIST_VERTICAL_PADDING = 48;
+export const PRODUCT_LIST_MOBILE_PADDING = { vertical: 32, side: 16 } as const;
 
 /** The widest a list of this many cards needs to be: the cards at their widest, the gaps and the side padding. */
 export const productListMaxWidth = (columns: number) => `${columns * PRODUCT_CARD_MAX_WIDTH + (columns - 1) * PRODUCT_LIST_GAP + 2 * PRODUCT_LIST_SIDE_PADDING}px`;
 
-/** How a product list starts on a new shop page or from the palette: centred, as wide as its cards allow, four columns. The schema default stays four so stored pages read as before. */
+/** How a product list starts on a new shop page or from the palette: centred, as wide as its cards allow, four columns, the same space above and below. The schema default stays four so stored pages read as before. */
 export const SHOP_PRODUCT_LIST_STYLE = {
   columns: 4,
   maxWidth: productListMaxWidth(4),
   gap: `${PRODUCT_LIST_GAP}px`,
   margin: '0 auto',
-  padding: `0 ${PRODUCT_LIST_SIDE_PADDING}px`,
-  adaptive: { tablet: { columns: 3 }, mobile: { columns: 2, padding: '0 16px' } },
+  padding: `${PRODUCT_LIST_VERTICAL_PADDING}px ${PRODUCT_LIST_SIDE_PADDING}px`,
+  adaptive: { tablet: { columns: 3 }, mobile: { columns: 2, padding: `${PRODUCT_LIST_MOBILE_PADDING.vertical}px ${PRODUCT_LIST_MOBILE_PADDING.side}px` } },
 } as const;
 
 const PAGE_SIZE_MESSAGE = 'Products per page: a whole number from 1 to 48';

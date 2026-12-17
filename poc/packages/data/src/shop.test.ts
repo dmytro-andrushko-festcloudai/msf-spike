@@ -178,7 +178,7 @@ describe('shop pages', () => {
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
     const home = await data.pages.getDraft(tenant, 'site-b4', 'home', 'uk');
     const list = home.data.content.find((c) => c.type === 'ProductList');
-    expect(list?.props).toMatchObject({ columns: 4, pageSize: 6, loadMore: true, maxWidth: '1216px', margin: '0 auto', padding: '0 24px' });
+    expect(list?.props).toMatchObject({ columns: 4, pageSize: 6, loadMore: true, maxWidth: '1216px', margin: '0 auto', padding: '48px 24px' });
   });
 
   it('a seeded shop template starts its home list the same way', async () => {
@@ -193,7 +193,7 @@ describe('shop pages', () => {
     const home = await data.pages.getDraft(tenant, shop.id, 'home', 'uk');
     const lists = home.data.content.filter((c) => c.type === 'ProductList');
     expect(lists).toHaveLength(1);
-    expect(lists[0]?.props).toMatchObject({ margin: '0 auto', padding: '0 24px', maxWidth: productListMaxWidth(4), columns: 4 });
+    expect(lists[0]?.props).toMatchObject({ margin: '0 auto', padding: '48px 24px', maxWidth: productListMaxWidth(4), columns: 4 });
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {

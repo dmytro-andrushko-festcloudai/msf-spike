@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockDefinitions } from './blocks';
-import { PRODUCT_CARD_MAX_WIDTH, PRODUCT_LIST_GAP, PRODUCT_LIST_SIDE_PADDING, productListMaxWidth, SHOP_PRODUCT_LIST_STYLE, SHOP_TYPES, shopDefinitions } from './shop-blocks';
+import { PRODUCT_CARD_MAX_WIDTH, PRODUCT_LIST_GAP, PRODUCT_LIST_MOBILE_PADDING, PRODUCT_LIST_SIDE_PADDING, PRODUCT_LIST_VERTICAL_PADDING, productListMaxWidth, SHOP_PRODUCT_LIST_STYLE, SHOP_TYPES, shopDefinitions } from './shop-blocks';
 import { validateTree } from './tree-rules';
 import { validatePage, type PageNode } from './validate';
 
@@ -136,7 +136,15 @@ describe('product card width', () => {
     expect(productListMaxWidth(3)).toBe(`${3 * PRODUCT_CARD_MAX_WIDTH + 2 * PRODUCT_LIST_GAP + 2 * PRODUCT_LIST_SIDE_PADDING}px`);
     expect(SHOP_PRODUCT_LIST_STYLE.maxWidth).toBe(productListMaxWidth(SHOP_PRODUCT_LIST_STYLE.columns));
     expect(SHOP_PRODUCT_LIST_STYLE.gap).toBe(`${PRODUCT_LIST_GAP}px`);
-    expect(SHOP_PRODUCT_LIST_STYLE.padding).toBe(`0 ${PRODUCT_LIST_SIDE_PADDING}px`);
+    expect(SHOP_PRODUCT_LIST_STYLE.padding).toBe(`${PRODUCT_LIST_VERTICAL_PADDING}px ${PRODUCT_LIST_SIDE_PADDING}px`);
+    expect(SHOP_PRODUCT_LIST_STYLE.adaptive.mobile.padding).toBe(`${PRODUCT_LIST_MOBILE_PADDING.vertical}px ${PRODUCT_LIST_MOBILE_PADDING.side}px`);
+  });
+  it('starts with the same space above and below, on desktop and on a phone', () => {
+    const [top, side, bottom] = SHOP_PRODUCT_LIST_STYLE.padding.split(' ');
+    expect(bottom ?? top).toBe(top);
+    expect(side).toBeDefined();
+    const [mobileTop, , mobileBottom] = SHOP_PRODUCT_LIST_STYLE.adaptive.mobile.padding.split(' ');
+    expect(mobileBottom ?? mobileTop).toBe(mobileTop);
   });
 
   it('starts a list that the schema accepts, with tablet and mobile still adaptive', () => {
