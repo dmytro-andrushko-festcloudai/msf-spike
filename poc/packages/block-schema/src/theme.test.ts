@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHADE_STEPS, generateShades } from './shades';
 import { DEFAULT_THEME, MAX_THEME_GROUPS, THEME_FONTS, parseTheme, themeFromPrimary, themeOrDefault, type SiteTheme } from './theme-rules';
 import { themeStyle, themedPage } from './theme';
+import { contrastRatio, parseColor, pickOnColor } from './color';
 
 const withColors = (colors: SiteTheme['colors']): SiteTheme => ({ ...DEFAULT_THEME, colors });
 const group = (source: string) => ({ source });
@@ -162,5 +164,44 @@ describe('themeFromPrimary', () => {
     theme.colors.secondary!.source = '#000000';
     expect(DEFAULT_THEME.colors.secondary!.source).toBe('#ce8509');
     expect(themeFromPrimary('#7c3aed').colors.secondary!.source).toBe('#ce8509');
+  });
+});
+
+describe('default neutrals', () => {
+  it('are the neutral palette: light grey page, white surface, near-black text', () => {
+    expect(DEFAULT_THEME.neutrals).toEqual({ bg: '#fafafa', surface: '#ffffff', text: '#18181b' });
+  });
+
+  const ratio = (a: string, b: string) => contrastRatio(parseColor(a)!, parseColor(b)!);
+  const mix = (fg: string, bg: string, share: number) => {
+    const f = parseColor(fg)!;
+    const b = parseColor(bg)!;
+    const c = (x: number, y: number) => Math.round(x * share + y * (1 - share)).toString(16).padStart(2, '0');
+    return `#${c(f.r, b.r)}${c(f.g, b.g)}${c(f.b, b.b)}`;
+  };
+
+  it('keep text readable on the page and on the surface', () => {
+    const { bg, surface, text } = DEFAULT_THEME.neutrals;
+    expect(ratio(text, bg)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keep the secondary text (75% text over the page, as in tokens.css) readable', () => {
+    const { bg, surface, text } = DEFAULT_THEME.neutrals;
+    expect(ratio(mix(text, bg, 0.75), bg)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(mix(text, bg, 0.75), surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('still pick readable text on every default brand colour', () => {
+    for (const group of Object.values(DEFAULT_THEME.colors)) {
+      const on = pickOnColor(group.source);
+      expect(ratio(on, group.source)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('write the secondary text and the border into tokens.css as 75% and 10% of the text colour', () => {
+    const css = readFileSync(new URL('../../blocks/src/tokens.css', import.meta.url), 'utf8');
+    expect(css).toContain('--color-muted: color-mix(in srgb, var(--color-text) 75%, var(--color-bg));');
+    expect(css).toContain('--color-border: color-mix(in srgb, var(--color-text) 10%, var(--color-bg));');
   });
 });

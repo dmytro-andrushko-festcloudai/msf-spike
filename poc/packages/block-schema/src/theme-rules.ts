@@ -37,7 +37,7 @@ export const DEFAULT_THEME: SiteTheme = {
     secondary: { source: '#ce8509' },
     accent: { source: '#0f9d58' },
   },
-  neutrals: { bg: '#ffffff', surface: '#f5f6f8', text: '#1a1a1a' },
+  neutrals: { bg: '#fafafa', surface: '#ffffff', text: '#18181b' },
   fonts: { heading: 'system-ui', body: 'system-ui' },
 };
 
