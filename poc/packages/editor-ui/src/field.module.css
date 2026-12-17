@@ -11,14 +11,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--ed-space-2);
-  min-height: 20px;
+  min-height: var(--ed-leading-small);
 }
 
 .label {
   margin: 0;
   color: var(--ed-color-label);
-  font-size: var(--ed-size-text);
-  line-height: var(--ed-leading-text);
+  font-size: var(--ed-size-small);
+  line-height: var(--ed-leading-small);
   font-weight: 400;
 }
 

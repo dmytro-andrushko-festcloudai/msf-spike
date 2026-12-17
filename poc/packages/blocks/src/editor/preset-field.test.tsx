@@ -35,14 +35,36 @@ describe('PresetField', () => {
   it('offers the ready choices as one group, with Custom last', async () => {
     await render('padding', undefined);
     expect(host.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Padding');
-    expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['None', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'Custom']);
+    expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['None', 'S', 'M', 'L', 'Custom']);
   });
 
   it('writes the choice and marks the one the value stands for', async () => {
     await render('padding', 'var(--space-3)');
     expect(checked()).toEqual(['M']);
-    await click(radio('XL'));
-    expect(onChange).toHaveBeenCalledWith('var(--space-5)');
+    await click(radio('L'));
+    expect(onChange).toHaveBeenCalledWith('var(--space-4)');
+  });
+
+  it('keeps a stored XL visible and selected as an extra choice, with Custom still last', async () => {
+    await render('gap', 'var(--space-5)');
+    expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['None', 'S', 'M', 'L', 'XL', 'Custom']);
+    expect(checked()).toEqual(['XL']);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps XS and XXL visible too, and shows nothing extra for an offered value', async () => {
+    await render('padding', 'var(--space-1)');
+    expect(checked()).toEqual(['XS']);
+    await render('padding', 'var(--space-6)');
+    expect(checked()).toEqual(['XXL']);
+    await render('padding', 'var(--space-3)');
+    expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual(['None', 'S', 'M', 'L', 'Custom']);
+  });
+
+  it('replaces the stored XL when an offered choice is picked, writing the unchanged token format', async () => {
+    await render('gap', 'var(--space-5)');
+    await click(radio('M'));
+    expect(onChange).toHaveBeenCalledWith('var(--space-3)');
   });
 
   it('shows no input while a ready choice is in use', async () => {
@@ -138,15 +160,22 @@ describe('PresetField: all sides or each side', () => {
   it('writes one side and keeps the others', async () => {
     await renderSides('var(--space-3)');
     await click(mode('Each side'));
-    await choose(side('Top'), 'var(--space-5)');
-    expect(onChange).toHaveBeenLastCalledWith('var(--space-5) var(--space-3) var(--space-3)');
+    await choose(side('Top'), 'var(--space-4)');
+    expect(onChange).toHaveBeenLastCalledWith('var(--space-4) var(--space-3) var(--space-3)');
   });
 
   it('offers the ready steps by name and shows a side that is no step as it was typed', async () => {
     await renderSides('12px 0');
-    expect([...side('Top').options].map((o) => o.textContent)).toEqual(['None', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '12px']);
+    expect([...side('Top').options].map((o) => o.textContent)).toEqual(['None', 'S', 'M', 'L', '12px']);
     expect(side('Top').value).toBe('12px');
     expect(side('Right').value).toBe('0');
+  });
+
+  it('keeps a side that holds XL visible by its name', async () => {
+    await renderSides('var(--space-5) var(--space-3)');
+    expect([...side('Top').options].map((o) => o.textContent)).toEqual(['None', 'S', 'M', 'L', 'XL']);
+    expect(side('Top').value).toBe('var(--space-5)');
+    expect([...side('Right').options].map((o) => o.textContent)).toEqual(['None', 'S', 'M', 'L']);
   });
 
   it('goes back to All sides with the top size', async () => {

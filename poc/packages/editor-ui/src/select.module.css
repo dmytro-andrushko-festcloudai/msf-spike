@@ -9,7 +9,7 @@
   width: 100%;
   min-width: 0;
   height: var(--ed-control-height);
-  padding: 0 var(--ed-space-3);
+  padding: 0 var(--ed-space-2);
   border: 1px solid var(--ed-color-border);
   border-radius: var(--ed-radius);
   background: var(--ed-color-surface);
@@ -77,7 +77,7 @@
 .item {
   display: flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--ed-control-height);
   padding: 0 var(--ed-space-3);
   border-radius: var(--ed-radius-sm);
   color: var(--ed-color-text);

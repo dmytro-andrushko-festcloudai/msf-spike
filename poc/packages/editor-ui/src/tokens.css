@@ -1,8 +1,8 @@
 /* The look of the editor panels. Values follow the Meta4 low-code editor; the site theme (--color-*) never reaches the editor chrome. */
 :root {
   --ed-font: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --ed-size-text: 14px;
-  --ed-leading-text: 20px;
+  --ed-size-text: 13px;
+  --ed-leading-text: 18px;
   --ed-size-small: 12px;
   --ed-leading-small: 16px;
 
@@ -29,8 +29,8 @@
   --ed-color-error: #db2113;
   --ed-color-error-soft: #fef3f2;
 
-  --ed-control-height: 44px;
-  --ed-segment-height: 36px;
+  --ed-control-height: 30px;
+  --ed-segment-height: calc(var(--ed-control-height) - 6px);
   --ed-radius: 8px;
   --ed-radius-sm: 4px;
   --ed-space-1: 4px;

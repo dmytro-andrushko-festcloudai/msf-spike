@@ -6,6 +6,8 @@ export interface Preset {
   label: string;
   value: string;
   swatch?: string;
+  /** Still read from stored pages but no longer offered; the editor shows it only while it is the stored value. */
+  retired?: boolean;
 }
 
 const COLOR_KEYS: ReadonlySet<string> = new Set(['color', 'bgColor', 'borderColor', 'overlay', 'lineColor', 'iconColor', 'fadeColor']);
@@ -42,7 +44,19 @@ const SHADES: readonly (readonly [ShadeStep, string])[] = [
 const NONE: Preset = { label: 'None', value: '0' };
 const titleCase = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-const spacePresets = (): Preset[] => [NONE, ...SPACE_STEPS.map(([label], i) => ({ label, value: `var(--space-${i + 1})` }))];
+/** The spacing steps the panel offers; the other steps stay in the schema for pages that already hold them. */
+export const OFFERED_SPACE_LABELS: readonly string[] = ['S', 'M', 'L'];
+
+const spacePresets = (): Preset[] => [
+  NONE,
+  ...SPACE_STEPS.map(([label], i): Preset => ({ label, value: `var(--space-${i + 1})`, ...(OFFERED_SPACE_LABELS.includes(label) ? {} : { retired: true }) })),
+];
+
+/** The choices to show: the offered ones, plus a retired one only while it is the stored value. */
+export function offeredPresets(presets: Preset[], value?: unknown): Preset[] {
+  const current = presetMatching(presets, value);
+  return presets.filter((p) => !p.retired || p === current);
+}
 const radiusPresets = (): Preset[] => [NONE, ...RADIUS_STEPS.map(([label, token]) => ({ label, value: `var(--radius-${token})` }))];
 
 function colorPresets(theme: unknown): Preset[] {

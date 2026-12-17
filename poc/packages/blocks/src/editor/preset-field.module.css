@@ -13,8 +13,10 @@
 .step {
   text-transform: none;
   letter-spacing: normal;
-  min-width: 32px;
-  padding: 4px 8px;
+  box-sizing: border-box;
+  min-width: var(--ed-control-height);
+  height: var(--ed-control-height);
+  padding: 0 var(--ed-space-2);
   border: 1px solid var(--puck-color-border, #dcdcdc);
   border-radius: 6px;
   background: var(--puck-color-white, #fff);
@@ -49,7 +51,9 @@
 }
 
 .side select {
-  padding: 4px;
+  box-sizing: border-box;
+  height: var(--ed-control-height);
+  padding: 0 var(--ed-space-1);
   border: 1px solid var(--puck-color-border, #dcdcdc);
   border-radius: 6px;
   background: var(--puck-color-white, #fff);

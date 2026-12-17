@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME, generateShades } from '@msf/block-schema';
 import { applyEdit } from './style-fields';
-import { presetKindOf, presetMatching, presetsFor } from './presets';
+import { OFFERED_SPACE_LABELS, offeredPresets, presetKindOf, presetMatching, presetsFor } from './presets';
 
 const labels = (key: string, theme?: unknown) => presetsFor(key, theme).map((p) => p.label);
 
@@ -15,16 +15,18 @@ describe('presetKindOf', () => {
 });
 
 describe('presetsFor', () => {
-  it('offers the six spacing steps and None, in size order', () => {
-    expect(presetsFor('padding').map((p) => [p.label, p.value])).toEqual([
+  it('offers None, S, M and L for spacing, in size order', () => {
+    expect(offeredPresets(presetsFor('padding')).map((p) => [p.label, p.value])).toEqual([
       ['None', '0'],
-      ['XS', 'var(--space-1)'],
       ['S', 'var(--space-2)'],
       ['M', 'var(--space-3)'],
       ['L', 'var(--space-4)'],
-      ['XL', 'var(--space-5)'],
-      ['XXL', 'var(--space-6)'],
     ]);
+    expect(OFFERED_SPACE_LABELS).toEqual(['S', 'M', 'L']);
+  });
+
+  it('still knows the retired steps so stored values read back', () => {
+    expect(presetsFor('padding').map((p) => p.label)).toEqual(['None', 'XS', 'S', 'M', 'L', 'XL', 'XXL']);
     expect(labels('gap')).toEqual(labels('margin'));
   });
 

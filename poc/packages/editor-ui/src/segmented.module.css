@@ -3,7 +3,8 @@
   display: flex;
   gap: 2px;
   width: 100%;
-  padding: 3px;
+  min-height: var(--ed-control-height);
+  padding: 2px;
   border: 1px solid var(--ed-color-divider);
   border-radius: var(--ed-radius);
   background: var(--ed-color-track);
@@ -15,14 +16,14 @@
   flex: 1;
   min-width: 0;
   min-height: var(--ed-segment-height);
-  padding: var(--ed-space-1) var(--ed-space-1);
+  padding: 0 var(--ed-space-1);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ed-radius-sm);
   background: transparent;
   color: var(--ed-color-secondary);
   font-family: var(--ed-font);
-  font-size: var(--ed-size-text);
-  line-height: var(--ed-leading-small);
+  font-size: var(--ed-size-small);
+  line-height: 12px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;

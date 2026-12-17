@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { ColorSwatches } from '@msf/editor-ui';
-import { presetMatching, type Preset } from './presets';
+import { offeredPresets, presetMatching, type Preset } from './presets';
 import { joinSides, splitSides, type Sides } from './sides';
 import styles from './preset-field.module.css';
 
@@ -74,7 +74,7 @@ function SideLists({ presets, value, onChange }: { presets: Preset[]; value: unk
                 onChange(joinSides(next));
               }}
             >
-              {presets.map((p) => (
+              {offeredPresets(presets, shown).map((p) => (
                 <option key={p.value} value={p.value}>
                   {p.label}
                 </option>
@@ -110,7 +110,7 @@ function Choices({ label, presets, value, onChange, custom, customOpen, setCusto
   return (
     <>
       <div role="radiogroup" aria-label={label} className={styles.steps}>
-        {presets.map((preset) => (
+        {offeredPresets(presets, value).map((preset) => (
           <button
             key={preset.value}
             type="button"
