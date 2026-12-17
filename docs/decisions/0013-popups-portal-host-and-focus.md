@@ -8,7 +8,7 @@ Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms de
 - The page wrapper has `container-type: inline-size` (`PAGE_LAYOUT`). The phase 14 plan assumed this makes the wrapper the reference of `position: fixed`. The spike (`apps/storefront/e2e/popups.spec.ts`, Chromium) did not reproduce it: a fixed element inside the wrapper is centered by the window on a long page too. The host does not depend on that assumption, and the test would show a browser that behaves differently.
 - `*.Portal` with `container={null}` renders nothing, and portals are not rendered on the server at all, so a popup needs an explicit container that exists only in the browser.
 - `tokens.css` forces `[hidden] { display: none !important }`, so a component cannot rely on `hidden="until-found"` or on a block `display` winning over `hidden`.
-- Several blocks (Modal, Select, the consent banner, the drawer, the language list) need the same thing: a layer over the page that sees the theme and the `msf` container sizes.
+- Several blocks (Modal, Select, the drawer, the language list) need the same thing: a layer over the page that sees the theme and the `msf` container sizes. The consent banner is non-modal and draws into its own container next to the gate, not into the host.
 
 ## Decision
 
