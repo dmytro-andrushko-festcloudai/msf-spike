@@ -47,6 +47,7 @@
   --space-4: 24px;
   --space-5: 40px;
   --space-6: 64px;
+  --product-card-max-width: 280px;
 }
 
 :root,

@@ -12,13 +12,22 @@ export const PRODUCT_LIST_MAX_PAGE_SIZE = 48;
 export const PRODUCT_LIST_MAX_COLUMNS = 6;
 export const PRODUCT_LIST_MAX_CARDS = 200;
 
-/** How a product list starts on a new shop page or from the palette: centred, at most 1440px wide, three columns. The schema default stays four so stored pages read as before. */
+/** The widest a product card grows, in px. The same value is the --product-card-max-width token in blocks/src/tokens.css. */
+export const PRODUCT_CARD_MAX_WIDTH = 280;
+export const PRODUCT_LIST_GAP = 16;
+export const PRODUCT_LIST_SIDE_PADDING = 24;
+
+/** The widest a list of this many cards needs to be: the cards at their widest, the gaps and the side padding. */
+export const productListMaxWidth = (columns: number) => `${columns * PRODUCT_CARD_MAX_WIDTH + (columns - 1) * PRODUCT_LIST_GAP + 2 * PRODUCT_LIST_SIDE_PADDING}px`;
+
+/** How a product list starts on a new shop page or from the palette: centred, as wide as its cards allow, four columns. The schema default stays four so stored pages read as before. */
 export const SHOP_PRODUCT_LIST_STYLE = {
-  columns: 3,
-  maxWidth: '1440px',
+  columns: 4,
+  maxWidth: productListMaxWidth(4),
+  gap: `${PRODUCT_LIST_GAP}px`,
   margin: '0 auto',
-  padding: '0 24px',
-  adaptive: { tablet: { columns: 2 }, mobile: { columns: 1, padding: '0 16px' } },
+  padding: `0 ${PRODUCT_LIST_SIDE_PADDING}px`,
+  adaptive: { tablet: { columns: 3 }, mobile: { columns: 2, padding: '0 16px' } },
 } as const;
 
 const PAGE_SIZE_MESSAGE = 'Products per page: a whole number from 1 to 48';

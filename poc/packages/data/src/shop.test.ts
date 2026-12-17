@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { productListMaxWidth } from '@msf/block-schema';
 import { ForbiddenError, NotFoundError, ValidationError, createMockData, seedState } from './index';
 
 const tenant = 'tenant-b';
@@ -172,18 +173,27 @@ describe('shop pages', () => {
     expect(await types(data, shop.id, 'home')).toEqual(['Stack', 'ProductList', 'Stack']);
   });
 
-  it('turning the shop on adds a product list that is centred, at most 1440px wide, three columns', async () => {
+  it('turning the shop on adds a product list that is centred, at most 1216px wide, four columns', async () => {
     const data = createMockData();
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
     const home = await data.pages.getDraft(tenant, 'site-b4', 'home', 'uk');
     const list = home.data.content.find((c) => c.type === 'ProductList');
-    expect(list?.props).toMatchObject({ columns: 3, pageSize: 6, loadMore: true, maxWidth: '1440px', margin: '0 auto', padding: '0 24px' });
+    expect(list?.props).toMatchObject({ columns: 4, pageSize: 6, loadMore: true, maxWidth: '1216px', margin: '0 auto', padding: '0 24px' });
   });
 
   it('a seeded shop template starts its home list the same way', async () => {
     const data = createMockData();
     const home = await data.pages.getDraft('platform', 'tpl-fashion', 'home', 'uk');
-    expect(home.data.content.find((c) => c.type === 'ProductList')?.props).toMatchObject({ columns: 3, maxWidth: '1440px', margin: '0 auto' });
+    expect(home.data.content.find((c) => c.type === 'ProductList')?.props).toMatchObject({ columns: 4, maxWidth: '1216px', margin: '0 auto' });
+  });
+
+  it('a shop created from a shop template has a centred, padded home list capped by the card width', async () => {
+    const data = createMockData();
+    const shop = await data.stores.create(tenant, input('from-fashion', 'tpl-fashion', { shopEnabled: true, catalogId: 'col-drinks' }), 'user-b');
+    const home = await data.pages.getDraft(tenant, shop.id, 'home', 'uk');
+    const lists = home.data.content.filter((c) => c.type === 'ProductList');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]?.props).toMatchObject({ margin: '0 auto', padding: '0 24px', maxWidth: productListMaxWidth(4), columns: 4 });
   });
 
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockDefinitions } from './blocks';
-import { SHOP_TYPES, shopDefinitions } from './shop-blocks';
+import { PRODUCT_CARD_MAX_WIDTH, PRODUCT_LIST_GAP, PRODUCT_LIST_SIDE_PADDING, productListMaxWidth, SHOP_PRODUCT_LIST_STYLE, SHOP_TYPES, shopDefinitions } from './shop-blocks';
 import { validateTree } from './tree-rules';
 import { validatePage, type PageNode } from './validate';
 
@@ -126,5 +126,22 @@ describe('quantity for add to cart', () => {
   it('does not read a field that sits inside a repeated block', () => {
     const inList = { type: 'List', props: { id: 'lst', children: [input('qty')] } } as PageNode;
     expect(issues([inList, add({ quantityFrom: 'qty' })])).toEqual([NOT_A_NUMBER]);
+  });
+});
+
+describe('product card width', () => {
+  it('has one card width, and the starting list width follows from it', () => {
+    expect(PRODUCT_CARD_MAX_WIDTH).toBe(280);
+    expect(productListMaxWidth(4)).toBe(`${4 * PRODUCT_CARD_MAX_WIDTH + 3 * PRODUCT_LIST_GAP + 2 * PRODUCT_LIST_SIDE_PADDING}px`);
+    expect(productListMaxWidth(3)).toBe(`${3 * PRODUCT_CARD_MAX_WIDTH + 2 * PRODUCT_LIST_GAP + 2 * PRODUCT_LIST_SIDE_PADDING}px`);
+    expect(SHOP_PRODUCT_LIST_STYLE.maxWidth).toBe(productListMaxWidth(SHOP_PRODUCT_LIST_STYLE.columns));
+    expect(SHOP_PRODUCT_LIST_STYLE.gap).toBe(`${PRODUCT_LIST_GAP}px`);
+    expect(SHOP_PRODUCT_LIST_STYLE.padding).toBe(`0 ${PRODUCT_LIST_SIDE_PADDING}px`);
+  });
+
+  it('starts a list that the schema accepts, with tablet and mobile still adaptive', () => {
+    expect(valid(structuredClone(SHOP_PRODUCT_LIST_STYLE))).toBe(true);
+    expect(SHOP_PRODUCT_LIST_STYLE.adaptive.tablet.columns).toBeLessThan(SHOP_PRODUCT_LIST_STYLE.columns);
+    expect(SHOP_PRODUCT_LIST_STYLE.adaptive.mobile.columns).toBeLessThanOrEqual(SHOP_PRODUCT_LIST_STYLE.adaptive.tablet.columns);
   });
 });
