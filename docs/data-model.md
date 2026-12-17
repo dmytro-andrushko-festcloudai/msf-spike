@@ -318,11 +318,11 @@ erDiagram
 
 | `workflow_name` | Де | `state` | Кроки (`identifier`) | PoC |
 | --- | --- | --- | --- | --- |
-| `storefront_provisioning` | задача | WEBSITE → PAGES → DOMAIN → PUBLISH | (через запуски нижче) | Job `provision` |
+| `storefront_provisioning` | задача | WEBSITE → PAGES → DOMAIN (PoC: без PUBLISH, новий сайт лишається чернеткою) | (через запуски нижче) | Job `provision` |
 | `storefront_provisioning_website` | запуск задачі | WEBSITE | `create_website` | |
 | `storefront_provisioning_pages` | запуск задачі | PAGES | `clone_pages` | |
 | `storefront_provisioning_domain` | запуск задачі | DOMAIN | `assign_subdomain` | |
-| `storefront_provisioning_publish` | запуск задачі | PUBLISH | `publish` | |
+| `storefront_provisioning_publish` | запуск задачі | PUBLISH | `publish` | У PoC провіженінг цього кроку вже не має; перша публікація це окремий запуск `publish` |
 | `storefront_deprovisioning` | запуск задачі (відкат) або задача (видалення сайту) | DEPROVISION | `release_subdomain`, `release_pool`, `delete_website` | Job `rolled_back` |
 | `storefront_deprovisioning_hard` | задача | HARD_DEPROVISION | `purge_website` | немає |
 | `storefront_migration_tier` | задача й її запуск | ROUTING | `prepare_pool`, `switch_routing`, `release_pool` | Job/Run `migrate` |

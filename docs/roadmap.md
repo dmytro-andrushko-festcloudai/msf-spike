@@ -42,7 +42,8 @@
 Перевірено в коді `6ab1115`:
 
 - `MAX_PAGE_BYTES` рахує символи UTF-16, а не байти (`packages/block-schema/src/validate.ts`).
-- `GET /api/templates` дає `previewUrl` на `/_preview/...` без токена, тож картка шаблону не може його показати.
+- `GET /api/templates` дає `previewUrl` на `/_preview/...` без токена, тож картка шаблону не може його показати; картку заміняє `pictureUrl` (статичний SVG) з `description`.
+- Новий сайт лишається чернеткою до першої публікації; позначку «Not published yet» у списку й на сторінці сайту ще треба додати в Meta4 (дані є: `publishedVersion: null`). Кнопки Export і Delete вкладки Submissions показані всім учасникам, бо API не віддає ознаки власника (403 чужого тенанта обробляється).
 - Превʼю бере живу тему магазину, публічна сторінка тему знімка.
 - `cachedPublished` кешує й `null` для довільних slug; `robots.txt` і `sitemap.xml` беруть `x-forwarded-proto` без перевірки.
 - `POST /api/dev-token` відповідає без `no-store`.
