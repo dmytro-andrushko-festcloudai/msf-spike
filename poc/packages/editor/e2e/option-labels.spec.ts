@@ -15,10 +15,12 @@ test.describe('choices in plain words', () => {
     const layout = page.locator('[data-field="layout"]');
     await expect(layout.getByRole('combobox')).toBeVisible();
     const shown = await optionsOf(layout);
-    expect(shown).toEqual(['Logo on the left, menu next to it', 'Logo in the middle, menu below', 'Logo and a menu button only']);
-    for (const raw of ['classic', 'centered', 'minimal']) expect(shown).not.toContain(raw);
+    expect(shown).toEqual(['Logo on the left, menu next to it', 'Logo in the middle, menu underneath', 'Logo in the middle, menu on both sides', 'Logo and a menu button only']);
+    for (const raw of ['classic', 'centered', 'split', 'minimal']) expect(shown).not.toContain(raw);
 
-    await choose(layout, 'Logo in the middle, menu below');
+    await choose(layout, 'Logo in the middle, menu underneath');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('centered');
+    await choose(layout, 'Logo in the middle, menu on both sides');
+    await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('split');
   });
 });

@@ -79,7 +79,7 @@ const HeaderButton = z.strictObject({
 
 const SiteHeaderSchema = blockSchema(
   {
-    layout: z.enum(['classic', 'centered', 'minimal']).default('classic'),
+    layout: z.enum(['classic', 'centered', 'split', 'minimal']).default('classic'),
     ...Logo,
     logoHeight: z
       .number()
@@ -132,7 +132,7 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
     label: 'Site Header',
     category: 'layout',
     description:
-      'The ready site header: the logo (a library picture with a description, or the site name when there is none), a menu of up to 12 links, a language switcher, an optional cart and one button. layout is classic (logo left, menu beside it), centered (logo in the middle, menu under it) or minimal (the menu is always behind a menu button); on a tablet and a phone the menu turns into a menu button by itself. The logo always links to the home page of the current language. Place it only inside the site header container (id site-header), one per site; that container has headerScroll (static, sticky or autoHide) for how the header behaves when the page scrolls. overlay puts the header over the first section instead of above it: off (default), home (only on the home page) or all; the header is then transparent at the top and turns solid after a small scroll, and textColor (light for dark pictures, dark for light ones) sets the colour of its text and icons while it is transparent; afterScroll is solid (default: it gets its normal fill once the page is scrolled), transparent (it stays transparent, only for a dark picture) or fade (a soft gradient of fadeColor, a theme colour or hex, fading out downwards keeps the menu readable over any content; fadeColor defaults to the text colour of the theme when textColor is light and to the background when dark); in the other two modes the header gets a small shadow once the page is scrolled, in fade it does not. showLanguageSwitcher and showCart switch the parts off; the cart is off by default. Menu and button addresses are pages of the site or https addresses.',
+      'The ready site header: the logo (a library picture with a description, or the site name when there is none), a menu of up to 12 links, a language switcher, an optional cart and one button. layout is classic (logo left, menu beside it), centered (logo in the middle, menu under it), split (logo in the middle, the menu on both sides of it: the first half of the links on the left, the rest on the right, the language switcher at the far left and the cart and the button at the far right) or minimal (the menu is always behind a menu button); on a tablet and a phone the menu turns into a menu button by itself. The logo always links to the home page of the current language. Place it only inside the site header container (id site-header), one per site; that container has headerScroll (static, sticky or autoHide) for how the header behaves when the page scrolls. overlay puts the header over the first section instead of above it: off (default), home (only on the home page) or all; the header is then transparent at the top and turns solid after a small scroll, and textColor (light for dark pictures, dark for light ones) sets the colour of its text and icons while it is transparent; afterScroll is solid (default: it gets its normal fill once the page is scrolled), transparent (it stays transparent, only for a dark picture) or fade (a soft gradient of fadeColor, a theme colour or hex, fading out downwards keeps the menu readable over any content; fadeColor defaults to the text colour of the theme when textColor is light and to the background when dark); in the other two modes the header gets a small shadow once the page is scrolled, in fade it does not. showLanguageSwitcher and showCart switch the parts off; the cart is off by default. Menu and button addresses are pages of the site or https addresses.',
     schema: SiteHeaderSchema,
     defaults: { layout: 'classic', logoHeight: 40, items: [{ label: 'Home', href: '/' }], showCart: false, showLanguageSwitcher: true, overlay: 'off', textColor: 'light', afterScroll: 'solid' },
     examples: [
@@ -158,6 +158,32 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
         ],
         showCart: true,
         showLanguageSwitcher: true,
+      },
+      {
+        layout: 'split',
+        logoHeight: 40,
+        items: [
+          { label: 'Shop', href: '/catalog' },
+          { label: 'Delivery', href: '/delivery' },
+          { label: 'About', href: '/about' },
+          { label: 'Contact', href: '/contact' },
+        ],
+        showCart: true,
+        showLanguageSwitcher: true,
+        cta: { label: 'Order now', href: '/catalog' },
+      },
+      {
+        layout: 'split',
+        logoHeight: 40,
+        items: [
+          { label: 'Shop', href: '/catalog' },
+          { label: 'Delivery', href: '/delivery' },
+          { label: 'About', href: '/about' },
+          { label: 'Contact', href: '/contact' },
+        ],
+        showCart: true,
+        showLanguageSwitcher: true,
+        cta: { label: 'Order now', href: '/catalog' },
       },
       {
         layout: 'minimal',

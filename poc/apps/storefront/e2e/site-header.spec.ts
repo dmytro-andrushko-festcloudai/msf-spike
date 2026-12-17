@@ -396,3 +396,51 @@ test.describe('the header over the first section', () => {
     await expect.poll(async () => (await look(page)).background).not.toBe(TRANSPARENT);
   });
 });
+
+const SPLIT = {
+  layout: 'split',
+  items: [
+    { label: 'Shop', href: '/catalog' },
+    { label: 'Delivery', href: '/delivery' },
+    { label: 'About', href: '/about' },
+    { label: 'Contact', href: '/contact' },
+  ],
+  showCart: true,
+  cta: { label: 'Order now', href: '/catalog' },
+};
+
+test('the split header puts the logo in the middle, two links on each side, the language first and the cart and button last', async ({ page, request }) => {
+  await setScroll(request, 'sticky', true, SPLIT);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(SITE);
+  const bar = header(page);
+  const box = async (locator: import('@playwright/test').Locator) => (await locator.first().boundingBox())!;
+  const logo = await box(bar.locator('a[href="/"][aria-label]'));
+  const [shop, delivery, about, contact, order, cart] = await Promise.all(['Shop', 'Delivery', 'About', 'Contact', 'Order now'].map((name) => box(bar.getByRole('link', { name, exact: true }))).concat(box(bar.locator('a[href="/cart"]'))));
+  expect(shop!.x).toBeLessThan(delivery!.x);
+  expect(delivery!.x + delivery!.width).toBeLessThanOrEqual(logo.x);
+  expect(about!.x).toBeGreaterThanOrEqual(logo.x + logo.width);
+  expect(contact!.x).toBeGreaterThan(about!.x);
+  expect(order!.x).toBeGreaterThan(contact!.x);
+  expect(cart!.x).toBeGreaterThan(order!.x);
+  const barBox = (await bar.boundingBox())!;
+  expect(Math.abs(logo.x + logo.width / 2 - (barBox.x + barBox.width / 2))).toBeLessThan(2);
+  expect(barBox.x + barBox.width - (cart!.x + cart!.width)).toBeLessThan(40);
+  await expect(bar.locator('button[aria-expanded]')).toBeHidden();
+  await expect(bar.locator('nav')).toHaveCount(1);
+});
+
+test('the split header becomes the bar with the menu button on a phone, and the panel keeps the links in order', async ({ page, request }) => {
+  await setScroll(request, 'sticky', true, SPLIT);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(SITE);
+  const bar = header(page);
+  await expect(bar.getByRole('link', { name: 'Shop', exact: true })).toBeHidden();
+  await expect(bar.getByRole('link', { name: 'About', exact: true })).toBeHidden();
+  const logo = (await bar.locator('a[href="/"][aria-label]').first().boundingBox())!;
+  const burger = (await bar.locator('button[aria-expanded]').boundingBox())!;
+  expect(logo.x).toBeLessThan(burger.x);
+  await bar.locator('button[aria-expanded]').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('link')).toHaveText(['Shop', 'Delivery', 'About', 'Contact', 'Order now']);
+});

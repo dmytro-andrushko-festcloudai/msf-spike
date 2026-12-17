@@ -32,6 +32,10 @@
   grid-template-areas: 'logo actions';
 }
 
+.root[data-layout='split'] {
+  display: block;
+}
+
 .root[data-menu='none'][data-layout='centered'] {
   grid-template-areas: '. logo actions';
 }
@@ -295,7 +299,56 @@
   justify-content: center;
 }
 
+/* The menu on both sides of the logo: the nav is the three-zone grid, the logo in the middle track. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.root[data-layout='split'] .logo {
+  grid-area: auto;
+  justify-self: center;
+}
+
+.splitLeft,
+.splitRight {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.splitLeft .splitList {
+  margin-left: auto;
+}
+
+.splitRight .actions {
+  margin-left: auto;
+}
+
 @container msf (max-width: 1024px) {
+  .root[data-layout='split']:not([data-menu='none']) .split {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .root[data-layout='split']:not([data-menu='none']) .splitLeft,
+  .root[data-layout='split']:not([data-menu='none']) .splitList {
+    display: none;
+  }
+
+  .root[data-layout='split']:not([data-menu='none']) .logo {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .root[data-layout='split']:not([data-menu='none']) .splitRight {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
   .root[data-layout='classic'],
   .root[data-layout='centered'] {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -42,8 +42,11 @@ test.describe('the ready header in the editor', () => {
 
     const layout = page.locator('[data-field="layout"]');
     await expect(layout.getByRole('combobox')).toBeVisible();
-    await choose(layout, 'Logo in the middle, menu below');
+    await choose(layout, 'Logo in the middle, menu underneath');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('centered');
+    await choose(layout, 'Logo in the middle, menu on both sides');
+    await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('split');
+    await expect(open.canvas.locator('[data-layout="split"]').first()).toBeVisible();
     await choose(layout, 'Logo and a menu button only');
     await expect.poll(async () => ((await headerChildren(page))[0].props as Record<string, unknown>).layout).toBe('minimal');
 

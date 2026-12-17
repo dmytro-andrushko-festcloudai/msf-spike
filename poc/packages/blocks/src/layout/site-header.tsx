@@ -12,7 +12,7 @@ import { shownLanguages, type LanguageLink } from './shown-languages';
 import { ButtonLink, MenuList, isSiteHref, usableItems, type HeaderButton, type MenuItem } from './site-menu';
 import styles from './site-header.module.css';
 
-const LAYOUTS = ['classic', 'centered', 'minimal'] as const;
+const LAYOUTS = ['classic', 'centered', 'split', 'minimal'] as const;
 const LOGO_HEIGHT = { min: 16, max: 96, fallback: 40 };
 
 export interface SiteHeaderProps extends PrimitiveProps {
@@ -62,7 +62,8 @@ const OVERLAY_NO_SCRIPT_CSS = (() => {
 const NO_SCRIPT_CSS = (() => {
   const root = '[data-site-header][data-site-header]';
   const show = `${root} [data-header-menu][data-header-menu]{display:block}${root} [data-header-actions] > :not([data-header-burger]){display:inline-flex}${root} [data-header-burger][data-header-burger]{display:none}`;
-  return `@container msf (max-width: 1024px){${show}}${show.replaceAll(root, `${root}[data-layout=minimal]`)}`;
+  const split = `${root}[data-layout=split] [data-split][data-split]{display:flex;flex-direction:column;align-items:center}${root}[data-layout=split] [data-split-left][data-split-left]{display:flex}${root}[data-layout=split] [data-split] ul[class]{display:flex}`;
+  return `@container msf (max-width: 1024px){${show}${split}}${show.replaceAll(root, `${root}[data-layout=minimal]`)}`;
 })();
 
 export function SiteHeader({
@@ -97,6 +98,8 @@ export function SiteHeader({
   const name = siteName || t('home', locale);
   const picture = isMediaUrl(logoSrc);
   const menu = items.length > 0;
+  const half = Math.ceil(items.length / 2);
+  const Shell = menu ? 'nav' : 'div';
   const mode = OVERLAYS.find((o) => o === overlay) ?? 'off';
   // The editor does not know which page it edits, so the canvas shows the home setting as it looks on the home page.
   // Without an id the scroll script cannot find the header to make it solid, so it would stay transparent for good.
@@ -106,41 +109,69 @@ export function SiteHeader({
   const fade = over && after === 'fade' && ColorValue.safeParse(fadeColor).success ? (fadeColor as string) : undefined;
   const ink = TEXT_COLORS.find((c) => c === textColor) ?? 'light';
 
+  const logoLink = (
+    <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
+      {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
+    </a>
+  );
+  const language = shown.length > 0 && <LanguageMenu languages={shown} locale={locale} editor={editor} className={styles.barLanguages} />;
+  const barItems = (
+    <>
+      {button && <ButtonLink button={button} className={`${styles.cta} ${styles.barCta}`} />}
+      {showCart && (
+        <a className={styles.cart} href={`${pathPrefix}/cart`}>
+          <svg className={styles.cartIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+            {ICON_SHAPES.cart}
+          </svg>
+          <span className={styles.sr}>{t('cart', locale)}</span>
+          {!editor && <CartCount locale={locale} />}
+        </a>
+      )}
+      {menu &&
+        (editor ? (
+          <span className={styles.burger} aria-hidden="true">
+            <svg className={styles.burgerIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+              {ICON_SHAPES.menu}
+            </svg>
+          </span>
+        ) : (
+          <HeaderDrawer items={items} languages={shown} locale={locale} cta={button} />
+        ))}
+    </>
+  );
+
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
       <div id={id} className={`${styles.root} ${className}`} {...(fade ? { style: { ['--header-fade' as string]: fade } } : {})} data-site-header="" data-layout={kind} {...(over ? { 'data-overlay': ink, 'data-after': after } : {})} {...(menu ? {} : { 'data-menu': 'none' })} ref={refOf(editor, dragRef)}>
-        <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
-          {picture ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
-        </a>
-        {menu && (
-          <nav className={styles.menu} aria-label={t('mainMenu', locale)} data-header-menu="">
-            <MenuList items={items} />
-          </nav>
+        {kind === 'split' ? (
+          <Shell className={styles.split} data-split="" {...(menu ? { 'aria-label': t('mainMenu', locale) } : {})}>
+            <div className={styles.splitLeft} data-split-left="">
+              {language}
+              {menu && <MenuList items={items.slice(0, half)} className={`${styles.menuList} ${styles.splitList}`} />}
+            </div>
+            {logoLink}
+            <div className={styles.splitRight}>
+              {items.length > half && <MenuList items={items.slice(half)} className={`${styles.menuList} ${styles.splitList}`} />}
+              <div className={styles.actions} data-header-actions="">
+                {barItems}
+              </div>
+            </div>
+          </Shell>
+        ) : (
+          <>
+            {logoLink}
+            {menu && (
+              <nav className={styles.menu} aria-label={t('mainMenu', locale)} data-header-menu="">
+                <MenuList items={items} />
+              </nav>
+            )}
+            <div className={styles.actions} data-header-actions="">
+              {language}
+              {barItems}
+            </div>
+          </>
         )}
-        <div className={styles.actions} data-header-actions="">
-          {shown.length > 0 && <LanguageMenu languages={shown} locale={locale} editor={editor} className={styles.barLanguages} />}
-          {button && <ButtonLink button={button} className={`${styles.cta} ${styles.barCta}`} />}
-          {showCart && (
-            <a className={styles.cart} href={`${pathPrefix}/cart`}>
-              <svg className={styles.cartIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                {ICON_SHAPES.cart}
-              </svg>
-              <span className={styles.sr}>{t('cart', locale)}</span>
-              {!editor && <CartCount locale={locale} />}
-            </a>
-          )}
-          {menu &&
-            (editor ? (
-              <span className={styles.burger} aria-hidden="true">
-                <svg className={styles.burgerIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-                  {ICON_SHAPES.menu}
-                </svg>
-              </span>
-            ) : (
-              <HeaderDrawer items={items} languages={shown} locale={locale} cta={button} />
-            ))}
-        </div>
         {over && !editor && id && <HeaderOverlay headerId={id} solidOnScroll={after === 'solid'} />}
         {!editor && (menu || over) && (
           <noscript>

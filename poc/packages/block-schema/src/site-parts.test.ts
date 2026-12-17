@@ -72,8 +72,10 @@ describe('SiteHeader', () => {
   });
 
   it('takes the layout, the logo, the menu, the switches and a button', () => {
-    for (const layout of ['classic', 'centered', 'minimal']) expect(header.safeParse({ layout }).success).toBe(true);
+    for (const layout of ['classic', 'centered', 'split', 'minimal']) expect(header.safeParse({ layout }).success).toBe(true);
     expect(header.safeParse({ layout: 'wide' }).success).toBe(false);
+    expect(header.safeParse({ layout: 'Split' }).success).toBe(false);
+    expect(header.parse({}).layout).toBe('classic');
     const full = {
       layout: 'centered',
       logoSrc: LOGO,

@@ -76,10 +76,11 @@ describe('option labels', () => {
   it('shows labels in the editor fields and keeps the stored value', () => {
     const { components } = buildPuckConfig({ editor: false });
     const layout = (components.SiteHeader as { fields: Record<string, { options: { label: string; value: unknown }[] }> }).fields.layout!;
-    expect(layout.options.map((o) => o.value)).toEqual(['classic', 'centered', 'minimal']);
+    expect(layout.options.map((o) => o.value)).toEqual(['classic', 'centered', 'split', 'minimal']);
     expect(layout.options.map((o) => o.label)).toEqual([
       'Logo on the left, menu next to it',
-      'Logo in the middle, menu below',
+      'Logo in the middle, menu underneath',
+      'Logo in the middle, menu on both sides',
       'Logo and a menu button only',
     ]);
     const scroll = (components.Stack as { fields: Record<string, { options: { label: string; value: unknown }[] }> }).fields.headerScroll!;

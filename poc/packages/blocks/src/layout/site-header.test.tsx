@@ -173,6 +173,59 @@ describe('SiteHeader on the server', () => {
     expect(render({ padding: { top: 8 } })).toMatch(/^<div id="hd" class="[^"]*"/);
   });
 
+  describe('the split layout', () => {
+    const links = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Link${i + 1}`, href: `/p${i + 1}` }));
+    const split = (props: Record<string, unknown> = {}) => render({ layout: 'split', ...props }).replace(/hrefLang/g, 'hreflang');
+    const lists = (html: string) => [...html.matchAll(/<ul[^>]*>(.*?)<\/ul>/g)].map((m) => [...m[1]!.matchAll(/>(Link\d)</g)].map((x) => x[1])).filter((l) => l.length > 0);
+
+    it('gives the left of the logo the extra link and the rest to the right', () => {
+      const expected: Record<number, string[][]> = {
+        0: [],
+        1: [['Link1']],
+        2: [['Link1'], ['Link2']],
+        3: [['Link1', 'Link2'], ['Link3']],
+        4: [['Link1', 'Link2'], ['Link3', 'Link4']],
+        5: [['Link1', 'Link2', 'Link3'], ['Link4', 'Link5']],
+      };
+      for (const n of [0, 1, 2, 3, 4, 5]) expect(lists(split({ items: links(n) })), String(n)).toEqual(expected[n]);
+    });
+
+    it('keeps the DOM order of the screen: language, left links, logo, right links, button, cart, menu button', () => {
+      const html = split({ items: links(4), showCart: true, cta: { label: 'Order', href: '/catalog' } });
+      const at = (needle: string) => html.indexOf(needle);
+      const order = ['hreflang', '>Link1<', '>Link2<', 'aria-label="Clay Shop"', '>Link3<', '>Link4<', '>Order<', 'href="/cart"', 'aria-label="Open menu"'];
+      order.forEach((needle, i) => {
+        expect(at(needle), needle).toBeGreaterThan(-1);
+        if (i > 0) expect(at(needle), needle).toBeGreaterThan(at(order[i - 1]!));
+      });
+    });
+
+    it('has one menu landmark and one logo link, and every link once', () => {
+      const html = split({ items: links(5) });
+      expect(html.match(/aria-label="Main menu"/g)).toHaveLength(1);
+      expect(hrefs(html).filter((h) => h === '/')).toHaveLength(1);
+      for (const item of links(5)) expect(hrefs(html).filter((h) => h === item.href), item.href).toHaveLength(1);
+    });
+
+    it('draws the logo and the actions without a menu, and no landmark', () => {
+      const html = split({ items: [], showCart: true });
+      expect(html).toContain('data-menu="none"');
+      expect(html).toContain('aria-label="Clay Shop"');
+      expect(html).toContain('href="/cart"');
+      expect(html).not.toContain('aria-label="Main menu"');
+    });
+
+    it('brings the whole menu to the burger panel source in the original order: the same items prop', () => {
+      const html = renderToStaticMarkup(<SiteHeader id="hd" layout="split" items={links(3)} locale="en" siteName="Clay Shop" />);
+      expect(withoutNoscript(html).match(/href="\/p\d"/g)).toEqual(['href="/p1"', 'href="/p2"', 'href="/p3"']);
+    });
+
+    it('stays in the layout list of the stylesheet that collapses it on a tablet', () => {
+      const css = readFileSync(new URL('./site-header.module.css', import.meta.url), 'utf8');
+      expect(css).toContain("[data-layout='split']");
+    });
+  });
+
   describe('without script', () => {
     it('brings a noscript style that shows the menu in a column when the burger cannot open', () => {
       const html = noStyle(renderToStaticMarkup(<SiteHeader id="hd" items={ITEMS} locale="en" siteName="Clay Shop" />));
