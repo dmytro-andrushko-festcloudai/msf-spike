@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { LOCALE_NAMES, MAX_SITE_LOCALES, blockDefinitions, foreignMediaIssues, isLocaleLikeSlug, isSiteLocale, layoutPartOf, validatePage, walkNodes, type BlockType, type PageData, type PageNode, type ValidationIssue } from '@msf/block-schema';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from './errors';
 import { checkValues, cleanMetadata, formSpecsOf, retentionCutoff } from './forms';
+import { formNameIssues, formsOf, freeFormName, nameBlankForms, type SiteForm } from './form-names';
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
@@ -597,6 +598,12 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     });
     return issues;
   };
+
+  // The forms of the other pages of one site and language, as the editor's drafts have them.
+  const formsElsewhere = (storeId: string, slug: string, locale: string): SiteForm[] =>
+    storePages(storeId)
+      .filter((r) => r.locale === locale && r.slug !== slug)
+      .flatMap((r) => formsOf(r.data));
 
   const purgeSubmissions = () => {
     const cutoff = retentionCutoff(Date.now());
@@ -1233,6 +1240,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           }
           const data = clone(source.data);
           data.root.props.title = `${data.root.props.title ?? slug} (Copy)`;
+          const taken = formsElsewhere(storeId, copy, locale).map((f) => f.name);
+          walkNodes(data.content, (node) => {
+            if (node.type !== 'Form') return;
+            const props = node.props as { id: string; displayName?: string };
+            props.id = `form-${crypto.randomUUID().replace(/-/g, '')}`;
+            props.displayName = freeFormName([...taken, ...formsOf(data).map((f) => f.name)], props.displayName?.trim() || undefined);
+            taken.push(props.displayName);
+          });
           touch(store, actor, true);
           return composed(newRevision(storeId, copy, locale, data, 'editor', actor));
         }),
@@ -1299,9 +1314,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
       saveDraft: (tenantId, storeId, slug, locale, data, source, actor = SYSTEM_ACTOR, opts = {}) =>
         write(() => {
           const store = assertOwner(tenantId, storeId);
-          latest(storeId, slug, locale);
-          const result = validatePage(data);
+          const before = latest(storeId, slug, locale);
+          const others = formsElsewhere(storeId, slug, locale);
+          const named = clone(data) as PageData;
+          if (Array.isArray(named?.content)) nameBlankForms(named, before.data, others);
+          const result = validatePage(named);
           if (!result.ok) throw new ValidationError('Invalid page data', result.issues);
+          const clash = formNameIssues(result.data, before.data, others);
+          if (clash.length) throw new ValidationError('Two forms have the same name', clash);
           const foreign = foreignMediaIssues(result.data.content, tenantId, storeId);
           if (foreign.length) throw new ValidationError('Invalid page data', foreign);
           const missing = isSystemSlug(slug) ? missingBlocks(slug, result.data) : [];

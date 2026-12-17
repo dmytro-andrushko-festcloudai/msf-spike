@@ -17,6 +17,7 @@ import { OptionListField } from './option-list-field';
 import { PanelTabs, usePanelTab } from './panel-tabs';
 import { PresetField } from './preset-field';
 import { presetKindOf, presetsFor } from './presets';
+import { formNameOf, withFormName } from './form-name';
 import { FIELD_TYPES, fieldsNear, nameForField } from './field-name';
 import { segmentsFor } from './segments';
 import { FIELD_LABELS, StyleGroupView, isFieldShown, applyEdit, displayValue, overriddenKeys, styleGroupsOf, type ControlProps, type GroupId } from './style-fields';
@@ -221,6 +222,14 @@ export function AdaptiveGroup({
               page={page}
               selfId={id}
               hasProduct={productPage}
+            />
+          ) : key === 'formName' ? (
+            <TextInput
+              value={formNameOf(props) ?? ''}
+              onChange={(e) => {
+                commit((current) => withFormName(current, e.target.value), false);
+                pending.current.add('formName');
+              }}
             />
           ) : key === 'cta' && type === 'SiteHeader' ? (
             <HeaderButtonField value={props.cta as never} onChange={(next) => commit((current) => ({ ...current, cta: next }))} />

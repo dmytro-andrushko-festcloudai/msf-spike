@@ -25,7 +25,7 @@ describe('styleGroupsOf', () => {
         (k) => k !== 'adaptive' && k !== 'children' && k !== 'mediaId' && (container || !['horizontalAlign', 'verticalAlign'].includes(k)) &&
           !('action' in all && ['href', 'newTab', 'action', 'target', 'method', 'arg', 'quantityFrom'].includes(k)),
       );
-      const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick');
+      const grouped = styleGroupsOf(type).flatMap((g) => g.keys).filter((k) => k !== 'onClick' && k !== 'formName');
       expect([...grouped].sort(), type).toEqual([...shape].sort());
       expect(new Set(grouped).size).toBe(grouped.length);
     }
@@ -52,6 +52,16 @@ describe('styleGroupsOf', () => {
     expect(keys('Advanced')).toEqual(['customCss']);
   });
 
+  it('asks for the form name as "Form name" with a hint, on the Form and on the Contact form section that wraps one', () => {
+    for (const type of ['Form', 'ContactSection'] as const) {
+      const key = type === 'Form' ? 'displayName' : 'formName';
+      expect(styleGroupsOf(type)[0]!.keys[0], type).toBe(key);
+      expect(labelOf(type, key), type).toBe('Form name');
+      expect(styleGroupsOf(type)[0]!.hints?.[key], type).toBe('Shown in the list of answers so you can tell your forms apart');
+    }
+    expect(styleGroupsOf('Stack').flatMap((g) => g.keys)).not.toContain('formName');
+  });
+
   it('puts On click on the blocks that can be clicked, and nowhere else', () => {
     for (const type of TYPES) {
       const has = styleGroupsOf(type).flatMap((g) => g.keys).includes('onClick');
@@ -63,7 +73,7 @@ describe('styleGroupsOf', () => {
     for (const type of ['Text', 'Button', 'Input', 'Image'] as const) {
       expect(styleGroupsOf(type).map((g) => g.title), type).not.toContain('Alignment');
     }
-    for (const type of SECTION_TYPES) expect(styleGroupsOf(type)).toEqual(styleGroupsOf('Stack'));
+    for (const type of SECTION_TYPES.filter((t) => t !== 'ContactSection')) expect(styleGroupsOf(type)).toEqual(styleGroupsOf('Stack'));
   });
 
   it('uses only keys of the Task 2 field sets for size, spacing, look and extra', () => {

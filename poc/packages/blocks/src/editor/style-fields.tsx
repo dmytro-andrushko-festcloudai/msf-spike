@@ -127,6 +127,7 @@ export const FIELD_LABELS: Record<string, string> = {
   hidden: 'Hide',
   customCss: 'Custom CSS',
   displayName: 'Name',
+  formName: 'Form name',
   ariaLabel: 'Description for screen readers',
   onClick: 'On click',
   successMessage: 'Message after sending',
@@ -138,6 +139,7 @@ export const FIELD_LABELS: Record<string, string> = {
 export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
   SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour', afterScroll: 'After scrolling', fadeColor: 'Fade colour' },
   SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
+  Form: { displayName: 'Form name' },
 };
 
 export const labelOf = (type: BlockType, key: string): string => BLOCK_FIELD_LABELS[type]?.[key] ?? FIELD_LABELS[key] ?? key;
@@ -150,7 +152,10 @@ export const FIELD_HINTS: Record<string, string> = {
   textColor: 'Light text is for dark pictures',
 };
 /** Hints that belong to one block's field, where the same key means something else on another block. */
+export const FORM_NAME_HINT = 'Shown in the list of answers so you can tell your forms apart';
 export const BLOCK_FIELD_HINTS: Partial<Record<BlockType, Record<string, string>>> = {
+  Form: { displayName: FORM_NAME_HINT },
+  ContactSection: { formName: FORM_NAME_HINT },
   SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.', 'afterScroll=transparent': 'The menu stays readable only on a dark picture.', 'afterScroll=fade': 'A soft gradient behind the menu keeps it readable over any content.' },
 };
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
@@ -210,7 +215,8 @@ export function styleGroupsOf(type: BlockType): StyleGroupDef[] {
   const clickable = 'action' in shape;
   // A form is told apart by its name in the list of messages, so the name is asked for first and not hidden under Advanced.
   const named = type === 'Form';
-  const own = [...(named ? ['displayName'] : []), ...Object.keys(shape).filter((k) => (ownKeyOf(type, k) || !SHARED.has(k)) && !(clickable && CLICK_FIELDS.has(k)))];
+  // The ready contact section holds a form: its name is asked for here, as the owner selects the section and not the form inside.
+  const own = [...(named ? ['displayName'] : []), ...(type === 'ContactSection' ? ['formName'] : []), ...Object.keys(shape).filter((k) => (ownKeyOf(type, k) || !SHARED.has(k)) && !(clickable && CLICK_FIELDS.has(k)))];
   const groups: [GroupId, string[]][] = [
     ['properties', clickable ? [...own, 'onClick'] : own],
     ['size', SIZE_KEYS],

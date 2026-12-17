@@ -133,3 +133,17 @@ test.describe('Form block', () => {
     await expect(page.locator('[data-style-group="extra"] [data-field="name"] input')).toHaveValue('your_phone');
   });
 });
+
+test.describe('Form name in the panel', () => {
+  test('is asked for on the selected Contact form section and renames the form inside it', async ({ page }) => {
+    const open = await openEditor(page, [
+      node('ContactSection', { id: 'contact', as: 'section', children: [node('Form', { id: 'form', displayName: 'Contact form', children: [node('Input', { id: 'f1', name: 'name', label: 'Name' })] })] }),
+    ]);
+    await open.canvas.locator('[data-puck-component="contact"]').click({ position: { x: 3, y: 3 } });
+    const field = page.locator('[data-style-group="properties"] [data-field="formName"]');
+    await expect(field.getByRole('textbox')).toHaveValue('Contact form');
+    await expect(page.locator('[data-field-hint="formName"]')).toHaveText('Shown in the list of answers so you can tell your forms apart');
+    await field.getByRole('textbox').fill('Sales questions');
+    await expect(open.canvas.locator('[data-form]')).toHaveAttribute('data-form', 'Sales questions');
+  });
+});
