@@ -438,12 +438,12 @@
   color: var(--color-text);
 }
 
-/* A soft dark shadow once the page is scrolled, solid or not, so the bar is told from the page under it. Its colour is the one token to change. */
+/* A soft dark shadow always, transparent at the top or solid once scrolled, so the bar is told from the page under it. Its colour is the one token to change. */
 .root[data-overlay] {
   --header-shadow-color: rgb(0 0 0 / 0.3);
 }
 
-.root[data-overlay][data-scrolled='true']:not([data-after='fade']) {
+.root[data-overlay]:not([data-after='fade']) {
   box-shadow: 0 4px 16px var(--header-shadow-color);
 }
 

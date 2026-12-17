@@ -358,7 +358,7 @@ describe('SiteHeader over the first section', () => {
     expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
-    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow:\s*0 4px 16px var\(--header-shadow-color\)/);
+    expect(css).toMatch(/\.root\[data-overlay\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow:\s*0 4px 16px var\(--header-shadow-color\)/);
     expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
   });
 });
@@ -389,7 +389,7 @@ describe('SiteHeader that fades out after scrolling', () => {
     expect(css).toMatch(/\[data-after='fade'\]\[data-scrolled='true'\]:not\(\[data-solid='true'\]\)\s*\{[^}]*linear-gradient\(to bottom, var\(--header-fade, var\(--header-fade-default\)\), color-mix\(in srgb, var\(--header-fade, var\(--header-fade-default\)\) 0%, transparent\)\)/);
     expect(css).toMatch(/--header-fade-default:\s*var\(--color-text\)/);
     expect(css).toMatch(/--header-fade-default:\s*var\(--color-bg\)/);
-    expect(css).toMatch(/\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow/);
+    expect(css).toMatch(/\.root\[data-overlay\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow/);
   });
 });
 
