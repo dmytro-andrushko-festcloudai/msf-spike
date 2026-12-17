@@ -1,7 +1,7 @@
 import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schema';
 import type { PageFrame } from './seed';
 import { infoSections, made, type InfoSection } from './content-blocks';
-import { contactData, deliveryData, productList } from './seed';
+import { contactData, deliveryData, shopProductList } from './seed';
 import { shopTextsOf } from './shop-texts';
 
 /** The pages the storefront itself renders for a shop, with the address each one answers on. */
@@ -106,7 +106,7 @@ export function systemPageData(slug: SystemPageSlug, frame: PageFrame, locale = 
         ? productPage(locale)
         : [
             slug === 'products'
-              ? productList('products-content', { search: true, sort: true, pagination: true, columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } })
+              ? shopProductList('products-content', { search: true, sort: true, pagination: true })
               : ({ type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } } as PageNode),
           ]),
       ...frame.footer,
@@ -152,7 +152,7 @@ export function notFoundPageData(frame: PageFrame, locale: string, shop = false)
           made('Link', { id: 'not-found-all', text: words.notFoundAll, href: '/products' }),
         ],
       }),
-      made('ProductList', { id: 'not-found-products', source: 'all', loadMore: true, pageSize: 4, columns: 4, gap: '16px', adaptive: { tablet: { columns: 2 }, mobile: { columns: 2 } } }),
+      made('ProductList', { id: 'not-found-products', source: 'all', loadMore: true, pageSize: 3, columns: 3, gap: '16px', adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } }),
     ],
   });
   return {

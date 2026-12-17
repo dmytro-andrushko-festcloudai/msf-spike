@@ -21,6 +21,7 @@ import {
   type PageFrame,
   type State,
   productList,
+  shopProductList,
 } from './seed';
 import {
   adminProduct,
@@ -676,7 +677,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
         const clean = isDeepStrictEqual(liveData(store.id, slug, locale), home.data);
         const data = clone(home.data);
         const footerAt = data.content.findIndex((b) => layoutPartOf(b) === 'footer');
-        data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, productList('home-shop-grid', { loadMore: true, pageSize: 4 }));
+        data.content.splice(footerAt === -1 ? data.content.length : footerAt, 0, shopProductList('home-shop-grid', { loadMore: true, pageSize: 6 }));
         newRevision(store.id, slug, locale, data, 'editor', actor);
         added = true;
         if (clean) publishable.push({ slug, locale });

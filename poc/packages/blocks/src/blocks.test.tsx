@@ -61,8 +61,16 @@ describe('buildPuckConfig', () => {
       const c = config.components[type];
       expect(c, type).toBeDefined();
       expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
-      expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
+      if (type !== 'ProductList') expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
     }
+  });
+
+  it('adds a Products block as three columns, centred and at most 1440px wide, without changing what a stored block means', () => {
+    const added = buildPuckConfig().components.ProductList!.defaultProps as Record<string, unknown>;
+    expect(added).toMatchObject({ columns: 3, maxWidth: '1440px', margin: '0 auto' });
+    expect(blockDefinitions.ProductList.defaults).toMatchObject({ columns: 4 });
+    expect(blockDefinitions.ProductList.defaults).not.toHaveProperty('maxWidth');
+    expect(blockDefinitions.ProductList.schema.parse({})).toMatchObject({ columns: 4 });
   });
 
   it('derives field types from the schemas', () => {

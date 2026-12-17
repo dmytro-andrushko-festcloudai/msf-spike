@@ -127,4 +127,9 @@ describe('the Products page of a new shop', () => {
     expect(list?.props).toMatchObject({ columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
     expect(validatePage(systemPageData('products', FRAME)).ok).toBe(true);
   });
+
+  it('is centred, at most 1440px wide, with room at the sides', () => {
+    const list = nodes(systemPageData('products', FRAME).content).find((n) => n.type === 'ProductList');
+    expect(list?.props).toMatchObject({ maxWidth: '1440px', margin: '0 auto', padding: '0 24px', adaptive: { mobile: { padding: '0 16px' } } });
+  });
 });

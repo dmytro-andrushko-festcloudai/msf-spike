@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ReactNode } from 'react';
 import type { Config, Field, Fields } from '@puckeditor/core';
-import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, SITE_PART_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
+import { ALL_BLOCK_TYPES, BLOCK_TYPES, CART_BLOCK, layoutPartOf, PRIMITIVE_TYPES, PRODUCT_ELEMENT_TYPES, SECTION_TYPES, SHOP_PRODUCT_LIST_STYLE, SITE_PART_TYPES, blockDefinitions, type BlockType } from '@msf/block-schema';
 import type { ProductCardData } from './product-list/product-card';
 import { DEMO_CARDS } from './product-list/demo';
 import { blockComponents, primitiveComponents } from './components';
@@ -141,6 +141,9 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
   return fields as Fields;
 }
 
+/** What a block starts with when added from the palette; stored pages are not given these. */
+const insertedProps = (type: string, defaults: object) => (type === 'ProductList' ? { ...defaults, ...structuredClone(SHOP_PRODUCT_LIST_STYLE) } : defaults);
+
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 
 export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
@@ -157,7 +160,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     components[type] = {
       label: def.label,
       fields,
-      defaultProps: def.defaults,
+      defaultProps: insertedProps(type, def.defaults as object),
       // Puck passes `id` and `puck` (with functions) to render; client components cannot receive those across the RSC boundary.
       render: (props: Record<string, unknown>) => {
         const own = Object.fromEntries(keys.map((k) => [k, props[k]]));
@@ -177,7 +180,7 @@ export function buildPuckConfig(ctx: Partial<BlockContext> = {}): Config {
     components[type] = {
       label: def.label,
       fields: editor ? groupedFields(type, plain, Boolean(productPage), mediaApi, theme) : plain,
-      defaultProps: def.defaults,
+      defaultProps: insertedProps(type, def.defaults as object),
       inline: true,
       ...(type === CART_BLOCK ? { permissions: { delete: false, duplicate: false, insert: false } } : {}),
       // The owner never types a field name: it comes from the label, among the fields next to this one.

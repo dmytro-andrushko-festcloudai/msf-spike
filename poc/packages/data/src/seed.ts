@@ -3,7 +3,7 @@ import type { Job, JobInput, StepName } from './jobs';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
 import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
-import { themeFromPrimary, walkNodes } from '@msf/block-schema';
+import { SHOP_PRODUCT_LIST_STYLE, themeFromPrimary, walkNodes } from '@msf/block-schema';
 import { siteFooter, siteHeader } from './layout';
 import { contactForm, hero, infoSections, textSection } from './content-blocks';
 import type {
@@ -28,6 +28,9 @@ export const productList = (id: string, over: Record<string, unknown> = {}) => (
   type: 'ProductList' as const,
   props: { id, source: 'all', search: false, sort: false, pagination: false, loadMore: false, pageSize: 12, showSummary: false, layout: 'grid', columns: 4, ...over },
 });
+
+/** A ProductList of a shop page: three columns, centred, at most 1440px wide. */
+export const shopProductList = (id: string, over: Record<string, unknown> = {}) => productList(id, { ...structuredClone(SHOP_PRODUCT_LIST_STYLE), ...over });
 
 export interface State {
   stores: Record<string, Store>;
@@ -318,7 +321,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         content: [
           header(f, k),
           hero(`${k}-banner`, f.tagline, `Ласкаво просимо до магазину «${f.name}»`, { label: f.isTemplate ? 'Доставка та оплата' : 'До каталогу', href: f.isTemplate ? '/delivery' : '/catalog' }),
-          productList(`${k}-grid`, { loadMore: true, pageSize: 4 }),
+          shopProductList(`${k}-grid`, { loadMore: true, pageSize: 6 }),
           footer(f, k),
         ],
       };
@@ -328,7 +331,7 @@ function shopPage(f: Flavor, slug: Slug): PageData {
         content: [
           header(f, k),
           textSection(`${k}-text`, 'Каталог', `Увесь асортимент «${f.name}».`),
-          productList(`${k}-grid`, { search: true, sort: true, pagination: true, columns: 3 }),
+          shopProductList(`${k}-grid`, { search: true, sort: true, pagination: true }),
           footer(f, k),
         ],
       };

@@ -12,6 +12,15 @@ export const PRODUCT_LIST_MAX_PAGE_SIZE = 48;
 export const PRODUCT_LIST_MAX_COLUMNS = 6;
 export const PRODUCT_LIST_MAX_CARDS = 200;
 
+/** How a product list starts on a new shop page or from the palette: centred, at most 1440px wide, three columns. The schema default stays four so stored pages read as before. */
+export const SHOP_PRODUCT_LIST_STYLE = {
+  columns: 3,
+  maxWidth: '1440px',
+  margin: '0 auto',
+  padding: '0 24px',
+  adaptive: { tablet: { columns: 2 }, mobile: { columns: 1, padding: '0 16px' } },
+} as const;
+
 const PAGE_SIZE_MESSAGE = 'Products per page: a whole number from 1 to 48';
 const COLUMNS_MESSAGE = 'Products per row: a whole number from 1 to 6';
 

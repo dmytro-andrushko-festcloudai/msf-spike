@@ -51,7 +51,7 @@ describe.each(['en', 'uk', 'pl'])('the standard 404 page in %s', (locale) => {
     expect(nodes(data).find((n) => n.props.label === words.notFoundCatalog)?.props.href).toBe('/products');
     expect(nodes(data).find((n) => n.props.text === words.notFoundAll)?.props.href).toBe('/products');
     const list = nodes(data).find((n) => n.type === 'ProductList');
-    expect(list?.props).toMatchObject({ loadMore: true, pageSize: 4, columns: 4 });
+    expect(list?.props).toMatchObject({ loadMore: true, pageSize: 3, columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
     expect(texts(data)).toContain(words.notFoundMore);
   });
 
