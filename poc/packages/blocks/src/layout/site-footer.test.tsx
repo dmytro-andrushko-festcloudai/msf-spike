@@ -217,6 +217,105 @@ describe('SiteFooter on the server', () => {
   });
 });
 
+describe('the wide layout', () => {
+  const LEGAL = [
+    { label: 'Public offer', href: '/offer' },
+    { label: 'Privacy policy', href: '/privacy' },
+  ];
+  const SOCIAL = [{ icon: 'instagram', href: 'https://instagram.com/clay' }];
+  const wide = (props: Record<string, unknown> = {}) => render({ layout: 'wide', legalLinks: LEGAL, social: SOCIAL, copyright: '2026 Clay\nAll rights reserved', site: { phone: '+380 50 000 00 00', email: 'hi@clay.example' }, ...props });
+
+  it('marks the layout and draws the logo, the columns, the contacts with the social links, and then the legal links, in that order', () => {
+    const html = wide();
+    expect(html).toContain('data-layout="wide"');
+    const at = (needle: string) => html.indexOf(needle);
+    const order = [at('aria-label="Clay Shop"'), at('aria-label="Footer links"'), at('data-footer-phone'), at('aria-label="Social networks"'), at('data-footer-copyright'), at('aria-label="Legal"')];
+    expect(order.every((i) => i > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('draws the legal links in their own navigation, named Legal, with safe addresses only', () => {
+    const html = wide({ legalLinks: [...LEGAL, { label: 'Bad', href: 'javascript:alert(1)' }, { label: 'Evil', href: '//evil.example' }, { label: 'User', href: 'https://user@host.example/x' }, { label: '', href: '/x' }] });
+    expect(html).toMatch(/<nav [^>]*aria-label="Legal"[^>]*><ul[^>]*><li><a href="\/offer">Public offer<\/a><\/li><li><a href="\/privacy">Privacy policy<\/a><\/li><\/ul><\/nav>/);
+    for (const bad of ['javascript:', 'evil.example', 'user@host']) expect(html).not.toContain(bad);
+  });
+
+  it('draws no legal navigation without usable links, and no divider or bottom bar when both parts are empty', () => {
+    for (const legalLinks of [undefined, [], [{ label: 'Bad', href: 'javascript:alert(1)' }]]) {
+      const html = wide({ legalLinks });
+      expect(html).not.toContain('aria-label="Legal"');
+      expect(html).toContain('data-footer-copyright');
+    }
+    const none = wide({ legalLinks: [], copyright: undefined });
+    expect(none).not.toContain('aria-label="Legal"');
+    expect(none).not.toContain('data-footer-bottom');
+  });
+
+  it('draws the legal links alone when there is no copyright', () => {
+    const html = wide({ copyright: undefined });
+    expect(html).toContain('data-footer-bottom');
+    expect(html).not.toContain('data-footer-copyright');
+    expect(html).toContain('>Public offer<');
+  });
+
+  it('keeps the line break of a two-line copyright as text', () => {
+    expect(wide()).toMatch(/data-footer-copyright="">2026 Clay\nAll rights reserved</);
+    expect(wide({ copyright: '<b>x</b>' })).toContain('&lt;b&gt;x&lt;/b&gt;');
+  });
+
+  it('draws the legal links only in the wide layout', () => {
+    for (const layout of ['columns', 'simple']) expect(render({ layout, legalLinks: LEGAL })).not.toContain('Public offer');
+  });
+
+  it('draws the phone and the social links, and no description of its own beyond the one under the logo', () => {
+    const html = wide({ about: 'Handmade.' });
+    expect(html).toContain('>+380 50 000 00 00<');
+    expect(html).toContain('>hi@clay.example<');
+    expect(html).toContain('Handmade.');
+    expect(wide({ showContacts: false })).not.toContain('data-footer-phone');
+  });
+
+  it('leaves empty parts out: no columns, no contacts, no social links', () => {
+    const html = wide({ columns: [], social: [], site: undefined });
+    expect(html).not.toContain('aria-label="Footer links"');
+    expect(html).not.toContain('data-footer-contacts');
+    expect(html).not.toContain('aria-label="Social networks"');
+    expect(html).toContain('aria-label="Legal"');
+  });
+
+  it('keeps every id unique and every link once', () => {
+    const html = wide();
+    const ids = [...html.matchAll(/ id="([^"]*)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const list = hrefs(html);
+    for (const href of ['/offer', '/privacy', '/catalog', 'https://instagram.com/clay']) expect(list.filter((h) => h === href)).toHaveLength(1);
+  });
+
+  it('keeps the other layouts as they were', () => {
+    const props = { about: 'About text', copyright: 'C 2026', social: SOCIAL, site: { email: 'a@b.co' } };
+    for (const layout of ['columns', 'simple']) {
+      const html = render({ ...props, layout });
+      expect(html).not.toContain('data-footer-bottom');
+      expect(html).not.toContain('aria-label="Legal"');
+    }
+  });
+});
+
+describe('the wide layout styles', () => {
+  const css = readFileSync(new URL('./site-footer.module.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it('puts the columns in one row, and stacks the parts on a tablet and a phone', () => {
+    expect(css).toMatch(/\.wideColumns\s*\{[^}]*grid-auto-flow:\s*column/s);
+    expect(css).toMatch(/\.bottom\s*\{[^}]*border-top:/s);
+    const tablet = /@container msf \(max-width: 1024px\)\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
+    expect(tablet).toMatch(/wideColumns[^}]*repeat\(2,/s);
+    const phone = /@container msf \(max-width: 640px\)\s*\{([\s\S]*?)\n\}/.exec(css)![1]!;
+    expect(phone).toMatch(/wideColumns[^}]*minmax\(0,\s*1fr\)\s*;/s);
+  });
+  it('gives the legal links a tap target of at least 44px', () => {
+    expect(css).toMatch(/\.legal a\s*\{[^}]*min-height:\s*2\.75rem/s);
+  });
+});
+
 describe('the footer links that carry a user name', () => {
   it('draws no link with a user name in the address, in a column or in the social links', () => {
     const html = render({
@@ -243,7 +342,7 @@ describe('the dictionaries of the footer', () => {
   });
 
   it('have every text in English, Ukrainian and Polish', () => {
-    for (const key of ['footer', 'socialNetworks', 'contacts', 'contactsPlaceholder'] as const) {
+    for (const key of ['footer', 'socialNetworks', 'contacts', 'contactsPlaceholder', 'legal'] as const) {
       for (const locale of ['en', 'uk', 'pl'] as const) {
         expect(DICTIONARY[locale][key], `${locale}.${key}`).toBeTruthy();
         if (locale !== 'en') expect(DICTIONARY[locale][key], `${locale}.${key}`).not.toBe(DICTIONARY.en[key]);

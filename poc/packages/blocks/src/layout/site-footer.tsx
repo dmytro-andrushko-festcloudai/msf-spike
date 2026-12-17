@@ -10,7 +10,7 @@ import { shownLanguages, type LanguageLink } from './shown-languages';
 import { usableItems, type MenuItem } from './site-menu';
 import styles from './site-footer.module.css';
 
-const LAYOUTS = ['columns', 'simple'] as const;
+const LAYOUTS = ['columns', 'simple', 'wide'] as const;
 const LOGO_HEIGHT = { min: 16, max: 96, fallback: 40 };
 
 // Brand names are the same in every language.
@@ -35,6 +35,7 @@ export interface SiteFooterProps extends PrimitiveProps {
   columns?: FooterColumn[];
   social?: FooterSocial[];
   copyright?: string;
+  legalLinks?: MenuItem[];
   showContacts?: boolean;
   showLanguageSwitcher?: boolean;
   /** The published languages with this page's address in each; the host decides, the block only draws. */
@@ -62,6 +63,7 @@ export function SiteFooter({
   columns,
   social,
   copyright,
+  legalLinks,
   showContacts,
   showLanguageSwitcher,
   languages,
@@ -88,57 +90,108 @@ export function SiteFooter({
   const name = siteName || t('home', locale);
   const aboutText = text(about);
   const copy = text(copyright);
+  const legal = kind === 'wide' ? usableItems(legalLinks) : [];
+
+  const logoLink = (
+    <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
+      {isMediaUrl(logoSrc) ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
+    </a>
+  );
+  const contactList = (email || phone || hint) && (
+    <ul className={styles.contacts} aria-label={t('contacts', locale)} data-footer-contacts="">
+      {email && <li data-footer-email="">{email}</li>}
+      {phone && <li data-footer-phone="">{phone}</li>}
+      {hint && <li className={styles.hint}>{t('contactsPlaceholder', locale)}</li>}
+    </ul>
+  );
+  const socialNav = networks.length > 0 && (
+    <nav aria-label={t('socialNetworks', locale)}>
+      <ul className={styles.social}>
+        {networks.map((s, i) => (
+          <li key={`${i}:${s.href}`}>
+            <a className={styles.socialLink} href={s.href} aria-label={SOCIAL[s.icon]} rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                {ICON_SHAPES[s.icon as keyof typeof ICON_SHAPES]}
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+  const columnsNav = (cls: string | undefined) =>
+    shownColumns.length > 0 && (
+      <nav className={cls} aria-label={t('footer', locale)}>
+        {shownColumns.map((column, i) => (
+          <div className={styles.column} key={`${i}:${column.title ?? ''}`}>
+            {column.title && <h2 className={styles.title}>{column.title}</h2>}
+            <ul className={styles.links}>
+              {column.links.map((link, j) => (
+                <li key={`${j}:${link.href}`}>
+                  <a href={link.href}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+    );
+
+  if (kind === 'wide') {
+    return (
+      <>
+        <NodeStyles atoms={atoms} custom={custom} editor={editor} />
+        <div id={id} className={`${styles.root} ${className}`} data-site-footer="" data-layout="wide" ref={refOf(editor, dragRef)}>
+          <div className={styles.brand}>
+            {logoLink}
+            {aboutText && <p className={styles.about}>{aboutText}</p>}
+          </div>
+          {columnsNav(styles.wideColumns)}
+          {(contactList || socialNav || languagesShown.length > 0) && (
+            <div className={styles.wideContacts}>
+              {contactList}
+              {socialNav}
+              {languagesShown.length > 0 && <LanguageMenu languages={languagesShown} locale={locale} editor={editor} />}
+            </div>
+          )}
+          {(copy || legal.length > 0) && (
+            <div className={styles.bottom} data-footer-bottom="">
+              {copy && (
+                <p className={styles.copyright} data-footer-copyright="">
+                  {copy}
+                </p>
+              )}
+              {legal.length > 0 && (
+                <nav className={styles.legal} aria-label={t('legal', locale)}>
+                  <ul>
+                    {legal.map((link, i) => (
+                      <li key={`${i}:${link.href}`}>
+                        <a href={link.href}>{link.label}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
       <NodeStyles atoms={atoms} custom={custom} editor={editor} />
       <div id={id} className={`${styles.root} ${className}`} data-site-footer="" data-layout={kind} ref={refOf(editor, dragRef)}>
         <div className={styles.brand}>
-          <a className={styles.logo} href={pathPrefix || '/'} aria-label={name}>
-            {isMediaUrl(logoSrc) ? <img className={styles.logoImage} src={withMediaBase(logoSrc, mediaBase)} alt={logoAlt ?? ''} style={{ height: `${heightOf(logoHeight)}px` }} /> : <span className={styles.siteName}>{siteName || (editor ? t('siteNamePlaceholder', locale) : '')}</span>}
-          </a>
+          {logoLink}
           {aboutText && <p className={styles.about}>{aboutText}</p>}
-          {(email || phone || hint) && (
-            <ul className={styles.contacts} aria-label={t('contacts', locale)} data-footer-contacts="">
-              {email && <li data-footer-email="">{email}</li>}
-              {phone && <li data-footer-phone="">{phone}</li>}
-              {hint && <li className={styles.hint}>{t('contactsPlaceholder', locale)}</li>}
-            </ul>
-          )}
+          {contactList}
         </div>
-        {shownColumns.length > 0 && (
-          <nav className={styles.columns} aria-label={t('footer', locale)}>
-            {shownColumns.map((column, i) => (
-              <div className={styles.column} key={`${i}:${column.title ?? ''}`}>
-                {column.title && <h2 className={styles.title}>{column.title}</h2>}
-                <ul className={styles.links}>
-                  {column.links.map((link, j) => (
-                    <li key={`${j}:${link.href}`}>
-                      <a href={link.href}>{link.label}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        )}
+        {columnsNav(styles.columns)}
         {(networks.length > 0 || languagesShown.length > 0) && (
           <div className={styles.extras}>
-            {networks.length > 0 && (
-              <nav aria-label={t('socialNetworks', locale)}>
-                <ul className={styles.social}>
-                  {networks.map((s, i) => (
-                    <li key={`${i}:${s.href}`}>
-                      <a className={styles.socialLink} href={s.href} aria-label={SOCIAL[s.icon]} rel="noopener noreferrer">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                          {ICON_SHAPES[s.icon as keyof typeof ICON_SHAPES]}
-                        </svg>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            {socialNav}
             {languagesShown.length > 0 && <LanguageMenu languages={languagesShown} locale={locale} editor={editor} />}
           </div>
         )}

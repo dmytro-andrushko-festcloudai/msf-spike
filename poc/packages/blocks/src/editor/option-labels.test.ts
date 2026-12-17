@@ -83,6 +83,9 @@ describe('option labels', () => {
       'Logo in the middle, menu on both sides',
       'Logo and a menu button only',
     ]);
+    const footer = (components.SiteFooter as { fields: Record<string, { options: { label: string; value: unknown }[] }> }).fields.layout!;
+    expect(footer.options.map((o) => o.value)).toEqual(['columns', 'simple', 'wide']);
+    expect(footer.options.map((o) => o.label)).toEqual(['Several columns', 'One simple column', 'Logo, links and contacts in one row']);
     const scroll = (components.Stack as { fields: Record<string, { options: { label: string; value: unknown }[] }> }).fields.headerScroll!;
     expect(scroll.options).toEqual([
       { label: 'Scrolls away', value: 'static' },

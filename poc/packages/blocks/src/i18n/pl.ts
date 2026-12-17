@@ -16,6 +16,7 @@ export const PL: Messages = {
   cartCount: 'Produkty w koszyku: {count}',
   footer: 'Linki w stopce',
   socialNetworks: 'Media społecznościowe',
+  legal: 'Informacje prawne',
   contacts: 'Kontakt',
   contactsPlaceholder: 'Dodaj e-mail i telefon w ustawieniach strony (Site settings), aby pokazać je tutaj',
   noPhoto: 'Brak zdjęcia',

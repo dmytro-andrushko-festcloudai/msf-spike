@@ -46,6 +46,7 @@ export const OPTION_LABELS: Record<string, Record<string, string>> = {
     minimal: 'Logo and a menu button only',
     columns: 'Several columns',
     simple: 'One simple column',
+    wide: 'Logo, links and contacts in one row',
   },
   view: { cart: 'Cart', checkout: 'Checkout', order: 'Order confirmation' },
   overlay: { off: 'Off', home: 'Home page only', all: 'All pages' },

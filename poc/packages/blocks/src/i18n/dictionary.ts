@@ -17,6 +17,7 @@ const EN = {
   cartCount: 'Items in cart: {count}',
   footer: 'Footer links',
   socialNetworks: 'Social networks',
+  legal: 'Legal',
   contacts: 'Contacts',
   contactsPlaceholder: 'Add your e-mail and phone in Site settings to show them here',
   noPhoto: 'No photo',

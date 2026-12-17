@@ -25,6 +25,7 @@ export const SITE_FOOTER_LIMITS = {
   columns: 4,
   linksPerColumn: 8,
   social: 8,
+  legalLinks: 4,
   label: 40,
   about: 200,
   copyright: 120,
@@ -111,11 +112,12 @@ const SocialLink = z.strictObject({
 
 const SiteFooterSchema = blockSchema(
   {
-    layout: z.enum(['columns', 'simple']).default('columns'),
+    layout: z.enum(['columns', 'simple', 'wide']).default('columns'),
     ...Logo,
     about: z.string().max(SITE_FOOTER_LIMITS.about, { message: `Use up to ${SITE_FOOTER_LIMITS.about} characters` }).optional(),
     columns: z.array(FooterColumn).max(SITE_FOOTER_LIMITS.columns, { message: `You can add up to ${SITE_FOOTER_LIMITS.columns} columns` }).default([]),
     social: z.array(SocialLink).max(SITE_FOOTER_LIMITS.social, { message: `You can add up to ${SITE_FOOTER_LIMITS.social} social links` }).default([]),
+    legalLinks: z.array(NavLink).max(SITE_FOOTER_LIMITS.legalLinks, { message: `You can add up to ${SITE_FOOTER_LIMITS.legalLinks} legal links` }).optional(),
     copyright: z.string().max(SITE_FOOTER_LIMITS.copyright, { message: `Use up to ${SITE_FOOTER_LIMITS.copyright} characters` }).optional(),
     showContacts: z.boolean().default(true),
     showLanguageSwitcher: z.boolean().default(true),
@@ -203,7 +205,7 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
     label: 'Site Footer',
     category: 'layout',
     description:
-      'The ready site footer: the logo or site name with a short description (up to 200 characters), up to 4 columns of up to 8 links each, up to 8 social links (https only: instagram, tiktok, facebook, linkedin), the contacts from the site settings, a language switcher and a copyright line. layout is columns or simple (everything centered); on a tablet and a phone the columns stack. Place it only inside the site footer container (id site-footer), one per site. Empty parts are not drawn. Link addresses are pages of the site or https addresses.',
+      'The ready site footer: the logo or site name with a short description (up to 200 characters), up to 4 columns of up to 8 links each, up to 8 social links (https only: instagram, tiktok, facebook, linkedin), the contacts from the site settings, a language switcher and a copyright line. layout is columns, simple (everything centered) or wide (one row: the logo at the left, the link columns in the middle, the phone and e-mail from the site settings with the social links under them at the right; below a thin line the copyright at the left and legalLinks at the right, for example the terms and the privacy policy: up to 4 links, pages of the site or https addresses, drawn only in the wide layout, and the description goes under the logo); on a tablet and a phone the columns stack. Place it only inside the site footer container (id site-footer), one per site. Empty parts are not drawn. Link addresses are pages of the site or https addresses.',
     schema: SiteFooterSchema,
     defaults: {
       layout: 'columns',
@@ -234,6 +236,26 @@ export const sitePartDefinitions: Record<SitePartType, BlockDefinition> = {
           { icon: 'facebook', href: 'https://facebook.com/example' },
         ],
         copyright: '2026 Example Shop',
+        showContacts: true,
+        showLanguageSwitcher: true,
+      },
+      {
+        layout: 'wide',
+        columns: [
+          { title: 'Shop', links: [{ label: 'Catalog', href: '/catalog' }, { label: 'Delivery', href: '/delivery' }] },
+          { title: 'Company', links: [{ label: 'About', href: '/about' }, { label: 'Contact', href: '/contact' }] },
+          { title: 'Help', links: [{ label: 'Returns', href: '/returns' }, { label: 'FAQ', href: '/faq' }] },
+        ],
+        social: [
+          { icon: 'instagram', href: 'https://instagram.com/example' },
+          { icon: 'tiktok', href: 'https://tiktok.com/@example' },
+          { icon: 'facebook', href: 'https://facebook.com/example' },
+        ],
+        copyright: '2026 Example Shop\nAll rights reserved',
+        legalLinks: [
+          { label: 'Public offer', href: '/offer' },
+          { label: 'Privacy policy', href: '/privacy' },
+        ],
         showContacts: true,
         showLanguageSwitcher: true,
       },

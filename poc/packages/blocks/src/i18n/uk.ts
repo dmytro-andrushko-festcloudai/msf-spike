@@ -16,6 +16,7 @@ export const UK: Messages = {
   cartCount: 'Товарів у кошику: {count}',  // uk-input
   footer: 'Посилання підвалу',  // uk-input
   socialNetworks: 'Соціальні мережі',  // uk-input
+  legal: 'Правова інформація',  // uk-input
   contacts: 'Контакти',  // uk-input
   contactsPlaceholder: 'Додайте e-mail і телефон у налаштуваннях сайту (Site settings), щоб показати їх тут',  // uk-input
   noPhoto: 'Немає фото',  // uk-input

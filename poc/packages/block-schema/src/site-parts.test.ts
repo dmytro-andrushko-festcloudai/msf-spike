@@ -75,7 +75,7 @@ describe('SiteHeader', () => {
     for (const layout of ['classic', 'centered', 'split', 'minimal']) expect(header.safeParse({ layout }).success).toBe(true);
     expect(header.safeParse({ layout: 'wide' }).success).toBe(false);
     expect(header.safeParse({ layout: 'Split' }).success).toBe(false);
-    expect(header.parse({}).layout).toBe('classic');
+    expect((header.parse({}) as { layout: string }).layout).toBe('classic');
     const full = {
       layout: 'centered',
       logoSrc: LOGO,
@@ -183,8 +183,9 @@ describe('SiteFooter', () => {
   });
 
   it('takes the layout, a description, columns, social links and a copyright', () => {
-    for (const layout of ['columns', 'simple']) expect(footer.safeParse({ layout }).success).toBe(true);
+    for (const layout of ['columns', 'simple', 'wide']) expect(footer.safeParse({ layout }).success).toBe(true);
     expect(footer.safeParse({ layout: 'grid' }).success).toBe(false);
+    expect((footer.safeParse({}).data as { layout: string }).layout).toBe('columns');
     const full = {
       layout: 'columns',
       logoSrc: LOGO,
@@ -239,6 +240,32 @@ describe('SiteFooter', () => {
     for (const icon of ['cart', 'user', 'mail', 'myspace', '']) {
       expect(footer.safeParse({ social: [{ icon, href: 'https://x.test/a' }] }).success, icon).toBe(false);
     }
+  });
+
+  it('takes up to 4 legal links with the same checks as the column links', () => {
+    const legal = (n: number) => Array.from({ length: n }, (_, i) => ({ label: `Terms ${i}`, href: `/terms-${i}` }));
+    expect(footer.safeParse({ layout: 'wide', legalLinks: legal(4) }).success).toBe(true);
+    expect(footer.safeParse({ layout: 'wide', legalLinks: legal(5) }).error!.issues[0]!.message).toBe('You can add up to 4 legal links');
+    expect(footer.safeParse({ legalLinks: [{ label: 'Privacy', href: 'https://example.com/privacy' }] }).success).toBe(true);
+    expect(footer.safeParse({ legalLinks: [{ label: 'x'.repeat(41), href: '/a' }] }).success).toBe(false);
+    expect(footer.safeParse({ legalLinks: [{ label: ' ', href: '/a' }] }).success).toBe(false);
+    expect(footer.safeParse({ legalLinks: [{ label: 'a', href: '/a', extra: 1 }] }).success).toBe(false);
+    expect(footer.safeParse({ legalLinks: [{ label: 'a', href: 'http://example.com' }] }).success).toBe(false);
+    expect(footer.safeParse({ legalLinks: [{ label: 'a', href: '#top' }] }).success).toBe(false);
+  });
+
+  it.each(UNSAFE)('refuses the unsafe address %j in a legal link', (href) => {
+    expect(footer.safeParse({ legalLinks: [{ label: 'a', href }] }).success).toBe(false);
+  });
+
+  it('has a wide example that the schema accepts', () => {
+    const examples = blockDefinitions.SiteFooter.examples as Record<string, unknown>[];
+    const wide = examples.find((e) => e.layout === 'wide')!;
+    expect(wide).toBeTruthy();
+    expect(footer.safeParse(wide).success).toBe(true);
+    expect((wide.legalLinks as unknown[]).length).toBeGreaterThan(0);
+    expect(blockDefinitions.SiteFooter.description).toMatch(/wide/);
+    expect(blockDefinitions.SiteFooter.description).toMatch(/legalLinks/);
   });
 
   it('refuses unknown keys', () => {

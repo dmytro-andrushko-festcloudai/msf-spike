@@ -188,7 +188,128 @@
   opacity: 0.8;
 }
 
+/* wide: logo, columns and contacts in one row, then a line with the copyright and the legal links */
+.root[data-layout='wide'] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'brand columns contacts'
+    'bottom bottom bottom';
+  align-items: center;
+  column-gap: var(--space-5);
+}
+
+.wideColumns {
+  grid-area: columns;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.wideContacts {
+  grid-area: contacts;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: right;
+}
+
+.wideContacts .contacts {
+  align-items: flex-end;
+}
+
+/* The icons are centred in a 44px tap target; pull the outer one to the edge of the text above it. */
+.wideContacts .social {
+  margin-right: -0.625rem;
+}
+
+.bottom {
+  grid-area: bottom;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid currentColor;
+}
+
+.root[data-layout='wide'] .bottom {
+  border-top-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.root[data-layout='wide'] .copyright {
+  grid-area: auto;
+  white-space: pre-line;
+}
+
+.legal {
+  margin-left: auto;
+}
+
+.legal ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.legal a:hover {
+  text-decoration: underline;
+}
+
 @container msf (max-width: 1024px) {
+  .root[data-layout='wide'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'brand'
+      'columns'
+      'contacts'
+      'bottom';
+    align-items: start;
+  }
+
+  .root[data-layout='wide'] .wideColumns {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wideContacts,
+  .wideContacts .contacts {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .wideContacts .social {
+    margin-right: 0;
+    margin-left: -0.625rem;
+  }
+
+  .legal {
+    margin-left: 0;
+  }
+
+  .legal ul {
+    justify-content: flex-start;
+  }
+
   .root,
   .root[data-layout='simple'] {
     grid-template-columns: minmax(0, 1fr);
@@ -213,5 +334,14 @@
 
   .logoImage {
     max-width: 60vw;
+  }
+
+  .root[data-layout='wide'] .wideColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bottom {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

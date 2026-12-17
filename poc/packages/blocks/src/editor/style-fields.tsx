@@ -61,6 +61,7 @@ export const FIELD_LABELS: Record<string, string> = {
   cta: 'Button',
   about: 'About',
   social: 'Social links',
+  legalLinks: 'Legal links',
   copyright: 'Copyright line',
   showContacts: 'Show contacts',
   text: 'Text',
@@ -138,7 +139,7 @@ export const FIELD_LABELS: Record<string, string> = {
 // Fields whose plain name differs from the one other blocks use; the nested fields of a list read the same way.
 export const BLOCK_FIELD_LABELS: Partial<Record<BlockType, Record<string, string>>> = {
   SiteHeader: { items: 'Menu', href: 'Page or address', cta: 'Button', overlay: 'Header over the first section', textColor: 'Text colour', afterScroll: 'After scrolling', fadeColor: 'Fade colour' },
-  SiteFooter: { columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
+  SiteFooter: { legalLinks: 'Legal links', columns: 'Columns', title: 'Title', links: 'Links', href: 'Page or address', icon: 'Social network' },
   Form: { displayName: 'Form name' },
 };
 
@@ -156,6 +157,7 @@ export const FORM_NAME_HINT = 'Shown in the list of answers so you can tell your
 export const BLOCK_FIELD_HINTS: Partial<Record<BlockType, Record<string, string>>> = {
   Form: { displayName: FORM_NAME_HINT },
   ContactSection: { formName: FORM_NAME_HINT },
+  SiteFooter: { legalLinks: 'Shown at the bottom, for example your terms and privacy policy' },
   SiteHeader: { overlay: 'Works best when the first section has a dark picture. Add some top space to that section so its text is not hidden under the menu.', 'afterScroll=transparent': 'The menu stays readable only on a dark picture.', 'afterScroll=fade': 'A soft gradient behind the menu keeps it readable over any content.' },
 };
 export const CUSTOM_CSS_HINT = 'Only for fine-tuning; prefer the settings above';
@@ -238,6 +240,7 @@ const NUMBER_FIELDS: ReadonlySet<string> = new Set(['min', 'max', 'step', 'stepp
 
 export function isFieldShown(type: BlockType, values: Props, key: string): boolean {
   if (key === 'headerScroll') return values.id === LAYOUT_PARTS.header.id;
+  if (key === 'legalLinks') return type !== 'SiteFooter' || values.layout === 'wide';
   if (key === 'textColor' || key === 'afterScroll') return values.overlay === 'home' || values.overlay === 'all';
   if (key === 'fadeColor') return (values.overlay === 'home' || values.overlay === 'all') && values.afterScroll === 'fade';
   if (type !== 'Input') return true;
