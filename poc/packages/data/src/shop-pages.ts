@@ -126,6 +126,7 @@ export function notFoundPageData(frame: PageFrame, locale: string): PageData {
         id: 'not-found-section',
         as: 'section',
         direction: 'column',
+        horizontalAlign: 'center',
         gap: '24px',
         padding: '48px 24px',
         children: [
