@@ -26,7 +26,7 @@ export interface SiteFooterOptions {
  * The ready header in its zone. The block draws the site name itself, from the site, so a rename follows. `autoHide` is
  * written because a zone without a value stays where the page puts it. On the home page the header lies over the opening
  * band with light text (every starting home page opens with a hero on the primary colour), turns solid after a little
- * scrolling and hides on the way down; other pages open with plain text, so there it keeps its own space.
+ * scrolling and hides on the way down; the logo sits in the middle with the menu on both sides; other pages open with plain text, so there it keeps its own space.
  */
 export function siteHeader(nav: NavLink[], { showCart = false }: SiteHeaderOptions = {}): PageNode {
   const { id, as } = LAYOUT_PARTS.header;
@@ -35,7 +35,7 @@ export function siteHeader(nav: NavLink[], { showCart = false }: SiteHeaderOptio
     as,
     direction: 'column',
     headerScroll: 'autoHide',
-    children: [made('SiteHeader', { id: `${id}-block`, overlay: 'home', items: nav.map(({ label, href }) => ({ label, href })), showCart })],
+    children: [made('SiteHeader', { id: `${id}-block`, layout: 'split', overlay: 'home', items: nav.map(({ label, href }) => ({ label, href })), showCart })],
   });
 }
 

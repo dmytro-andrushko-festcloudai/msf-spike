@@ -35,7 +35,7 @@ describe('the site header and footer', () => {
   });
 
   it('give a new header the look of lying over the first section of the home page, readable on the hero, solid after scrolling', () => {
-    expect(blockOf(siteHeader(nav), 'SiteHeader').props).toMatchObject({ overlay: 'home', textColor: 'light', afterScroll: 'solid' });
+    expect(blockOf(siteHeader(nav), 'SiteHeader').props).toMatchObject({ layout: 'split', overlay: 'home', textColor: 'light', afterScroll: 'solid' });
   });
 
   it('write the scroll behaviour of the header zone as autoHide, since a missing value means static', () => {
