@@ -14,6 +14,7 @@
   cursor: pointer;
   /* Resets the UA border of <button>; a borderColor atom with .bordered (two classes) still wins. */
   border: 0;
+  border-radius: var(--radius-md);
 }
 
 .button:focus-visible {
