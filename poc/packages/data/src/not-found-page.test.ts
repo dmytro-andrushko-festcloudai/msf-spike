@@ -49,4 +49,22 @@ describe('the 404 page of a new site', () => {
     await d.pages.saveDraft(T, a.id, '404', a.locales[0]!, { content: [], root: { props: { title: 'Only A' } } }, 'editor', 'user-a');
     expect((await d.pages.getDraft(OTHER, b.id, '404', b.locales[0]!)).data.root.props.title).not.toBe('Only A');
   });
+
+  it.each([
+    ['with a shop', 'tpl-fashion', true],
+    ['without a shop', 'tpl-business', false],
+  ])('has the catalog button and products only on a site %s', async (_name, templateId, shop) => {
+    const d = createMockData();
+    const site = await d.stores.create(T, { name: 'Site', subdomain: `nfs-${templateId}`, templateId }, 'user-a');
+    const json = JSON.stringify((await d.pages.getDraft(T, site.id, '404', site.locales[0]!)).data);
+    expect(json.includes('"id":"not-found-catalog"')).toBe(shop);
+    expect(json.includes('"type":"ProductList"')).toBe(shop);
+  });
+
+  it('gives a language added to a shop the shop variant of the page', async () => {
+    const d = createMockData();
+    const site = await d.stores.create(T, { name: 'Site', subdomain: 'nfs-lang', templateId: 'tpl-fashion' }, 'user-a');
+    await d.locales.add(T, site.id, { locale: 'pl' });
+    expect(JSON.stringify((await d.pages.getDraft(T, site.id, '404', 'pl')).data)).toContain('"id":"not-found-catalog"');
+  });
 });

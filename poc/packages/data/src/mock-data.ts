@@ -936,7 +936,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     const locale = defaultLocaleOf(store);
     const key = pageKey(store.id, NOT_FOUND_SLUG, locale);
     if (state.pages[key] || Object.hasOwn(state.deletedPages, key)) return;
-    newRevision(store.id, NOT_FOUND_SLUG, locale, notFoundPageData({ header: [], footer: [] }, locale), 'template', actor);
+    newRevision(store.id, NOT_FOUND_SLUG, locale, notFoundPageData({ header: [], footer: [] }, locale, store.shopEnabled === true), 'template', actor);
   };
 
   const pageIn = (version: PublishVersion, slug: string, locale: string) =>
@@ -1740,7 +1740,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
                 newRevision(storeId, slug, locale, systemPageData(slug, frame, locale), 'template', SYSTEM_ACTOR);
               }
             }
-            newRevision(storeId, NOT_FOUND_SLUG, locale, notFoundPageData(frame, locale), 'template', SYSTEM_ACTOR);
+            newRevision(storeId, NOT_FOUND_SLUG, locale, notFoundPageData(frame, locale, store.shopEnabled === true), 'template', SYSTEM_ACTOR);
           }
           store.locales.push(locale);
           touch(store, SYSTEM_ACTOR, true);
