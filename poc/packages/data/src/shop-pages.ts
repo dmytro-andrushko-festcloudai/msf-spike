@@ -114,27 +114,82 @@ export function systemPageData(slug: SystemPageSlug, frame: PageFrame, locale = 
   };
 }
 
-/** The 404 page a language starts with when it is added without a copy of the pages. */
-export function notFoundPageData(frame: PageFrame, locale: string): PageData {
+/** The 404 page a language starts with when it is added without a copy of the pages. A shop adds the catalog button and a few products; a site without one links only to the home page, which every site has. */
+export function notFoundPageData(frame: PageFrame, locale: string, shop = false): PageData {
   const words = shopTextsOf(locale);
-  const text = (id: string, value: string, variant: string) => made('Text', { id, text: value, variant, align: 'center' });
+  const center = { align: 'center', widthMode: 'fill' };
+  const row = (id: string, children: PageNode[]) =>
+    made('Stack', {
+      id,
+      direction: 'row',
+      horizontalAlign: 'center',
+      wrap: true,
+      gap: '12px',
+      margin: '16px 0 0',
+      adaptive: { mobile: { direction: 'column', horizontalAlign: 'stretch' } },
+      children,
+    });
+  const more = made('Stack', {
+    id: 'not-found-more',
+    direction: 'column',
+    gap: '20px',
+    maxWidth: '1080px',
+    widthMode: 'fill',
+    margin: '0 auto',
+    padding: '24px 24px 72px',
+    adaptive: { mobile: { padding: '16px 16px 48px' } },
+    children: [
+      made('Stack', {
+        id: 'not-found-more-head',
+        direction: 'row',
+        widthMode: 'fill',
+        horizontalAlign: 'space-between',
+        verticalAlign: 'center',
+        wrap: true,
+        gap: '12px',
+        children: [
+          made('Text', { id: 'not-found-more-title', text: words.notFoundMore, variant: 'h3' }),
+          made('Link', { id: 'not-found-all', text: words.notFoundAll, href: '/products' }),
+        ],
+      }),
+      made('ProductList', { id: 'not-found-products', source: 'all', loadMore: true, pageSize: 4, columns: 4, gap: '16px', adaptive: { tablet: { columns: 2 }, mobile: { columns: 2 } } }),
+    ],
+  });
   return {
     root: { props: { title: words.notFoundHeading } },
     content: [
       ...frame.header,
-      made('FeaturesSection', {
+      made('Stack', {
         id: 'not-found-section',
         as: 'section',
         direction: 'column',
         horizontalAlign: 'center',
-        gap: '24px',
-        padding: '48px 24px',
+        gap: '12px',
+        maxWidth: '680px',
+        widthMode: 'fill',
+        margin: '0 auto',
+        padding: '72px 24px 32px',
+        adaptive: { mobile: { padding: '48px 16px 24px' } },
         children: [
-          text('not-found-heading', words.notFoundHeading, 'h2'),
-          text('not-found-text', words.notFoundText, 'body'),
-          made('Button', { id: 'not-found-home', label: words.notFoundButton, href: '/', variant: 'primary', size: 'lg' }),
+          made('Badge', { id: 'not-found-badge', text: words.notFoundBadge, size: 'md', color: 'var(--color-text)', bgColor: 'var(--color-surface)', borderColor: 'var(--color-muted)', borderRadius: 'var(--radius-full)' }),
+          made('Text', {
+            id: 'not-found-code',
+            text: '404',
+            variant: 'body',
+            ...center,
+            color: 'var(--color-muted)',
+            margin: '12px 0 0',
+            customCss: 'font-size: clamp(5rem, 13vw, 8rem); font-weight: 700; line-height: 0.9; letter-spacing: -0.04em; opacity: 0.35;',
+          }),
+          made('Text', { id: 'not-found-heading', text: words.notFoundHeading, variant: 'h1', ...center }),
+          made('Text', { id: 'not-found-text', text: words.notFoundSubtitle, variant: 'body', ...center, color: 'var(--color-muted)', maxWidth: '460px' }),
+          row('not-found-actions', [
+            made('Button', { id: 'not-found-home', label: words.notFoundButton, href: '/', variant: 'primary', size: 'lg' }),
+            ...(shop ? [made('Button', { id: 'not-found-catalog', label: words.notFoundCatalog, href: '/products', variant: 'outline', size: 'lg' })] : []),
+          ]),
         ],
       }),
+      ...(shop ? [made('Divider', { id: 'not-found-divider', maxWidth: '680px', widthMode: 'fill', margin: '0 auto', customCss: 'opacity: 0.25;' }), more] : []),
       ...frame.footer,
     ],
   };

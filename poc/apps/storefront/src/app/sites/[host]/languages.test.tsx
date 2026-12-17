@@ -180,13 +180,13 @@ describe('the 404 page', () => {
     asHost();
     const out = await html(NotFound());
     expect(out).toContain('404');
-    expect(out).toContain('Цю сторінку не знайдено.'); // uk-input
+    expect(out).toContain('Цю сторінку не знайдено'); // uk-input
   });
 
   it('falls back to a plain text of the language of the address', async () => {
     await getData().locales.add(T, S, { locale: 'pl' });
     incoming = { host, 'x-site-locale': 'pl' };
-    expect(await html(NotFound())).toContain('Nie znaleziono tej strony.');
+    expect(await html(NotFound())).toContain('Nie znaleziono tej strony');
   });
 });
 

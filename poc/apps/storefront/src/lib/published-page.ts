@@ -57,7 +57,7 @@ export async function fallbackNotFoundPage(store: Store, fetchPublished: Publish
   // The words are the visitor's language; the header and footer come from a language the site is live in, and so do their links.
   const locale = own ? wanted : defaultLocaleOf(store);
   const frame = home ? layoutOf(home.data.content) : { header: [], footer: [] };
-  const published = { settings: undefined, versionId: '', ...home, theme: home?.theme ?? DEFAULT_THEME, data: notFoundPageData(frame, wanted) } as Published;
+  const published = { settings: undefined, versionId: '', ...home, theme: home?.theme ?? DEFAULT_THEME, data: notFoundPageData(frame, wanted, store.shopEnabled === true) } as Published;
   return { store, published, locale };
 }
 

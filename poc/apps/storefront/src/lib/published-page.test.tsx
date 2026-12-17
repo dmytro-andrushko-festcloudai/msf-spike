@@ -85,6 +85,6 @@ describe('the page shown for an address the site lacks when it has no 404 page o
     const html = renderToStaticMarkup(createElement('div', null, await renderPublished(loaded)));
     expect(html).toContain('theme-root');
     expect(html).toContain('href="/"');
-    expect(html).toContain(shopTextsOf(loaded.locale).notFoundText);
+    expect(html).toContain(shopTextsOf(loaded.locale).notFoundHeading);
   });
 });
