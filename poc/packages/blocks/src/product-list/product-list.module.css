@@ -60,9 +60,14 @@
 .image {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--radius-md);
+}
+
+.noPhoto {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-text) 6%, transparent), color-mix(in srgb, var(--color-text) 14%, transparent));
 }
 
 .sale {

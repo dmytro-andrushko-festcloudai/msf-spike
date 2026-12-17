@@ -9,6 +9,8 @@ import { ProductCard, type ProductCardData } from './product-card';
 import { ProductListView } from './product-list-view';
 import styles from './product-list.module.css';
 
+const ABOVE_THE_FOLD = 4;
+
 export type { ProductCardData } from './product-card';
 
 export interface ProductListProps extends PrimitiveProps {
@@ -64,8 +66,8 @@ export function ProductList({
         ) : (
           <ProductListView cards={cards.map(({ id, name, price }) => ({ id, name, price }))} source={source} search={search} sort={sort} mode={mode} pageSize={pageSize} showSummary={showSummary} editor={editor} locale={locale}>
             <div className={carousel ? styles.track : styles.grid} data-product-grid="" {...track}>
-              {cards.map((product) => (
-                <ProductCard key={product.id} product={product} shop={shop} locale={locale} pathPrefix={pathPrefix} hidden={source === 'recent' && !editor} />
+              {cards.map((product, i) => (
+                <ProductCard key={product.id} product={product} priority={i < ABOVE_THE_FOLD} shop={shop} locale={locale} pathPrefix={pathPrefix} hidden={source === 'recent' && !editor} />
               ))}
             </div>
           </ProductListView>

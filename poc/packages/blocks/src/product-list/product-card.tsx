@@ -23,14 +23,22 @@ export interface ProductCardProps {
   pathPrefix?: string;
   /** Drawn out of sight, for the script to show it. */
   hidden?: boolean;
+  /** The photo is above the fold: load it at once instead of when it scrolls near. */
+  priority?: boolean;
 }
 
-export function ProductCard({ product: p, shop, locale, pathPrefix = '', hidden }: ProductCardProps) {
+const PHOTO_SIZE = 800;
+
+export function ProductCard({ product: p, shop, locale, pathPrefix = '', hidden, priority }: ProductCardProps) {
   const sale = p.compareAtPrice !== undefined && p.compareAtPrice > p.price;
   return (
     <article className={styles.card} data-product-card="" data-product-id={p.id} hidden={hidden}>
       <div className={styles.media}>
-        {isSafeHref(p.imageUrl) && <img className={styles.image} src={p.imageUrl} alt={p.name} />}
+        {isSafeHref(p.imageUrl) ? (
+          <img className={styles.image} src={p.imageUrl} alt={p.name} width={PHOTO_SIZE} height={PHOTO_SIZE} loading={priority ? 'eager' : 'lazy'} decoding="async" />
+        ) : (
+          <div className={`${styles.image} ${styles.noPhoto}`} data-no-photo="" aria-hidden="true" />
+        )}
         {sale && (
           <span className={styles.sale} data-sale="">
             {t('sale', locale)}

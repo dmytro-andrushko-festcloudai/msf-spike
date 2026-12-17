@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dde8f4"/><stop offset="1" stop-color="#b8cde6"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+</defs>
+<rect width="800" height="800" fill="url(#bg)"/>
+<ellipse cx="400" cy="660" rx="230" ry="26" fill="#000" opacity=".14"/>
+<rect x="365" y="110" width="70" height="50" rx="10" fill="#33415c"/>
+<path d="M370 160h60v90c0 40 70 70 70 130v230q0 50-50 50H350q-50 0-50-50V380c0-60 70-90 70-130z" fill="#3e7cb1"/>
+<rect x="300" y="400" width="200" height="160" fill="#f1f6fb"/>
+<path d="M400 430c26 30 26 60 0 80-26-20-26-50 0-80z" fill="#3e7cb1"/>
+<rect x="335" y="525" width="130" height="10" rx="5" fill="#9cb7d3"/>
+<path d="M370 160h60v90c0 40 70 70 70 130v230q0 50-50 50H350q-50 0-50-50V380c0-60 70-90 70-130z" fill="url(#shade)"/>
+</svg>

@@ -1,5 +1,6 @@
 import { Href } from '@msf/block-schema';
 import { ValidationError } from './errors';
+import { productPictureFor } from './product-pictures';
 import { parseAmount, parsePricePatch, resolvePrice, siteCurrency, type PricePatch } from './prices';
 import type { AdminProduct, Product, ProductPrice, ShopProduct, Store, StoreProduct } from './types';
 
@@ -47,9 +48,9 @@ export function listProducts(store: Pick<Store, 'shopEnabled' | 'settings'>, row
   return rows.filter((r) => !r.platformProductId || known.has(r.platformProductId)).map((r) => adminProduct(products, r, prices, currency));
 }
 
-/** What the storefront reads: the resolved amount as a plain number. */
+/** What the storefront reads: the resolved amount as a plain number, and a stand-in picture for a product with none. */
 export function toShopProduct({ price, compareAt, catalogId: __, platformProductId: ___, platform: ____, custom: _____, ...rest }: AdminProduct): ShopProduct {
-  return { ...rest, price: price.amount, currency: price.currency, ...(compareAt ? { compareAtPrice: compareAt.amount } : {}) };
+  return { ...rest, imageUrl: rest.imageUrl || productPictureFor(rest.id), price: price.amount, currency: price.currency, ...(compareAt ? { compareAtPrice: compareAt.amount } : {}) };
 }
 
 /** Whether the site has a product by this platform id or SKU, ignoring case. */

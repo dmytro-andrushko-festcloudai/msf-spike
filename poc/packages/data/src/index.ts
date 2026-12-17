@@ -18,3 +18,4 @@ export * from './media';
 export { createLocalMedia, type LocalMedia, type LocalMediaOptions } from './media-local';
 
 export * from './stock-media';
+export { PRODUCT_PICTURES, productPicture, productPictureFor, type ProductPictureSlug } from './product-pictures';

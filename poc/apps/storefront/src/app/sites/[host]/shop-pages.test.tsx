@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { renderToStaticMarkup } from 'react-dom/server';
+import { productPictureFor } from '@msf/data';
 import { getData } from '../../../lib/data';
 import ProductPage from './products/[productId]/page';
 import CartPage from './cart/page';
@@ -37,11 +38,11 @@ describe('product page', () => {
     expect(html).toContain('name="quantity"');
   });
 
-  it('shows a product without an image', async () => {
+  it('shows a stand-in picture of the platform for a product without an image', async () => {
     const made = await getData().shop.createProduct('tenant-a', 'store-a', { title: 'Mug', price: 5 });
     const html = renderToStaticMarkup(await ProductPage({ params: page({ host, productId: made.id }) }));
     expect(html).toContain('Mug');
-    expect(html).not.toContain('<img');
+    expect(html).toContain(`src="${productPictureFor(made.id)}"`);
   });
 
   it('answers 404 for a hidden product', async () => {

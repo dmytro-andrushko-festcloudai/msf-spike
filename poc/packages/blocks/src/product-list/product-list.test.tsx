@@ -55,6 +55,25 @@ describe('ProductList on the server', () => {
     expect(out).not.toContain('<img');
   });
 
+  it('draws the photo with its name as the text, a fixed size and lazy loading below the fold', () => {
+    const out = html({}, [product(1), product(2), product(3), product(4), product(5)]);
+    expect(out).toMatch(/<img[^>]*alt="Product 1"/);
+    expect(out).toMatch(/<img[^>]*width="800"[^>]*height="800"/);
+    expect(out).toContain('loading="lazy"');
+  });
+
+  it('loads the first cards at once, above the fold', () => {
+    const out = html({}, [product(1), product(2), product(3), product(4), product(5), product(6)]);
+    expect(out.match(/loading="eager"/g)).toHaveLength(4);
+    expect(out.match(/loading="lazy"/g)).toHaveLength(2);
+  });
+
+  it('keeps the place of the photo when a product has none', () => {
+    const out = html({}, [product(1, { imageUrl: '' })]);
+    expect(out).not.toContain('<img');
+    expect(out).toContain('data-no-photo');
+  });
+
   it('draws the cards of recent products hidden, for the script to show the ones the visitor saw', () => {
     const out = html({ source: 'recent' });
     expect(out.match(/data-product-card/g)).toHaveLength(5);

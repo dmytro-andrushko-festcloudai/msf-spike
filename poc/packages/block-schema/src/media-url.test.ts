@@ -113,7 +113,7 @@ describe('shared pictures', () => {
 
   it('exist as files that are plain drawings: no script, no external reference, no event handler', () => {
     const dir = fileURLToPath(new URL('../../../apps/storefront/public/stock/', import.meta.url));
-    expect(readdirSync(dir).sort()).toEqual(STOCK_MEDIA.map((i) => `${i.slug}.svg`).sort());
+    expect(readdirSync(dir).filter((f) => !f.startsWith('product-')).sort()).toEqual(STOCK_MEDIA.map((i) => `${i.slug}.svg`).sort());
     for (const item of STOCK_MEDIA) {
       const svg = readFileSync(`${dir}${item.slug}.svg`, 'utf8');
       expect(svg).toMatch(new RegExp(`width="${item.width}" height="${item.height}"`));

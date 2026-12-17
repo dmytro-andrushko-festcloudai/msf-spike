@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4eadd"/><stop offset="1" stop-color="#c3d3b8"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+</defs>
+<rect width="800" height="800" fill="url(#bg)"/>
+<ellipse cx="400" cy="660" rx="230" ry="26" fill="#000" opacity=".14"/>
+<rect x="190" y="170" width="420" height="480" rx="16" fill="#2f5d50"/>
+<rect x="215" y="195" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="270" cy="242" r="16" fill="#fff" opacity=".55"/>
+<rect x="345" y="195" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="400" cy="242" r="16" fill="#fff" opacity=".55"/>
+<rect x="475" y="195" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="530" cy="242" r="16" fill="#fff" opacity=".55"/>
+<rect x="215" y="307" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="270" cy="354" r="16" fill="#fff" opacity=".55"/>
+<rect x="345" y="307" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="400" cy="354" r="16" fill="#fff" opacity=".55"/>
+<rect x="475" y="307" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="530" cy="354" r="16" fill="#fff" opacity=".55"/>
+<rect x="215" y="419" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="270" cy="466" r="16" fill="#fff" opacity=".55"/>
+<rect x="345" y="419" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="400" cy="466" r="16" fill="#fff" opacity=".55"/>
+<rect x="475" y="419" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="530" cy="466" r="16" fill="#fff" opacity=".55"/>
+<rect x="215" y="531" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="270" cy="578" r="16" fill="#fff" opacity=".55"/>
+<rect x="345" y="531" width="110" height="94" rx="8" fill="#f4a261"/><circle cx="400" cy="578" r="16" fill="#fff" opacity=".55"/>
+<rect x="475" y="531" width="110" height="94" rx="8" fill="#e9c46a"/><circle cx="530" cy="578" r="16" fill="#fff" opacity=".55"/>
+<rect x="190" y="170" width="420" height="480" rx="16" fill="url(#shade)"/>
+</svg>

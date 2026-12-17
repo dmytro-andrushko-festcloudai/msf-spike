@@ -8,6 +8,7 @@ import { formNameIssues, formsOf, freeFormName, nameBlankForms, type SiteForm } 
 import { formatVersion, summarizeStore } from './history';
 import { canBeHome, draftHome, homeCandidates, homeIn, settleHome } from './home';
 import { MOCK_CATALOGS, mockProducts } from './mock-catalogs';
+import { productPictureFor } from './product-pictures';
 import { convertRun, newRun, publishRun, restoreRun, runsOf, runsWhere, settingsRun, themeRun } from './runs';
 import { applySettingsPatch, isEmptyPatch, parseSettingsPatch, settingsOrDefault } from './settings-rules';
 import { DEFAULT_THEME, parseTheme, themeOrDefault } from '@msf/block-schema';
@@ -1575,7 +1576,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
             if (!isPlatformId(item.id) || !(item.price > 0)) continue;
             const id = PLATFORM_PREFIX + item.id;
             seen.add(id);
-            const platform: Product = { id, collectionId: PLATFORM_PREFIX + source.collectionId, sku: item.sku, name: item.name, description: '', price: item.price, imageUrl: '' };
+            const platform: Product = { id, collectionId: PLATFORM_PREFIX + source.collectionId, sku: item.sku, name: item.name, description: '', price: item.price, imageUrl: productPictureFor(id) };
             const known = state.products.find((p) => p.id === id);
             let changed = false;
             if (!known) state.products.push(platform);

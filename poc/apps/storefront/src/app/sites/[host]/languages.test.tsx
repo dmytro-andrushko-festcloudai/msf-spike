@@ -193,7 +193,7 @@ describe('the 404 page', () => {
 // The links to the other languages of the ready header are the language switch, not the links of the page; they are checked on their own.
 const withoutLanguageLinks = (markup: string) => markup.replace(/<a [^>]*hrefLang="[^"]*"[^>]*>/g, '');
 const hrefsOf = (markup: string) => [...withoutLanguageLinks(markup).matchAll(/href="([^"]*)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
-const pagesOf = (hrefs: string[]) => hrefs.filter((h) => h.startsWith('/') && !/^\/(media|api|block-assets|_next)\b/.test(h));
+const pagesOf = (hrefs: string[]) => hrefs.filter((h) => h.startsWith('/') && !/^\/(media|api|block-assets|stock|_next)\b/.test(h));
 
 describe('the system pages in another language', () => {
   const inLocale = (locale: string) => {

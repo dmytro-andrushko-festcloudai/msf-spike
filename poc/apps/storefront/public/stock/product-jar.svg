@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6ecd0"/><stop offset="1" stop-color="#ebd49b"/></linearGradient>
+<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+</defs>
+<rect width="800" height="800" fill="url(#bg)"/>
+<ellipse cx="400" cy="660" rx="230" ry="26" fill="#000" opacity=".14"/>
+<rect x="285" y="170" width="230" height="70" rx="14" fill="#7a5230"/>
+<path d="M265 240h270q20 40 20 90v270q0 50-50 50H295q-50 0-50-50V330q0-50 20-90z" fill="#e9b44c"/>
+<path d="M245 330h310v40H245z" fill="#c78a24" opacity=".35"/>
+<rect x="290" y="400" width="220" height="150" rx="14" fill="#fbf3de"/>
+<circle cx="400" cy="475" r="38" fill="#e9b44c"/><path d="M400 445v60M370 475h60" stroke="#fbf3de" stroke-width="6" opacity=".7"/>
+<path d="M265 240h270q20 40 20 90v270q0 50-50 50H295q-50 0-50-50V330q0-50 20-90z" fill="url(#shade)"/>
+</svg>
