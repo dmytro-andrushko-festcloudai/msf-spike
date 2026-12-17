@@ -15,24 +15,26 @@ test.describe('Accordion in the panel', () => {
     const open = await openEditor(page, ACCORDION_TREE);
     await open.canvas.locator('[data-puck-component="faq"]').click();
     const list = page.locator('[data-style-group="properties"] [data-item-list]');
-    await expect(open.canvas.locator('details')).toHaveCount(2);
+    await expect(open.canvas.locator('[data-msf-accordion-panel]')).toHaveCount(2);
 
     await list.getByRole('button', { name: 'Add question' }).click();
     await list.getByLabel('Question 3 Question').fill('Third?');
     await expect(list.getByRole('alert')).toHaveText('Write the answer');
-    await expect(open.canvas.locator('details')).toHaveCount(2);
+    await expect(open.canvas.locator('[data-msf-accordion-panel]')).toHaveCount(2);
 
     await list.getByLabel('Question 3 Answer').fill('Maybe');
-    await expect(open.canvas.locator('details')).toHaveCount(3);
+    await expect(open.canvas.locator('[data-msf-accordion-panel]')).toHaveCount(3);
 
     await list.getByRole('button', { name: 'Move question up' }).nth(2).click();
-    await expect(open.canvas.locator('summary')).toHaveText(['First?', 'Third?', 'Second?']);
+    await expect(open.canvas.locator('h3 > button')).toHaveText(['First?', 'Third?', 'Second?']);
 
     await page.locator('[data-style-group="properties"] [data-field="openItem"] :is(input, textarea)').fill('2');
-    await expect(open.canvas.locator('details[open] summary')).toHaveText('Third?');
+    await expect(open.canvas.locator('h3 > button[aria-expanded="true"]')).toHaveText('Third?');
 
-    await page.locator('[data-style-group="properties"] [data-field="allowMultiple"]').getByRole('switch').click();
-    await expect(open.canvas.locator('details[name]')).toHaveCount(0);
+    const several = page.locator('[data-style-group="properties"] [data-field="allowMultiple"]').getByRole('switch');
+    await several.click();
+    await expect(several).toBeChecked();
+    await expect(open.canvas.locator('h3 > button[aria-expanded="true"]')).toHaveText('Third?');
   });
 });
 

@@ -64,7 +64,7 @@ describe('Select once the page is live', () => {
     await act(async () => items()[2]!.click());
     expect(entries()).toEqual([['size', 'Large']]);
     expect(trigger().textContent).toBe('Large');
-    expect(popup()).toBeNull();
+    await vi.waitFor(() => expect(popup()).toBeNull());
   });
 
   it('starts on a placeholder that cannot be sent, and blocks the form while required', async () => {
