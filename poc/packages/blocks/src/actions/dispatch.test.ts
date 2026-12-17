@@ -209,8 +209,8 @@ describe('closestAction', () => {
     expect(closestAction(null)).toBeUndefined();
   });
 
-  it('names exactly the seven attributes the markup may carry', () => {
-    expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom']);
+  it('names exactly the nine attributes the markup may carry', () => {
+    expect(ATTRIBUTE_NAMES).toEqual(['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom', 'image', 'compareat']);
   });
 });
 
@@ -300,5 +300,19 @@ describe('invoke on a list', () => {
     expect(dispatch(invoke('2'), editor.deps)).toEqual({ handled: false });
     expect(calls.pages).toEqual([]);
     expect(editor.calls.pages).toEqual([]);
+  });
+});
+
+describe('addToCart with a picture and an old price', () => {
+  it('passes a safe picture and a valid old price on, for the cart page to show', () => {
+    const made = deps();
+    dispatch(add({ image: '/media/p1.png', compareat: '120.50' }), made.deps);
+    expect(made.calls.cart[0]).toEqual({ productId: 'p1', name: 'Mug', price: 100, imageUrl: '/media/p1.png', compareAtPrice: 120.5 });
+  });
+
+  it('leaves out a picture that is not a safe link and an old price that is not a number, and still adds the product', () => {
+    const made = deps();
+    dispatch(add({ image: 'javascript:alert(1)', compareat: '1e999' }), made.deps);
+    expect(made.calls.cart[0]).toEqual({ productId: 'p1', name: 'Mug', price: 100 });
   });
 });

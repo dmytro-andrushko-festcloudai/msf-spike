@@ -1,8 +1,13 @@
+import { isSafeHrefValue } from '@msf/block-schema';
+
 export interface CartLine {
   productId: string;
   name: string;
   price: number;
   quantity: number;
+  /** Only shown in the cart; the order is priced by the server from the product id. */
+  imageUrl?: string;
+  compareAtPrice?: number;
 }
 
 const STORAGE_KEY = 'msf.cart';
@@ -35,7 +40,20 @@ export function parseCart(raw: string | null): CartLine[] {
   if (!Array.isArray(parsed)) return [];
   const seen = new Set<string>();
   // An order with a repeated product is refused, so a tampered cart must not carry one.
-  return parsed.filter(isLine).filter((l) => !seen.has(l.productId) && seen.add(l.productId));
+  return parsed
+    .filter(isLine)
+    .filter((l) => !seen.has(l.productId) && seen.add(l.productId))
+    .map(withDisplayFields);
+}
+
+/** The picture and the old price come from storage the visitor can edit, so a bad one is dropped and the line stays. */
+function withDisplayFields(l: CartLine): CartLine {
+  const { imageUrl, compareAtPrice, ...rest } = l;
+  return {
+    ...rest,
+    ...(typeof imageUrl === 'string' && isSafeHrefValue(imageUrl) ? { imageUrl } : {}),
+    ...(typeof compareAtPrice === 'number' && Number.isFinite(compareAtPrice) && compareAtPrice > 0 ? { compareAtPrice } : {}),
+  };
 }
 
 export function addLine(lines: CartLine[], item: Omit<CartLine, 'quantity'>, quantity = 1): CartLine[] {

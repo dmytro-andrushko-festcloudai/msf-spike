@@ -37,6 +37,8 @@ export function clickRoot(props: ClickProps, product: ProductContext | undefined
           'data-msf-product': product.id,
           'data-msf-name': product.name,
           'data-msf-price': String(product.price),
+          ...(click.kind === 'addToCart' && product.images[0] ? { 'data-msf-image': product.images[0] } : {}),
+          ...(click.kind === 'addToCart' && product.compareAtPrice !== undefined ? { 'data-msf-compareat': String(product.compareAtPrice) } : {}),
           ...(click.kind === 'addToCart' && click.quantityFrom !== undefined ? { 'data-msf-quantityfrom': click.quantityFrom } : {}),
         },
         disabled: click.kind === 'addToCart' && product.stock === 0,

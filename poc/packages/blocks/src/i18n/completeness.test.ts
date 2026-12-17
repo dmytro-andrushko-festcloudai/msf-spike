@@ -26,6 +26,13 @@ describe('the dictionaries', () => {
     expect(t('addToCart', 'pl')).not.toBe(t('addToCart', 'en'));
   });
 
+  it('translate the words of the cart page', () => {
+    for (const key of ['myCart', 'continueShopping', 'cartEmptyHint', 'orderTotal', 'itemsLabel', 'pieces', 'toPay', 'removeItem', 'increaseQuantity', 'decreaseQuantity'] as const) {
+      expect(t(key, 'uk'), key).not.toBe(t(key, 'en'));
+      expect(t(key, 'pl'), key).not.toBe(t(key, 'en'));
+    }
+  });
+
   it('translate the consent banner', () => {
     for (const key of ['consentTitle', 'consentText', 'accept', 'decline', 'cookieSettings'] as const) {
       expect(DICTIONARY.en[key], key).toBeTruthy();

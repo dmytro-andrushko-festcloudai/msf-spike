@@ -43,3 +43,324 @@
   color: var(--color-primary-default);
   font-weight: 600;
 }
+
+/* The cart page. Breakpoints follow the page container, so the editor canvas and a narrow window behave the same. */
+.page {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--btn-bg);
+  box-shadow: inset 0 0 0 2px var(--btn-ring, transparent);
+  color: var(--btn-fg);
+  font: inherit;
+  font-family: var(--font-body);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.step:focus-visible,
+.quantity:focus-visible,
+.removeButton:focus-visible {
+  outline: 3px solid var(--color-primary-light-default);
+  outline-offset: 2px;
+}
+
+.primary {
+  --btn-bg: var(--color-primary-default);
+  --btn-fg: var(--color-on-primary);
+}
+
+.primary:hover {
+  --btn-bg: var(--color-primary-focus);
+}
+
+.outline {
+  --btn-bg: transparent;
+  --btn-fg: var(--color-primary-default);
+  --btn-ring: var(--color-primary-default);
+}
+
+.outline:hover {
+  --btn-bg: color-mix(in srgb, var(--color-primary-default) 10%, transparent);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) auto auto 90px 24px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-text) 15%, transparent);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: 4px 0 6px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  height: 100px;
+  color: color-mix(in srgb, var(--color-text) 40%, transparent);
+  font-size: 0.75rem;
+}
+
+.picture img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.about {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.unit {
+  display: grid;
+  justify-items: end;
+  font-weight: 500;
+}
+
+.oldPrice {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.quantity {
+  box-sizing: border-box;
+  width: 66px;
+  height: 44px;
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--color-text) 25%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  appearance: textfield;
+}
+
+.quantity::-webkit-inner-spin-button,
+.quantity::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.lineSum {
+  font-weight: 500;
+  text-align: right;
+}
+
+.removeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  cursor: pointer;
+}
+
+.removeButton:hover {
+  color: var(--color-text);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in srgb, var(--color-text) 5%, var(--color-surface));
+  box-shadow: 4px 0 6px color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+.summaryTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.row dt {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+.row dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.payRow dd {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.checkoutButton {
+  width: 100%;
+}
+
+.emptyState {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+
+.emptyHint {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+@container msf (max-width: 720px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .item {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'picture about remove'
+      'unit stepper total';
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .picture {
+    grid-area: picture;
+    width: 80px;
+    height: 80px;
+  }
+
+  .about {
+    grid-area: about;
+  }
+
+  .removeButton {
+    grid-area: remove;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .unit {
+    grid-area: unit;
+    justify-items: start;
+  }
+
+  .stepper {
+    grid-area: stepper;
+  }
+
+  .lineSum {
+    grid-area: total;
+  }
+
+  .quantity {
+    width: 52px;
+  }
+}
+
+.rows {
+  display: contents;
+}

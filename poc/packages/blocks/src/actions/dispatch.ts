@@ -1,7 +1,7 @@
-import { GENERAL_METHODS, isAction, type ActionName } from '@msf/block-schema';
+import { GENERAL_METHODS, isAction, isSafeHrefValue, type ActionName } from '@msf/block-schema';
 
 /** The only attributes the dispatcher reads; the markup is written by the server but the page may be tampered with. */
-export const ATTRIBUTE_NAMES = ['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom'] as const;
+export const ATTRIBUTE_NAMES = ['action', 'target', 'method', 'arg', 'product', 'name', 'price', 'quantityfrom', 'image', 'compareat'] as const;
 type AttributeName = (typeof ATTRIBUTE_NAMES)[number];
 export type ActionAttributes = Partial<Record<AttributeName, string>>;
 
@@ -10,7 +10,7 @@ export type DispatchResult = { handled: false } | { handled: true; action: Actio
 export interface DispatchDeps {
   editor?: boolean;
   /** Puts `quantity` of the product in the cart, a whole number from 1 to 99. */
-  addToCart(item: { productId: string; name: string; price: number }, quantity: number): void;
+  addToCart(item: { productId: string; name: string; price: number; imageUrl?: string; compareAtPrice?: number }, quantity: number): void;
   /** What the number field of the block with this id holds, as written; null when there is no such field. */
   quantityOf(id: string): string | null;
   toggleWishlist(productId: string): void;
@@ -51,7 +51,12 @@ export function dispatch(attrs: ActionAttributes, deps: DispatchDeps): DispatchR
       if (productId === undefined || name === undefined || price === undefined) return NOT_HANDLED;
       const from = attrs.quantityfrom;
       const raw = from !== undefined && TARGET.test(from) ? deps.quantityOf(from) : null;
-      deps.addToCart({ productId, name, price }, raw !== null && QUANTITY.test(raw) ? Number(raw) : 1);
+      const imageUrl = isSafeHrefValue(attrs.image) ? attrs.image : undefined;
+      const compareAtPrice = attrs.compareat !== undefined && PRICE.test(attrs.compareat) ? Number(attrs.compareat) : undefined;
+      deps.addToCart(
+        { productId, name, price, ...(imageUrl === undefined ? {} : { imageUrl }), ...(compareAtPrice === undefined ? {} : { compareAtPrice }) },
+        raw !== null && QUANTITY.test(raw) ? Number(raw) : 1,
+      );
       return done(action);
     }
     case 'toggleWishlist': {

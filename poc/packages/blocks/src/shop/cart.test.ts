@@ -54,3 +54,24 @@ describe('cartTotal', () => {
     expect(cartTotal([])).toBe(0);
   });
 });
+
+describe('the display fields of a line', () => {
+  const base = { productId: 'p', name: 'P', price: 5, quantity: 1 };
+
+  it('keeps a picture and an old price that are safe, and drops them when they are not', () => {
+    const raw = JSON.stringify([
+      { ...base, productId: 'a', imageUrl: '/media/a.png', compareAtPrice: 9 },
+      { ...base, productId: 'b', imageUrl: 'javascript:alert(1)', compareAtPrice: 'free' },
+      { ...base, productId: 'c', imageUrl: 42, compareAtPrice: -1 },
+    ]);
+    const [a, b, c] = parseCart(raw);
+    expect(a).toMatchObject({ imageUrl: '/media/a.png', compareAtPrice: 9 });
+    expect(b).toEqual({ ...base, productId: 'b' });
+    expect(c).toEqual({ ...base, productId: 'c' });
+  });
+
+  it('carries them when a product is added, and refreshes them on repeat', () => {
+    const once = addLine([], { productId: 'p', name: 'P', price: 5, imageUrl: '/m/p.png', compareAtPrice: 8 });
+    expect(once[0]).toMatchObject({ imageUrl: '/m/p.png', compareAtPrice: 8, quantity: 1 });
+  });
+});

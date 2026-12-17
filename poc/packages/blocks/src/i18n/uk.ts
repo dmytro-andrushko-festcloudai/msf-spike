@@ -48,6 +48,16 @@ export const UK: Messages = {
   pageNotFound: 'Цю сторінку не знайдено.',  // uk-input
   formThanks: 'Дякуємо! Ми зв\'яжемося з вами.',  // uk-input
   cartEmpty: 'Ваш кошик порожній',  // uk-input
+  myCart: 'Мій кошик',  // uk-input
+  continueShopping: 'Продовжити покупки',  // uk-input
+  cartEmptyHint: 'Перегляньте каталог і додайте щось до душі',  // uk-input
+  orderTotal: 'Підсумок замовлення',  // uk-input
+  itemsLabel: 'Товарів',  // uk-input
+  pieces: '{count} шт.',  // uk-input
+  toPay: 'До сплати',  // uk-input
+  removeItem: 'Прибрати {name}',  // uk-input
+  increaseQuantity: 'Збільшити кількість',  // uk-input
+  decreaseQuantity: 'Зменшити кількість',  // uk-input
   remove: 'Прибрати',  // uk-input
   total: 'Разом',  // uk-input
   checkout: 'Оформити замовлення',  // uk-input

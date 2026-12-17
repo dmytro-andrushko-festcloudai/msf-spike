@@ -57,6 +57,15 @@ describe('Button', () => {
     expect(out).toMatch(/^<button[^>]*type="button"/);
   });
 
+  it('carries the first picture and the old price for the cart page, only for add to cart', () => {
+    const withMore = { ...product, images: ['/media/p1.png'], compareAtPrice: 120 };
+    const out = html(<Button id="b" label="Buy" action="addToCart" product={withMore} />);
+    expect(out).toContain('data-msf-image="/media/p1.png"');
+    expect(out).toContain('data-msf-compareat="120"');
+    expect(html(<Button id="b" label="Buy" action="addToCart" product={{ ...product, images: [] }} />)).not.toContain('data-msf-image');
+    expect(html(<Button id="b" label="Save" action="toggleWishlist" product={withMore} />)).not.toContain('data-msf-image');
+  });
+
   it('names the quantity field in a data attribute, and only for add to cart', () => {
     expect(html(<Button id="b" label="Buy" action="addToCart" quantityFrom="qty" product={product} />)).toContain('data-msf-quantityfrom="qty"');
     expect(html(<Button id="b" label="Buy" action="addToCart" product={product} />)).not.toContain('quantityfrom');
