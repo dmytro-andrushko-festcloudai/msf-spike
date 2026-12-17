@@ -365,7 +365,7 @@ export type ConvertStepName = 'convert';
 export type RestoreStepName = 'restore_revision';
 export type ThemeStepName = 'theme';
 export type SettingsStepName = 'settings';
-export type RunStepName = StepName | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName | ThemeStepName | SettingsStepName;
+export type RunStepName = StepName | 'publish' | MigrateStepName | SubdomainStepName | ConvertStepName | RestoreStepName | ThemeStepName | SettingsStepName;
 
 /**
  * One entry of a store's run journal: a provisioning attempt, a publish, a rollback, a tier migration,

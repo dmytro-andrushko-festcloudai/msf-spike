@@ -19,6 +19,7 @@ test('a shopper buys a coffee from a catalog site and the tenant sees the order'
   });
   expect(job.body.status).toBe('done');
   const storeId = job.body.storeId as string;
+  expect((await api(request, 'post', `/api/stores/${storeId}/publish`, {})).status).toBe(200);
 
   await page.goto(`http://${HOST}/`);
   await expect(page.getByRole('heading', { name: 'Фільтр-кава Ефіопія 250 г' })).toBeVisible(); // uk-input: seed data
@@ -45,6 +46,7 @@ test('a site without a catalog has no cart page', async ({ request }) => {
   const job = await api(request, 'post', '/api/provision', { name: 'Plain', subdomain: 'plain-site', templateId: 'tpl-business' });
   expect(job.body.status).toBe('done');
   await api(request, 'patch', `/api/stores/${job.body.storeId}`, { shopEnabled: false });
+  expect((await api(request, 'post', `/api/stores/${job.body.storeId}/publish`, {})).status).toBe(200);
   const res = await request.get(`${ORIGIN}/cart`, { headers: { host: 'plain-site.localhost:3100' }, maxRedirects: 0 });
   expect(res.status()).toBe(404);
   expect(res.headers()['cache-control']).toBe('no-store');

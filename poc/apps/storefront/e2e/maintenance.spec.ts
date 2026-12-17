@@ -38,6 +38,7 @@ test.beforeAll(async ({ request }) => {
   const job = await res.json();
   expect(job.status).toBe('done');
   storeId = job.storeId;
+  await publish(request);
 });
 
 test('a switch that is only in the draft does not close the live site', async ({ request }) => {

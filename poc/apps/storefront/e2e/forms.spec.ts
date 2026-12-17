@@ -19,6 +19,8 @@ test.beforeAll(async ({ request }) => {
   const job = await res.json();
   expect(job.status).toBe('done');
   storeId = job.storeId;
+  const published = await request.post(`${ORIGIN}/api/stores/${storeId}/publish`, { headers: { authorization: `Bearer ${await token()}` }, data: {} });
+  expect(published.status()).toBe(200);
 });
 
 test('a visitor sends the contact form without leaving the page and the owner reads the message', async ({ page, request }) => {

@@ -2,6 +2,7 @@ import { defaultLocaleOf, settingsOrDefault, type DataStore, type Store } from '
 import { SUPPORTED_LOCALES } from '@msf/block-schema';
 import { getData } from './data';
 import { maintenanceTextsOf } from './maintenance-texts';
+import { notPublishedTextsOf } from './not-published-texts';
 
 const RETRY_AFTER = '3600';
 const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
@@ -18,28 +19,40 @@ export async function liveMaintenance(store: Pick<Store, 'id'>, data: DataStore 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+const plainPage = (input: { siteName: string; locale: string; title: string; text: string; status: number; headers: Record<string, string> }): Response => {
+  const lang = (SUPPORTED_LOCALES as readonly string[]).includes(input.locale) ? input.locale : 'en';
+  const name = input.siteName.trim();
+  const html =
+    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+    `<title>${escapeHtml(name === '' ? input.title : `${name} - ${input.title}`)}</title>` +
+    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#fafafa;color:#1f2937}' +
+    'main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.75rem;margin:0 0 1rem}p{font-size:1.125rem;line-height:1.6;margin:0;white-space:pre-line}</style>' +
+    `</head><body><main><h1>${escapeHtml(input.title)}</h1><p>${escapeHtml(input.text)}</p></main></body></html>`;
+  return new Response(html, {
+    status: input.status,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': PAGE_CSP, ...input.headers },
+  });
+};
+
 /** A page of its own: no script, no outside file, nothing of the site beyond its name and the owner's message. */
 export function maintenanceResponse(input: { siteName: string; locale: string; text: string }): Response {
   const lang = (SUPPORTED_LOCALES as readonly string[]).includes(input.locale) ? input.locale : 'en';
   const texts = maintenanceTextsOf(lang);
   const text = input.text.trim() === '' ? texts.defaultText : input.text;
-  const name = input.siteName.trim();
-  const html =
-    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
-    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-    `<title>${escapeHtml(name === '' ? texts.title : `${name} - ${texts.title}`)}</title>` +
-    '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#fafafa;color:#1f2937}' +
-    'main{max-width:32rem;padding:2rem;text-align:center}h1{font-size:1.75rem;margin:0 0 1rem}p{font-size:1.125rem;line-height:1.6;margin:0;white-space:pre-line}</style>' +
-    `</head><body><main><h1>${escapeHtml(texts.title)}</h1><p>${escapeHtml(text)}</p></main></body></html>`;
-  return new Response(html, {
-    status: 503,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Retry-After': RETRY_AFTER,
-      'Cache-Control': 'no-store',
-      'Content-Security-Policy': PAGE_CSP,
-    },
-  });
+  return plainPage({ siteName: input.siteName, locale: lang, title: texts.title, text, status: 503, headers: { 'Retry-After': RETRY_AFTER } });
+}
+
+/** True when the site has no live version: it was created but its owner never published it. */
+export async function neverPublished(store: Pick<Store, 'id'>, data: DataStore = getData()): Promise<boolean> {
+  return (await data.pages.getLiveSettings(store.id)) === null;
+}
+
+/** What a visitor sees on a site that is still a draft; nothing of the draft is read. */
+export function notPublishedPageOf(store: SiteRef): Response {
+  const locale = defaultLocaleOf(store);
+  const texts = notPublishedTextsOf(locale);
+  return plainPage({ siteName: store.name, locale, title: texts.title, text: texts.text, status: 404, headers: { 'X-Robots-Tag': 'noindex' } });
 }
 
 /** The page for a site that is closed, in the language the site starts in. */

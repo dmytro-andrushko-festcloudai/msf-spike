@@ -53,6 +53,8 @@ describe('provisioning API', () => {
     expect(r.cache).toBe('no-store');
     expect(r.body.status).toBe('done');
     expect(r.body.tenantId).toBe('tenant-a');
+    expect(r.body.steps.map((s: { name: string }) => s.name)).toEqual(['create_store', 'clone_pages', 'assign_subdomain']);
+    expect(r.body.versionId).toBeUndefined();
     expect(revalidateTag).toHaveBeenCalledWith(`store:${r.body.storeId}`, { expire: 0 });
 
     const params = { jobId: r.body.id };
@@ -108,9 +110,10 @@ describe('provisioning API', () => {
   it('accepts failAt only where the environment allows it', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('POC_JWT_SECRET', 'poc-dev-secret-not-for-production');
-    expect((await call(provision, 'a', { body: { ...body, failAt: 'publish' } })).status).toBe(400);
+    expect((await call(provision, 'a', { body: { ...body, failAt: 'assign_subdomain' } })).status).toBe(400);
     vi.stubEnv('POC_ALLOW_FAIL_AT', '1');
-    expect((await call(provision, 'a', { body: { ...body, failAt: 'publish' } })).body.status).toBe('failed');
+    expect((await call(provision, 'a', { body: { ...body, failAt: 'publish' } })).status).toBe(400);
+    expect((await call(provision, 'a', { body: { ...body, failAt: 'assign_subdomain' } })).body.status).toBe('failed');
     vi.unstubAllEnvs();
   });
 });

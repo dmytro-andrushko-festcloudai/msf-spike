@@ -193,8 +193,8 @@ const HISTORY: Record<string, History> = {
 };
 
 /** Step durations of a seeded provisioning job, in ms, in step order. */
-const STEP_MS: Record<StepName, number> = { create_store: 4_000, clone_pages: 41_000, assign_subdomain: 130_000, publish: 6_000 };
-const STEPS: StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'publish'];
+const STEP_MS: Record<StepName, number> = { create_store: 4_000, clone_pages: 41_000, assign_subdomain: 130_000 };
+const STEPS: StepName[] = ['create_store', 'clone_pages', 'assign_subdomain'];
 
 const MIGRATE_STEP_MS: Record<MigrateStepName, number> = { prepare_pool: 20_000, switch_routing: 5_000, release_pool: 10_000 };
 const MIGRATE_STEPS: MigrateStepName[] = ['prepare_pool', 'switch_routing', 'release_pool'];

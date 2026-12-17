@@ -24,6 +24,9 @@ const withHeroTitle = <T extends { type: string; props: Record<string, unknown> 
       : c,
   );
 
+const publish = async (request: APIRequestContext, tenantId: string, storeId: string) =>
+  expect((await api(request, tenantId, 'post', `/api/stores/${storeId}/publish`)).status).toBe(200);
+
 const input = (subdomain: string) => ({ name: subdomain, subdomain, templateId: 'tpl-fashion' });
 
 test('provisioning "new-shop" makes new-shop.localhost serve the template\'s home without a rebuild', async ({ request }) => {
@@ -33,6 +36,14 @@ test('provisioning "new-shop" makes new-shop.localhost serve the template\'s hom
   expect(job.status).toBe(202);
   expect(job.body.status).toBe('done');
 
+  const draft = await hostGet(request, 'new-shop');
+  expect(draft.status()).toBe(404);
+  const draftHtml = await draft.text();
+  expect(draftHtml).toContain('ще не опубліковано'); // uk-input: the site's language
+  expect(draftHtml).not.toContain('Нова колекція вже тут'); // uk-input: seed data
+  expect((await api(request, 'tenant-a', 'get', `/api/stores/${job.body.storeId}/pages/home`)).status).toBe(200);
+
+  await publish(request, 'tenant-a', job.body.storeId);
   const res = await hostGet(request, 'new-shop');
   expect(res.status()).toBe(200);
   expect(await res.text()).toContain('Нова колекція вже тут'); // uk-input: seed data
@@ -45,6 +56,8 @@ test('a failed job retries to done, rollback removes the host, and the subdomain
 
   const done = await api(request, 'tenant-a', 'post', `/api/jobs/${failed.body.id}/retry`);
   expect(done.body.status).toBe('done');
+  expect((await hostGet(request, 'retry-shop')).status()).toBe(404);
+  await publish(request, 'tenant-a', done.body.storeId);
   expect((await hostGet(request, 'retry-shop')).status()).toBe(200);
 
   const rolled = await api(request, 'tenant-a', 'post', `/api/jobs/${failed.body.id}/rollback`);
@@ -53,6 +66,7 @@ test('a failed job retries to done, rollback removes the host, and the subdomain
 
   const again = await api(request, 'tenant-a', 'post', '/api/provision', input('retry-shop'));
   expect(again.body.status).toBe('done');
+  await publish(request, 'tenant-a', again.body.storeId);
   expect((await hostGet(request, 'retry-shop')).status()).toBe(200);
 });
 
@@ -67,7 +81,8 @@ test('another tenant gets 403, a taken subdomain 409 and an unknown template 404
 test('deleting a store stops its host and lists the run history before that', async ({ request }) => {
   const job = await api(request, 'tenant-b', 'post', '/api/provision', input('gone-shop'));
   const history = await api(request, 'tenant-b', 'get', `/api/stores/${job.body.storeId}/history`);
-  expect(history.body.runs).toMatchObject([{ kind: 'provision', status: 'done', version: '0.0.1', by: 'user-tenant-b' }]);
+  expect(history.body.runs).toMatchObject([{ kind: 'provision', status: 'done', version: null, by: 'user-tenant-b' }]);
+  await publish(request, 'tenant-b', job.body.storeId);
   expect((await hostGet(request, 'gone-shop')).status()).toBe(200);
 
   expect((await api(request, 'tenant-a', 'delete', `/api/stores/${job.body.storeId}`)).status).toBe(403);

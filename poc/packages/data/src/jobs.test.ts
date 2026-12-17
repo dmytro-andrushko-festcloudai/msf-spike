@@ -28,7 +28,7 @@ describe('provisioning jobs', () => {
     expect(existsSync(`${statePath}.jobs.json`)).toBe(true);
   });
 
-  it('a successful job ends done with all four steps done and a resolvable host', async () => {
+  it('a successful job ends done with all three steps done and a resolvable host', async () => {
     const { data, jobs } = setup();
     const job = await jobs.start('tenant-a', input);
     expect(job.status).toBe('done');
@@ -36,10 +36,9 @@ describe('provisioning jobs', () => {
       ['create_store', 'done'],
       ['clone_pages', 'done'],
       ['assign_subdomain', 'done'],
-      ['publish', 'done'],
     ]);
     expect(await data.domains.resolve('new-shop.localhost')).toEqual({ storeId: job.storeId, tenantId: 'tenant-a' });
-    expect(await data.pages.getPublished(job.storeId!, 'home', 'uk')).not.toBeNull();
+    expect(await data.pages.getPublished(job.storeId!, 'home', 'uk')).toBeNull();
     expect(await jobs.get('tenant-a', job.id)).toEqual(job);
     expect((await jobs.list('tenant-a')).map((j) => j.id)).toEqual([job.id]);
     expect(await jobs.list('tenant-b')).toEqual([]);
@@ -55,10 +54,42 @@ describe('provisioning jobs', () => {
     expect(run!.finishedAt).toBe(job.finishedAt);
     expect(run!.steps).toEqual(job.steps);
     expect(run!.steps.every((s) => s.status === 'done' && s.startedAt && s.finishedAt)).toBe(true);
-    const versions = await data.publish.list('tenant-a', job.storeId!);
-    expect(versions).toHaveLength(1);
-    expect(run!.versionId).toBe(versions[0]!.id);
-    expect(run!.versionId).toBe(job.versionId);
+    expect(await data.publish.list('tenant-a', job.storeId!)).toHaveLength(0);
+    expect(run!.versionId).toBeUndefined();
+    expect(job.versionId).toBeUndefined();
+  });
+
+  it('leaves a new site a draft: nothing is published until its owner publishes', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.start('tenant-a', input);
+    const site = await data.stores.get('tenant-a', job.storeId!);
+    expect(await data.pages.getPublished(site.id, '', site.locales[0]!)).toBeNull();
+    expect(await data.pages.getLiveSettings(site.id)).toBeNull();
+    expect(await data.pages.getDraft('tenant-a', site.id, 'home', site.locales[0]!)).toBeTruthy();
+    expect((await data.stores.summaries('tenant-a'))[site.id]).toMatchObject({ status: 'draft', publishedVersion: null });
+  });
+
+  it('turning the shop on in a never published site adds its pages as a draft only', async () => {
+    const { data, jobs } = setup();
+    const job = await jobs.start('tenant-a', { ...input, templateId: 'tpl-business' });
+    const site = await data.stores.get('tenant-a', job.storeId!);
+    await data.stores.update('tenant-a', site.id, { shopEnabled: true }, 'user-a');
+    expect(await data.publish.list('tenant-a', site.id)).toHaveLength(0);
+    expect(await data.pages.getPublished(site.id, 'products', site.locales[0]!)).toBeNull();
+  });
+
+  it('a job saved before the change drops its unfinished publish step and finishes as a draft', async () => {
+    const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
+    const data = createMockData({ statePath });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'assign_subdomain' });
+    const file = `${statePath}.jobs.json`;
+    const records = JSON.parse(readFileSync(file, 'utf8'));
+    records[failed.id].job.steps.push({ name: 'publish', status: 'pending' });
+    writeFileSync(file, JSON.stringify(records));
+    const done = await createJobs(data, { statePath }).retry('tenant-a', failed.id);
+    expect(done.status).toBe('done');
+    expect(done.steps.map((s) => s.name)).toEqual(['create_store', 'clone_pages', 'assign_subdomain']);
+    expect(await data.publish.list('tenant-a', done.storeId!)).toHaveLength(0);
   });
 
   it('a retried job leaves a failed and a done attempt, the second keeping earlier step times', async () => {
@@ -74,7 +105,7 @@ describe('provisioning jobs', () => {
     expect(second!.steps).toEqual(done.steps);
     expect(second!.steps.slice(0, 2)).toEqual(failed.steps.slice(0, 2));
     expect(second!.steps[2]!.error).toBeUndefined();
-    expect(second!.versionId).toBe(done.versionId);
+    expect(second!.versionId).toBeUndefined();
   });
 
   it('retrying a seeded failed job adds attempt 2 after the seeded run', async () => {
@@ -85,7 +116,8 @@ describe('provisioning jobs', () => {
       [false, 2, 'done'],
       [true, 1, 'failed'],
     ]);
-    expect(runs[0]!.versionId).toBe(job.versionId);
+    expect(runs[0]!.versionId).toBeUndefined();
+    expect(job.versionId).toBeUndefined();
   });
 
   it('creates the store on the tier it was asked for, shared by default', async () => {
@@ -108,7 +140,7 @@ describe('provisioning jobs', () => {
 
   it('keeps the tier when a store removed out of band is provisioned again', async () => {
     const { data, jobs } = setup();
-    const failed = await jobs.start('tenant-a', { ...input, tier: 'dedicated', failAt: 'publish' });
+    const failed = await jobs.start('tenant-a', { ...input, tier: 'dedicated', failAt: 'assign_subdomain' });
     await data.stores.remove('tenant-a', failed.storeId!);
     const done = await jobs.retry('tenant-a', failed.id);
     expect((await data.stores.get('tenant-a', done.storeId!)).tier).toBe('dedicated');
@@ -129,7 +161,7 @@ describe('provisioning jobs', () => {
   it('jobs from an old file without a run still retry and roll back, adding no provision run', async () => {
     const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
     const data = createMockData({ statePath });
-    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     const file = `${statePath}.jobs.json`;
     const records = JSON.parse(readFileSync(file, 'utf8'));
     for (const rec of Object.values<Record<string, unknown>>(records)) delete rec.runId;
@@ -146,21 +178,21 @@ describe('provisioning jobs', () => {
 
   it('a job whose store was removed out of band still retries and rolls back', async () => {
     const { data, jobs } = setup();
-    const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     await data.stores.remove('tenant-a', failed.storeId!);
     const done = await jobs.retry('tenant-a', failed.id);
     expect(done.status).toBe('done');
     expect(done.storeId).not.toBe(failed.storeId);
     expect(await data.runs.list('tenant-a', done.storeId!)).toMatchObject([
-      { kind: 'provision', attempt: 2, status: 'done', versionId: done.versionId },
+      { kind: 'provision', attempt: 2, status: 'done' },
     ]);
 
-    const other = await jobs.start('tenant-a', { ...input, subdomain: 'other-shop', failAt: 'publish' });
+    const other = await jobs.start('tenant-a', { ...input, subdomain: 'other-shop', failAt: 'assign_subdomain' });
     await data.stores.remove('tenant-a', other.storeId!);
     expect((await jobs.rollback('tenant-a', other.id)).status).toBe('rolled_back');
   });
 
-  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+  it.each(Array.from({ length: 8 }, (_, i) => i + 1))(
     'a journal update failing at call %i neither leaves the job running nor fails a done step',
     async (failing) => {
       const data = createMockData();
@@ -173,11 +205,10 @@ describe('provisioning jobs', () => {
       const job = await createJobs(data).start('tenant-a', input);
       expect(job.status).toBe('done');
       expect(job.steps.every((s) => s.status === 'done')).toBe(true);
-      expect(await data.publish.list('tenant-a', job.storeId!)).toHaveLength(1);
+      expect(await data.publish.list('tenant-a', job.storeId!)).toHaveLength(0);
       const [run] = await data.runs.list('tenant-a', job.storeId!);
-      expect(run!.versionId).toBe(job.versionId);
-      // The tenth call is the last one, so only an earlier failure is caught up by a later update.
-      if (failing < 10) expect(run).toMatchObject({ status: 'done', steps: job.steps });
+      // The eighth call is the last one, so only an earlier failure is caught up by a later update.
+      if (failing < 8) expect(run).toMatchObject({ status: 'done', steps: job.steps });
     },
   );
 
@@ -202,7 +233,7 @@ describe('provisioning jobs', () => {
   it('retrying a job left running by a crash closes its previous run as failed', async () => {
     const statePath = join(mkdtempSync(join(tmpdir(), 'poc-jobs-')), 'state.json');
     const data = createMockData({ statePath });
-    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await createJobs(data, { statePath }).start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     const file = `${statePath}.jobs.json`;
     const records = JSON.parse(readFileSync(file, 'utf8'));
     const rec = records[failed.id];
@@ -220,7 +251,7 @@ describe('provisioning jobs', () => {
 
   it('rollback marks the run rolled_back before the store and its runs go away', async () => {
     const { data, jobs } = setup();
-    const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     const remove = data.stores.remove.bind(data.stores);
     let seen: string | undefined;
     data.stores.remove = async (tenantId, storeId) => {
@@ -235,7 +266,7 @@ describe('provisioning jobs', () => {
     const { data, jobs } = setup();
     const job = await jobs.start('tenant-a', { ...input, failAt: 'clone_pages' });
     expect(job.status).toBe('failed');
-    expect(job.steps.map((s) => s.status)).toEqual(['done', 'failed', 'pending', 'pending']);
+    expect(job.steps.map((s) => s.status)).toEqual(['done', 'failed', 'pending']);
     expect(job.steps[1]!.error).toMatch(/clone_pages/);
     expect(job.steps[1]!.error).not.toMatch(/\n\s+at /);
     expect(await data.domains.resolve('new-shop.localhost')).toBeNull();
@@ -253,7 +284,7 @@ describe('provisioning jobs', () => {
     expect(await data.domains.resolve('new-shop.localhost')).not.toBeNull();
   });
 
-  it.each<StepName>(['create_store', 'clone_pages', 'assign_subdomain', 'publish'])('failAt %s fails once, then retry passes', async (failAt) => {
+  it.each<StepName>(['create_store', 'clone_pages', 'assign_subdomain'])('failAt %s fails once, then retry passes', async (failAt) => {
     const { jobs } = setup();
     const failed = await jobs.start('tenant-a', { ...input, failAt });
     expect(failed.status).toBe('failed');
@@ -275,7 +306,7 @@ describe('provisioning jobs', () => {
     const results = await Promise.all([jobs.retry('tenant-a', failed.id), jobs.retry('tenant-a', failed.id)]);
     expect(results.map((j) => j.status)).toEqual(['done', 'done']);
     expect(await storeCount(data)).toBe(before + 1);
-    expect((await data.publish.list('tenant-a', results[0]!.storeId!)).length).toBe(1);
+    expect(await data.publish.list('tenant-a', results[0]!.storeId!)).toHaveLength(0);
   });
 
   it('rollback removes the store, the host stops resolving and the subdomain can be reused', async () => {
@@ -297,7 +328,7 @@ describe('provisioning jobs', () => {
   it('rolls back a failed job that created a store', async () => {
     const { data, jobs } = setup();
     const before = await storeCount(data);
-    const failed = await jobs.start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await jobs.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     expect((await jobs.rollback('tenant-a', failed.id)).status).toBe('rolled_back');
     expect(await storeCount(data)).toBe(before);
   });
@@ -359,7 +390,7 @@ describe('provisioning jobs', () => {
     const two = createJobs(createMockData({ statePath }), { statePath });
     expect(await two.list('tenant-a')).toEqual([]);
     expect(existsSync(`${statePath}.jobs.json`)).toBe(false);
-    const failed = await one.start('tenant-a', { ...input, failAt: 'publish' });
+    const failed = await one.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
     expect(existsSync(`${statePath}.jobs.json`)).toBe(true);
     expect(await two.get('tenant-a', failed.id)).toEqual(failed);
     const done = await two.retry('tenant-a', failed.id);
@@ -408,7 +439,7 @@ describe('provisioning jobs', () => {
 
     it('retry after an interleaved failure does not create a second store', async () => {
       const { statePath, data, jobs, release, atStep, fast } = slowSetup();
-      const failing = jobs.start('tenant-a', { ...input, failAt: 'publish' });
+      const failing = jobs.start('tenant-a', { ...input, failAt: 'assign_subdomain' });
       await atStep;
       const id = (await jobs.list('tenant-a'))[0]!.id;
       await jobs.get('tenant-a', id);

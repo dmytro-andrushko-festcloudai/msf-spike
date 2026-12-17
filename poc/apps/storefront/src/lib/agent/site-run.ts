@@ -9,7 +9,7 @@ import type { SitePlan } from './site-plan';
  * process, so a restart loses the run list and an unfinished run stops where it was. The site and the drafts
  * the run wrote are in the data store and persist normally.
  *
- * Nothing here publishes (ADR 0008): the provision job publishes the untouched template once, and every page
+ * Nothing here publishes (ADR 0008): the provision job leaves the site a draft too, and every page
  * the agent writes stays a draft until a person publishes through the normal route.
  */
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';

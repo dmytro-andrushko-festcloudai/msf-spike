@@ -28,6 +28,8 @@ describe('the 404 page of a new site', () => {
     const job = await createJobs(d).start(T, { name: 'Prov', subdomain: 'nf-prov', templateId: 'tpl-business', createdBy: 'user-a' } as never);
     expect(job.status).toBe('done');
     const site = await d.stores.get(T, job.storeId!);
+    expect(await d.pages.getPublished(site.id, '404', site.locales[0]!)).toBeNull();
+    await d.publish.create(T, site.id, 'user-a');
     const live = await d.pages.getPublished(site.id, '404', site.locales[0]!);
     expect(live).not.toBeNull();
     expect(hasHome(live!.data)).toBe(true);

@@ -13,7 +13,7 @@ import {
   type Tier,
 } from './types';
 
-export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain' | 'publish';
+export type StepName = 'create_store' | 'clone_pages' | 'assign_subdomain';
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed';
 export type JobKind = 'provision' | 'migrate' | 'subdomain';
 export type JobStepName = StepName | MigrateStepName | SubdomainStepName;
@@ -28,7 +28,7 @@ export interface Job {
   createdBy: string;
   /** Set when the job last stopped running: done, failed or rolled back. */
   finishedAt?: string;
-  /** The version the publish step created. */
+  /** Only on a job saved before new sites stopped being published on creation; no step sets it now. */
   versionId?: string;
   /** Set on a subdomain job; `from` is '' for a store that had no subdomain. */
   subdomain?: { from: string; to: string };
@@ -69,7 +69,7 @@ export interface JobsApi {
   rollback(tenantId: string, jobId: string): Promise<Job>;
 }
 
-export const STEP_NAMES: readonly StepName[] = ['create_store', 'clone_pages', 'assign_subdomain', 'publish'];
+export const STEP_NAMES: readonly StepName[] = ['create_store', 'clone_pages', 'assign_subdomain'];
 export const MIGRATE_STEP_NAMES: readonly MigrateStepName[] = ['prepare_pool', 'switch_routing', 'release_pool'];
 
 export const SUBDOMAIN_STEP_NAMES: readonly SubdomainStepName[] = ['assign_subdomain', 'release_subdomain'];
@@ -141,6 +141,8 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       rec.job.kind ??= 'provision';
       rec.job.createdBy ??= SYSTEM_ACTOR;
       rec.job.createdAt ??= rec.job.steps[0]?.startedAt ?? new Date(0).toISOString();
+      // A new site stays a draft until its owner publishes it, so a publish step left over from an older file never runs.
+      rec.job.steps = rec.job.steps.filter((s) => (s.name as string) !== 'publish' || s.status === 'done');
     }
     for (const id of inFlight) {
       const live = own(records, id);
@@ -199,9 +201,6 @@ export function createJobs(data: DataStore, opts: { statePath?: string; seed?: S
       }
       const subdomain = job.kind === 'subdomain' ? subdomainChange(rec).to : provisionInput(rec).subdomain;
       await data.stores.assignSubdomain(job.tenantId, job.storeId!, subdomain, job.createdBy);
-    },
-    publish: async ({ job, runId }) => {
-      job.versionId = (await data.publish.create(job.tenantId, job.storeId!, job.createdBy, { inRun: runId })).id;
     },
     prepare_pool: async () => {},
     switch_routing: (rec) =>

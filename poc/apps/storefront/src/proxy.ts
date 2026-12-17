@@ -4,7 +4,7 @@ import { SITEMAP_LOCALE_HEADER, SITE_LOCALE_HEADER, parseLocalePath, sitemapLoca
 import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { allowedOrigins } from './lib/frame';
 import { normalizeHost } from './lib/host';
-import { liveMaintenance, maintenancePageOf } from './lib/maintenance';
+import { liveMaintenance, maintenancePageOf, neverPublished, notPublishedPageOf } from './lib/maintenance';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
@@ -67,6 +67,10 @@ async function route(req: NextRequest): Promise<NextResponse> {
   const closed = store && (await liveMaintenance(store));
   if (store && closed) {
     const page = maintenancePageOf(store, closed.text);
+    return new NextResponse(page.body, { status: page.status, headers: page.headers });
+  }
+  if (store && (await neverPublished(store))) {
+    const page = notPublishedPageOf(store);
     return new NextResponse(page.body, { status: page.status, headers: page.headers });
   }
   const listed = store ? sitemapLocaleOf(path, store) : null;

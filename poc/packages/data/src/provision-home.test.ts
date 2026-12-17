@@ -20,6 +20,8 @@ describe.each([
       createdBy: 'user-a',
     } as never);
     expect(job.status).toBe('done');
+    expect(await data.pages.getPublished(job.storeId!, '', 'uk')).toBeNull();
+    await data.publish.create('tenant-a', job.storeId!, 'user-a');
 
     const reread = statePath ? createMockData({ statePath }) : data;
     expect(contentTypes(await reread.pages.getPublished(job.storeId!, '', 'uk'))).toEqual(['Stack', 'HeroSection', 'ProductList', 'Stack']);

@@ -7,6 +7,7 @@ import { EMBED_FRAME_SOURCES } from '@msf/block-schema';
 import { POST as postOrder } from './app/api/shop/orders/route';
 import { POST as postFormRoute } from './app/api/forms/[formId]/route';
 import { MAINTENANCE_TEXTS } from './lib/maintenance-texts';
+import { NOT_PUBLISHED_TEXTS } from './lib/not-published-texts';
 import { proxy } from './proxy';
 
 beforeEach(() => vi.stubEnv('META4_ORIGIN', 'http://127.0.0.1:3101,https://meta4.example'));
@@ -696,5 +697,59 @@ describe('maintenance mode', () => {
   it('closes a site only when the published settings say so, even when the host has other casing', async () => {
     await close();
     expect((await run('/', 'STORE-A.localhost:3100')).status).toBe(503);
+  });
+});
+
+describe('a site that was never published', () => {
+  const HOST = 'fresh-site.localhost:3100';
+  const reset = () => delete (globalThis as { __pocData?: unknown }).__pocData;
+  const make = async () => {
+    const site = await getData().stores.create('tenant-a', { name: 'Fresh <b>site</b>', subdomain: 'fresh-site', templateId: 'tpl-business' }, 'user');
+    await getData().pages.saveDraft('tenant-a', site.id, 'home', site.locales[0]!, { content: [{ type: 'Text', props: { id: 't', text: 'DRAFT-SECRET' } }], root: { props: { title: 'Draft' } } } as never, 'editor', 'user');
+    return site;
+  };
+  afterEach(reset);
+
+  it('shows a plain "not published yet" page for every path, never the draft', async () => {
+    await make();
+    for (const path of ['/', '/about', '/home', '/cart', '/products', '/sitemap.xml', '/robots.txt', '/uk/about']) {
+      const res = await run(path, HOST);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('cache-control'), path).toBe('no-store');
+      expect(res.headers.get('x-robots-tag'), path).toBe('noindex');
+      expect(res.headers.get('x-middleware-rewrite'), path).toBeNull();
+      expect(res.headers.get('cache-tag'), path).toBeNull();
+      const html = await res.text();
+      expect(html, path).toContain(NOT_PUBLISHED_TEXTS.uk.title);
+      expect(html, path).not.toContain('DRAFT-SECRET');
+      expect(html, path).not.toContain('<script');
+    }
+  });
+
+  it('keeps its own strict policy and escapes the site name', async () => {
+    await make();
+    const res = await run('/', HOST);
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+    const html = await res.text();
+    expect(html).toContain('Fresh &lt;b&gt;site&lt;/b&gt;');
+    expect(html).not.toContain('<b>site');
+  });
+
+  it('still lets the editor preview, the media and the API through', async () => {
+    const site = await make();
+    const pt = await signPreviewToken({ storeId: site.id, slug: 'home', scope: 'preview' });
+    for (const path of [`/_preview/${site.id}/home?pt=${pt}`, '/media/tenant-a/websites/x/x.png', '/api/stores']) {
+      expect((await run(path, HOST)).status, path).toBe(200);
+    }
+  });
+
+  it('serves the site as soon as it is published, and does not touch a published one', async () => {
+    const site = await make();
+    expect((await run('/', HOST)).status).toBe(404);
+    await getData().publish.create('tenant-a', site.id, 'user');
+    const live = await run('/', HOST);
+    expect(live.status).toBe(200);
+    expect(live.headers.get('cache-tag')).toBe(`store:${site.id}`);
+    expect((await run('/', 'store-a.localhost:3100')).status).toBe(200);
   });
 });

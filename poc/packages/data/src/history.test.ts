@@ -82,7 +82,7 @@ describe('versions and authors', () => {
     ]);
     const b3 = await historyOf(d, 'tenant-b', 'store-b3');
     expect(b3).toMatchObject({ liveVersion: null, runs: [{ kind: 'provision', status: 'failed', version: null, live: false }] });
-    expect(b3.runs[0]!.steps.map((step) => step.status)).toEqual(['done', 'done', 'failed', 'pending']);
+    expect(b3.runs[0]!.steps.map((step) => step.status)).toEqual(['done', 'done', 'failed']);
     expect(b3.runs[0]!.steps[2]!.error).toBe('DNS не відповів вчасно'); // uk-input: seed data
     expect(await createJobs(d, { seed: seedJobs() }).list('tenant-a')).toHaveLength(1);
   });
@@ -112,7 +112,7 @@ describe('versions and authors', () => {
     expect(job!.steps.every((s) => s.status === 'done')).toBe(true);
   });
 
-  it('retries the seeded failed job to a published store with its subdomain', async () => {
+  it('retries the seeded failed job to a draft store with its subdomain', async () => {
     const d = createMockData();
     const job = await createJobs(d, { seed: seedJobs() }).retry('tenant-b', 'seed-job-store-b3');
     expect(job.status).toBe('done');
@@ -121,7 +121,7 @@ describe('versions and authors', () => {
       [1, 'failed'],
     ]);
     expect(await d.domains.resolve('store-b3.localhost')).toEqual({ storeId: 'store-b3', tenantId: 'tenant-b' });
-    expect((await d.stores.summaries('tenant-b'))['store-b3']).toMatchObject({ publishedVersion: '0.0.1' });
+    expect((await d.stores.summaries('tenant-b'))['store-b3']).toMatchObject({ status: 'draft', publishedVersion: null });
   });
 });
 
@@ -287,7 +287,7 @@ describe('run history', () => {
     expect(runs[0]!.live).toBe(false);
   });
 
-  it('records a provisioning job attempt with its version, and a retry as a second attempt', async () => {
+  it('records a provisioning job attempt without a version, and a retry as a second attempt', async () => {
     const d = createMockData();
     const jobs = createJobs(d);
     const failed = await jobs.start('tenant-b', {
@@ -300,11 +300,11 @@ describe('run history', () => {
     await jobs.retry('tenant-b', failed.id);
     const { runs } = await historyOf(d, 'tenant-b', failed.storeId!);
     expect(runs.map((r) => [r.kind, r.attempt, r.status, r.version, r.live])).toEqual([
-      ['provision', 2, 'done', '0.0.1', true],
+      ['provision', 2, 'done', null, false],
       ['provision', 1, 'failed', null, false],
     ]);
     expect(runs[0]!.by).toBe('user-b');
-    expect(runs[1]!.steps.map((s) => s.status)).toEqual(['done', 'done', 'failed', 'pending']);
+    expect(runs[1]!.steps.map((s) => s.status)).toEqual(['done', 'done', 'failed']);
   });
 });
 

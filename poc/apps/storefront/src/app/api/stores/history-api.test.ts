@@ -69,14 +69,14 @@ describe('store summary in GET /api/stores', () => {
 });
 
 describe('GET /api/stores/:id/history', () => {
-  it('returns the provisioning run of a new store with its author and version', async () => {
+  it('returns the provisioning run of a new store, which holds no version, and its first publish', async () => {
     const job = (await call(provision, 'b', {}, { method: 'POST', body: { name: 'H', subdomain: 'hist-api', templateId: 'tpl-fashion' } })).body;
     await call(publish, 'b', { storeId: job.storeId }, { method: 'POST' });
     const r = await call(history, 'b', { storeId: job.storeId });
     expect(r.status).toBe(200);
     expect(r.body.runs.map((x: { kind: string; version: string; by: string }) => [x.kind, x.version, x.by])).toEqual([
-      ['publish', '0.0.2', 'user-b'],
-      ['provision', '0.0.1', 'user-b'],
+      ['publish', '0.0.1', 'user-b'],
+      ['provision', null, 'user-b'],
     ]);
   });
 
