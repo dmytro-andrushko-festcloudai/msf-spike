@@ -2,7 +2,7 @@ import { NotFoundError } from '@msf/data';
 import { normalizeHost } from '../../../../lib/host';
 import { getData } from '../../../../lib/data';
 import { BadRequest, handle, json, readJsonObject } from '../../../../lib/http';
-import { refuseWhileClosed } from '../../../../lib/maintenance';
+import { refuseWhileClosed, refuseWhileUnpublished } from '../../../../lib/maintenance';
 import { refreshPlatformProducts } from '../../../../lib/platform-products';
 import { resolveSite } from '../../../../lib/site';
 
@@ -15,6 +15,8 @@ export function POST(req: Request): Promise<Response> {
     if (!site) throw new NotFoundError(`No site for ${host}`);
     const data = getData();
     const store = await data.stores.get(site.tenantId, site.storeId);
+    const unpublished = await refuseWhileUnpublished(store, data);
+    if (unpublished) return unpublished;
     const closed = await refuseWhileClosed(store, 'json', data);
     if (closed) return closed;
     if (!store.shopEnabled) throw new NotFoundError(`Site ${host} has no shop`);

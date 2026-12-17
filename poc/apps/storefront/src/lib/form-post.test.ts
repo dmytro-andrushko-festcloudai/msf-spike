@@ -337,3 +337,17 @@ describe('posting a form while the site is closed', () => {
     expect((await postForm(jsonReq({ values: { name: 'Bo' } }), 'contact-form', first.deps)).status).toBe(200);
   });
 });
+
+describe('posting a form to a site that was never published', () => {
+  it('answers a plain 404 and stores nothing', async () => {
+    const data = createMockData({});
+    const store = await data.stores.create(T, { name: 'N', subdomain: 'draft-site', templateId: 'tpl-fashion' }, 'user-a');
+    await data.pages.saveDraft(T, store.id, 'contact', 'uk', { root: { props: { title: 'Contact' } }, content: [formNode()] } as never, 'editor', 'user-a');
+    const deps = { data, site: { tenantId: T, storeId: store.id }, byIp: createRateLimiter(5, 600_000), byForm: createRateLimiter(200, 86_400_000) };
+    const scripted = await postForm(jsonReq({ values: { name: 'Ann' } }), 'contact-form', deps);
+    expect(scripted.status).toBe(404);
+    expect(await scripted.json()).toEqual({ error: 'Not found' });
+    expect((await postForm(formReq({ name: 'Ann' }), 'contact-form', deps)).status).toBe(404);
+    expect((await data.forms.list(T, store.id)).items).toHaveLength(0);
+  });
+});

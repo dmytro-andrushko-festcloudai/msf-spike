@@ -2,7 +2,7 @@ import { NotFoundError, ValidationError, type DataStore } from '@msf/data';
 import { isSafeHrefValue } from '@msf/block-schema';
 import { errorResponse, json, LOCALE_RE } from './http';
 import { prefixHref } from './locale-path';
-import { refuseWhileClosed } from './maintenance';
+import { refuseWhileClosed, refuseWhileUnpublished } from './maintenance';
 import type { RateLimiter } from './rate-limit';
 
 export const FORM_MAX_BODY_BYTES = 32 * 1024;
@@ -111,6 +111,8 @@ export async function postForm(req: Request, formId: string, deps: FormPostDeps)
   try {
     if (!sameOrigin(req)) return json({ error: 'Forbidden' }, 403);
     const store = await data.stores.get(site.tenantId, site.storeId);
+    const unpublished = await refuseWhileUnpublished(store, data);
+    if (unpublished) return unpublished;
     const closed = await refuseWhileClosed(store, wantsJson ? 'json' : 'page', data);
     if (closed) return closed;
     if (!deps.byIp.hit(ipOf(req))) return busy();

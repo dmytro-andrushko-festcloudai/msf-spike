@@ -97,3 +97,15 @@ describe('POST /api/shop/orders while the site is closed', () => {
   });
 });
 
+
+describe('POST /api/shop/orders on a site that was never published', () => {
+  it('answers a plain 404 and places nothing', async () => {
+    const data = getData();
+    const made = await data.stores.create('tenant-a', { name: 'Draft', subdomain: 'draft-shop', templateId: 'tpl-fashion' }, 'user');
+    await data.stores.update('tenant-a', made.id, { shopEnabled: true });
+    const r = await place('draft-shop.localhost:3100', { ...customer, lines: [{ productId: 'mr-1', quantity: 1 }] });
+    expect(r.status).toBe(404);
+    expect(r.body).toEqual({ error: 'Not found' });
+    expect(await data.shop.orders('tenant-a', made.id)).toHaveLength(0);
+  });
+});

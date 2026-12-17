@@ -48,6 +48,12 @@ export async function neverPublished(store: Pick<Store, 'id'>, data: DataStore =
   return (await data.pages.getLiveSettings(store.id)) === null;
 }
 
+/** The answer of a public POST route (a form, an order) on a site with no live version: a plain 404; null when the site is live. */
+export async function refuseWhileUnpublished(store: Pick<Store, 'id'>, data: DataStore = getData()): Promise<Response | null> {
+  if (!(await neverPublished(store, data))) return null;
+  return Response.json({ error: 'Not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+}
+
 /** What a visitor sees on a site that is still a draft; nothing of the draft is read. */
 export function notPublishedPageOf(store: SiteRef): Response {
   const locale = defaultLocaleOf(store);
