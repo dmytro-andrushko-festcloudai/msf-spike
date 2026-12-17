@@ -358,7 +358,7 @@ describe('SiteHeader over the first section', () => {
     expect(css).toMatch(/\.root\[data-overlay='light'\]\s*\{[^}]*color:\s*#fff/);
     expect(css).toMatch(/\.root\[data-overlay='dark'\]\s*\{[^}]*color:\s*#111/);
     expect(css).toMatch(/\.root\[data-overlay\]\[data-solid='true'\]\s*\{[^}]*var\(--color-bg\)[^}]*var\(--color-text\)/s);
-    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow:\s*0 2px 8px rgb\(0 0 0 \/ 0\.15\)/);
+    expect(css).toMatch(/\.root\[data-overlay\]\[data-scrolled='true'\]:not\(\[data-after='fade'\]\)\s*\{[^}]*box-shadow:\s*0 4px 16px var\(--header-shadow-color\)/);
     expect(css).toMatch(/:has\(> \[data-site-header\]\[data-overlay\]\)\s*\{[^}]*height:\s*0/);
   });
 });

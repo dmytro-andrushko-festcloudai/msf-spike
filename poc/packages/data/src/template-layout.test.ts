@@ -62,11 +62,11 @@ const zoneOf = (nodes: PageNode[]) => nodes[0]!;
 const blockIn = (zone: PageNode, type: string) => (zone.props.children as PageNode[]).find((n) => n.type === type)!;
 
 describe('a template saved with the old header and footer', () => {
-  it('gets the ready blocks with the same menu, a sticky header and the cart only for a shop', async () => {
+  it('gets the ready blocks with the same menu, a header that hides on scroll and the cart only for a shop', async () => {
     const { data } = legacyState(() => {});
     const d = data();
     const fashion = (await template(d, 'tpl-fashion')).layouts!.uk!;
-    expect(zoneOf(fashion.header).props).toMatchObject({ id: 'site-header', as: 'header', headerScroll: 'sticky' });
+    expect(zoneOf(fashion.header).props).toMatchObject({ id: 'site-header', as: 'header', headerScroll: 'autoHide' });
     expect(blockIn(zoneOf(fashion.header), 'SiteHeader').props).toMatchObject({ items: FASHION_NAV, showCart: true, showLanguageSwitcher: true });
     expect(blockIn(zoneOf(fashion.footer), 'SiteFooter').props).toMatchObject({ columns: [{ title: 'Сторінки', links: FASHION_NAV }], copyright: '© 2026 Мода' }); // uk-input
     expect(zoneOf(fashion.footer).props).toMatchObject({ id: 'site-footer', as: 'footer' });
@@ -136,14 +136,14 @@ describe('a template saved with the old header and footer', () => {
     expect(validatePage(composePage(layout, { root: { props: { title: 'T' } }, content: body })).ok).toBe(true);
   });
 
-  it('gives a new site a sticky ready header with the cart of the template kind', async () => {
+  it('gives a new site a ready header that hides on scroll with the cart of the template kind', async () => {
     const d = legacyState(() => {}).data();
     const shop = await d.stores.create('tenant-a', { name: 'Shop', subdomain: 'mig-shop', templateId: 'tpl-fashion' }, 'user-a');
     const blog = await d.stores.create('tenant-a', { name: 'Blog', subdomain: 'mig-blog', templateId: 'tpl-blog' }, 'user-a');
     for (const [site, cart] of [[shop, true], [blog, false]] as const) {
       const home = await d.pages.getDraft('tenant-a', site.id, 'home', 'uk');
       const zone = home.data.content.find((n) => n.props.id === 'site-header')!;
-      expect(zone.props).toMatchObject({ headerScroll: 'sticky' });
+      expect(zone.props).toMatchObject({ headerScroll: 'autoHide' });
       expect(blockIn(zone, 'SiteHeader').props).toMatchObject({ showCart: cart });
       expect(validatePage(home.data).ok).toBe(true);
     }

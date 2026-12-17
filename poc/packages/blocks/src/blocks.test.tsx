@@ -61,7 +61,7 @@ describe('buildPuckConfig', () => {
       const c = config.components[type];
       expect(c, type).toBeDefined();
       expect(Object.keys(c!.fields ?? {}).length).toBeGreaterThan(0);
-      if (type !== 'ProductList') expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
+      if (type !== 'ProductList' && type !== 'SiteHeader') expect(c!.defaultProps).toEqual(blockDefinitions[type].defaults);
     }
   });
 

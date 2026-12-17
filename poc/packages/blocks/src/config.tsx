@@ -142,7 +142,11 @@ function groupedFields(type: BlockType, plain: Fields, productPage: boolean, med
 }
 
 /** What a block starts with when added from the palette; stored pages are not given these. */
-const insertedProps = (type: string, defaults: object) => (type === 'ProductList' ? { ...defaults, ...structuredClone(SHOP_PRODUCT_LIST_STYLE) } : defaults);
+const insertedProps = (type: string, defaults: object) => {
+  if (type === 'ProductList') return { ...defaults, ...structuredClone(SHOP_PRODUCT_LIST_STYLE) };
+  if (type === 'SiteHeader') return { ...defaults, overlay: 'home' };
+  return defaults;
+};
 
 const noProducts: BlockContext = { products: () => [], shop: false, locale: 'en', editor: false };
 

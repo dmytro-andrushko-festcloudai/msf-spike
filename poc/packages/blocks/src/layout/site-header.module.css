@@ -438,9 +438,13 @@
   color: var(--color-text);
 }
 
-/* A small fixed shadow once the page is scrolled, solid or not, so the bar is told from the page under it. */
+/* A soft dark shadow once the page is scrolled, solid or not, so the bar is told from the page under it. Its colour is the one token to change. */
+.root[data-overlay] {
+  --header-shadow-color: rgb(0 0 0 / 0.3);
+}
+
 .root[data-overlay][data-scrolled='true']:not([data-after='fade']) {
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  box-shadow: 0 4px 16px var(--header-shadow-color);
 }
 
 /* "Fades out": a soft gradient of one colour that ends in the same colour with no opacity, so there is no solid fill, no grey band and no hard edge. It covers the header's own height. */

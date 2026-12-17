@@ -34,8 +34,12 @@ describe('the site header and footer', () => {
     expect(typesOf([footer])).toEqual(['Stack', 'SiteFooter']);
   });
 
-  it('write the scroll behaviour of the header zone as sticky, since a missing value means static', () => {
-    expect(siteHeader(nav).props).toMatchObject({ headerScroll: 'sticky' });
+  it('give a new header the look of lying over the first section of the home page, readable on the hero, solid after scrolling', () => {
+    expect(blockOf(siteHeader(nav), 'SiteHeader').props).toMatchObject({ overlay: 'home', textColor: 'light', afterScroll: 'solid' });
+  });
+
+  it('write the scroll behaviour of the header zone as autoHide, since a missing value means static', () => {
+    expect(siteHeader(nav).props).toMatchObject({ headerScroll: 'autoHide' });
     expect(siteFooter('©', nav).props).not.toHaveProperty('headerScroll');
   });
 
@@ -75,7 +79,7 @@ describe('the site header and footer', () => {
     const { header, footer } = defaultLayout('Grain', 2026);
     expect(typesOf(header)).toContain('SiteHeader');
     expect(typesOf(footer)).toContain('SiteFooter');
-    expect(header[0]!.props).toMatchObject({ headerScroll: 'sticky' });
+    expect(header[0]!.props).toMatchObject({ headerScroll: 'autoHide' });
     expect(blockOf(header[0]!, 'SiteHeader').props).toMatchObject({ showCart: false });
     expect(JSON.stringify(footer)).toContain('© 2026 Grain');
     expect(validateTree([...header, ...footer])).toEqual([]);
@@ -107,12 +111,12 @@ describe('the seeded sites and templates', () => {
     return { header, block: headerOf([header]).find((n) => n.type === 'SiteHeader')! };
   };
 
-  it('wear the ready header and footer and a sticky header on every page', async () => {
+  it('wear the ready header and footer and a header that hides on scroll on every page', async () => {
     const data = createMockData();
     for (const id of ['store-a', 'site-b4']) {
       const home = await data.pages.getPublished(id, '', 'uk');
       expect(typesOf(home!.data.content), id).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
-      expect(home!.data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'sticky' });
+      expect(home!.data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'autoHide' });
       expect(validatePage(home!.data).ok, id).toBe(true);
     }
   });
@@ -142,7 +146,7 @@ describe('the seeded sites and templates', () => {
     const of = async (id: string) => headerOf((await d.pages.getDraft(T, id, 'home', 'uk')).data.content).find((n) => n.type === 'SiteHeader')!;
     expect((await of(shop.id)).props).toMatchObject({ showCart: true });
     expect((await of(blog.id)).props).toMatchObject({ showCart: false });
-    expect((await d.pages.getDraft(T, shop.id, 'home', 'uk')).data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'sticky' });
+    expect((await d.pages.getDraft(T, shop.id, 'home', 'uk')).data.content.find((n) => n.props.id === 'site-header')!.props).toMatchObject({ headerScroll: 'autoHide' });
   });
 });
 
@@ -180,7 +184,7 @@ describe('a language added to a site', () => {
     return { header: content.filter((n) => n.props.id === 'site-header'), footer: content.filter((n) => n.props.id === 'site-footer') };
   };
 
-  it('with a copy has the ready header and footer of the default language, with the same menu and a sticky header', async () => {
+  it('with a copy has the ready header and footer of the default language, with the same menu and a header that hides on scroll', async () => {
     const { d, id } = await setup();
     await d.locales.add(T, id, { locale: 'en', copyFrom: true });
     const home = await d.pages.getDraft(T, id, 'home', 'en');
@@ -188,7 +192,7 @@ describe('a language added to a site', () => {
     const zone = (data: PageData, part: string) => data.content.find((n) => n.props.id === part)!;
     expect(zone(home.data, 'site-header')).toEqual(zone(uk.data, 'site-header'));
     expect(zone(home.data, 'site-footer')).toEqual(zone(uk.data, 'site-footer'));
-    expect(zone(home.data, 'site-header').props).toMatchObject({ headerScroll: 'sticky' });
+    expect(zone(home.data, 'site-header').props).toMatchObject({ headerScroll: 'autoHide' });
     expect(typesOf(home.data.content)).toEqual(expect.arrayContaining(['SiteHeader', 'SiteFooter']));
   });
 
