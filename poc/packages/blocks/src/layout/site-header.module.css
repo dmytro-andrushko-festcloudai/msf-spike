@@ -1,4 +1,4 @@
-/* The header and the elements it holds set no overflow rule: it would break a sticky header and cut off the panel of the burger. Only the panel scrolls, when a phone is too short for it. */
+/* The header and the elements it holds set no overflow rule: it would break a sticky header. Only the panel of the burger scrolls, when a phone is too short for it. */
 
 .root {
   position: relative;
@@ -204,19 +204,20 @@
   display: none;
 }
 
+/* The backdrop and the panel live in the popup host (a layer the size of the window), under the bottom edge of the header that the host measures when the panel opens. */
 .backdrop {
   position: absolute;
   z-index: 39;
-  top: 100%;
+  top: var(--msf-header-bottom, 0px);
   left: 0;
   right: 0;
-  height: 100vh;
+  bottom: 0;
   background: rgb(0 0 0 / 0.3);
 }
 
 .panel {
   position: absolute;
-  top: 100%;
+  top: var(--msf-header-bottom, 0px);
   left: 0;
   right: 0;
   z-index: 40;
@@ -224,7 +225,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-height: 80vh;
+  max-height: min(80vh, calc(100% - var(--msf-header-bottom, 0px)));
   overflow-y: auto;
   padding: var(--space-3);
   background: var(--color-bg);

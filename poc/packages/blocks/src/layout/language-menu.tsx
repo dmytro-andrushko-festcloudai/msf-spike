@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { LOCALE_NAMES } from '@msf/block-schema';
 import { t } from '../i18n/t';
+import { usePortalContainer } from '../popup/portal-host';
 import { LanguageList } from './language-list';
 import { shownLanguages, type LanguageLink } from './shown-languages';
 import styles from './language-menu.module.css';
@@ -29,11 +30,7 @@ const NO_SCRIPT_CSS = '[data-language-links][data-language-links]{display:block}
 export function LanguageMenu({ languages, locale = 'en', editor, className }: LanguageMenuProps) {
   const shown = shownLanguages(languages, editor);
   const [open, setOpen] = useState(false);
-  const [container, setContainer] = useState<HTMLElement | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-
-  // Without the page wrapper the list falls back to the body of the document.
-  useEffect(() => setContainer(trigger.current?.closest<HTMLElement>('.theme-root') ?? document.body), []);
+  const container = usePortalContainer();
 
   if (shown.length === 0) return null;
   const name = t('language', locale);
@@ -52,14 +49,14 @@ export function LanguageMenu({ languages, locale = 'en', editor, className }: La
   return (
     <div className={`${styles.menu} ${className ?? ''}`}>
       <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger ref={trigger} className={styles.trigger} data-language-trigger="" aria-label={`${name}: ${currentName}`}>
+        <Popover.Trigger className={styles.trigger} data-language-trigger="" aria-label={`${name}: ${currentName}`}>
           <span aria-hidden="true">{currentName}</span>
           <svg className={styles.chevron} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M6 9l6 6 6-6" />
           </svg>
         </Popover.Trigger>
         <Popover.Portal container={container}>
-          <Popover.Positioner side="bottom" align="end" sideOffset={4} className={styles.positioner}>
+          <Popover.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={8} className={styles.positioner}>
             <Popover.Popup className={styles.popup} aria-label={name} data-language-list="">
               <LanguageList languages={shown} locale={locale} className={styles.list} onNavigate={() => setOpen(false)} />
             </Popover.Popup>

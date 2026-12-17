@@ -155,18 +155,67 @@ test('without script a phone still has the menu links, and no button that does n
   await context.close();
 });
 
-// Known gap (plan phase 11, 11.6): in a real browser Tab leaves the panel after its last link and reaches the page behind it before coming back.
-test.fixme('the menu panel keeps Tab inside while it is open', async ({ page, request }) => {
+// Base UI sends focus back from its focus guard one animation frame after Tab, so each key press is followed by two frames.
+const settle = (page: import('@playwright/test').Page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+test('the menu panel keeps Tab and Shift+Tab inside while it is open', async ({ page, request }) => {
   await setScroll(request, 'sticky', true);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(SITE);
+  await expect(page.locator('#msf-portal')).toHaveCount(1);
   await header(page).locator('button[aria-expanded]').first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  for (let i = 0; i < 10; i += 1) {
-    await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]') || document.activeElement?.hasAttribute('data-base-ui-focus-guard'))).toBe(true);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const stops = await dialog.locator('a[href], button').count();
+  expect(stops).toBeGreaterThan(2);
+  const where = () => page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return { inside: !!el?.closest('[role="dialog"]'), label: (el?.getAttribute('aria-label') ?? el?.textContent ?? el?.tagName ?? '').trim() };
+  });
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const seen = new Set<string>();
+    for (let i = 0; i < stops + 4; i += 1) {
+      await page.keyboard.press(key);
+      await settle(page);
+      const now = await where();
+      expect(now.inside, `${key} press ${i + 1} landed on "${now.label}"`).toBe(true);
+      seen.add(now.label);
+    }
+    expect(seen.size, `${key} visits every stop of the panel`).toBe(stops);
   }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(header(page).locator('button[aria-expanded]').first()).toBeFocused();
 });
+
+for (const width of [390, 820]) {
+  for (const mode of ['sticky', 'autoHide'] as const) {
+    test(`the menu panel opens in the popup layer right under the header at ${width} px with a ${mode} header, far down the page too`, async ({ page, request }) => {
+      await setScroll(request, mode, true);
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(SITE);
+      await expect(page.locator('#msf-portal')).toHaveCount(1);
+      const burger = header(page).locator('button[aria-expanded]').first();
+      for (const y of [0, 1500]) {
+        await scrollTo(page, y);
+        if (y > 0) await scrollTo(page, y - 200);
+        await burger.click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        expect(await dialog.evaluate((el) => !!el.closest('#msf-portal'))).toBe(true);
+        const [bottom, box] = [await header(page).evaluate((el) => el.getBoundingClientRect().bottom), (await dialog.boundingBox())!];
+        expect(Math.abs(box.y - bottom), `panel top ${box.y}, header bottom ${bottom} at scroll ${y}`).toBeLessThanOrEqual(1);
+        expect(box.y + box.height).toBeLessThanOrEqual(800);
+        expect(box.width).toBe(width);
+        await expect(header(page)).not.toHaveAttribute('data-header-hidden', /.*/);
+        if (y === 0) await page.screenshot({ path: `${process.env.MSF_SHOTS ?? 'test-results'}/drawer-${mode}-${width}.png` });
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(burger).toBeFocused();
+      }
+    });
+  }
+}
 
 test.describe('the header over the first section', () => {
   const block = (page: import('@playwright/test').Page) => page.locator('[data-site-header]').first();

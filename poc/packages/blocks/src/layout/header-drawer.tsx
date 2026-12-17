@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { t } from '../i18n/t';
+import { updateHeaderBottom, usePortalContainer } from '../popup/portal-host';
 import { ICON_SHAPES } from '../primitives/icons';
 import { LanguageList } from './language-list';
 import type { LanguageLink } from './shown-languages';
@@ -16,24 +17,31 @@ export interface HeaderDrawerProps {
   cta?: HeaderButton;
 }
 
-/** The menu of a narrow screen: a button and a panel under the header with the same items as the desktop row. */
+/** The menu of a narrow screen: a button and a panel in the popup host, placed under the header, with the same items as the desktop row. */
 export function HeaderDrawer({ items, languages = [], locale, cta }: HeaderDrawerProps) {
   const [open, setOpen] = useState(false);
-  const [header, setHeader] = useState<HTMLElement | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const container = usePortalContainer();
   const close = () => setOpen(false);
+  const change = (next: boolean) => {
+    if (next) updateHeaderBottom();
+    setOpen(next);
+  };
 
-  // The panel lives inside the header: it follows a sticky header, and the container sizes of the page reach it.
-  useEffect(() => setHeader(button.current?.closest<HTMLElement>('[data-site-header]') ?? document.body), []);
+  // The header can change height (a wrapped logo, a rotated phone) while the panel is open.
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener('resize', updateHeaderBottom);
+    return () => window.removeEventListener('resize', updateHeaderBottom);
+  }, [open]);
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger ref={button} className={styles.burger} data-header-burger="" aria-label={t('openMenu', locale)}>
+    <Dialog.Root open={open} onOpenChange={change}>
+      <Dialog.Trigger className={styles.burger} data-header-burger="" aria-label={t('openMenu', locale)}>
         <svg className={styles.burgerIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
           {ICON_SHAPES.menu}
         </svg>
       </Dialog.Trigger>
-      <Dialog.Portal container={header}>
+      <Dialog.Portal container={container}>
         <Dialog.Backdrop className={styles.backdrop} />
         <Dialog.Popup className={styles.panel} aria-label={t('menu', locale)}>
           <Dialog.Close className={styles.close} aria-label={t('closeMenu', locale)}>

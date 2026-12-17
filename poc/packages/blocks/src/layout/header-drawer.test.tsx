@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PortalHost } from '../popup/portal-host';
 import { HeaderDrawer } from './header-drawer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,10 +31,18 @@ describe('HeaderDrawer', () => {
     host.remove();
     document.documentElement.removeAttribute('style');
     document.body.removeAttribute('style');
+    document.getElementById('msf-portal')?.remove();
   });
 
   const mount = async (props: Record<string, unknown> = {}) => {
-    await act(async () => root.render(<HeaderDrawer items={ITEMS} languages={LANGUAGES} locale="en" cta={CTA} {...props} />));
+    await act(async () =>
+      root.render(
+        <>
+          <PortalHost />
+          <HeaderDrawer items={ITEMS} languages={LANGUAGES} locale="en" cta={CTA} {...props} />
+        </>,
+      ),
+    );
     return host.querySelector('button')!;
   };
   const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement | null;
@@ -52,12 +61,13 @@ describe('HeaderDrawer', () => {
     expect((await mount({ locale: 'uk' })).getAttribute('aria-label')).toBe('Відкрити меню'); // uk-input
   });
 
-  it('opens with a click, and shows the menu, the languages and the button inside the header', async () => {
+  it('opens with a click, and shows the menu, the languages and the button in the popup host, not inside the header', async () => {
     const button = await mount();
     await click(button);
     const panel = dialog()!;
     expect(panel).not.toBeNull();
-    expect(host.contains(panel)).toBe(true);
+    expect(document.getElementById('msf-portal')!.contains(panel)).toBe(true);
+    expect(host.contains(panel)).toBe(false);
     expect(panel.getAttribute('aria-label')).toBe('Menu');
     expect(panel.querySelector('nav')!.getAttribute('aria-label')).toBe('Main menu');
     expect([...panel.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/catalog', '/about', '/about', '/uk/about', '/catalog']);
@@ -149,5 +159,34 @@ describe('HeaderDrawer', () => {
     const uk = dialog()!.querySelector('a[hreflang="uk"]')!;
     expect(uk.getAttribute('lang')).toBe('uk');
     expect(dialog()!.querySelector('a[hreflang="en"]')!.getAttribute('aria-current')).toBe('true');
+  });
+
+  it('measures the bottom of the header every time the panel opens, so the panel sits right under it', async () => {
+    const button = await mount();
+    let bottom = 64;
+    host.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+    const portal = document.getElementById('msf-portal')!;
+    await click(button);
+    expect(portal.style.getPropertyValue('--msf-header-bottom')).toBe('64px');
+    await press(document.activeElement ?? document.body, 'Escape');
+    bottom = 96;
+    await click(button);
+    expect(portal.style.getPropertyValue('--msf-header-bottom')).toBe('96px');
+  });
+
+  it('measures again when the window changes size while the panel is open', async () => {
+    const button = await mount();
+    let bottom = 64;
+    host.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+    await click(button);
+    bottom = 40;
+    await act(async () => void window.dispatchEvent(new Event('resize')));
+    expect(document.getElementById('msf-portal')!.style.getPropertyValue('--msf-header-bottom')).toBe('40px');
+  });
+
+  it('draws nothing when the page has no popup host, instead of falling back to the body', async () => {
+    await act(async () => root.render(<HeaderDrawer items={ITEMS} locale="en" />));
+    await click(host.querySelector('button')!);
+    expect(dialog()).toBeNull();
   });
 });

@@ -233,8 +233,9 @@ describe('the styles of the header', () => {
     expect(z('backdrop')).toBeLessThan(z('panel'));
   });
 
-  it('put the panel under the header, positioned from it', () => {
-    expect(css).toMatch(/\.panel\s*\{[^}]*position:\s*absolute[^}]*top:\s*100%/s);
+  it('put the panel under the header, positioned from the measured bottom of the header in the popup host', () => {
+    expect(css).toMatch(/\.panel\s*\{[^}]*position:\s*absolute[^}]*top:\s*var\(--msf-header-bottom,\s*0px\)/s);
+    expect(css).toMatch(/\.backdrop\s*\{[^}]*position:\s*absolute[^}]*top:\s*var\(--msf-header-bottom,\s*0px\)[^}]*bottom:\s*0/s);
   });
 });
 

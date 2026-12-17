@@ -3,6 +3,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Dialog } from '@base-ui/react/dialog';
+import { PortalHost, usePortalContainer } from '../popup/portal-host';
 import { LanguageMenu } from './language-menu';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,10 +69,18 @@ describe('LanguageMenu in the browser', () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     host.remove();
+    document.getElementById('msf-portal')?.remove();
   });
 
-  const mount = async (props: Record<string, unknown> = {}) => {
-    await act(async () => root.render(<LanguageMenu languages={LANGUAGES} locale="en" {...props} />));
+  const mount = async (props: Record<string, unknown> = {}, withHost = true) => {
+    await act(async () =>
+      root.render(
+        <>
+          {withHost && <PortalHost />}
+          <LanguageMenu languages={LANGUAGES} locale="en" {...props} />
+        </>,
+      ),
+    );
   };
   const trigger = () => host.querySelector('button') as HTMLButtonElement | null;
   const popup = () => document.querySelector('[data-language-list]') as HTMLElement | null;
@@ -80,7 +90,7 @@ describe('LanguageMenu in the browser', () => {
     // The browser does not draw the content of noscript, and writes the attribute name of a language in lower case.
     const normal = (markup: string) => markup.replace(/ (id|aria-controls)="[^"]*"/g, '').replace(/<noscript>.*?<\/noscript>/s, '<noscript></noscript>').replace(/hrefLang/g, 'hreflang');
     const server = renderToStaticMarkup(<LanguageMenu languages={LANGUAGES} locale="en" />);
-    await mount();
+    await mount({}, false);
     expect(normal(host.innerHTML)).toBe(normal(server));
   });
 
@@ -92,11 +102,12 @@ describe('LanguageMenu in the browser', () => {
     expect(popup()).toBeNull();
   });
 
-  it('opens the list of links within the page, and closes it with Escape, giving the focus back', async () => {
+  it('opens the list of links in the popup host, and closes it with Escape, giving the focus back', async () => {
     await mount();
     await click(trigger()!);
     expect(popup()).not.toBeNull();
-    expect(host.contains(popup())).toBe(true);
+    expect(document.getElementById('msf-portal')!.contains(popup())).toBe(true);
+    expect(host.contains(popup())).toBe(false);
     expect([...popup()!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/about', '/uk/about', '/pl/about']);
     expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
     await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -119,11 +130,57 @@ describe('LanguageMenu in the browser', () => {
     expect(trigger()).toBeNull();
   });
 
-  it('opens in the body of the document when the page has no wrapper', async () => {
-    host.className = '';
-    await mount();
+  it('draws no list when the page has no popup host, and the links stay in the page', async () => {
+    await mount({}, false);
     await click(trigger()!);
-    expect(popup()).not.toBeNull();
-    expect(host.contains(popup())).toBe(false);
+    expect(popup()).toBeNull();
+    expect(host.querySelectorAll('nav[data-language-links] a')).toHaveLength(3);
+  });
+
+  describe('inside another popup', () => {
+    function Outer() {
+      const container = usePortalContainer();
+      return (
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal container={container}>
+            <Dialog.Popup aria-label="Outer">
+              <LanguageMenu languages={LANGUAGES} locale="en" />
+              <button type="button" data-after="">After</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
+    const outer = () => document.querySelector('[aria-label="Outer"]');
+    const wait = () => act(async () => new Promise((resolve) => setTimeout(resolve, 60)));
+    const escape = () => act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+
+    it('closes on Escape without closing the popup under it, and gives the focus back to its own button', async () => {
+      await act(async () => root.render(<><PortalHost /><Outer /></>));
+      await wait();
+      expect(outer()).not.toBeNull();
+      const button = outer()!.querySelector<HTMLButtonElement>('[data-language-trigger]')!;
+      await click(button);
+      await wait();
+      expect(popup()).not.toBeNull();
+      await escape();
+      await wait();
+      expect(popup()).toBeNull();
+      expect(outer()).not.toBeNull();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('choosing a language closes the list and leaves the outer popup to the page that opens', async () => {
+      await act(async () => root.render(<><PortalHost /><Outer /></>));
+      await wait();
+      await click(outer()!.querySelector('[data-language-trigger]')!);
+      await wait();
+      const link = popup()!.querySelector('a[hreflang="uk"]')!;
+      link.addEventListener('click', (e) => e.preventDefault());
+      await click(link);
+      await wait();
+      expect(popup()).toBeNull();
+      expect(outer()).not.toBeNull();
+    });
   });
 });
