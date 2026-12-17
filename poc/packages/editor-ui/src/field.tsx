@@ -3,6 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Field as BaseField } from '@base-ui/react/field';
 import styles from './field.module.css';
+import './tokens.css';
 
 export interface FieldProps extends Omit<ComponentProps<typeof BaseField.Root>, 'children' | 'className'> {
   label: ReactNode;

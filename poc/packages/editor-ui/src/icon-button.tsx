@@ -3,6 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@base-ui/react/button';
 import styles from './icon-button.module.css';
+import './tokens.css';
 
 export interface IconButtonProps extends Omit<ComponentProps<typeof Button>, 'className' | 'children' | 'aria-label'> {
   /** What the button does, in words: it is the only name a screen reader has. */

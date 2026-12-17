@@ -3,6 +3,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import styles from './popover.module.css';
+import './tokens.css';
 
 export interface PopoverProps {
   /** The element that opens the popup; it must be a button. */

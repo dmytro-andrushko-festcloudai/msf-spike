@@ -2,6 +2,7 @@
 
 import { Tabs as BaseTabs } from '@base-ui/react/tabs';
 import styles from './tabs.module.css';
+import './tokens.css';
 
 export interface TabOption {
   value: string;

@@ -2,6 +2,7 @@
 
 import { Switch as BaseSwitch } from '@base-ui/react/switch';
 import styles from './switch.module.css';
+import './tokens.css';
 
 export interface SwitchProps {
   checked: boolean;

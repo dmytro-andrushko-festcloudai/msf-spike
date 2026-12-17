@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Select as BaseSelect } from '@base-ui/react/select';
 import styles from './select.module.css';
+import './tokens.css';
 
 export interface SelectOption<V extends string | number | boolean> {
   value: V;

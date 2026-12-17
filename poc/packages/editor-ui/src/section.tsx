@@ -3,6 +3,7 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import styles from './section.module.css';
+import './tokens.css';
 
 export interface SectionProps extends Omit<ComponentProps<'div'>, 'title' | 'className'> {
   title: ReactNode;

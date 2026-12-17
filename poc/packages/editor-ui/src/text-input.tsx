@@ -3,6 +3,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Input } from '@base-ui/react/input';
 import styles from './control.module.css';
+import './tokens.css';
 
 export type TextInputProps = Omit<ComponentProps<typeof Input>, 'className'>;
 
