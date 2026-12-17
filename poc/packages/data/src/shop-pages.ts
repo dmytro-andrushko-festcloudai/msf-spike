@@ -106,7 +106,7 @@ export function systemPageData(slug: SystemPageSlug, frame: PageFrame, locale = 
         ? productPage(locale)
         : [
             slug === 'products'
-              ? productList('products-content', { search: true, sort: true, pagination: true })
+              ? productList('products-content', { search: true, sort: true, pagination: true, columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } })
               : ({ type: 'Cart', props: { id: `${slug}-content`, view: SHOP_VIEWS[slug] } } as PageNode),
           ]),
       ...frame.footer,

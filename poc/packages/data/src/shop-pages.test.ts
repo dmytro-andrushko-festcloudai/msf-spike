@@ -120,3 +120,11 @@ describe('the information pages of a new shop', () => {
     expect(hrefs).toEqual(expect.arrayContaining(['/delivery', '/returns']));
   });
 });
+
+describe('the Products page of a new shop', () => {
+  it('starts with three columns, two on a tablet and one on a phone', () => {
+    const list = nodes(systemPageData('products', FRAME).content).find((n) => n.type === 'ProductList');
+    expect(list?.props).toMatchObject({ columns: 3, adaptive: { tablet: { columns: 2 }, mobile: { columns: 1 } } });
+    expect(validatePage(systemPageData('products', FRAME)).ok).toBe(true);
+  });
+});
