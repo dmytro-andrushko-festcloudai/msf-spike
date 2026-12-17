@@ -5,7 +5,6 @@ export interface ShopTexts {
   titles: { products: string; product: string; cart: string; checkout: string; order: string };
   quantity: string;
   addToCart: string;
-  notFoundBadge: string;
   notFoundHeading: string;
   notFoundSubtitle: string;
   notFoundButton: string;
@@ -19,7 +18,6 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     titles: { products: 'Products', product: 'Product', cart: 'Cart', checkout: 'Checkout', order: 'Your order' },
     quantity: 'Quantity',
     addToCart: 'Add to cart',
-    notFoundBadge: 'Navigation error',
     notFoundHeading: 'This page could not be found',
     notFoundSubtitle: 'Maybe the link is out of date, the product is sold out or the address has a typo.',
     notFoundButton: 'Back to the home page',
@@ -31,7 +29,6 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     titles: { products: 'Товари', product: 'Товар', cart: 'Кошик', checkout: 'Оформлення замовлення', order: 'Ваше замовлення' }, // uk-input
     quantity: 'Кількість', // uk-input
     addToCart: 'Додати в кошик', // uk-input
-    notFoundBadge: 'Помилка навігації', // uk-input
     notFoundHeading: 'Цю сторінку не знайдено', // uk-input
     notFoundSubtitle: 'Можливо, посилання застаріло, товар уже розпродано або в адресі сталася помилка.', // uk-input
     notFoundButton: 'Повернутися на головну', // uk-input
@@ -43,7 +40,6 @@ export const SHOP_TEXTS: Record<SiteLocale, ShopTexts> = {
     titles: { products: 'Produkty', product: 'Produkt', cart: 'Koszyk', checkout: 'Zamówienie', order: 'Twoje zamówienie' },
     quantity: 'Ilość',
     addToCart: 'Dodaj do koszyka',
-    notFoundBadge: 'Błąd nawigacji',
     notFoundHeading: 'Nie znaleziono tej strony',
     notFoundSubtitle: 'Być może link jest nieaktualny, produkt został wyprzedany albo w adresie jest literówka.',
     notFoundButton: 'Wróć na stronę główną',

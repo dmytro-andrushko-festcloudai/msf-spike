@@ -171,7 +171,6 @@ export function notFoundPageData(frame: PageFrame, locale: string, shop = false)
         padding: '72px 24px 32px',
         adaptive: { mobile: { padding: '48px 16px 24px' } },
         children: [
-          made('Badge', { id: 'not-found-badge', text: words.notFoundBadge, size: 'md', color: 'var(--color-text)', bgColor: 'var(--color-surface)', borderColor: 'var(--color-muted)', borderRadius: 'var(--radius-full)' }),
           made('Text', {
             id: 'not-found-code',
             text: '404',

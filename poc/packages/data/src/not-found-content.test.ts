@@ -36,10 +36,14 @@ describe.each(['en', 'uk', 'pl'])('the standard 404 page in %s', (locale) => {
 
   it('says what happened, with a way back home', () => {
     const data = notFoundPageData(frame, locale, false);
-    expect(texts(data)).toEqual(expect.arrayContaining([words.notFoundBadge, '404', words.notFoundHeading, words.notFoundSubtitle, words.notFoundButton]));
+    expect(texts(data)).toEqual(expect.arrayContaining(['404', words.notFoundHeading, words.notFoundSubtitle, words.notFoundButton]));
     expect(nodes(data).find((n) => n.props.text === words.notFoundHeading)?.props.variant).toBe('h1');
     expect(nodes(data).find((n) => n.props.label === words.notFoundButton)?.props.href).toBe('/');
     expect(data.root.props.title).toBe(words.notFoundHeading);
+  });
+
+  it('has no badge above the large 404', () => {
+    expect(nodes(notFoundPageData(frame, locale, true)).some((n) => n.type === 'Badge')).toBe(false);
   });
 
   it('offers the catalog and a list of products on a site with a shop', () => {
@@ -67,7 +71,7 @@ describe.each(['en', 'uk', 'pl'])('the standard 404 page in %s', (locale) => {
 
 it('has the words in every language', () => {
   for (const locale of Object.keys(SHOP_TEXTS)) {
-    for (const key of ['notFoundBadge', 'notFoundHeading', 'notFoundSubtitle', 'notFoundButton', 'notFoundCatalog', 'notFoundMore', 'notFoundAll'] as const) {
+    for (const key of ['notFoundHeading', 'notFoundSubtitle', 'notFoundButton', 'notFoundCatalog', 'notFoundMore', 'notFoundAll'] as const) {
       expect(SHOP_TEXTS[locale as keyof typeof SHOP_TEXTS][key], `${locale} ${key}`).toBeTruthy();
     }
   }
