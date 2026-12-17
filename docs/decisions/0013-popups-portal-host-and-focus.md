@@ -4,7 +4,7 @@ Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms de
 
 ## Context
 
-- The burger drawer of the header and the language list are Base UI popups portalled into the header and into `.theme-root`. Tab leaves the drawer (the known gap 1 of phase 11). The suspected cause is that the popup stays inside the header, a part of the page the dialog cannot make inert and trap; this is not proven, and stage 14.8 checks it.
+- The burger drawer of the header and the language list are Base UI popups portalled into the header and into `.theme-root`. Phase 11 recorded a gap: Tab leaves the drawer. Stage 14.8 found the cause (see "Stage 14.8 finding" below): a timing artifact of the focus guards, not the place of the popup.
 - The page wrapper has `container-type: inline-size` (`PAGE_LAYOUT`). The phase 14 plan assumed this makes the wrapper the reference of `position: fixed`. The spike (`apps/storefront/e2e/popups.spec.ts`, Chromium) did not reproduce it: a fixed element inside the wrapper is centered by the window on a long page too. The host does not depend on that assumption, and the test would show a browser that behaves differently.
 - `*.Portal` with `container={null}` renders nothing, and portals are not rendered on the server at all, so a popup needs an explicit container that exists only in the browser.
 - `tokens.css` forces `[hidden] { display: none !important }`, so a component cannot rely on `hidden="until-found"` or on a block `display` winning over `hidden`.
@@ -45,3 +45,13 @@ Status: **Proposed**, 2026-12-16. It becomes Accepted when the owner confirms de
 ## Usability
 
 - The visitor sees a popup centered in the window on any page length, with the theme's colours and fonts, and without script nothing is left dead on the page (no host, no dead buttons). The owner changes nothing: no new props, fields or words in the editor.
+
+## Stage 14.8 finding: the Tab escape was timing, not location
+
+- Setup: a 390 px page, the burger drawer open, `Tab` pressed in a real Chromium (Playwright), the focused element read after every press.
+- Old drawer (portal into the header, the code before stage 14.8), keys pressed back to back: focus went Shop, About, a Base UI focus guard, then the page behind (`OUT`). This is the symptom the phase 11 fixme recorded.
+- Old drawer, two animation frames after every key: Tab and Shift+Tab visit Shop, About, Close in a loop and never leave the panel.
+- New drawer (portal into `#msf-portal`), keys back to back: the same escape (guard, then the page). So moving the popup did not change it. The guard hands focus back one animation frame after it received it, and a second Tab inside that frame goes on from the guard to the page. Real typing is slower than a frame; only a script or a held key can outrun it.
+- Negative control: the settled test, run on the old drawer with `modal={false}` (no trap), fails at the third Tab (focus lands on a page link). So the test can fail, and its pass on the modal drawer is not vacuous.
+- Decision: the drawer, the language list and the Modal stay on Base UI `Dialog`/`Popover` with no trap of our own. The e2e `site-header.spec.ts` presses more keys than there are stops, Tab and Shift+Tab, settles two frames after each, and requires every stop to be visited. The portal host is still what places the layer by the window and under the header (`--msf-header-bottom`), and what makes the page behind inert, but it was not the fix for Tab.
+- Not fixed, accepted: a script or a held key that outruns one frame can move focus to the page behind the popup; a person typing cannot.
