@@ -220,7 +220,7 @@ describe('mock data', () => {
     expect(await d.domains.resolve('newshop.localhost')).toEqual({ storeId: s.id, tenantId: 'tenant-a' });
     const pages = await d.pages.list('tenant-a', s.id);
     expect(pages.map((p) => p.slug).sort()).toEqual(
-      ['cart', 'checkout', 'contact', 'delivery', 'home', 'order', 'privacy', 'product', 'products', 'returns', 'terms'],
+      ['404', 'cart', 'checkout', 'contact', 'delivery', 'home', 'order', 'privacy', 'product', 'products', 'returns', 'terms'],
     );
     expect((await d.pages.getDraft('tenant-a', s.id, 'home', 'uk')).source).toBe('template');
   });
@@ -438,7 +438,7 @@ describe('page status and version', () => {
     const d = createMockData();
     const s = await d.stores.create('tenant-a', { name: 'N', subdomain: 'status', templateId: 'tpl-fashion' }, 'user-a');
     const shopPages = ['products', 'product', 'cart', 'checkout', 'order', 'terms', 'privacy', 'returns'];
-    const rest = (status: string) => Object.fromEntries(shopPages.map((slug) => [slug, status]));
+    const rest = (status: string) => Object.fromEntries([...shopPages, '404'].map((slug) => [slug, status]));
     expect(await statuses(d, s.id)).toEqual({
       ...rest('new:null'),
       home: 'new:null',
@@ -467,6 +467,7 @@ describe('page status and version', () => {
     expect(list.map((p) => [p.slug, p.status])).toEqual([
       ['home', 'published'],
       ['contact', 'published'],
+      ['404', 'published'],
       ...shopPages.map((slug) => [slug, 'published']),
       ['news', 'new'],
       ['delivery', 'removed'],

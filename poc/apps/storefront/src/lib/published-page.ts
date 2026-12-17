@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { defaultLocaleOf, settingsOrDefault } from '@msf/data';
+import { DEFAULT_THEME, defaultLocaleOf, layoutOf, notFoundPageData, settingsOrDefault } from '@msf/data';
 import { getData } from './data';
 import { mediaMapOf } from './media-map';
 import { listsLanguages, languageLinksOf } from './language-links';
@@ -44,6 +44,21 @@ export async function loadNotFoundPage(store: Store, slug: string, fetchPublishe
   if (fallback === locale) return null;
   const published = await fetchPublished(store.id, slug, fallback);
   return published ? { store, published, locale: fallback } : null;
+}
+
+/**
+ * What a site without a 404 page of its own shows: the standard one, in the header, footer and theme of the live home
+ * page. Nothing but the live version of this site is read, so no draft or other site's data can reach it.
+ */
+export async function fallbackNotFoundPage(store: Store, fetchPublished: PublishedFetcher): Promise<PublishedPage> {
+  const wanted = await requestLocale(store);
+  const own = await fetchPublished(store.id, '', wanted);
+  const home = own ?? (await fetchPublished(store.id, '', defaultLocaleOf(store)));
+  // The words are the visitor's language; the header and footer come from a language the site is live in, and so do their links.
+  const locale = own ? wanted : defaultLocaleOf(store);
+  const frame = home ? layoutOf(home.data.content) : { header: [], footer: [] };
+  const published = { settings: undefined, versionId: '', ...home, theme: home?.theme ?? DEFAULT_THEME, data: notFoundPageData(frame, wanted) } as Published;
+  return { store, published, locale };
 }
 
 export function publishedMetadata({ store, published }: PublishedPage): Metadata {

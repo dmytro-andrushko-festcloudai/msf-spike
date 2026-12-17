@@ -147,7 +147,7 @@ describe('shop mode', () => {
 });
 
 describe('shop pages', () => {
-  const added = ['cart', 'checkout', 'contact', 'delivery', 'home', 'order', 'privacy', 'product', 'products', 'returns', 'terms'];
+  const added = ['404', 'cart', 'checkout', 'contact', 'delivery', 'home', 'order', 'privacy', 'product', 'products', 'returns', 'terms'];
   const draft = (data: ReturnType<typeof createMockData>, id: string, slug: string) => data.pages.getDraft(tenant, id, slug, 'uk');
   const types = async (data: ReturnType<typeof createMockData>, id: string, slug: string) =>
     (await draft(data, id, slug)).data.content.map((c) => c.type);
@@ -175,7 +175,7 @@ describe('shop pages', () => {
   it('turning the shop on adds the missing pages and publishes them on a published site', async () => {
     const data = createMockData();
     await data.stores.update(tenant, 'site-b4', { shopEnabled: true, catalogId: 'col-drinks' }, 'user-b');
-    expect(await slugs(data, 'site-b4')).toEqual([...added, 'services'].sort());
+    expect(await slugs(data, 'site-b4')).toEqual([...added.filter((slug) => slug !== '404'), 'services'].sort());
     expect(await types(data, 'site-b4', 'home')).toEqual(['Stack', 'HeroSection', 'TextSection', 'ProductList', 'Stack']);
     expect(await types(data, 'site-b4', 'delivery')).toEqual(['Stack', 'TextSection', 'Stack']);
     expect(await data.pages.getPublished('site-b4', 'delivery', 'uk')).not.toBeNull();

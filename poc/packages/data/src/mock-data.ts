@@ -924,6 +924,14 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
     adoptHome(store, getStore(templateId));
   };
 
+  // A site that has no 404 page of its own gets the standard one, so a missing address looks like the site.
+  const ensureNotFoundPage = (store: Store, actor: string) => {
+    const locale = defaultLocaleOf(store);
+    const key = pageKey(store.id, NOT_FOUND_SLUG, locale);
+    if (state.pages[key] || Object.hasOwn(state.deletedPages, key)) return;
+    newRevision(store.id, NOT_FOUND_SLUG, locale, notFoundPageData({ header: [], footer: [] }, locale), 'template', actor);
+  };
+
   const pageIn = (version: PublishVersion, slug: string, locale: string) =>
     version.pages.find((p) => p.slug === slug && p.locale === locale);
 
@@ -1024,6 +1032,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           for (const id of catalogs) importPlatform(store, catalogProducts(id));
           if (!i.skipClone) {
             copyTemplatePages(store.id, template.id, actor);
+            ensureNotFoundPage(store, actor);
             if (shopEnabled) ensureShopPages(store, actor, catalogs[0]);
           }
           return store;
@@ -1035,6 +1044,7 @@ export function createMockData(opts: { statePath?: string } = {}): DataStore {
           const template = own(state.stores, templateId);
           if (!template?.isTemplate) throw new NotFoundError(`Template ${templateId} not found`);
           copyTemplatePages(storeId, template.id, actor);
+          if (!store.isTemplate) ensureNotFoundPage(store, actor);
           if (store.shopEnabled && !store.isTemplate) ensureShopPages(store, actor);
           touch(store, actor, true);
         }),
