@@ -1,13 +1,27 @@
 import { ForbiddenError } from '@msf/data';
 import { requireClaims } from '../../../lib/auth';
 import { getData } from '../../../lib/data';
+import { templatePictureOf } from '../../../lib/template-previews';
 import { BadRequest, handle, json, readJsonObject, str } from '../../../lib/http';
 
 export function GET(req: Request): Promise<Response> {
   return handle(async () => {
     await requireClaims(req);
     const templates = await getData().stores.listTemplates();
-    return json(templates.map((t) => ({ id: t.id, name: t.name, serveType: t.serveType, supportsShop: t.supportsShop, previewUrl: `/_preview/${t.id}/home` })));
+    return json(
+      templates.map((t) => {
+        const picture = templatePictureOf(t.id);
+        return {
+          id: t.id,
+          name: t.name,
+          serveType: t.serveType,
+          supportsShop: t.supportsShop,
+          previewUrl: `/_preview/${t.id}/home`,
+          description: picture?.description ?? '',
+          pictureUrl: picture?.pictureUrl ?? '',
+        };
+      }),
+    );
   });
 }
 

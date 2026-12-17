@@ -8,9 +8,9 @@ import { liveMaintenance, maintenancePageOf } from './lib/maintenance';
 import { blocksTokenValid, previewTokenMatches } from './lib/preview';
 
 const RESERVED = '_(?:blocks|preview)(?:\\/|$)';
-const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|stock\\/|block-previews\\/|block-icons\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
+const PASS_THROUGH = new RegExp(`^\\/(?:_next\\/|api\\/|${RESERVED}|media\\/|stock\\/|template-previews\\/|block-previews\\/|block-icons\\/|block-assets\\/|bench\\/|favicon\\.ico$)`);
 const MEDIA = /^\/media\//;
-const STOCK = /^\/stock\//;
+const STOCK = /^\/(?:stock|template-previews)\//;
 const FRAMEABLE = new RegExp(`^\\/${RESERVED}`);
 const PREVIEW = /^\/_preview(?:\/|$)/;
 const BLOCKS = /^\/_blocks(?:\/|$)/;

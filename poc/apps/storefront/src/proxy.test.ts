@@ -63,6 +63,19 @@ describe('media files', () => {
   });
 });
 
+describe('template preview pictures', () => {
+  it('are served from every site host without a rewrite, with the hardening of stock pictures', async () => {
+    const res = await run('/template-previews/fashion.svg');
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(res.headers.get('x-middleware-next')).toBe('1');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox; frame-ancestors 'none'");
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+  it('are not claimed by a page slug that only starts with template-previews', async () => {
+    expect((await run('/template-previewsx')).headers.get('x-middleware-rewrite')).toContain('/sites/store-a.localhost/template-previewsx');
+  });
+});
+
 describe('shared stock pictures', () => {
   it('are served from every site host without a rewrite', async () => {
     const res = await run('/stock/landscape-sand.svg');

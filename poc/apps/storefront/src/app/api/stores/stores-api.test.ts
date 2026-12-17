@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { MAX_PAGE_BYTES } from '@msf/block-schema';
 import { ValidationError } from '@msf/data';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -199,11 +201,11 @@ describe('pages create and delete', () => {
 });
 
 describe('stores and templates', () => {
-  it('GET /api/templates returns only id, name, serveType, supportsShop, previewUrl', async () => {
+  it('GET /api/templates returns only id, name, serveType, supportsShop, previewUrl, description, pictureUrl', async () => {
     const r = await call(listTemplates, 'a');
     expect(r.status).toBe(200);
     expect(r.body.length).toBeGreaterThan(0);
-    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['id', 'name', 'previewUrl', 'serveType', 'supportsShop']);
+    for (const t of r.body) expect(Object.keys(t).sort()).toEqual(['description', 'id', 'name', 'pictureUrl', 'previewUrl', 'serveType', 'supportsShop']);
     const serveTypes = Object.fromEntries(r.body.map((t: { id: string; serveType: string }) => [t.id, t.serveType]));
     expect(serveTypes).toEqual({
       'tpl-fashion': 'dynamic',
@@ -214,6 +216,24 @@ describe('stores and templates', () => {
       'tpl-blog': 'dynamic',
       'tpl-event': 'dynamic',
     });
+  });
+
+  it('every listed template has a description and a picture file of its own', async () => {
+    const r = await call(listTemplates, 'a');
+    const urls = new Set<string>();
+    for (const t of r.body as { id: string; description: string; pictureUrl: string }[]) {
+      expect(t.description, t.id).toMatch(/[\u0400-\u04FF]/);
+      expect(t.pictureUrl, t.id).toMatch(/^\/template-previews\/[a-z]+\.svg$/);
+      expect(existsSync(path.resolve(__dirname, '../../../../public', t.pictureUrl.slice(1))), t.id).toBe(true);
+      urls.add(t.pictureUrl);
+    }
+    expect(urls.size).toBe(r.body.length);
+  });
+
+  it('a template saved by a tenant has an empty description and no picture', async () => {
+    await call(createTemplate, 'platform', {}, { method: 'POST', body: JSON.stringify({ name: 'Mine' }) });
+    const mine = (await call(listTemplates, 'a')).body.find((t: { name: string }) => t.name === 'Mine');
+    expect(mine).toMatchObject({ description: '', pictureUrl: '' });
   });
 
   it('POST /api/templates is 403 for a tenant; platform with fromStoreId gets 201 and it is listed', async () => {
