@@ -5,7 +5,7 @@ import { publishRun } from './runs';
 import { defaultSettings } from './settings-rules';
 import { themeFromPrimary, walkNodes } from '@msf/block-schema';
 import { siteFooter, siteHeader } from './layout';
-import { contactForm, hero, textSection } from './content-blocks';
+import { contactForm, hero, infoSections, textSection } from './content-blocks';
 import type {
   Catalog,
   MigrateStepName,
@@ -435,7 +435,28 @@ export function contactData(name: string, frame: PageFrame): PageData {
     root: { props: { title: `${name} — контакти` } },
     content: [
       ...frame.header,
-      textSection('contact-text', `Напишіть до «${name}»`, 'Телефон: +380 00 000 00 00\n\nEmail: hello@example.com'),
+      infoSections('contact-text', `Напишіть до «${name}»`, [
+        {
+          heading: 'Як з нами звʼязатися',
+          paragraphs: [
+            'Ми раді відповісти на запитання про товари, замовлення та доставку. Скористайтеся формою нижче або напишіть чи зателефонуйте нам.',
+            'Телефон: +380 00 000 00 00',
+            'Email: hello@example.com',
+          ],
+        },
+        {
+          heading: 'Години роботи',
+          paragraphs: ['[Пн–Пт, 9:00–18:00]', 'Повідомлення, надіслані поза робочим часом, ми опрацюємо наступного робочого дня.'],
+        },
+        {
+          heading: 'Адреса',
+          paragraphs: ['[Ваша адреса: місто, вулиця, будинок]'],
+        },
+        {
+          heading: 'Як швидко ми відповідаємо',
+          paragraphs: ['Зазвичай відповідаємо протягом одного робочого дня. Якщо питання про замовлення, вкажіть його номер.'],
+        },
+      ]),
       contactForm('contact', {
         heading: 'Залиште повідомлення',
         intro: 'Ми відповімо протягом дня.',
@@ -451,16 +472,43 @@ export function contactData(name: string, frame: PageFrame): PageData {
   };
 }
 
-export function deliveryData(name: string, frame: PageFrame): PageData {
+/** `withReturnsPage`: the site has a Returns page to point to (shops do, the plain templates do not). */
+export function deliveryData(name: string, frame: PageFrame, withReturnsPage = false): PageData {
   return {
     root: { props: { title: `${name} — доставка та оплата` } },
     content: [
       ...frame.header,
-      textSection(
-        'delivery-text',
-        'Доставка та оплата',
-        'Доставляємо по всій Україні за 1–3 дні. Оплата карткою або під час отримання.\n\nПовернення протягом 14 днів.',
-      ),
+      infoSections('delivery-text', 'Доставка та оплата', [
+        {
+          heading: 'Способи доставки',
+          paragraphs: [
+            'Доставляємо по всій Україні службою доставки або самовивозом. Спосіб доставки ви обираєте під час оформлення замовлення.',
+            '[Назва служби доставки та пункти самовивозу]',
+          ],
+        },
+        {
+          heading: 'Терміни',
+          paragraphs: ['Зазвичай доставка займає 1–3 дні після підтвердження замовлення. Терміни орієнтовні та залежать від міста.'],
+        },
+        {
+          heading: 'Вартість доставки',
+          paragraphs: ['Вартість доставки показуємо під час оформлення замовлення, перед оплатою. [Безкоштовна доставка від ... грн]'],
+        },
+        {
+          heading: 'Способи оплати',
+          paragraphs: ['Оплата карткою онлайн або під час отримання замовлення.'],
+        },
+        {
+          heading: 'Відстеження замовлення',
+          paragraphs: ['Після оформлення ви отримаєте сторінку замовлення, де видно його статус. Якщо питання, звертайтеся до нас.'],
+          link: { text: 'Контакти', href: '/contact' },
+        },
+        {
+          heading: 'Повернення',
+          paragraphs: ['Товар можна повернути протягом 14 днів після отримання. Докладніше на сторінці повернення.'],
+          ...(withReturnsPage ? { link: { text: 'Повернення та відшкодування', href: '/returns' } } : {}),
+        },
+      ]),
       ...frame.footer,
     ],
   };

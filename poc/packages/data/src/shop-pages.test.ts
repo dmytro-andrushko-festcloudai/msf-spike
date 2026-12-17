@@ -1,7 +1,8 @@
 import { blockDefinitions, validatePage, walkNodes, type PageNode } from '@msf/block-schema';
 import { describe, expect, it } from 'vitest';
 import { createMockData } from './mock-data';
-import { productPage, systemPageData } from './shop-pages';
+import { isSafeHrefValue } from '@msf/block-schema';
+import { productPage, SHOP_INFO_PAGES, systemPageData } from './shop-pages';
 
 const nodes = (content: PageNode[]) => {
   const out: PageNode[] = [];
@@ -65,5 +66,57 @@ describe('saving the product page', () => {
     const draft = await data.pages.getDraft(tenant, store.id, 'product', 'uk');
     const without = { ...draft.data, content: draft.data.content.filter((n) => n.type !== 'Grid') };
     await expect(data.pages.saveDraft(tenant, store.id, 'product', 'uk', without, 'editor', 'user-a')).rejects.toThrow(/cannot be saved without: Add to cart button/);
+  });
+});
+
+describe('the information pages of a new shop', () => {
+  const SAME_SITE = new Set(['/delivery', '/returns', '/contact', '/privacy', '/terms']);
+  const pageOf = (slug: string) => SHOP_INFO_PAGES.find(([s]) => s === slug)![1]('Shop', FRAME);
+
+  for (const slug of ['terms', 'privacy', 'returns', 'contact', 'delivery']) {
+    describe(slug, () => {
+      const data = pageOf(slug);
+      const all = nodes(data.content);
+      const headings = all.filter((n) => n.type === 'Text' && n.props.variant === 'h2');
+
+      it('has at least three titled sections and a title', () => {
+        expect(headings.length).toBeGreaterThanOrEqual(slug === 'contact' ? 3 : 4);
+        expect(all.some((n) => n.type === 'Text' && n.props.variant === 'h1')).toBe(true);
+      });
+
+      it('is a valid page with unique ids and values the schema would fill in anyway', () => {
+        expect(validatePage(data).ok).toBe(true);
+        const ids = all.map((n) => n.props.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const node of all) {
+          const { id, ...own } = node.props;
+          expect(blockDefinitions[node.type].schema.parse(own), `${node.type} ${id}`).toEqual(own);
+        }
+      });
+
+      it('links only to safe pages of the same site', () => {
+        for (const node of all.filter((n) => n.props.href !== undefined)) {
+          expect(isSafeHrefValue(node.props.href)).toBe(true);
+          expect(SAME_SITE.has(node.props.href as string), String(node.props.href)).toBe(true);
+        }
+      });
+
+      it('uses only blocks of the closed list', () => {
+        const allowed = new Set(['TextSection', 'Text', 'Link', 'ContactSection', 'Stack', 'Form', 'Input', 'Button', 'Checkbox']);
+        for (const node of all) expect(allowed.has(node.type), node.type).toBe(true);
+      });
+    });
+  }
+
+  it('leaves the owner visible placeholders for what only the owner knows', () => {
+    const text = (slug: string) => nodes(pageOf(slug).content).map((n) => String(n.props.text ?? '')).join('\n');
+    expect(text('terms')).toContain('[Your company name]');
+    expect(text('privacy')).toContain('[Your company name]');
+    expect(text('contact')).toMatch(/\[.+\]/);
+  });
+
+  it('points the terms to the delivery and returns pages', () => {
+    const hrefs = nodes(pageOf('terms').content).map((n) => n.props.href);
+    expect(hrefs).toEqual(expect.arrayContaining(['/delivery', '/returns']));
   });
 });

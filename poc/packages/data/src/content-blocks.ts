@@ -56,6 +56,36 @@ export function textSection(id: string | undefined, heading: string, body: strin
   });
 }
 
+export interface InfoSection {
+  heading: string;
+  /** Paragraphs shown one under another. */
+  paragraphs: string[];
+  /** A link to another page of the same site, shown under the paragraphs. */
+  link?: { text: string; href: string };
+}
+
+/** A page title and titled sections (a heading, paragraphs and an optional link each), for the shop's information pages. */
+export function infoSections(id: string, title: string, sections: InfoSection[]): PageNode {
+  return made('TextSection', {
+    id,
+    as: 'section',
+    direction: 'column',
+    gap: '16px',
+    padding: '48px 24px',
+    maxWidth: '720px',
+    margin: '0 auto',
+    adaptive: { mobile: { padding: '32px 16px' } },
+    children: [
+      made('Text', { id: `${id}-title`, text: title, variant: 'h1', widthMode: 'fill' }),
+      ...sections.flatMap((section, i) => [
+        made('Text', { id: `${id}-s${i + 1}-heading`, text: section.heading, variant: 'h2', widthMode: 'fill' }),
+        ...section.paragraphs.map((p, j) => made('Text', { id: `${id}-s${i + 1}-text-${j + 1}`, text: p, variant: 'body', widthMode: 'fill' })),
+        ...(section.link ? [made('Link', { id: `${id}-s${i + 1}-link`, text: section.link.text, href: section.link.href })] : []),
+      ]),
+    ],
+  });
+}
+
 export interface ContactFormTexts {
   heading: string;
   intro: string;

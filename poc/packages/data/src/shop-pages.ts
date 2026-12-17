@@ -1,6 +1,6 @@
 import { blockDefinitions, type PageData, type PageNode } from '@msf/block-schema';
 import type { PageFrame } from './seed';
-import { made, textSection } from './content-blocks';
+import { infoSections, made, type InfoSection } from './content-blocks';
 import { contactData, deliveryData, productList } from './seed';
 import { shopTextsOf } from './shop-texts';
 
@@ -141,11 +141,170 @@ export function notFoundPageData(frame: PageFrame, locale: string): PageData {
 
 type PageBuild = (name: string, frame: PageFrame) => PageData;
 
-const textPage =
-  (slug: 'terms' | 'privacy' | 'returns', body: string): PageBuild =>
+const COMPANY = '[Your company name]';
+const ADDRESS = '[your address]';
+const EMAIL = '[your-email@example.com]';
+
+const TERMS: InfoSection[] = [
+  {
+    heading: 'Who we are',
+    paragraphs: [
+      `This online shop is run by ${COMPANY}, ${ADDRESS}. These terms explain how ordering from us works. By placing an order you agree to them.`,
+    ],
+  },
+  {
+    heading: 'Ordering and confirmation',
+    paragraphs: [
+      'Choose your products, add them to the cart and fill in your contact and delivery details at checkout. When you place the order you get an order page with its number and status.',
+      'We may get in touch if we need to check something about your order, for example your address or a product that turned out to be unavailable.',
+    ],
+  },
+  {
+    heading: 'Prices and availability',
+    paragraphs: [
+      'Prices and availability are those shown at the moment you place the order. We do our best to keep the shop up to date, but if a product has run out or a price was shown by mistake, we will tell you and you can choose to wait, pick something else or cancel.',
+    ],
+  },
+  {
+    heading: 'Payment',
+    paragraphs: ['The payment methods we accept are listed on the Delivery & payment page. Your order is processed once the payment method you chose is settled.'],
+    link: { text: 'Delivery & payment', href: '/delivery' },
+  },
+  {
+    heading: 'Delivery',
+    paragraphs: ['Delivery options, times and costs are described on the Delivery & payment page. Delivery times are estimates, not guarantees.'],
+    link: { text: 'Delivery & payment', href: '/delivery' },
+  },
+  {
+    heading: 'Cancelling an order',
+    paragraphs: [
+      'You can ask us to cancel an order until we have handed it to the carrier. Contact us as soon as possible and tell us your order number. If you have already paid, we will refund the money.',
+    ],
+  },
+  {
+    heading: 'Returns and refunds',
+    paragraphs: ['You can return most products within 14 days of receiving them. How to do it, and when we refund, is explained on the Returns & refunds page.'],
+    link: { text: 'Returns & refunds', href: '/returns' },
+  },
+  {
+    heading: 'Our responsibility',
+    paragraphs: [
+      'We take care to describe products accurately and to deliver what you ordered. We are responsible for what the law requires us to be responsible for, and nothing in these terms limits your rights as a consumer.',
+    ],
+  },
+  {
+    heading: 'Changes to these terms',
+    paragraphs: ['We may update these terms from time to time. The terms in force when you place an order are the ones that apply to that order.'],
+  },
+  {
+    heading: 'Contact us',
+    paragraphs: [`Questions about these terms or your order? Write to us at ${EMAIL} or use the contact page.`],
+    link: { text: 'Contact us', href: '/contact' },
+  },
+];
+
+const PRIVACY: InfoSection[] = [
+  {
+    heading: 'Who is responsible for your data',
+    paragraphs: [`${COMPANY}, ${ADDRESS}, runs this shop and decides how the details you give us are used.`],
+  },
+  {
+    heading: 'What we collect',
+    paragraphs: [
+      'When you order, we ask for your name, phone number, email, delivery address and the details of the order itself: what you bought, the amount and the delivery method.',
+      'When you write to us through the contact form, we receive your name, email and the message you send.',
+      'We ask only for what we need to do the job, nothing more.',
+    ],
+  },
+  {
+    heading: 'Why we use it',
+    paragraphs: ['We use your details to handle and deliver your order, to contact you about it, and to answer your messages. We do not use them for anything unrelated.'],
+  },
+  {
+    heading: 'Who can see it',
+    paragraphs: [
+      'Your details are seen by the people who run this shop. We share them with delivery and payment providers only as far as they need them to deliver your order or take your payment. We do not sell your data.',
+    ],
+  },
+  {
+    heading: 'How long we keep it',
+    paragraphs: ['We keep your details only as long as needed to handle your order and meet our legal obligations.'],
+  },
+  {
+    heading: 'Your rights',
+    paragraphs: [
+      `You can ask us what we hold about you, ask us to correct it, or ask us to delete it. Write to us at ${EMAIL} and we will answer as soon as we can. We may need to keep some details, for example when the law requires it.`,
+    ],
+    link: { text: 'Contact us', href: '/contact' },
+  },
+  {
+    heading: 'Cookies and analytics',
+    paragraphs: [
+      'The shop uses the cookies it needs to work, such as keeping your cart. Visitor statistics (analytics) are switched on only after you agree in the cookie banner, and you can say no.',
+    ],
+  },
+  {
+    heading: 'Changes to this policy',
+    paragraphs: ['If we change how we use your details, we will update this page.'],
+  },
+  {
+    heading: 'Contact us',
+    paragraphs: [`Questions about your data? Write to us at ${EMAIL}.`],
+    link: { text: 'Contact us', href: '/contact' },
+  },
+];
+
+const RETURNS: InfoSection[] = [
+  {
+    heading: 'Returning a product',
+    paragraphs: ['You may return a product within 14 days of receiving it, without giving a reason.'],
+  },
+  {
+    heading: 'Condition of the product',
+    paragraphs: [
+      'Please send the product back unused, in its original packaging and with everything that came with it, so that we can sell it again.',
+    ],
+  },
+  {
+    heading: 'How to start a return',
+    paragraphs: [
+      `1. Contact us at ${EMAIL} or through the contact page and tell us your order number and the product you want to return.`,
+      '2. We will reply with the address to send it to and how to pack it.',
+      '3. Send the product back and keep the proof of postage until we confirm we have received it.',
+    ],
+    link: { text: 'Contact us', href: '/contact' },
+  },
+  {
+    heading: 'Your refund',
+    paragraphs: [
+      'We refund the price of the returned products after we receive and check them, usually within 14 days. The money goes back to the payment method you used, unless we agree on another way with you.',
+      'Who pays for sending the product back is explained when you contact us.',
+    ],
+  },
+  {
+    heading: 'What cannot be returned',
+    paragraphs: [
+      'Some products cannot be returned for reasons of hygiene or safety, such as opened personal care items, or goods made to your order. If a product cannot be returned, its page or our message to you says so.',
+    ],
+  },
+  {
+    heading: 'Damaged or wrong product',
+    paragraphs: [
+      'If your order arrives damaged or you received something other than what you ordered, contact us as soon as you can with your order number and a photo. We will replace it or refund you, including the cost of sending it back.',
+    ],
+  },
+  {
+    heading: 'Need help?',
+    paragraphs: ['Delivery details are on the Delivery & payment page; for anything else, get in touch.'],
+    link: { text: 'Contact us', href: '/contact' },
+  },
+];
+
+const infoPage =
+  (slug: 'terms' | 'privacy' | 'returns', sections: InfoSection[]): PageBuild =>
   (_name, frame) => ({
     root: { props: { title: SHOP_PAGE_TITLES[slug] } },
-    content: [...frame.header, textSection(`${slug}-text`, SHOP_PAGE_TITLES[slug], body), ...frame.footer],
+    content: [...frame.header, infoSections(`${slug}-text`, SHOP_PAGE_TITLES[slug], sections), ...frame.footer],
   });
 
 const titled =
@@ -155,23 +314,11 @@ const titled =
     return { ...data, root: { props: { ...data.root.props, title: SHOP_PAGE_TITLES[slug] } } };
   };
 
-/** Added once when a site gets a shop; unlike the system pages the owner may remove them. */
+/** Added once when a site gets a shop; unlike the system pages the owner may remove them. Shops that already have these pages keep what they have. */
 export const SHOP_INFO_PAGES: [slug: string, build: PageBuild][] = [
-  ['delivery', titled('delivery', deliveryData)],
+  ['delivery', titled('delivery', (name, frame) => deliveryData(name, frame, true))],
   ['contact', titled('contact', contactData)],
-  [
-    'terms',
-    textPage('terms', 'By placing an order you accept these terms.\n\nPrices and availability are those shown at the moment of the order.'),
-  ],
-  [
-    'privacy',
-    textPage(
-      'privacy',
-      'We keep your name and phone number only to handle your order.\n\nWe do not pass them to anyone else without your consent.',
-    ),
-  ],
-  [
-    'returns',
-    textPage('returns', 'You may return a product within 14 days of receiving it, unused and in its packaging.\n\nContact us to arrange a return.'),
-  ],
+  ['terms', infoPage('terms', TERMS)],
+  ['privacy', infoPage('privacy', PRIVACY)],
+  ['returns', infoPage('returns', RETURNS)],
 ];
